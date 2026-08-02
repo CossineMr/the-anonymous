@@ -1,0 +1,415 @@
+extends Node
+
+## Sảnh chờ và lớp truyền tin của ván đấu.
+##
+## Chủ phòng (peer id 1) là bên quyết định: giữ danh sách người chơi, nhận
+## quyết định của mọi người trong lượt, đếm giờ suy nghĩ và phát lệnh chuyển
+## sang Giai đoạn Thực thi. Nhờ vậy không máy nào tự thực thi trước máy khác.
+##
+## Mã phòng chính là địa chỉ IPv4 của chủ phòng mã hoá lại cho gọn, nên chỉ
+## cần cùng mạng LAN là vào được; chơi qua Internet thì chủ phòng mở cổng PORT.
+
+signal roster_changed(roster: Array)
+signal connection_failed(reason: String)
+signal disconnected()
+signal match_started()
+
+## Quyết định bị từ chối, kèm lời giải thích để đưa lại cho người chơi.
+signal intent_rejected(reason: String)
+signal chat_received(player_id: String, text: String)
+
+const PORT := 24565
+const MAX_PLAYERS := 8
+
+## Thời gian suy nghĩ mỗi lượt.
+const PLANNING_SECONDS := 50.0
+
+## Bảng chữ cái mã phòng: bỏ I, L, O, U để không nhầm với 1, 0 và chữ khác.
+const CODE_ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+const CODE_LENGTH := 7
+
+## roster: mảng { id: String, name: String }, thứ tự = thứ tự người chơi. Nghề
+## nghiệp không nằm ở đây vì ván chơi mới là bên bốc nghề khi khởi tạo.
+var roster: Array = []
+var room_code: String = ""
+var local_name: String = ""
+var is_host: bool = false
+
+## Hạt giống bản đồ của ván đang chơi, do chủ phòng phát ra.
+var match_seed: int = 0
+
+var in_match: bool = false
+var planning_left: float = 0.0
+
+## Thời gian còn lại của Giai đoạn Thực thi, tức là hoạt ảnh còn phải chạy bao
+## lâu nữa trước khi mở lượt mới.
+var _execution_left: float = 0.0
+
+## Godot luôn gán sẵn một OfflineMultiplayerPeer nên không thể dựa vào
+## `multiplayer.multiplayer_peer != null` để biết có đang nối mạng hay không.
+var _online: bool = false
+
+
+func _ready() -> void:
+	# Người mới vào sẽ tự khai báo qua _register_player nên không cần bắt
+	# peer_connected; chỉ cần biết khi có người rời phòng.
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+## Đếm ngược thời gian suy nghĩ, rồi đếm thời gian chạy hoạt ảnh. Chỉ bên
+## quyết định mới được chốt lượt và mở lượt mới; các máy khác chạy đồng hồ
+## riêng thuần để hiển thị.
+func _process(delta: float) -> void:
+	if not in_match:
+		return
+
+	if Game.phase == Game.Phase.PLANNING:
+		planning_left = maxf(planning_left - delta, 0.0)
+		if is_authority() and planning_left <= 0.0:
+			_finish_round()
+		return
+
+	_execution_left = maxf(_execution_left - delta, 0.0)
+	if is_authority() and _execution_left <= 0.0:
+		if is_online():
+			_next_round.rpc()
+		_next_round()
+
+
+## Có đang nối mạng không.
+func is_online() -> bool:
+	return _online
+
+
+## Bên có quyền chốt lượt: chủ phòng khi chơi mạng, chính mình khi chơi offline.
+func is_authority() -> bool:
+	return not is_online() or is_host
+
+
+func is_connected_to_room() -> bool:
+	return _online \
+		and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+## Id của người chơi cục bộ trong ván, khớp với Player.id bên GameState.
+func local_player_id() -> String:
+	return str(multiplayer.get_unique_id()) if is_online() else "1"
+
+
+# --- Mở và vào phòng ------------------------------------------------------
+
+## Mở phòng mới. Trả về chuỗi lỗi rỗng nếu thành công.
+func host_room(player_name: String) -> String:
+	leave()
+	local_name = player_name
+
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(PORT, MAX_PLAYERS)
+	if err != OK:
+		return "Không mở được phòng (cổng %d có thể đang bận)." % PORT
+
+	multiplayer.multiplayer_peer = peer
+	is_host = true
+	_online = true
+
+	var address := _local_ipv4()
+	if address.is_empty():
+		leave()
+		return "Không tìm thấy địa chỉ mạng của máy này."
+	room_code = _encode_code(address)
+
+	roster = [{"id": "1", "name": local_name}]
+	roster_changed.emit(roster)
+	return ""
+
+
+## Vào phòng bằng mã. Kết quả thật sự đến qua roster_changed hoặc
+## connection_failed.
+func join_room(code: String, player_name: String) -> String:
+	var address := _decode_code(code)
+	if address.is_empty():
+		return "Mã phòng không hợp lệ."
+
+	leave()
+	local_name = player_name
+	room_code = code.strip_edges().to_upper()
+
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(address, PORT)
+	if err != OK:
+		return "Không kết nối được tới %s." % address
+
+	multiplayer.multiplayer_peer = peer
+	is_host = false
+	_online = true
+	return ""
+
+
+func leave() -> void:
+	if _online and multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
+	_online = false
+	roster.clear()
+	room_code = ""
+	is_host = false
+	match_seed = 0
+	in_match = false
+	planning_left = 0.0
+
+
+## Chủ phòng bấm bắt đầu: chốt hạt giống rồi phát cho mọi máy.
+func start_match() -> void:
+	if not is_authority():
+		return
+	var seed_value := int(Time.get_unix_time_from_system() * 1000.0) & 0x7FFFFFFF
+	if is_online():
+		_begin_match.rpc(seed_value, roster)
+	_begin_match(seed_value, roster)
+
+
+# --- Vòng lặp lượt --------------------------------------------------------
+
+## Gửi quyết định của người chơi cục bộ. Trả về { ok, reason }; nếu không hợp
+## lệ thì không có dữ liệu nào bị thay đổi.
+func submit_intent(intent: TurnIntent) -> Dictionary:
+	var id := local_player_id()
+
+	# Đã xác nhận thì không được đổi nữa, chặn ngay tại máy mình thay vì để
+	# chủ phòng từ chối sau.
+	if Game.has_confirmed(id):
+		var locked := {"ok": false, "reason": "Bạn đã chốt lượt rồi, không đổi được nữa."}
+		intent_rejected.emit(locked["reason"])
+		return locked
+
+	if is_authority():
+		var result := Game.record_intent(id, intent)
+		if not result["ok"]:
+			intent_rejected.emit(result["reason"])
+			return result
+		if is_online():
+			_peer_confirmed.rpc(id)
+		_check_round_end()
+		return result
+
+	# Máy khách kiểm tra tại chỗ để phản hồi ngay, rồi chờ chủ phòng xác nhận.
+	var check := Game.validate(id, intent)
+	if not check["ok"]:
+		intent_rejected.emit(check["reason"])
+		return check
+	Game.intents[id] = intent
+	Game.mark_confirmed(id)
+	_submit_intent.rpc_id(1, intent.to_dict())
+	return check
+
+
+## Ghi lại lựa chọn đang dở của người chơi cục bộ. Chưa khoá lượt, nhưng hết
+## giờ suy nghĩ thì đây chính là thứ được đem đi thực thi.
+func set_draft(intent: TurnIntent) -> void:
+	var id := local_player_id()
+	if Game.has_confirmed(id):
+		return
+	Game.record_draft(id, intent)
+	if is_online() and not is_host:
+		_submit_draft.rpc_id(1, intent.to_dict())
+
+
+## Gửi một câu thoại dựng sẵn. Không làm thay đổi trạng thái thế giới nên vẫn
+## dùng được khi đã chốt lượt và đang chờ người khác.
+func say(line_id: String) -> void:
+	if is_online():
+		_chat.rpc(local_player_id(), line_id)
+	else:
+		_chat(local_player_id(), line_id)
+
+
+func _check_round_end() -> void:
+	if is_authority() and Game.everyone_confirmed():
+		_finish_round()
+
+
+## Chốt lượt: ai chưa quyết thì áp quy tắc mặc định, rồi phát cho mọi máy cùng
+## thực thi một bộ quyết định giống nhau.
+func _finish_round() -> void:
+	if not is_authority() or Game.phase != Game.Phase.PLANNING:
+		return
+	var full := Game.collect_intents()
+	if is_online():
+		_run_round.rpc(full)
+	_run_round(full)
+
+
+# --- Tín hiệu mạng --------------------------------------------------------
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	if not is_host:
+		return
+	for i in roster.size():
+		if roster[i]["id"] == str(peer_id):
+			roster.remove_at(i)
+			break
+	_sync_roster.rpc(roster)
+	roster_changed.emit(roster)
+	# Người rời đi không còn phải chờ nữa.
+	if in_match:
+		_check_round_end()
+
+
+func _on_connected_to_server() -> void:
+	_register_player.rpc_id(1, local_name)
+
+
+func _on_connection_failed() -> void:
+	leave()
+	connection_failed.emit("Không tìm thấy phòng với mã này.")
+
+
+func _on_server_disconnected() -> void:
+	leave()
+	disconnected.emit()
+
+
+# --- RPC ------------------------------------------------------------------
+
+## Client gọi trên máy chủ để ghi danh vào phòng.
+@rpc("any_peer", "call_remote", "reliable")
+func _register_player(player_name: String) -> void:
+	if not is_host:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	for entry: Dictionary in roster:
+		if entry["id"] == str(peer_id):
+			return
+	roster.append({"id": str(peer_id), "name": player_name})
+	_sync_roster.rpc(roster)
+	roster_changed.emit(roster)
+
+
+## Máy chủ phát danh sách người chơi mới nhất.
+@rpc("authority", "call_remote", "reliable")
+func _sync_roster(new_roster: Array) -> void:
+	roster = new_roster
+	roster_changed.emit(roster)
+
+
+## Máy chủ phát lệnh bắt đầu ván kèm hạt giống dùng chung.
+@rpc("authority", "call_remote", "reliable")
+func _begin_match(seed_value: int, final_roster: Array) -> void:
+	roster = final_roster
+	match_seed = seed_value
+	Game.start_game(roster, seed_value)
+	in_match = true
+	planning_left = PLANNING_SECONDS
+	match_started.emit()
+
+
+## Máy khách gửi quyết định lên chủ phòng.
+@rpc("any_peer", "call_remote", "reliable")
+func _submit_intent(data: Dictionary) -> void:
+	if not is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var result := Game.record_intent(str(sender), TurnIntent.from_dict(data))
+	_intent_reply.rpc_id(sender, result["ok"], result["reason"])
+	if result["ok"]:
+		_peer_confirmed.rpc(str(sender))
+	_check_round_end()
+
+
+## Chủ phòng trả lời riêng cho người vừa gửi quyết định.
+@rpc("authority", "call_remote", "reliable")
+func _intent_reply(ok: bool, reason: String) -> void:
+	if ok:
+		return
+	Game.clear_intent(local_player_id())
+	intent_rejected.emit(reason)
+
+
+## Báo cho mọi máy biết ai đã chốt lượt — chỉ báo tên, không báo nội dung.
+@rpc("authority", "call_remote", "reliable")
+func _peer_confirmed(player_id: String) -> void:
+	Game.mark_confirmed(player_id)
+
+
+## Thực thi đồng loạt trên mọi máy với cùng một bộ quyết định.
+@rpc("authority", "call_remote", "reliable")
+func _run_round(all_intents: Dictionary) -> void:
+	Game.execute_round(all_intents)
+	_execution_left = Game.execution_seconds
+
+
+## Hoạt ảnh đã chạy xong, mở lượt suy nghĩ tiếp theo.
+@rpc("authority", "call_remote", "reliable")
+func _next_round() -> void:
+	planning_left = PLANNING_SECONDS
+	_execution_left = 0.0
+	Game.begin_next_round()
+
+
+## Máy khách gửi lựa chọn đang dở lên chủ phòng.
+@rpc("any_peer", "call_remote", "reliable")
+func _submit_draft(data: Dictionary) -> void:
+	if not is_host:
+		return
+	Game.record_draft(str(multiplayer.get_remote_sender_id()), TurnIntent.from_dict(data))
+
+
+## Câu thoại dựng sẵn.
+@rpc("any_peer", "call_remote", "reliable")
+func _chat(player_id: String, line_id: String) -> void:
+	var text := Catalog.shared().chat_line_text(line_id)
+	if not text.is_empty():
+		chat_received.emit(player_id, text)
+
+
+# --- Mã phòng -------------------------------------------------------------
+
+## Địa chỉ IPv4 trong mạng nội bộ của máy này, ưu tiên dải riêng.
+func _local_ipv4() -> String:
+	var fallback := ""
+	for address: String in IP.get_local_addresses():
+		if address.count(".") != 3 or address.begins_with("127."):
+			continue
+		if address.begins_with("192.168.") or address.begins_with("10.") \
+			or address.begins_with("172."):
+			return address
+		if fallback.is_empty():
+			fallback = address
+	return fallback
+
+
+## Bốn octet của IPv4 -> 7 ký tự base32.
+func _encode_code(address: String) -> String:
+	var parts := address.split(".")
+	if parts.size() != 4:
+		return ""
+	var value := 0
+	for part: String in parts:
+		value = (value << 8) | (int(part) & 0xFF)
+	var code := ""
+	for i in CODE_LENGTH:
+		code = CODE_ALPHABET[value & 31] + code
+		value >>= 5
+	return code
+
+
+## 7 ký tự base32 -> IPv4. Trả về chuỗi rỗng nếu mã sai.
+func _decode_code(code: String) -> String:
+	var clean := code.strip_edges().to_upper().replace("-", "").replace(" ", "")
+	if clean.length() != CODE_LENGTH:
+		return ""
+	var value := 0
+	for i in clean.length():
+		var digit := CODE_ALPHABET.find(clean[i])
+		if digit < 0:
+			return ""
+		value = (value << 5) | digit
+	return "%d.%d.%d.%d" % [
+		(value >> 24) & 0xFF,
+		(value >> 16) & 0xFF,
+		(value >> 8) & 0xFF,
+		value & 0xFF,
+	]

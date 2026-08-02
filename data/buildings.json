@@ -1,0 +1,300 @@
+{
+  "jobs": {
+    "citizen": "Người dân",
+    "journalist": "Nhà báo",
+    "power_worker": "Nhân viên điện lực",
+    "water_worker": "Nhân viên ngành nước",
+    "teacher": "Giáo viên",
+    "student": "Học sinh",
+    "shop_clerk": "Nhân viên bán hàng"
+  },
+  "buildings": [
+    {
+      "id": "newsroom",
+      "name": "Tòa soạn Báo chí",
+      "short": "tòa soạn",
+      "abbr": "BÁO",
+      "color": "#d97757",
+      "description": "Tòa nhà ba tầng với bảng tin điện tử chạy dòng chữ đỏ trước sảnh. Bên trong vang tiếng bàn phím lẫn tiếng điện thoại; một quầy tiếp nhận thông tin đặt ngay lối vào.",
+      "actions": [
+        {
+          "id": "verify_info",
+          "label": "Kiểm chứng thông tin",
+          "icon": "search",
+          "description": "Đưa mẩu tin đang nghi ngờ cho bộ phận kiểm chứng đối chiếu nguồn.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "receive_notice",
+          "label": "Tiếp nhận thông báo chính thức",
+          "icon": "mail",
+          "description": "Nhận bản thông báo mới nhất được tòa soạn phát hành.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "publish_news",
+          "label": "Xuất bản tin tức",
+          "icon": "news",
+          "description": "Biên tập và cho đăng một bản tin dưới tên tòa soạn.",
+          "jobs": ["journalist"],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "amplify_verified",
+          "label": "Lan truyền thông tin đã xác minh",
+          "icon": "broadcast",
+          "description": "Đẩy thông tin đã được xác minh ra các kênh phát hành của tòa soạn.",
+          "jobs": [],
+          "requires_flags": ["has_verified_info"],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "cyber_safety_center",
+      "name": "Trung tâm An toàn Mạng",
+      "short": "trung tâm an toàn mạng",
+      "abbr": "MẠNG",
+      "color": "#5b9dd9",
+      "description": "Khối nhà kính xanh nhạt, sảnh chờ có màn hình lớn hiển thị bản đồ cảnh báo tấn công theo thời gian thực. Quầy hỗ trợ kỹ thuật luôn có người trực.",
+      "actions": [
+        {
+          "id": "check_attack_signs",
+          "label": "Kiểm tra dấu hiệu tấn công mạng",
+          "icon": "shield",
+          "description": "Rà soát thiết bị và tài khoản của bạn để tìm dấu hiệu bị xâm nhập.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "verify_link_or_app",
+          "label": "Xác minh ứng dụng hoặc đường dẫn đáng ngờ",
+          "icon": "link",
+          "description": "Gửi một đường dẫn hoặc ứng dụng để trung tâm đối chiếu danh sách rủi ro.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "read_security_alerts",
+          "label": "Xem cảnh báo bảo mật",
+          "icon": "alert",
+          "description": "Đọc các cảnh báo bảo mật đang có hiệu lực trong thành phố.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "analyze_malware",
+          "label": "Phân tích mã độc",
+          "icon": "bug",
+          "description": "Nhờ phòng kỹ thuật bóc tách mẫu mã độc bạn đang giữ.",
+          "jobs": [],
+          "requires_flags": ["has_malware_sample"],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "police_station",
+      "name": "Đồn Cảnh sát",
+      "short": "đồn cảnh sát",
+      "abbr": "CA",
+      "color": "#4f6bd9",
+      "description": "Nhà hai tầng sơn vàng, cổng có barie và bảng niêm yết thủ tục. Phòng trực ban sáng đèn suốt ngày đêm.",
+      "actions": [
+        {
+          "id": "file_denunciation",
+          "label": "Gửi tố giác",
+          "icon": "report",
+          "description": "Trình bày sự việc với cán bộ trực ban và lập biên bản tiếp nhận.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "report_crime",
+          "label": "Báo cáo hành vi phạm pháp",
+          "icon": "alert",
+          "description": "Khai báo một hành vi vi phạm mà bạn chứng kiến hoặc là nạn nhân.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "coordinate_security",
+          "label": "Phối hợp xử lý tình huống an ninh",
+          "icon": "people",
+          "description": "Làm việc cùng lực lượng chức năng về vụ việc bạn đang theo.",
+          "jobs": [],
+          "requires_flags": ["has_security_case"],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "hospital",
+      "name": "Bệnh viện",
+      "short": "bệnh viện",
+      "abbr": "BV",
+      "color": "#d95f74",
+      "description": "Khu điều trị màu trắng với lối vào cấp cứu riêng. Sân trước có ghế chờ và bảng chỉ dẫn các khoa.",
+      "actions": [
+        {
+          "id": "medical_support",
+          "label": "Nhận hỗ trợ y tế",
+          "icon": "medical",
+          "description": "Khám sơ bộ và nhận tư vấn từ nhân viên y tế.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "treat_condition",
+          "label": "Điều trị trạng thái bất lợi",
+          "icon": "plus_circle",
+          "description": "Điều trị các trạng thái bất lợi mà bạn đang mang.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": ["*"]
+        }
+      ]
+    },
+    {
+      "id": "power_station",
+      "name": "Trạm Điện lực",
+      "short": "trạm điện",
+      "abbr": "ĐIỆN",
+      "color": "#d9b24f",
+      "description": "Khu trạm quây lưới thép, máy biến áp ù đều và bảng cảnh báo điện áp cao. Nhà điều hành nhỏ nằm sát cổng.",
+      "actions": [
+        {
+          "id": "inspect_grid",
+          "label": "Kiểm tra hệ thống điện thành phố",
+          "icon": "bolt",
+          "description": "Xem tình trạng lưới điện và các tuyến đang có sự cố.",
+          "jobs": ["power_worker"],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "power_duty",
+          "label": "Thực hiện nhiệm vụ nhân viên điện lực",
+          "icon": "wrench",
+          "description": "Nhận và xử lý phần việc được phân công tại trạm.",
+          "jobs": ["power_worker"],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "water_plant",
+      "name": "Nhà máy Nước",
+      "short": "nhà máy nước",
+      "abbr": "NƯỚC",
+      "color": "#4fb5d9",
+      "description": "Dãy bể lắng hình tròn và đường ống lớn chạy dọc tường rào. Tiếng bơm chạy đều vọng ra từ nhà điều hành.",
+      "actions": [
+        {
+          "id": "inspect_supply",
+          "label": "Kiểm tra hệ thống cấp nước",
+          "icon": "drop",
+          "description": "Xem áp lực và chất lượng nước trên các tuyến cấp chính.",
+          "jobs": ["water_worker"],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "water_duty",
+          "label": "Thực hiện nhiệm vụ nhân viên ngành nước",
+          "icon": "wrench",
+          "description": "Nhận và xử lý phần việc được phân công tại nhà máy.",
+          "jobs": ["water_worker"],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "school",
+      "name": "Trường học",
+      "short": "trường học",
+      "abbr": "HỌC",
+      "color": "#7bb662",
+      "description": "Sân trường lát gạch đỏ, dãy lớp hai tầng và bảng thông báo trước phòng giám thị.",
+      "actions": [
+        {
+          "id": "digital_skills_class",
+          "label": "Tham gia buổi học kỹ năng số",
+          "icon": "book",
+          "description": "Ngồi vào lớp học ngắn về nhận biết thông tin sai lệch và tự bảo vệ trên mạng.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "teaching_duty",
+          "label": "Thực hiện nhiệm vụ giáo viên",
+          "icon": "book",
+          "description": "Lên lớp hoặc xử lý công việc chuyên môn được giao.",
+          "jobs": ["teacher"],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "study_duty",
+          "label": "Thực hiện nhiệm vụ học sinh",
+          "icon": "pencil",
+          "description": "Hoàn thành phần việc học tập được giao tại trường.",
+          "jobs": ["student"],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "convenience_store",
+      "name": "Cửa hàng Tiện lợi",
+      "short": "cửa hàng tiện lợi",
+      "abbr": "SHOP",
+      "color": "#a97bd9",
+      "description": "Cửa kính sáng đèn suốt ngày đêm, kệ hàng xếp sát nhau và quầy thu ngân ngay lối ra.",
+      "actions": [
+        {
+          "id": "buy_item",
+          "label": "Mua vật phẩm",
+          "icon": "cart",
+          "description": "Xem kệ hàng và mua vật phẩm đang bày bán.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "sell_item",
+          "label": "Bán vật phẩm",
+          "icon": "coin",
+          "description": "Bán lại vật phẩm bạn đang mang cho cửa hàng.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "clerk_duty",
+          "label": "Thực hiện nhiệm vụ nhân viên bán hàng",
+          "icon": "wrench",
+          "description": "Trực quầy và xử lý phần việc được phân công trong ca.",
+          "jobs": ["shop_clerk"],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "scenery": [
+    {
+      "id": "street",
+      "name": "Đường phố",
+      "weight": 5,
+      "color": "#3d424b",
+      "descriptions": [
+        "Một đoạn đường hai chiều, xe cộ qua lại đều đặn và vạch kẻ đã bạc màu.",
+        "Mặt đường vừa được vá lại, hai bên là hàng cột đèn cao áp thẳng tắp.",
+        "Con đường rộng với dải phân cách trồng cây thấp, còi xe vọng lại từ xa."
+      ]
+    },
+    {
+      "id": "sidewalk",
+      "name": "Vỉa hè cây xanh",
+      "weight": 4,
+      "color": "#3f4b41",
+      "descriptions": [
+        "Vỉa hè lát gạch đỏ dưới tán cây lớn, vài chiếc ghế đá đặt rải rác.",
+        "Lối đi bộ râm mát, rễ cây làm gạch nền gồ lên từng đoạn."
+      ]
+    },
+    {
+      "id": "alley",
+      "name": "Hẻm nhỏ",
+      "weight": 3,
+      "color": "#34353c",
+      "descriptions": [
+        "Con hẻm chỉ vừa một xe máy, tường hai bên dán chồng lớp tờ rơi cũ.",
+        "Hẻm sâu và tối, dây điện chằng chịt phía trên đầu.",
+        "Ngách nhỏ với vài bậc tam cấp và mùi ẩm từ bức tường rêu."
+      ]
+    },
+    {
+      "id": "park",
+      "name": "Công viên",
+      "weight": 3,
+      "color": "#3a4d3e",
+      "descriptions": [
+        "Bãi cỏ rộng có lối đi vòng, mấy người đang tập thể dục gần đài phun nước.",
+        "Công viên nhỏ với xích đu, ghế dài và một bảng nội quy đã phai chữ."
+      ]
+    },
+    {
+      "id": "parking_lot",
+      "name": "Bãi đỗ xe",
+      "weight": 3,
+      "color": "#42424c",
+      "descriptions": [
+        "Bãi xe kẻ ô trắng, chốt bảo vệ đặt ngay lối ra vào.",
+        "Khoảng sân bê tông đỗ kín xe máy, mái tôn che nắng đã hoen gỉ."
+      ]
+    },
+    {
+      "id": "residential",
+      "name": "Khu dân cư",
+      "weight": 4,
+      "color": "#48404a",
+      "descriptions": [
+        "Dãy nhà ống san sát, ban công phơi đầy quần áo.",
+        "Khu chung cư cũ với sân chung lát xi măng và bảng tin tổ dân phố."
+      ]
+    },
+    {
+      "id": "forest",
+      "name": "Rừng cây",
+      "weight": 2,
+      "color": "#2f4a35",
+      "descriptions": [
+        "Vạt cây rậm rạp, tán lá khép kín khiến nắng chỉ lọt xuống thành từng đốm.",
+        "Lối mòn đất nện len giữa những thân cây cao, lá khô lạo xạo dưới chân.",
+        "Khoảnh rừng ven thành phố, tiếng chim lẫn trong tiếng xe vọng lại từ đường lớn."
+      ]
+    },
+    {
+      "id": "bus_stop",
+      "name": "Trạm xe buýt",
+      "weight": 2,
+      "color": "#3a4a55",
+      "descriptions": [
+        "Nhà chờ mái kính với bảng tuyến điện tử nhấp nháy số phút.",
+        "Trạm dừng đơn sơ, vài người ngồi chờ dưới tấm biển sơ đồ tuyến."
+      ]
+    },
+    {
+      "id": "square",
+      "name": "Quảng trường",
+      "weight": 1,
+      "color": "#524b3c",
+      "descriptions": [
+        "Khoảng sân rộng lát đá, cột cờ ở giữa và bồ câu đậu quanh bậc thềm.",
+        "Quảng trường thoáng đãng, loa phát thanh gắn trên cột đèn."
+      ]
+    }
+  ]
+}

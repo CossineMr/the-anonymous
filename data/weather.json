@@ -1,0 +1,52 @@
+{
+  "weather": [
+    {
+      "id": "clear",
+      "name": "Nắng nhẹ",
+      "weight": 4,
+      "description": "Trời trong, nắng vừa đủ ấm mặt đường."
+    },
+    {
+      "id": "hot",
+      "name": "Nắng gắt",
+      "weight": 2,
+      "description": "Nắng chói và hầm, hơi nóng bốc lên từ mặt nhựa."
+    },
+    {
+      "id": "cloudy",
+      "name": "Nhiều mây",
+      "weight": 4,
+      "description": "Mây phủ kín, ánh sáng dịu và đều."
+    },
+    {
+      "id": "overcast",
+      "name": "Âm u",
+      "weight": 3,
+      "description": "Trời xám nặng, mọi thứ trông tối hơn bình thường."
+    },
+    {
+      "id": "drizzle",
+      "name": "Mưa nhỏ",
+      "weight": 3,
+      "description": "Mưa lất phất, mặt đường loang nước."
+    },
+    {
+      "id": "rain",
+      "name": "Mưa lớn",
+      "weight": 2,
+      "description": "Mưa nặng hạt, tiếng nước đổ át cả tiếng xe."
+    },
+    {
+      "id": "fog",
+      "name": "Sương mù",
+      "weight": 2,
+      "description": "Sương dày, chỉ nhìn rõ vài chục mét quanh mình."
+    },
+    {
+      "id": "windy",
+      "name": "Gió mạnh",
+      "weight": 2,
+      "description": "Gió giật từng cơn, biển hiệu và dây điện rung liên hồi."
+    }
+  ]
+}

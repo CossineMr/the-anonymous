@@ -1,0 +1,10 @@
+{
+  "lines": [
+    { "id": "done", "icon": "check", "text": "Tôi xong rồi." },
+    { "id": "hurry", "icon": "chevrons", "text": "Nhanh lên nào!" },
+    { "id": "wait_me", "icon": "hourglass", "text": "Chờ tôi một chút." },
+    { "id": "careful", "icon": "alert", "text": "Cẩn thận nhé." },
+    { "id": "need_help", "icon": "question", "text": "Ai giúp tôi được không?" },
+    { "id": "meet_up", "icon": "pin", "text": "Gặp nhau đi." }
+  ]
+}
