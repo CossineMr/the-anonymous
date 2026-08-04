@@ -24,6 +24,10 @@ var weather_order: Array[String] = []
 var chat_lines: Dictionary = {}     ## line_id -> Dictionary
 var chat_line_order: Array[String] = []
 
+## Ảnh đã nạp, giữ lại theo đường dẫn. Cùng một tấm dùng cho rất nhiều ô nên
+## chỉ đọc từ đĩa đúng một lần.
+var _textures: Dictionary = {}      ## đường dẫn -> Texture2D (hoặc null)
+
 static var _shared: Catalog
 
 
@@ -141,6 +145,34 @@ func pick_scenery(rng: RandomNumberGenerator) -> String:
 
 func scenery_name(id: String) -> String:
 	return scenery.get(id, {}).get("name", id)
+
+
+## Biểu tượng đại diện cho loại khung cảnh, vẽ ngay trên ô. Trả về null nếu
+## loại đó chưa có tranh.
+func scenery_icon(id: String) -> Texture2D:
+	return texture_at(scenery.get(id, {}).get("icon", ""))
+
+
+## Bốc một tấm ảnh nền cho ô. Chốt luôn lúc dựng bản đồ để mỗi ô giữ đúng một
+## khung cảnh trong suốt ván.
+func pick_scenery_image(id: String, rng: RandomNumberGenerator) -> String:
+	var options: Array = scenery.get(id, {}).get("images", [])
+	if options.is_empty():
+		return ""
+	return options[rng.randi_range(0, options.size() - 1)]
+
+
+## Ảnh tại một đường dẫn, null nếu chưa khai báo hoặc tệp không tồn tại.
+func texture_at(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if not _textures.has(path):
+		if ResourceLoader.exists(path):
+			_textures[path] = load(path)
+		else:
+			push_warning("Không tìm thấy ảnh %s" % path)
+			_textures[path] = null
+	return _textures[path]
 
 
 func pick_scenery_description(id: String, rng: RandomNumberGenerator) -> String:

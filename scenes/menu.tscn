@@ -1,6 +1,110 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://art/main_menu.png" id="2_city"]
+[ext_resource type="Script" path="res://scripts/menu_particles.gd" id="5_dust"]
+[ext_resource type="Script" path="res://scripts/hex_button.gd" id="6_hex"]
+[ext_resource type="Script" path="res://scripts/toggle_switch.gd" id="7_toggle"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_screen"]
+bg_color = Color(0.043, 0.051, 0.067, 0.94)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 20.0
+bg_color = Color(0.098, 0.106, 0.125, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.09)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0.937, 0.776, 0.447, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_hover"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(1, 0.855, 0.565, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_pressed"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0.784, 0.639, 0.353, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(1, 1, 1, 0.04)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.32)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_hover"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(1, 1, 1, 0.12)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.5)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_pressed"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0, 0, 0, 0.3)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.32)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -11,16 +115,85 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.07, 0.075, 0.086, 1)
+mouse_filter = 2
+texture = ExtResource("2_city")
+expand_mode = 1
+stretch_mode = 6
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Particles" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_dust")
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 30
+
+[node name="Buttons" type="VBoxContainer" parent="Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PlayButton" type="Button" parent="Column/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+tooltip_text = "Tạo hoặc vào phòng"
+script = ExtResource("6_hex")
+glyph = "home_plus"
+label = "Vào ván"
+
+[node name="GuideButton" type="Button" parent="Column/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+tooltip_text = "Hướng dẫn chơi"
+script = ExtResource("6_hex")
+glyph = "book"
+label = "Hướng dẫn"
+
+[node name="SettingsButton" type="Button" parent="Column/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+tooltip_text = "Cài đặt"
+script = ExtResource("6_hex")
+glyph = "gear"
+label = "Cài đặt"
+
+[node name="QuitButton" type="Button" parent="Column/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+tooltip_text = "Thoát game"
+script = ExtResource("6_hex")
+glyph = "power"
+label = "Thoát"
+
+[node name="Overlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -28,79 +201,368 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(430, 0)
-layout_mode = 2
+[node name="Dim" type="ColorRect" parent="Overlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.68)
 
-[node name="Margin" type="MarginContainer" parent="Center/Panel"]
-layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 26
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 26
+[node name="RoomPanel" type="PanelContainer" parent="Overlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_screen")
 
-[node name="Box" type="VBoxContainer" parent="Center/Panel/Margin"]
+[node name="Body" type="MarginContainer" parent="Overlay/RoomPanel"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 40
 
-[node name="Title" type="Label" parent="Center/Panel/Margin/Box"]
+[node name="Box" type="VBoxContainer" parent="Overlay/RoomPanel/Body"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Overlay/RoomPanel/Body/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Titles" type="VBoxContainer" parent="Overlay/RoomPanel/Body/Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Heading" type="Label" parent="Overlay/RoomPanel/Body/Box/Header/Titles"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
-text = "THE ANONYMOUS"
+text = "Vào ván"
 
-[node name="Subtitle" type="Label" parent="Center/Panel/Margin/Box"]
+[node name="Subtitle" type="Label" parent="Overlay/RoomPanel/Body/Box/Header/Titles"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
 text = "Tạo phòng rồi gửi mã cho người cùng chơi."
 
-[node name="Sep1" type="HSeparator" parent="Center/Panel/Margin/Box"]
+[node name="RoomBack" type="Button" parent="Overlay/RoomPanel/Body/Box/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 40)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Đóng"
+
+[node name="Sep" type="HSeparator" parent="Overlay/RoomPanel/Body/Box"]
 layout_mode = 2
 
-[node name="NameLabel" type="Label" parent="Center/Panel/Margin/Box"]
+[node name="Center" type="CenterContainer" parent="Overlay/RoomPanel/Body/Box"]
 layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Content" type="VBoxContainer" parent="Overlay/RoomPanel/Body/Box/Center"]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="NameCard" type="PanelContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Box" type="VBoxContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content/NameCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content/NameCard/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
 text = "Tên của bạn"
 
-[node name="NameInput" type="LineEdit" parent="Center/Panel/Margin/Box"]
+[node name="NameInput" type="LineEdit" parent="Overlay/RoomPanel/Body/Box/Center/Content/NameCard/Box"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 max_length = 16
 placeholder_text = "Nhập tên hiển thị"
 
-[node name="JobNote" type="Label" parent="Center/Panel/Margin/Box"]
+[node name="JobNote" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content/NameCard/Box"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
 autowrap_mode = 2
 text = "Nghề nghiệp được bốc ngẫu nhiên khi ván bắt đầu."
 
-[node name="Sep2" type="HSeparator" parent="Center/Panel/Margin/Box"]
+[node name="Choices" type="HBoxContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content"]
 layout_mode = 2
+theme_override_constants/separation = 18
 
-[node name="HostButton" type="Button" parent="Center/Panel/Margin/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
-layout_mode = 2
-text = "Tạo phòng"
-
-[node name="JoinRow" type="HBoxContainer" parent="Center/Panel/Margin/Box"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="CodeInput" type="LineEdit" parent="Center/Panel/Margin/Box/JoinRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+[node name="HostCard" type="PanelContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Box" type="VBoxContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/HostCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/HostCard/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Tạo phòng mới"
+
+[node name="Note" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/HostCard/Box"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
+autowrap_mode = 2
+text = "Bạn làm chủ phòng. Mã phòng hiện ra ở bước sau, gửi mã đó cho người cùng chơi."
+
+[node name="HostButton" type="Button" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/HostCard/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.06, 0.07, 0.09, 1)
+theme_override_colors/font_hover_color = Color(0.06, 0.07, 0.09, 1)
+theme_override_colors/font_pressed_color = Color(0.06, 0.07, 0.09, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
+text = "Tạo phòng"
+
+[node name="JoinCard" type="PanelContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Box" type="VBoxContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/JoinCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/JoinCard/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Vào phòng có sẵn"
+
+[node name="Note" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/JoinCard/Box"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
+autowrap_mode = 2
+text = "Nhập mã mà chủ phòng đã gửi cho bạn."
+
+[node name="CodeInput" type="LineEdit" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/JoinCard/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
 max_length = 9
 placeholder_text = "Mã phòng"
 
-[node name="JoinButton" type="Button" parent="Center/Panel/Margin/Box/JoinRow"]
+[node name="JoinButton" type="Button" parent="Overlay/RoomPanel/Body/Box/Center/Content/Choices/JoinCard/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 42)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
 text = "Vào phòng"
 
-[node name="Status" type="Label" parent="Center/Panel/Margin/Box"]
+[node name="Status" type="Label" parent="Overlay/RoomPanel/Body/Box/Center/Content"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.45, 0.45, 1)
 autowrap_mode = 2
+horizontal_alignment = 1
+
+[node name="GuidePanel" type="PanelContainer" parent="Overlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_screen")
+
+[node name="Body" type="MarginContainer" parent="Overlay/GuidePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 40
+
+[node name="Box" type="VBoxContainer" parent="Overlay/GuidePanel/Body"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Overlay/GuidePanel/Body/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Titles" type="VBoxContainer" parent="Overlay/GuidePanel/Body/Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Heading" type="Label" parent="Overlay/GuidePanel/Body/Box/Header/Titles"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Hướng dẫn"
+
+[node name="Subtitle" type="Label" parent="Overlay/GuidePanel/Body/Box/Header/Titles"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
+text = "Luật chơi và những pha diễn ra trong một vòng."
+
+[node name="GuideBack" type="Button" parent="Overlay/GuidePanel/Body/Box/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 40)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Đóng"
+
+[node name="Sep" type="HSeparator" parent="Overlay/GuidePanel/Body/Box"]
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="Overlay/GuidePanel/Body/Box"]
+layout_mode = 2
+size_flags_vertical = 3
+alignment = 1
+
+[node name="Card" type="PanelContainer" parent="Overlay/GuidePanel/Body/Box/Row"]
+custom_minimum_size = Vector2(940, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Scroll" type="ScrollContainer" parent="Overlay/GuidePanel/Body/Box/Row/Card"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="GuideText" type="RichTextLabel" parent="Overlay/GuidePanel/Body/Box/Row/Card/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+bbcode_enabled = true
+fit_content = true
+
+[node name="SettingsPanel" type="PanelContainer" parent="Overlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_screen")
+
+[node name="Body" type="MarginContainer" parent="Overlay/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 40
+
+[node name="Box" type="VBoxContainer" parent="Overlay/SettingsPanel/Body"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Overlay/SettingsPanel/Body/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Titles" type="VBoxContainer" parent="Overlay/SettingsPanel/Body/Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Heading" type="Label" parent="Overlay/SettingsPanel/Body/Box/Header/Titles"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Cài đặt"
+
+[node name="Subtitle" type="Label" parent="Overlay/SettingsPanel/Body/Box/Header/Titles"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
+text = "Tuỳ chỉnh hiển thị, âm thanh và ngôn ngữ."
+
+[node name="SettingsBack" type="Button" parent="Overlay/SettingsPanel/Body/Box/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 40)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Đóng"
+
+[node name="Sep" type="HSeparator" parent="Overlay/SettingsPanel/Body/Box"]
+layout_mode = 2
+
+[node name="Center" type="CenterContainer" parent="Overlay/SettingsPanel/Body/Box"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Card" type="PanelContainer" parent="Overlay/SettingsPanel/Body/Box/Center"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Box" type="VBoxContainer" parent="Overlay/SettingsPanel/Body/Box/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="FullscreenToggle" type="CheckButton" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_default_cursor_shape = 2
+text = "Toàn màn hình"
+script = ExtResource("7_toggle")
+
+[node name="Sep1" type="HSeparator" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+layout_mode = 2
+
+[node name="VolumeRow" type="HBoxContainer" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VolumeLabel" type="Label" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box/VolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
+text = "Âm lượng tổng"
+
+[node name="VolumeValue" type="Label" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box/VolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.937, 0.776, 0.447, 1)
+text = "100%"
+horizontal_alignment = 2
+
+[node name="VolumeSlider" type="HSlider" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+max_value = 1.0
+step = 0.01
+value = 1.0
+
+[node name="Sep2" type="HSeparator" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+layout_mode = 2
+
+[node name="LanguageLabel" type="Label" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
+text = "Ngôn ngữ"
+
+[node name="LanguageOption" type="OptionButton" parent="Overlay/SettingsPanel/Body/Box/Center/Card/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2

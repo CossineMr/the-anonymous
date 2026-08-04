@@ -3,6 +3,9 @@ extends RefCounted
 
 ## Hồ sơ một người tham gia, tạo ngay khi nhân vật được sinh ra trên bản đồ.
 
+## Mức tối đa của thanh đói và thanh khát.
+const VITAL_MAX := 10
+
 var id: String = ""
 var display_name: String = ""
 
@@ -11,6 +14,15 @@ var display_name: String = ""
 var job: String = "citizen"
 
 var coord: Vector2i = Vector2i.ZERO
+
+## Đói và khát. Cả hai bắt đầu ván ở 0 và tăng 1 điểm cho mỗi ô đi qua, nên đi
+## càng xa trong một lượt thì càng phải lo cái ăn cái uống.
+##
+## Thanh đói không bao giờ xuống dưới giá trị hiện tại của thanh khát: ăn mà
+## chưa uống thì không nuốt nổi. Muốn hạ mức đói xuống thì phải hạ mức khát
+## trước, còn khi khát tăng lên thì đói bị kéo lên theo.
+var hunger: int = 0
+var thirst: int = 0
 
 ## Túi đồ. Mỗi vật phẩm: { "id": String, "name": String, "count": int }
 var inventory: Array[Dictionary] = []
@@ -56,6 +68,51 @@ func discover(at: Vector2i) -> void:
 
 func has_discovered(at: Vector2i) -> bool:
 	return discovered.has(at)
+
+
+# --- Đói và khát ----------------------------------------------------------
+
+## Giới hạn dưới của thanh đói lúc này, chính là mức khát hiện tại.
+func hunger_floor() -> int:
+	return thirst
+
+
+## Cái giá của việc đi lại: mỗi ô đi qua tăng 1 điểm cho cả hai thanh.
+##
+## Mức đói mới được tính trước khi khát tăng, nếu không thì phần khát kéo đói
+## lên sẽ bị cộng thêm một lần nữa.
+func add_travel_cost(tiles: int) -> void:
+	var wanted := hunger + tiles
+	set_thirst(thirst + tiles)
+	set_hunger(wanted)
+
+
+func set_hunger(value: int) -> void:
+	hunger = clampi(value, hunger_floor(), VITAL_MAX)
+
+
+## Đổi mức khát cũng kéo thanh đói theo sàn mới: hạ khát thì mở đường cho đói
+## hạ xuống, tăng khát thì đói bị đẩy lên cùng.
+func set_thirst(value: int) -> void:
+	thirst = clampi(value, 0, VITAL_MAX)
+	hunger = clampi(hunger, hunger_floor(), VITAL_MAX)
+
+
+## Ăn: chỉ hạ được tới mức khát hiện tại, phần vượt quá coi như bỏ phí.
+func relieve_hunger(amount: int) -> void:
+	set_hunger(hunger - amount)
+
+
+func relieve_thirst(amount: int) -> void:
+	set_thirst(thirst - amount)
+
+
+func is_starving() -> bool:
+	return hunger >= VITAL_MAX
+
+
+func is_parched() -> bool:
+	return thirst >= VITAL_MAX
 
 
 func has_flag(flag: String) -> bool:

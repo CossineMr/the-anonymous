@@ -109,7 +109,7 @@ func host_room(player_name: String) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(PORT, MAX_PLAYERS)
 	if err != OK:
-		return "Không mở được phòng (cổng %d có thể đang bận)." % PORT
+		return tr("Không mở được phòng (cổng %d có thể đang bận).") % PORT
 
 	multiplayer.multiplayer_peer = peer
 	is_host = true
@@ -118,7 +118,7 @@ func host_room(player_name: String) -> String:
 	var address := _local_ipv4()
 	if address.is_empty():
 		leave()
-		return "Không tìm thấy địa chỉ mạng của máy này."
+		return tr("Không tìm thấy địa chỉ mạng của máy này.")
 	room_code = _encode_code(address)
 
 	roster = [{"id": "1", "name": local_name}]
@@ -131,7 +131,7 @@ func host_room(player_name: String) -> String:
 func join_room(code: String, player_name: String) -> String:
 	var address := _decode_code(code)
 	if address.is_empty():
-		return "Mã phòng không hợp lệ."
+		return tr("Mã phòng không hợp lệ.")
 
 	leave()
 	local_name = player_name
@@ -140,7 +140,7 @@ func join_room(code: String, player_name: String) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, PORT)
 	if err != OK:
-		return "Không kết nối được tới %s." % address
+		return tr("Không kết nối được tới %s.") % address
 
 	multiplayer.multiplayer_peer = peer
 	is_host = false
@@ -181,7 +181,7 @@ func submit_intent(intent: TurnIntent) -> Dictionary:
 	# Đã xác nhận thì không được đổi nữa, chặn ngay tại máy mình thay vì để
 	# chủ phòng từ chối sau.
 	if Game.has_confirmed(id):
-		var locked := {"ok": false, "reason": "Bạn đã chốt lượt rồi, không đổi được nữa."}
+		var locked := {"ok": false, "reason": tr("Bạn đã chốt lượt rồi, không đổi được nữa.")}
 		intent_rejected.emit(locked["reason"])
 		return locked
 
@@ -264,7 +264,7 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
 	leave()
-	connection_failed.emit("Không tìm thấy phòng với mã này.")
+	connection_failed.emit(tr("Không tìm thấy phòng với mã này."))
 
 
 func _on_server_disconnected() -> void:

@@ -15,12 +15,10 @@ signal round_started(round_number: int)
 signal intent_recorded(player_id: String)
 signal round_executed(results: Array)
 
-## Số ô tối đa được đi trong một lượt.
-const MAX_MOVE_TILES := 2
-
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
 ## bằng thời gian hoạt ảnh cần, nên con số này quyết định lượt nhanh hay chậm.
-const MOVE_STEP_SECONDS := 0.35
+## Số ô đi mỗi lượt không giới hạn, nên đường đi càng dài lượt càng lâu.
+const MOVE_STEP_SECONDS := 0.7
 
 ## Khoảng lặng ngắn sau khi hoạt ảnh chạy xong, trước khi mở lượt mới.
 const EXECUTION_TAIL_SECONDS := 0.4
@@ -140,6 +138,8 @@ func world_snapshot() -> Dictionary:
 			"name": p.display_name,
 			"job": p.job,
 			"coord": p.coord,
+			"hunger": p.hunger,
+			"thirst": p.thirst,
 			"statuses": p.statuses.duplicate(),
 			"inventory": p.inventory.size(),
 			"quests": p.quests.size(),
@@ -222,6 +222,11 @@ func observe(player_id: String) -> Dictionary:
 			"id": actor.id,
 			"name": actor.display_name,
 			"job": catalog.job_name(actor.job),
+			"hunger": actor.hunger,
+			"thirst": actor.thirst,
+			# Thanh đói không hạ xuống dưới mốc này chừng nào chưa uống nước.
+			"hunger_floor": actor.hunger_floor(),
+			"vital_max": Player.VITAL_MAX,
 			"statuses": actor.statuses,
 			"inventory": actor.inventory,
 			"quests": actor.quests,
@@ -294,11 +299,8 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 		TurnIntent.Kind.MOVE:
 			if intent.path.is_empty():
 				return {"ok": false, "reason": "Bạn chưa chọn ô nào để đi tới."}
-			if intent.path.size() > MAX_MOVE_TILES:
-				return {
-					"ok": false,
-					"reason": "Mỗi lượt chỉ đi được tối đa %d ô." % MAX_MOVE_TILES,
-				}
+			# Đường đi dài bao nhiêu ô cũng được, miễn là liền mạch và không
+			# quay lại ô đã qua trong cùng lượt.
 			var previous := actor.coord
 			var seen := {actor.coord: true}
 			for step: Vector2i in intent.path:
@@ -496,6 +498,8 @@ func _apply_move(player_id: String, path: Array) -> Dictionary:
 		actor.discover(step)
 	actor.coord = path[-1]
 	board.tile_at(actor.coord).add_occupant(player_id)
+	# Đi bao nhiêu ô thì đói và khát lên bấy nhiêu điểm.
+	actor.add_travel_cost(path.size())
 	return {
 		"player": player_id,
 		"kind": "move",
@@ -503,6 +507,8 @@ func _apply_move(player_id: String, path: Array) -> Dictionary:
 		"from": from,
 		"path": path,
 		"to": actor.coord,
+		"hunger": actor.hunger,
+		"thirst": actor.thirst,
 		"text": "%s đi %d ô tới %s." % [
 			actor.display_name, path.size(), board.tile_at(actor.coord).display_name
 		],
@@ -578,6 +584,10 @@ func narrate(player_id: String) -> String:
 	var lines: PackedStringArray = []
 	lines.append("%s · %s" % [info["time"], info["weather"]])
 	lines.append("%s — %s" % [info["self"]["name"], info["self"]["job"]])
+	lines.append("Đói %d/%d · Khát %d/%d" % [
+		info["self"]["hunger"], info["self"]["vital_max"],
+		info["self"]["thirst"], info["self"]["vital_max"],
+	])
 	lines.append("")
 	lines.append(info["place_name"])
 	lines.append(info["scene"])
