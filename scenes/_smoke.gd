@@ -47,14 +47,20 @@ func _ready() -> void:
 	print("  nhảy tới ô không liền kề -> %s | %s" % [jump["ok"], jump["reason"]])
 	assert(not jump["ok"])
 
-	var too_far := Game.validate("p1", TurnIntent.move_along(
-		[Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]))
-	print("  đi 3 ô -> %s | %s" % [too_far["ok"], too_far["reason"]])
-	assert(not too_far["ok"])
+	var backtrack := Game.validate("p1", TurnIntent.move_along(
+		[Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 0)]))
+	print("  đi lại ô đã qua -> %s | %s" % [backtrack["ok"], backtrack["reason"]])
+	assert(not backtrack["ok"])
 
 	var two_tiles := Game.validate("p1", TurnIntent.move_along([Vector2i(1, 0), Vector2i(2, 0)]))
 	print("  đi 2 ô liền kề -> %s" % two_tiles["ok"])
 	assert(two_tiles["ok"])
+
+	# Số ô mỗi lượt không còn giới hạn, đường dài vẫn hợp lệ nếu liền mạch.
+	var long_walk := Game.validate("p1", TurnIntent.move_along(
+		[Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0)]))
+	print("  đi 5 ô liền kề -> %s" % long_walk["ok"])
+	assert(long_walk["ok"])
 
 	var bad_action := Game.validate("p1", TurnIntent.interact("publish_news"))
 	print("  tương tác khi không có công trình -> %s | %s" % [bad_action["ok"], bad_action["reason"]])
@@ -103,6 +109,37 @@ func _ready() -> void:
 	assert(Game.players["p3"].coord == chi_before, "Chi đứng yên nên không được dịch chuyển")
 	assert(not Game.board.tile_at(an_before).occupants.has("p1"), "Ô cũ còn giữ An")
 	assert(Game.board.tile_at(an.coord).occupants.has("p1"), "Ô mới không ghi nhận An")
+
+	print("\n=== ĐÓI VÀ KHÁT TĂNG THEO SỐ Ô ĐI QUA ===")
+	print("  An đi 2 ô -> đói %d/%d, khát %d/%d"
+		% [an.hunger, Player.VITAL_MAX, an.thirst, Player.VITAL_MAX])
+	assert(an.hunger == 2 and an.thirst == 2, "Mỗi ô đi qua phải tăng 1 điểm cho cả hai thanh")
+	assert(Game.players["p3"].hunger == 0, "Chi đứng yên nên không tốn gì")
+	var an_view: Dictionary = Game.observe("p1")["self"]
+	assert(an_view["hunger"] == 2 and an_view["thirst"] == 2, "observe() phải nêu cả hai thanh")
+	assert(an_view["vital_max"] == Player.VITAL_MAX)
+
+	print("\n=== THANH ĐÓI KHÔNG XUỐNG DƯỚI MỨC KHÁT ===")
+	an.relieve_hunger(2)
+	print("  ăn no khi đang khát 2 -> đói %d, khát %d" % [an.hunger, an.thirst])
+	assert(an.hunger == 2, "Chưa uống thì đói không hạ xuống dưới mức khát")
+	an.relieve_thirst(1)
+	print("  uống bớt 1 -> đói %d, khát %d" % [an.hunger, an.thirst])
+	assert(an.thirst == 1 and an.hunger == 2, "Hạ khát không tự hạ đói")
+	an.relieve_hunger(5)
+	print("  ăn tiếp -> đói %d, khát %d" % [an.hunger, an.thirst])
+	assert(an.hunger == 1, "Sàn mới của đói là mức khát vừa hạ")
+
+	print("\n=== HAI THANH DỪNG Ở %d ĐIỂM ===" % Player.VITAL_MAX)
+	an.add_travel_cost(50)
+	print("  đi 50 ô -> đói %d, khát %d, kiệt sức=%s"
+		% [an.hunger, an.thirst, an.is_starving()])
+	assert(an.hunger == Player.VITAL_MAX and an.thirst == Player.VITAL_MAX)
+	assert(an.is_starving() and an.is_parched())
+	an.set_thirst(0)
+	an.set_hunger(3)
+	print("  uống cạn khát rồi ăn -> đói %d, khát %d" % [an.hunger, an.thirst])
+	assert(an.thirst == 0 and an.hunger == 3, "Hết khát thì đói mới hạ được sâu")
 
 	print("\n=== GIAI ĐOẠN THỰC THI KÉO DÀI THEO HOẠT ẢNH ===")
 	print("  đường dài nhất 2 ô -> thực thi %.2fs, giai đoạn=%s"

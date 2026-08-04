@@ -95,6 +95,11 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 		"wrench":
 			_line(canvas, box, Vector2(0.26, 0.76), Vector2(0.6, 0.42), color, t * 1.6)
 			_arc(canvas, box, Vector2(0.66, 0.34), 0.17, 0.5, 5.3, color, t * 1.3)
+		"meal":
+			_arc(canvas, box, Vector2(0.5, 0.52), 0.3, 0.0, PI, color, t)
+			_line(canvas, box, Vector2(0.16, 0.52), Vector2(0.84, 0.52), color, t)
+			_line(canvas, box, Vector2(0.4, 0.36), Vector2(0.4, 0.2), color, t * 0.7)
+			_line(canvas, box, Vector2(0.6, 0.36), Vector2(0.6, 0.2), color, t * 0.7)
 		"drop":
 			_fill(canvas, box, [Vector2(0.5, 0.14), Vector2(0.31, 0.52), Vector2(0.69, 0.52)], color)
 			_dot(canvas, box, Vector2(0.5, 0.58), 0.2, color)
@@ -126,6 +131,22 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			_line(canvas, box, Vector2(0.4, 0.53), Vector2(0.5, 0.86), color, t)
 			_line(canvas, box, Vector2(0.6, 0.53), Vector2(0.5, 0.86), color, t)
 			_dot(canvas, box, Vector2(0.5, 0.36), 0.07, color)
+		"home_plus":
+			_poly(canvas, box, [Vector2(0.16, 0.5), Vector2(0.5, 0.2), Vector2(0.84, 0.5)],
+				color, t)
+			_box(canvas, box, Vector2(0.26, 0.48), Vector2(0.74, 0.82), color, t)
+			_line(canvas, box, Vector2(0.5, 0.56), Vector2(0.5, 0.74), color, t * 0.8)
+			_line(canvas, box, Vector2(0.41, 0.65), Vector2(0.59, 0.65), color, t * 0.8)
+		"gear":
+			_ring(canvas, box, Vector2(0.5, 0.5), 0.19, color, t)
+			for i in 8:
+				var dir := Vector2(cos(TAU * float(i) / 8.0), sin(TAU * float(i) / 8.0))
+				_line(canvas, box, Vector2(0.5, 0.5) + dir * 0.22,
+					Vector2(0.5, 0.5) + dir * 0.33, color, t)
+		"power":
+			# Vòng cung hở ở đỉnh, chừa chỗ cho nét dọc ở giữa.
+			_arc(canvas, box, Vector2(0.5, 0.56), 0.28, -PI * 0.30, PI * 1.30, color, t)
+			_line(canvas, box, Vector2(0.5, 0.16), Vector2(0.5, 0.48), color, t)
 		"people":
 			_dot(canvas, box, Vector2(0.33, 0.32), 0.11, color)
 			_arc(canvas, box, Vector2(0.33, 0.66), 0.18, PI, TAU, color, t)

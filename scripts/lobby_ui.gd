@@ -27,7 +27,7 @@ func _ready() -> void:
 	Lobby.disconnected.connect(_on_disconnected)
 
 	if not Lobby.is_host:
-		_hint.text = "Đang ở trong phòng. Chờ chủ phòng bấm Bắt đầu."
+		_hint.text = tr("Đang ở trong phòng. Chờ chủ phòng bấm Bắt đầu.")
 		_start_button.disabled = true
 		_copy_button.disabled = true
 
@@ -50,22 +50,22 @@ func _on_roster_changed(roster: Array) -> void:
 		var row := Label.new()
 		var suffix := ""
 		if entry["id"] == "1":
-			suffix += "  · chủ phòng"
+			suffix += tr("  · chủ phòng")
 		if entry["id"] == local_id:
-			suffix += "  · bạn"
+			suffix += tr("  · bạn")
 		row.text = "%d.  %s%s" % [i + 1, entry["name"], suffix]
 		row.add_theme_color_override("font_color", Game.PLAYER_COLORS[i % Game.PLAYER_COLORS.size()])
 		_roster.add_child(row)
 
-	_roster_label.text = "Người chơi (%d/%d)" % [roster.size(), Lobby.MAX_PLAYERS]
+	_roster_label.text = tr("Người chơi (%d/%d)") % [roster.size(), Lobby.MAX_PLAYERS]
 	if Lobby.is_host:
 		_start_button.disabled = roster.size() < 1
-		_status.text = "" if roster.size() > 1 else "Chưa có ai vào phòng."
+		_status.text = "" if roster.size() > 1 else tr("Chưa có ai vào phòng.")
 
 
 func _on_copy_pressed() -> void:
 	DisplayServer.clipboard_set(Lobby.room_code)
-	_status.text = "Đã sao chép mã phòng."
+	_status.text = tr("Đã sao chép mã phòng.")
 
 
 func _on_start_pressed() -> void:

@@ -5,6 +5,12 @@
       "name": "Đường phố",
       "weight": 5,
       "color": "#3d424b",
+      "icon": "res://art/LANDSCAPE/STREET_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/STREET1.png",
+        "res://art/LANDSCAPE/STREET2.png",
+        "res://art/LANDSCAPE/STREET3.png"
+      ],
       "descriptions": [
         "Một đoạn đường hai chiều, xe cộ qua lại đều đặn và vạch kẻ đã bạc màu.",
         "Mặt đường vừa được vá lại, hai bên là hàng cột đèn cao áp thẳng tắp.",
@@ -16,6 +22,12 @@
       "name": "Vỉa hè cây xanh",
       "weight": 4,
       "color": "#3f4b41",
+      "icon": "res://art/LANDSCAPE/SIDEWALK_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/SIDEWALK1.png",
+        "res://art/LANDSCAPE/SIDEWALK2.png",
+        "res://art/LANDSCAPE/SIDEWALK3.png"
+      ],
       "descriptions": [
         "Vỉa hè lát gạch đỏ dưới tán cây lớn, vài chiếc ghế đá đặt rải rác.",
         "Lối đi bộ râm mát, rễ cây làm gạch nền gồ lên từng đoạn."
@@ -26,6 +38,12 @@
       "name": "Hẻm nhỏ",
       "weight": 3,
       "color": "#34353c",
+      "icon": "res://art/LANDSCAPE/ALLEY_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/ALLEY1.png",
+        "res://art/LANDSCAPE/ALLEY2.png",
+        "res://art/LANDSCAPE/ALLEY3.png"
+      ],
       "descriptions": [
         "Con hẻm chỉ vừa một xe máy, tường hai bên dán chồng lớp tờ rơi cũ.",
         "Hẻm sâu và tối, dây điện chằng chịt phía trên đầu.",
@@ -37,6 +55,12 @@
       "name": "Công viên",
       "weight": 3,
       "color": "#3a4d3e",
+      "icon": "res://art/LANDSCAPE/PARK_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/PARK1.png",
+        "res://art/LANDSCAPE/PARK2.png",
+        "res://art/LANDSCAPE/PARK3.png"
+      ],
       "descriptions": [
         "Bãi cỏ rộng có lối đi vòng, mấy người đang tập thể dục gần đài phun nước.",
         "Công viên nhỏ với xích đu, ghế dài và một bảng nội quy đã phai chữ."
@@ -47,6 +71,11 @@
       "name": "Bãi đỗ xe",
       "weight": 3,
       "color": "#42424c",
+      "icon": "res://art/LANDSCAPE/PARKING_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/PARKING1.png",
+        "res://art/LANDSCAPE/PARKING2.png"
+      ],
       "descriptions": [
         "Bãi xe kẻ ô trắng, chốt bảo vệ đặt ngay lối ra vào.",
         "Khoảng sân bê tông đỗ kín xe máy, mái tôn che nắng đã hoen gỉ."
@@ -57,6 +86,12 @@
       "name": "Khu dân cư",
       "weight": 4,
       "color": "#48404a",
+      "icon": "res://art/LANDSCAPE/RESIDENTIAL_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/RESIDENTIAL1.png",
+        "res://art/LANDSCAPE/RESIDENTIAL2.png",
+        "res://art/LANDSCAPE/RESIDENTIAL3.png"
+      ],
       "descriptions": [
         "Dãy nhà ống san sát, ban công phơi đầy quần áo.",
         "Khu chung cư cũ với sân chung lát xi măng và bảng tin tổ dân phố."
@@ -67,6 +102,11 @@
       "name": "Rừng cây",
       "weight": 2,
       "color": "#2f4a35",
+      "icon": "res://art/LANDSCAPE/FOREST_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/FOREST1.png",
+        "res://art/LANDSCAPE/FOREST2.png"
+      ],
       "descriptions": [
         "Vạt cây rậm rạp, tán lá khép kín khiến nắng chỉ lọt xuống thành từng đốm.",
         "Lối mòn đất nện len giữa những thân cây cao, lá khô lạo xạo dưới chân.",
@@ -78,6 +118,11 @@
       "name": "Trạm xe buýt",
       "weight": 2,
       "color": "#3a4a55",
+      "icon": "res://art/LANDSCAPE/BUSstop_ICON.png",
+      "images": [
+        "res://art/LANDSCAPE/BUSstop1.png",
+        "res://art/LANDSCAPE/BUSstop2.png"
+      ],
       "descriptions": [
         "Nhà chờ mái kính với bảng tuyến điện tử nhấp nháy số phút.",
         "Trạm dừng đơn sơ, vài người ngồi chờ dưới tấm biển sơ đồ tuyến."

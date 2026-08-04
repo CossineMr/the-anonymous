@@ -165,7 +165,8 @@ func _build(board_size: int, board_seed: int) -> void:
 					coord,
 					scenery_id,
 					_catalog.scenery_name(scenery_id),
-					_catalog.pick_scenery_description(scenery_id, rng)
+					_catalog.pick_scenery_description(scenery_id, rng),
+					_catalog.pick_scenery_image(scenery_id, rng)
 				)
 			_tiles[y * size + x] = tile
 

@@ -32,6 +32,10 @@ var display_name: String = ""
 ## Mô tả khung cảnh, chốt lúc dựng bản đồ nên nhất quán giữa các lượt.
 var description: String = ""
 
+## Ảnh nền của ô, dùng làm phông cho bàn cờ khi người xem đứng tại đây. Cũng
+## chốt lúc dựng bản đồ; rỗng nếu loại ô này chưa có tranh.
+var image_path: String = ""
+
 
 func is_building() -> bool:
 	return not buildings.is_empty()
@@ -51,13 +55,15 @@ func remove_occupant(player_id: String) -> void:
 	occupants.erase(player_id)
 
 
-static func make_normal(at: Vector2i, scenery: String, name_: String, desc: String) -> Tile:
+static func make_normal(at: Vector2i, scenery: String, name_: String, desc: String,
+		image: String = "") -> Tile:
 	var tile := Tile.new()
 	tile.coord = at
 	tile.kind = Kind.NORMAL
 	tile.scenery_id = scenery
 	tile.display_name = name_
 	tile.description = desc
+	tile.image_path = image
 	return tile
 
 

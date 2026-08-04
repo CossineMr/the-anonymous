@@ -7,19 +7,38 @@ extends Control
 ## công trình hay khung cảnh ở đó. Quân cờ cũng chỉ hiện người đang đứng cùng
 ## ô với người xem; vị trí những người khác là thông tin không được để lộ.
 
-## Bấm trái để chọn ô đi tới.
+## Con trỏ rê sang một ô khác: xem trước thông tin của ô đó, không đụng tới
+## đường đi đang chọn.
+signal tile_hovered(coord: Vector2i)
+
+## Con trỏ rời khỏi bản đồ nên thôi xem trước.
+signal hover_ended()
+
+## Bấm một cái để ghim thông tin của ô đó lại.
 signal tile_clicked(coord: Vector2i)
 
-## Bấm phải để xem lại trí nhớ về một ô đã khám phá.
-signal tile_inspected(coord: Vector2i)
+## Bấm đúp để thêm ô vào đường đi (hoặc cắt bớt nếu ô đã nằm trong đường).
+signal tile_activated(coord: Vector2i)
 
-const UNKNOWN_FILL := Color("#0a0a0d")
-const UNKNOWN_LINE := Color("#131419")
+## Kéo chuột vẽ được một đường đi mới. Đường này đã liền mạch và không đi lại
+## ô cũ; nơi nhận chỉ việc dùng. `done` chỉ bật khi người chơi đã nhấc tay —
+## trong lúc kéo thì đường còn đang đổi từng ô nên chưa đáng chốt lại.
+signal path_drawn(path: Array, done: bool)
+
+## Quân cờ người xem vừa đặt chân sang một ô mới trong lúc chạy hoạt ảnh, để
+## phông nền đổi theo kịp bước đi chứ không nhảy thẳng tới ô đích.
+signal walk_stepped(coord: Vector2i)
+
+## Ô chưa khám phá phủ một lớp tối dày để không lộ ô đó có gì, nhưng vẫn chừa
+## chút trong suốt — phông nền là khung cảnh của chính ô người xem đang đứng
+## nên nhìn xuyên qua cũng không biết thêm gì về bản đồ.
+const UNKNOWN_FILL := Color(0.039, 0.039, 0.051, 0.5)
+const UNKNOWN_LINE := Color(0.075, 0.078, 0.098, 0.5)
 const GRID_LINE := Color("#15161a")
 const HOVER_LINE := Color("#e8e8ec")
 
 ## Ô đang rê chuột nhưng không nối được vào đường đi: chỉ đánh dấu mờ để biết
-## con trỏ đang ở đâu, không gợi ý sai rằng bấm được.
+## con trỏ đang ở đâu, không gợi ý sai rằng đi tới đó được.
 const HOVER_WEAK := Color("#3d3f47")
 const HERE_LINE := Color("#f0c674")
 const SELECTED_LINE := Color("#9aa0aa")
@@ -28,10 +47,30 @@ const LABEL_DIM := Color("#0e0f12")
 ## Ô đã đi qua nhưng không còn đứng ở đó chỉ là trí nhớ, nên vẽ nhạt bớt.
 const MEMORY_DIM := 0.72
 
+## Ô đã khám phá chỉ phủ một lớp màu mỏng, để ảnh khung cảnh phía sau vẫn nhìn
+## thấy được. Màu ô vẫn còn đủ đậm để phân biệt loại ô với nhau.
+const TILE_ALPHA := 0.48
+
+## Biểu tượng khung cảnh chiếm phần giữa ô, chừa lại viền để lưới không bị lấp.
+const ICON_INSET := 0.13
+const ICON_ALPHA := 0.9
+
+## Dưới cỡ này thì biểu tượng thu nhỏ tới mức thành một vệt nhoè, thà bỏ đi.
+const ICON_MIN_CELL := 14.0
+
 ## Ô được chọn để đi tới trong lượt này. Chúng chỉ phát sáng nhẹ — nội dung ô
 ## vẫn giữ nguyên bí mật cho tới khi nhân vật thật sự đặt chân tới.
 const PATH_GLOW := Color("#f0c674")
 const PATH_GLOW_FILL := Color(0.94, 0.78, 0.45, 0.16)
+
+## Mũi tên nối các ô trên đường đi, tính theo cạnh ô. Hai đầu thụt vào để mũi
+## tên không dính vào nhau thành một vệt dài mất luôn hình mũi tên.
+const ARROW_INSET := 0.24
+const ARROW_HEAD := 0.2
+const ARROW_WIDTH := 2.0
+
+## Dưới cỡ này thì mũi tên bé hơn nét vẽ của chính nó, thà bỏ đi.
+const ARROW_MIN_CELL := 16.0
 
 var board: Board
 var viewer: Player
@@ -41,6 +80,17 @@ var path_preview: Array[Vector2i] = []
 var _hovered: Vector2i = Vector2i(-1, -1)
 var _cell: float = 0.0
 var _origin: Vector2 = Vector2.ZERO
+
+# Vẽ đường đi bằng cách giữ chuột trái rồi kéo qua từng ô.
+var _dragging: bool = false
+var _drag_path: Array[Vector2i] = []
+
+## Đường đi trước khi đặt bút, để bấm phải giữa chừng thì trả lại nguyên trạng.
+var _drag_undo: Array[Vector2i] = []
+
+## Nét vẽ đã đổi được ô nào chưa. Bấm một cái rồi nhấc tay ngay thì không tính
+## là vẽ, đường đi cũ phải được giữ nguyên.
+var _drag_changed: bool = false
 
 # Hoạt ảnh di chuyển của quân cờ người xem.
 var _walk: Array[Vector2i] = []
@@ -91,6 +141,10 @@ func _ready() -> void:
 	mouse_exited.connect(_on_mouse_exited)
 
 
+func is_walking() -> bool:
+	return _walking
+
+
 func _process(delta: float) -> void:
 	if not _walking:
 		return
@@ -98,47 +152,143 @@ func _process(delta: float) -> void:
 	while _walk_t >= 1.0 and _walk_index < _walk.size() - 2:
 		_walk_t -= 1.0
 		_walk_index += 1
+		walk_stepped.emit(_walk[_walk_index])
 	if _walk_index >= _walk.size() - 2 and _walk_t >= 1.0:
 		_walking = false
 		_walk_pos = Vector2(_walk[-1])
+		walk_stepped.emit(_walk[-1])
 	else:
 		_walk_pos = Vector2(_walk[_walk_index]).lerp(Vector2(_walk[_walk_index + 1]), _walk_t)
 	queue_redraw()
 
 
+## Rê chuột chỉ để xem, bấm đúp hoặc kéo chuột mới đổi đường đi. Tách bạch như
+## vậy thì xem lại bản đồ không còn vô tình chọn nhầm ô để đi.
 func _gui_input(event: InputEvent) -> void:
 	if board == null:
 		return
 	if event is InputEventMouseMotion:
 		var at := _coord_at(event.position)
-		if at != _hovered:
-			_hovered = at
-			queue_redraw()
+		if at == _hovered:
+			return
+		_hovered = at
+		queue_redraw()
+		if board.in_bounds(at):
+			tile_hovered.emit(at)
+		else:
+			hover_ended.emit()
+		if _dragging:
+			_drag_to(at)
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+			_finish_drag()
+			return
 		if not button.pressed:
 			return
 		var at := _coord_at(button.position)
 		if not board.in_bounds(at):
 			return
 		if button.button_index == MOUSE_BUTTON_LEFT:
-			tile_clicked.emit(at)
-		elif button.button_index == MOUSE_BUTTON_RIGHT and _is_known(at):
-			tile_inspected.emit(at)
+			if button.double_click:
+				tile_activated.emit(at)
+			else:
+				_begin_drag(at)
+				tile_clicked.emit(at)
+		elif button.button_index == MOUSE_BUTTON_RIGHT:
+			# Đang vẽ dở thì bấm phải để trả đường đi về như trước khi đặt bút.
+			if _dragging:
+				_dragging = false
+				if _drag_changed:
+					path_drawn.emit(_drag_undo.duplicate(), true)
+			else:
+				tile_clicked.emit(at)
+
+
+## Nét vẽ chỉ bắt đầu được từ ô đang đứng hoặc từ một ô đã nằm trong đường đi —
+## đường đi luôn phải nối liền từ chỗ nhân vật đứng. Bấm chỗ khác thì coi như
+## chỉ xem, không vẽ gì.
+func _begin_drag(at: Vector2i) -> void:
+	if viewer == null:
+		return
+	if at == viewer.coord:
+		_drag_path.clear()
+	else:
+		var index := path_preview.find(at)
+		if index < 0:
+			return
+		_drag_path = path_preview.slice(0, index + 1)
+	_drag_undo = path_preview.duplicate()
+	_drag_changed = false
+	_dragging = true
+
+
+## Nhấc tay khỏi bản đồ: chốt lại nét vừa vẽ.
+func _finish_drag() -> void:
+	if not _dragging:
+		return
+	_dragging = false
+	if _drag_changed:
+		path_drawn.emit(_drag_path.duplicate(), true)
+
+
+## Kéo tới một ô mới: nối thêm nếu ô đó đi tiếp được, cắt bớt nếu kéo ngược lại
+## ô đã vẽ qua. Mỗi lần đường đổi thì báo ngay để bản xem trước chạy theo tay.
+func _drag_to(at: Vector2i) -> void:
+	if not board.in_bounds(at):
+		return
+	if at == viewer.coord:
+		if _drag_path.is_empty():
+			return
+		_drag_path.clear()
+	else:
+		var index := _drag_path.find(at)
+		if index >= 0:
+			if index == _drag_path.size() - 1:
+				return
+			_drag_path = _drag_path.slice(0, index + 1)
+		elif not _extend_drag_to(at):
+			return
+	_drag_changed = true
+	path_drawn.emit(_drag_path.duplicate(), false)
+
+
+## Kéo nhanh thì có khung hình nhảy qua vài ô một lúc. Bù lại bằng một đường
+## gấp khúc (đi ngang trước rồi đi dọc) để nét vẽ vẫn liền mạch. Nếu đường bù
+## phải giẫm lên ô đã đi thì thôi, chờ tay người chơi kéo lại cho rõ ý.
+func _extend_drag_to(target: Vector2i) -> bool:
+	var from: Vector2i = _drag_path[-1] if not _drag_path.is_empty() else viewer.coord
+	var filled: Array[Vector2i] = []
+	var step := from
+	while step != target:
+		if step.x != target.x:
+			step.x += signi(target.x - step.x)
+		else:
+			step.y += signi(target.y - step.y)
+		if step == viewer.coord or _drag_path.has(step) or filled.has(step):
+			return false
+		filled.append(step)
+	if filled.is_empty():
+		return false
+	_drag_path.append_array(filled)
+	return true
 
 
 func _on_mouse_exited() -> void:
 	_hovered = Vector2i(-1, -1)
+	_finish_drag()
 	queue_redraw()
+	hover_ended.emit()
 
 
 func _is_known(coord: Vector2i) -> bool:
 	return viewer != null and viewer.has_discovered(coord)
 
 
-## Ô này có nối thêm được vào đường đi đang chọn không.
+## Ô này có nối thêm được vào đường đi đang chọn không. Số ô đi mỗi lượt không
+## giới hạn nên chỉ còn phải xét ô có liền kề và chưa đi qua hay chưa.
 func _can_step_onto(coord: Vector2i) -> bool:
-	if viewer == null or path_preview.size() >= Game.MAX_MOVE_TILES:
+	if viewer == null:
 		return false
 	if path_preview.has(coord):
 		return false
@@ -189,22 +339,22 @@ func _draw() -> void:
 			var dim := 1.0 if coord == here else MEMORY_DIM
 			if tile.is_building():
 				var color := catalog.building_color(tile.building_id())
-				draw_rect(rect, color * Color(dim, dim, dim, 1.0))
+				draw_rect(rect, color * Color(dim, dim, dim, TILE_ALPHA))
 				if abbr_size >= 8:
 					_draw_centered(font, rect, catalog.building_abbr(tile.building_id()),
 						abbr_size, LABEL_DIM)
 			else:
 				var scenery := catalog.scenery_color(tile.scenery_id)
-				draw_rect(rect, scenery * Color(dim, dim, dim, 1.0))
+				draw_rect(rect, scenery * Color(dim, dim, dim, TILE_ALPHA))
+				_draw_scenery_icon(catalog.scenery_icon(tile.scenery_id), rect, dim)
 			draw_rect(rect, GRID_LINE, false, 1.0)
 
 	# Ô đã chọn để đi tới: chỉ phát sáng, không hé lộ có gì bên trong.
-	for i in path_preview.size():
-		var rect := _rect_of(path_preview[i]).grow(-1.0)
+	for step: Vector2i in path_preview:
+		var rect := _rect_of(step).grow(-1.0)
 		draw_rect(rect, PATH_GLOW_FILL)
 		draw_rect(rect, PATH_GLOW, false, 2.0)
-		if _cell >= 18.0:
-			_draw_centered(font, rect, str(i + 1), int(clampf(_cell * 0.3, 9.0, 16.0)), PATH_GLOW)
+	_draw_path_arrows()
 
 	_draw_tokens(font, here)
 
@@ -215,6 +365,42 @@ func _draw() -> void:
 	if board.in_bounds(_hovered) and _hovered != here:
 		draw_rect(_rect_of(_hovered),
 			HOVER_LINE if _can_step_onto(_hovered) else HOVER_WEAK, false, 1.0)
+
+
+## Đường đi vẽ thành chuỗi mũi tên nối tâm ô này sang tâm ô kia, tính từ ô người
+## xem đang đứng. Nhìn hướng mũi tên là biết đi theo thứ tự nào, không phải dò
+## số. Quân cờ vẽ sau nên nó che mất phần đuôi của mũi tên đầu tiên, trông như
+## mũi tên đi ra từ chỗ nhân vật đứng.
+func _draw_path_arrows() -> void:
+	if viewer == null or _cell < ARROW_MIN_CELL:
+		return
+	var from := _rect_of(viewer.coord).get_center()
+	for step: Vector2i in path_preview:
+		var to := _rect_of(step).get_center()
+		_draw_arrow(from, to)
+		from = to
+
+
+func _draw_arrow(from: Vector2, to: Vector2) -> void:
+	var direction := (to - from).normalized()
+	if direction == Vector2.ZERO:
+		return
+	var head := _cell * ARROW_HEAD
+	var start := from + direction * (_cell * ARROW_INSET)
+	var tip := to - direction * (_cell * ARROW_INSET)
+	var base := tip - direction * head
+	var side := Vector2(-direction.y, direction.x) * head * 0.55
+	draw_line(start, base, PATH_GLOW, ARROW_WIDTH, true)
+	draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), PATH_GLOW)
+
+
+## Biểu tượng đại diện cho khung cảnh, vẽ vuông và nằm giữa ô. Loại ô chưa có
+## tranh thì bỏ qua, ô vẫn còn màu nền để nhận ra.
+func _draw_scenery_icon(icon: Texture2D, rect: Rect2, dim: float) -> void:
+	if icon == null or _cell < ICON_MIN_CELL:
+		return
+	draw_texture_rect(icon, rect.grow(-_cell * ICON_INSET), false,
+		Color(dim, dim, dim, ICON_ALPHA))
 
 
 ## Chỉ vẽ người xem và những ai đang đứng cùng ô với người xem.

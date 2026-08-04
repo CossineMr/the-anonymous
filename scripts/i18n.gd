@@ -1,0 +1,169 @@
+extends Node
+
+## Đổi ngôn ngữ lúc chạy, không cần tệp dịch nhập qua trình biên tập.
+##
+## Chuỗi gốc trong cảnh và mã nguồn là tiếng Việt, bảng dưới đây chỉ chép sang
+## tiếng Anh. Nhờ vậy locale "vi" không cần bản dịch nào: TranslationServer
+## không tìm thấy gì thì trả lại đúng chuỗi gốc.
+##
+## Godot tự dịch lại `text`/`tooltip_text` của mọi Control khi locale đổi, nên
+## phần lớn cảnh không phải sửa gì. Chỉ chuỗi ghép trong mã mới cần gọi tr(),
+## và phải dựng lại khi `language_changed` bắn ra.
+
+signal language_changed(locale: String)
+
+const SETTINGS_PATH := "user://settings.cfg"
+
+## Thứ tự ở đây cũng là thứ tự hiện trong ô chọn ngôn ngữ.
+const LOCALES: Array[String] = ["vi", "en"]
+
+## Tên ngôn ngữ luôn viết bằng chính ngôn ngữ đó nên không nằm trong bảng dịch.
+const LOCALE_NAMES := {
+	"vi": "Tiếng Việt",
+	"en": "English",
+}
+
+const EN := {
+	# Menu chính
+	"Vào ván": "Play",
+	"Hướng dẫn": "How to play",
+	"Cài đặt": "Settings",
+	"Thoát": "Quit",
+	"Tạo hoặc vào phòng": "Create or join a room",
+	"Hướng dẫn chơi": "How to play",
+	"Thoát game": "Quit the game",
+	"Đóng": "Close",
+
+	# Bảng vào ván
+	"Tạo phòng rồi gửi mã cho người cùng chơi.":
+		"Create a room, then send the code to the people playing with you.",
+	"Tên của bạn": "Your name",
+	"Nhập tên hiển thị": "Enter a display name",
+	"Nghề nghiệp được bốc ngẫu nhiên khi ván bắt đầu.":
+		"Your job is drawn at random when the match starts.",
+	"Tạo phòng mới": "Create a new room",
+	"Bạn làm chủ phòng. Mã phòng hiện ra ở bước sau, gửi mã đó cho người cùng chơi.":
+		"You host the room. The code shows up on the next screen — send it to the others.",
+	"Tạo phòng": "Create room",
+	"Vào phòng có sẵn": "Join an existing room",
+	"Nhập mã mà chủ phòng đã gửi cho bạn.": "Enter the code the host sent you.",
+	"Mã phòng": "Room code",
+	"Vào phòng": "Join room",
+	"Người chơi %d": "Player %d",
+	"Ẩn danh": "Anonymous",
+	"Hãy nhập mã phòng.": "Enter a room code.",
+	"Đang kết nối...": "Connecting...",
+
+	# Bảng hướng dẫn
+	"Luật chơi và những pha diễn ra trong một vòng.":
+		"The rules, and what happens over a round.",
+	"Mục tiêu": "Goal",
+	"# TODO: viết lời văn luật chơi thật.": "# TODO: write the real rules copy.",
+	"Pha lập kế hoạch": "Planning phase",
+	"Mỗi vòng bạn có %d giây để chọn hành động. Hết giờ mà chưa chốt thì lượt được tính là bỏ qua.":
+		"Each round you get %d seconds to choose an action. If the timer runs out before you confirm, the turn counts as a pass.",
+	"Pha thực thi": "Resolution phase",
+	"Hành động của mọi người diễn ra cùng lúc, nên thứ tự không quan trọng bằng việc đoán xem người khác định làm gì.":
+		"Everyone acts at the same time, so turn order matters less than guessing what the others are about to do.",
+	"Nghề nghiệp": "Jobs",
+	"Nghề được bốc ngẫu nhiên khi ván bắt đầu và quyết định những hành động riêng bạn mở khoá được.":
+		"Your job is drawn at random when the match starts and decides which actions only you can unlock.",
+
+	# Bảng cài đặt
+	"Tuỳ chỉnh hiển thị, âm thanh và ngôn ngữ.": "Display, sound and language options.",
+	"Toàn màn hình": "Fullscreen",
+	"Âm lượng tổng": "Master volume",
+	"Ngôn ngữ": "Language",
+
+	# Sảnh chờ
+	"PHÒNG CHỜ": "WAITING ROOM",
+	"Gửi mã phòng cho người cùng chơi, chờ họ vào đủ rồi bấm Bắt đầu. Nghề nghiệp của mỗi người được bốc ngẫu nhiên khi ván bắt đầu.":
+		"Send the room code to the others, wait for everyone to join, then press Start. Each player's job is drawn at random when the match starts.",
+	"Đang ở trong phòng. Chờ chủ phòng bấm Bắt đầu.":
+		"You're in the room. Waiting for the host to press Start.",
+	"Sao chép": "Copy",
+	"Người chơi": "Players",
+	"Người chơi (%d/%d)": "Players (%d/%d)",
+	"Rời phòng": "Leave",
+	"Bắt đầu": "Start",
+	"Chưa có ai vào phòng.": "Nobody else has joined yet.",
+	"Đã sao chép mã phòng.": "Room code copied.",
+	"  · chủ phòng": "  · host",
+	"  · bạn": "  · you",
+
+	# Thanh đói và khát
+	"Đói": "Hunger",
+	"Khát": "Thirst",
+	"Đói %d/%d — không hạ xuống dưới mức khát hiện tại (%d) được.":
+		"Hunger %d/%d — it cannot go below your current thirst (%d).",
+	"Khát %d/%d — hạ mức khát thì thanh đói mới hạ theo được.":
+		"Thirst %d/%d — lower this before hunger can come down with it.",
+
+	# Lỗi mạng
+	"Không mở được phòng (cổng %d có thể đang bận).":
+		"Could not open the room (port %d may already be in use).",
+	"Không tìm thấy địa chỉ mạng của máy này.": "Could not find this machine's network address.",
+	"Mã phòng không hợp lệ.": "That room code is not valid.",
+	"Không kết nối được tới %s.": "Could not connect to %s.",
+	"Không tìm thấy phòng với mã này.": "No room found with that code.",
+	"Bạn đã chốt lượt rồi, không đổi được nữa.":
+		"You have already locked in this turn, it cannot be changed.",
+}
+
+
+## Ngôn ngữ đang dùng. Giữ riêng chứ không hỏi TranslationServer: nó chuẩn hoá
+## mã locale theo cách của nó ("vi" có thể thành "vi_VN") nên so sánh không chắc.
+var _locale := LOCALES[0]
+
+
+func _ready() -> void:
+	var english := Translation.new()
+	english.locale = "en"
+	for source: String in EN:
+		english.add_message(source, EN[source])
+	TranslationServer.add_translation(english)
+
+	# Phải ép locale ngay cả khi trùng mặc định: TranslationServer khởi động
+	# theo ngôn ngữ của hệ điều hành, máy chạy tiếng Anh sẽ ra tiếng Anh dù cài
+	# đặt đang để tiếng Việt.
+	_locale = _saved_locale()
+	TranslationServer.set_locale(_locale)
+
+
+## Tên ngôn ngữ để hiện trong ô chọn.
+static func locale_name(locale: String) -> String:
+	return LOCALE_NAMES.get(locale, locale)
+
+
+func current_locale() -> String:
+	return _locale
+
+
+func set_locale(locale: String) -> void:
+	if not locale in LOCALES:
+		locale = LOCALES[0]
+	if locale == _locale:
+		return
+	_locale = locale
+	# Godot tự gửi NOTIFICATION_TRANSLATION_CHANGED cho cả cây cảnh ở đây; tín
+	# hiệu bên dưới chỉ dành cho những chỗ tự ghép chuỗi trong mã.
+	TranslationServer.set_locale(locale)
+	_save_locale(locale)
+	language_changed.emit(locale)
+
+
+func _saved_locale() -> String:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return LOCALES[0]
+	var locale: String = config.get_value("general", "locale", LOCALES[0])
+	return locale if locale in LOCALES else LOCALES[0]
+
+
+## Đọc lại tệp trước khi ghi: cài đặt hiển thị và âm thanh dùng chung tệp này,
+## ghi đè thẳng sẽ xoá mất phần của nhau.
+func _save_locale(locale: String) -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value("general", "locale", locale)
+	config.save(SETTINGS_PATH)
