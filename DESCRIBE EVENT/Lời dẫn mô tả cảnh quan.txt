@@ -1,0 +1,29 @@
+STREET1: Con đường sạch sẽ chạy qua dãy nhà thấp tầng, nơi những cửa hàng nhỏ và tán cây xanh tạo nên một góc phố yên ả.
+STREET2: Con đường đêm được thắp sáng bởi ngọn đèn ven đường, bên cạnh là khu vực thi công còn dang dở giữa khoảng không yên tĩnh.
+STREET3: Tuyến đường xanh rộng rãi với tàu điện trên cao, làn xe hiện đại và những mảng cây xanh dẫn lối vào khu đô thị tương lai.
+
+SIDEWALK1: Một con đường ven cánh đồng với hàng cây, vỉa hè lát gạch và những thửa ruộng xanh trải dài, xen vào giữa hàng lan can là 1 cây cổ thụ to
+SIDEWALK2: Quán nước nhỏ được dựng tạm trên vỉa hè ở góc phố, dưới tán cây có 1 chiếc ghế đá cũ với vài vị khách quen đang ghé mua nước.
+SIDEWALK3: Khu phố bận rộn lên đèn với những cửa hàng còn mở cửa, xe cộ qua lại và người dân tản bộ trên vỉa hè rộng.
+
+RESIDENTIAL1: Những dãy nhà hiện đại sáng đèn dọc theo con đường rộng, xen giữa là hàng cây xanh cùng vỉa hè rộng rãi.
+RESIDENTIAL2: Một khu chung cư cũ với những căn hộ phía trên, tầng trệt là quán ăn, tiệm tạp hóa và cửa hàng sửa xe, xung quanh là con phố nhộn nhịp.
+RESIDENTIAL3: Xóm nhỏ yên bình với mái nhà cũ, hàng cây xanh mướt dọc theo con đường đã dần xuống cấp qua năm tháng, một vài cụ già đang ngồi trò chuyện bên tiệm tạp hóa cũ
+
+ALLEY1: Con hẻm nhỏ rợp bóng dây điện, tường vàng rêu phong dán rải rác vài tờ quảng cáo cũ rách, tái hiện không gian bình yên, mộc mạc đậm chất đô thị xưa.
+ALLEY2: Con hẻm sâu hút với dây điện chằng chit, một bên là nhà dân khang trang, bên kia là công trình thi công rộn ràng, khắc họa nhịp sống đô thị giao thoa.
+ALLEY3: Con hẻm nhỏ về đêm tĩnh mịch, le lói dưới ánh đèn vàng hiu hắt, một chiếc xe máy cũ dựng bên bờ tường đầy rêu phong và những chậu cây xanh.
+
+PARK1: Khung cảnh công viên lúc hoàng hôn, mọi người đang tập thể dục dưỡng sinh xung quanh đài phun nước bao quanh là cây xanh và ánh đèn vàng ấm áp.
+PARK2: Một góc công viên nhỏ tĩnh mịch lúc xế chiều, dưới tán cây xanh mát là bộ xích đu cũ và tấm bảng gỗ nội quy đã phai màu đôi chút.
+PARK3: Con đường gỗ uốn lượn êm đềm qua thảm cỏ xanh mướt, dẫn bước dưới tán cây cổ thụ rợp bóng. Những chiếc ghế mộc mạc và đèn đường cổ kính dịu dàng đón ánh nắng ban mai.
+
+PARKING1: Một con phố xưa về đêm, nơi vừa dành cho người đi bộ vừa làm bãi đỗ xe, cảm giác bình yên và hoài cổ.
+PARKING2: Một đô thị lúc chạng vạng với bãi đỗ xe cao tầng hiện đại, 1 vài người đang đi bộ trên vỉa hè lát đá hẵng còn mới tinh.
+
+FOREST1: Một con đường mòn xuyên qua rừng già rậm rạp với những cây cổ thụ và dây leo, phía xa là dãy núi hùng vĩ dưới bầu trời nắng nhẹ buổi sáng.
+FOREST2: Cảnh đường đèo uốn lượn ven sườn núi thông, nhìn xuống vịnh biển yên bình với thị trấn và cảng nhỏ dưới ánh bình minh vàng dịu.
+
+BUSstop1: Nơi trạm xe buýt giữa đường phố thành thị hối hả, dưới mái kính trong suốt, có người đứng chờ xe, có người ngồi ngắm cảnh, một khung cảnh đầy sức sống.
+BUSstop2: Trạm dừng chân bình yên nơi miền quê yên ả, dưới bóng cây xanh và mái che cũ kỹ, vài người lặng lẽ đợi chuyến xe buýt đang chầm chậm tiến vào.
+

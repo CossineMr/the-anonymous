@@ -1,0 +1,5 @@
+| Loại                      | Bản chất                      |
+| ------------------------- | ----------------------------- |
+| 🏢 **Công trình**         | Chủ động ghé vào              |
+| 🌿 **Khám phá ven đường** | Tự chọn có khám phá hay không |
+| ⚡ **Biến cố**             | Bắt buộc phải dừng và xử lý   |
