@@ -162,6 +162,14 @@ func _build(board_size: int, board_seed: int) -> void:
 				)
 			else:
 				var scenery_id := _catalog.pick_scenery(rng)
+				if _catalog.is_empty_scenery(scenery_id):
+					# Ô trống: không tranh, không biểu tượng, chỉ một lời dẫn.
+					_tiles[y * size + x] = Tile.make_empty(
+						coord,
+						_catalog.scenery_name(scenery_id),
+						_catalog.pick_empty_line(rng)
+					)
+					continue
 				# Ảnh và lời dẫn bốc chung một lần nên luôn tả đúng tấm tranh.
 				var variant := _catalog.pick_scenery_variant(scenery_id, rng)
 				tile = Tile.make_normal(

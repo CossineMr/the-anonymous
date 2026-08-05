@@ -21,12 +21,50 @@ const SUBSIDY_EVERY := 5
 const REPUTATION_MAX := 100
 const START_REPUTATION := 50
 
+## Nghề mặc định: chưa đi làm. Chừng nào còn mang nghề này thì vẫn được nhận
+## trợ cấp thất nghiệp, có việc rồi thì thôi.
+const NO_JOB := "citizen"
+
+## Kĩ năng bị động NGƯỜI ĐÁNG KÍNH: bài đăng của người này luôn được đánh giá
+## là đáng tin. Nhận được khi lên giáo viên mức 2.
+const RESPECTABLE := "respectable"
+
+## Đang bận việc gì trong những lượt bị giữ chân.
+const BUSY_COURSE := "course"   ## đang theo một khóa học
+const BUSY_WORK := "work"       ## đang trong ca làm của nghề
+
 var id: String = ""
 var display_name: String = ""
 
-## Nghề nghiệp, bốc ngẫu nhiên lúc bắt đầu ván. Nghề quyết định những hành
-## động chuyên biệt nào được mở tại công trình.
-var job: String = "citizen"
+## Nghề nghiệp. Ai cũng vào ván với NO_JOB rồi tự đi xin việc; nghề quyết định
+## những hành động chuyên biệt nào được mở tại công trình.
+var job: String = NO_JOB
+
+## Bậc trong nghề: 0 khi chưa đi làm, 1 khi mới vào nghề, 2 sau khi thăng chức.
+var job_level: int = 0
+
+## Nghề đã từng làm nhưng nay mất rồi. Người thất nghiệp mang dòng này thì
+## không phải kẻ chưa từng đi làm, mà là một người cũ của nghề đó.
+var former_job: String = ""
+
+## Lương mỗi lượt của công việc hiện tại.
+var salary: int = 0
+
+## Điểm uy tín NGHỀ NGHIỆP, riêng cho công việc đang làm. Cư xử sai trong lúc
+## làm thì trừ, cư xử đúng thì cộng; hết điểm là mất việc.
+var career: int = 0
+
+## Kĩ năng bị động đã mở, ví dụ RESPECTABLE.
+var passives: Array[String] = []
+
+## Việc đang giữ chân người chơi: loại việc và còn mấy lượt nữa mới xong. Trong
+## những lượt này người chơi không đi sang ô khác được.
+var busy_kind: String = ""
+var busy_left: int = 0
+
+## Những mẩu nội dung đã trải qua, xếp theo từng danh sách: khoá -> mảng id.
+## Nội dung đã gặp thì lần sau không bốc lại nữa.
+var seen: Dictionary = {}
 
 var coord: Vector2i = Vector2i.ZERO
 
@@ -192,6 +230,60 @@ func add_status(status: String) -> void:
 
 func remove_status(status: String) -> void:
 	statuses.erase(status)
+
+
+# --- Nghề nghiệp, việc đang làm và bộ nhớ nội dung ------------------------
+
+## Đã đi làm chưa. Người chưa có việc mới được nhận trợ cấp thất nghiệp.
+func has_job() -> bool:
+	return job != NO_JOB
+
+
+func has_passive(passive: String) -> bool:
+	return passives.has(passive)
+
+
+func add_passive(passive: String) -> void:
+	if not passives.has(passive):
+		passives.append(passive)
+
+
+## Đang bị một việc giữ chân tại chỗ hay không.
+func is_busy() -> bool:
+	return busy_left > 0
+
+
+## Nhận một việc kéo dài `turns` lượt. Trong ngần ấy lượt người chơi không rời
+## khỏi ô được, mỗi lượt sẽ có một buổi để giải quyết.
+func start_busy(kind: String, turns: int) -> void:
+	busy_kind = kind
+	busy_left = maxi(turns, 0)
+
+
+## Trừ một lượt của việc đang làm. Trả về true nếu đây là lượt cuối cùng.
+func spend_busy_turn() -> bool:
+	if busy_left <= 0:
+		return false
+	busy_left -= 1
+	if busy_left > 0:
+		return false
+	busy_kind = ""
+	return true
+
+
+func has_seen(list_key: String, id: String) -> bool:
+	return (seen.get(list_key, []) as Array).has(id)
+
+
+## Ghi nhận đã trải qua một mẩu nội dung, để lần sau không gặp lại nó nữa.
+func mark_seen(list_key: String, id: String) -> void:
+	if id.is_empty():
+		return
+	if not seen.has(list_key):
+		seen[list_key] = []
+	var list: Array = seen[list_key]
+	if not list.has(id):
+		list.append(id)
 
 
 func add_item(item_id: String, name_: String, count: int = 1) -> void:

@@ -39,8 +39,8 @@ const EN := {
 		"Create a room, then send the code to the people playing with you.",
 	"Tên của bạn": "Your name",
 	"Nhập tên hiển thị": "Enter a display name",
-	"Nghề nghiệp được bốc ngẫu nhiên khi ván bắt đầu.":
-		"Your job is drawn at random when the match starts.",
+	"Ai cũng vào ván khi chưa có việc làm, nghề nghiệp phải tự đi xin trong thành phố.":
+		"Everyone starts the match unemployed; you have to go find work in the city yourself.",
 	"Tạo phòng mới": "Create a new room",
 	"Bạn làm chủ phòng. Mã phòng hiện ra ở bước sau, gửi mã đó cho người cùng chơi.":
 		"You host the room. The code shows up on the next screen — send it to the others.",
@@ -66,8 +66,8 @@ const EN := {
 	"Hành động của mọi người diễn ra cùng lúc, nên thứ tự không quan trọng bằng việc đoán xem người khác định làm gì.":
 		"Everyone acts at the same time, so turn order matters less than guessing what the others are about to do.",
 	"Nghề nghiệp": "Jobs",
-	"Nghề được bốc ngẫu nhiên khi ván bắt đầu và quyết định những hành động riêng bạn mở khoá được.":
-		"Your job is drawn at random when the match starts and decides which actions only you can unlock.",
+	"Ai cũng vào ván khi chưa có việc làm. Tự đi xin việc trong thành phố mới có lương mỗi lượt và mở khoá những hành động của riêng nghề đó.":
+		"Everyone starts the match unemployed. Go find work in the city to earn a wage each round and unlock the actions only that job can do.",
 
 	# Bảng cài đặt
 	"Tuỳ chỉnh hiển thị, âm thanh và ngôn ngữ.": "Display, sound and language options.",
@@ -77,8 +77,8 @@ const EN := {
 
 	# Sảnh chờ
 	"PHÒNG CHỜ": "WAITING ROOM",
-	"Gửi mã phòng cho người cùng chơi, chờ họ vào đủ rồi bấm Bắt đầu. Nghề nghiệp của mỗi người được bốc ngẫu nhiên khi ván bắt đầu.":
-		"Send the room code to the others, wait for everyone to join, then press Start. Each player's job is drawn at random when the match starts.",
+	"Gửi mã phòng cho người cùng chơi, chờ họ vào đủ rồi bấm Bắt đầu. Ai cũng vào ván khi chưa có việc làm.":
+		"Send the room code to the others, wait for everyone to join, then press Start. Everyone starts the match unemployed.",
 	"Đang ở trong phòng. Chờ chủ phòng bấm Bắt đầu.":
 		"You're in the room. Waiting for the host to press Start.",
 	"Sao chép": "Copy",
@@ -104,6 +104,43 @@ const EN := {
 		"Cash: %d $ — the state pays a %d $ subsidy every %d rounds.",
 	"Uy tín công dân: %d/%d — mức ảnh hưởng của bạn với xã hội.":
 		"Citizen standing: %d/%d — how much sway you hold over society.",
+
+	# Hàng công việc
+	"Thất nghiệp": "Unemployed",
+	"Uy tín nghề": "Job standing",
+
+	# Tên nghề, lấy từ data/buildings.json nên chỉ có bản tiếng Việt trong dữ liệu
+	"Người dân": "Citizen",
+	"Nhà báo": "Journalist",
+	"Nhân viên điện lực": "Power worker",
+	"Nhân viên ngành nước": "Water worker",
+	"Giáo viên": "Teacher",
+	"Học sinh": "Student",
+	"Nhân viên bán hàng": "Shop clerk",
+
+	"%d $ mỗi lượt": "%d $ per round",
+	"· cựu %s": "· former %s",
+	"Bạn chưa có việc làm — nhà nước trợ cấp %d $ mỗi %d lượt.":
+		"You have no job — the state pays a %d $ subsidy every %d rounds.",
+	"Tới ô Trường học để tìm một công việc.": "Head to the School tile to look for work.",
+	"Bạn từng là %s nhưng đã bị cho thôi việc, và không bao giờ quay lại nghề đó được nữa.":
+		"You used to be a %s but were dismissed, and can never return to that profession.",
+	"%s — mỗi lượt bạn nhận %d $ tiền lương.": "%s — you earn %d $ in wages each round.",
+	"Đã có việc thì thôi nhận trợ cấp thất nghiệp %d $ mỗi %d lượt.":
+		"Once you have a job, the %d $ unemployment subsidy every %d rounds stops.",
+	"Uy tín nghề đang ở mức cảnh báo nên lương bị cắt từ %d $ xuống %d $.":
+		"Your professional standing is at the warning mark, so your wage is cut from %d $ to %d $.",
+	"Bạn đang ở bậc chủ chốt của nghề này.": "You hold the senior rank of this profession.",
+	"Uy tín nghề nghiệp: %d/%d — cách bạn cư xử trong những tình huống ở nơi làm việc.":
+		"Professional standing: %d/%d — how you handle the situations that come up at work.",
+	"Cư xử đúng cộng 1 điểm, hơi đúng thì giữ nguyên, cư xử sai trừ 1 điểm.":
+		"Handling it well adds 1 point, a passable call changes nothing, a poor one costs 1 point.",
+	"Còn %d điểm: lương bị cắt xuống %d $ mỗi lượt.":
+		"At %d point: your wage is cut to %d $ per round.",
+	"Hết điểm: lượt sau bạn bị cho thôi việc, mất %d điểm uy tín công dân và vĩnh viễn không quay lại nghề này được nữa.":
+		"At zero: you are dismissed next round, lose %d citizen standing, and can never return to this profession.",
+	"Đủ %d điểm: nơi làm việc sẽ mời bạn ứng cử thăng chức.":
+		"At %d points: your workplace will invite you to stand for promotion.",
 
 	# Lỗi mạng
 	"Không mở được phòng (cổng %d có thể đang bận).":

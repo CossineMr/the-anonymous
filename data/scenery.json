@@ -1,6 +1,24 @@
 {
   "scenery": [
     {
+      "id": "empty",
+      "name": "Đoạn đường vô danh",
+      "weight": 10,
+      "color": "#2b2d34",
+      "lines": [
+        "Chỉ là một đoạn đường quá đỗi bình thường nên bạn không quan tâm.",
+        "Bạn đi ngang qua nhưng không có điều gì khiến bạn dừng lại.",
+        "Một nơi chả có tí gì nổi bật.",
+        "Hiện tại bạn hết hứng thú để ý xung quanh dù rằng có vẻ cảnh quan cũng không tệ lắm.",
+        "Đôi chân bạn đang hối thúc chính bạn tiếp tục di chuyển.",
+        "Vừa nhắm mắt vừa di chuyển cũng là một thử thách khá mới lạ mà bạn vừa nghĩ ra mặc dù nó có thể gây tai nạn.",
+        "Xung quanh sương mù dày đặc che kín tầm nhìn càng khiến bạn tò mò cảnh vật phía trước ra sao.",
+        "Bạn đi ngang qua một nơi vắng vẻ giữa đêm khuya, mọi thứ nhìn không rõ, một cảm giác e sợ thoáng qua trong bạn.",
+        "Bạn đeo tai nghe để nghe nhạc cố nhớ tên hoặc lời bài hát mà chẳng quan tâm gì đến cảnh vật xung quanh.",
+        "Một nơi bạn vừa đi qua nhưng bạn lại chẳng nhớ gì cả, hình ảnh mờ nhạt trộn lẫn các kí ức khác bủa vây trong tâm trí bạn."
+      ]
+    },
+    {
       "id": "street",
       "name": "Đường phố",
       "weight": 5,

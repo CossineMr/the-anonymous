@@ -1,5 +1,7 @@
 ****Lưu ý: tất cả lựa chọn là [Rời đi] sẽ đều là kết thúc lượt, khi đã có nghề nghiệp thì không nhận trợ cấp 200$ thất nghiệp sau mỗi 5 lượt nữa, tất cả danh sách liệt kê dưới đây đều sẽ được lược bỏ sau mỗi lần người chơi trải qua (tránh tình trạng lặp lại), nếu người chơi đã có kĩ năng bị động NGƯỜI ĐÁNG KÍNH mà người chơi còn nhấn vào ô SCHOOL thì người chơi sẽ chỉ gặp danh sách tình huống 1,2,4,5
 
+Người chơi đi và dừng tại ô SCHOOL, (trường hợp dừng tại ô này nhưng người chơi lại click vào ô khác để xem thông tin thì phải click lại vào ô SCHOOL), cửa sổ quản lí thông tin sẽ hiện ra lời dẫn cùng nút [Vào tìm hiểu] và [Không quan tâm]
+NHẤN [Vào tìm hiểu] sẽ hiện ra LỚP CỬA SỔ 1
 //////////
 LỚP CỬA SỔ 1: Hệ thống sẽ chọn ngẫu nhiên 1 trong các tình huống theo danh sách dưới đây, tình huống nào mà người chơi đã trải qua rồi thì ở lượt sau nhấn vào ô SCHOOL, người chơi sẽ KHÔNG GẶP tình huống đó nữa
 -------------------
@@ -8,13 +10,13 @@ LỚP CỬA SỔ 1: Hệ thống sẽ chọn ngẫu nhiên 1 trong các tình hu
 
 Tiếng chuông báo giờ ra chơi vừa vang lên, sân trường nhanh chóng đông kín học sinh. Các em chia thành từng nhóm trò chuyện, chơi thể thao hoặc sử dụng những khu vực trải nghiệm ngoài trời. Một vài bạn hỗ trợ đang nhắc nhở học sinh giữ gìn trật tự và phân luồng di chuyển. Bạn chỉ có thể đứng ngoài cổng quan sát khung cảnh nhộn nhịp trước mắt.
 
-Lựa chọn: [Đóng]
+Lựa chọn: [Rời đi]
 
 2. Giờ học
 
 Qua hàng rào, bạn nhìn thấy các dãy lớp học đang diễn ra tiết học. Màn hình tương tác trong từng phòng liên tục hiển thị bài giảng và hình ảnh minh họa, trong khi giáo viên trực tiếp hướng dẫn, giải đáp cho học sinh. Khuôn viên trường khá yên tĩnh, chỉ còn tiếng giảng bài vọng ra từ những ô cửa mở. Khách bên ngoài không được phép vào trong.
 
-Lựa chọn: [Đóng]
+Lựa chọn: [Rời đi]
 
 3. Thông báo tuyển dụng giáo viên
 
@@ -28,13 +30,13 @@ Lựa chọn:
 
 Cổng trường đã khép kín, chỉ còn màn hình thông báo hôm nay là ngày nghỉ theo kế hoạch. Bên trong khuôn viên khá vắng vẻ, chỉ có một vài nhân viên bảo trì và robot vệ sinh đang làm việc. Các lớp học, thư viện và khu sinh hoạt đều tạm dừng hoạt động cho đến ngày học tiếp theo. Không có khách được phép vào trường trong thời gian này.
 
-Lựa chọn: [Đóng]
+Lựa chọn: [Rời đi]
 
 5. Lễ hội văn nghệ
 
 Từ ngoài cổng, bạn nghe thấy tiếng nhạc và tiếng vỗ tay vang lên liên tục. Sân trường được trang trí bằng nhiều mô hình và màn hình trình chiếu phục vụ lễ hội văn nghệ thường niên. Học sinh lần lượt biểu diễn các tiết mục ca múa, kịch và trình diễn công nghệ do chính các em thực hiện. Chương trình chỉ dành cho học sinh, phụ huynh và khách mời đã đăng ký.
 
-Lựa chọn: [Đóng]
+Lựa chọn: [Rời đi]
 
 6. Thông báo mở lớp an toàn thông tin
 

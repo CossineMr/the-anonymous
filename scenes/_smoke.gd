@@ -43,7 +43,10 @@ func _ready() -> void:
 	for scenery_id: String in Game.catalog.scenery_order:
 		for variant: Dictionary in Game.catalog.scenery.get(scenery_id, {}).get("variants", []):
 			art_of[variant.get("description", "")] = variant.get("image", "")
+	var empty_lines: Array = Game.catalog.scenery.get(Catalog.EMPTY_ID, {}).get("lines", [])
+	assert(not empty_lines.is_empty(), "Ô trống phải có sẵn danh sách lời dẫn")
 	var checked := 0
+	var empty_tiles := 0
 	for y in Game.board.size:
 		for x in Game.board.size:
 			var tile := Game.board.tile_at(Vector2i(x, y))
@@ -54,14 +57,23 @@ func _ready() -> void:
 					"Không tìm thấy ảnh %s" % tile.image_path)
 				assert(Game.catalog.building_icon(tile.building_id()) != null,
 					"%s chưa có biểu tượng" % tile.display_name)
+			elif tile.is_empty_place():
+				# Ô trống thì không tranh, không biểu tượng, chỉ còn lời dẫn.
+				assert(empty_lines.has(tile.description),
+					"Lời dẫn của ô trống %s không nằm trong danh sách" % tile.coord)
+				assert(tile.image_path.is_empty(), "Ô trống %s không được có tranh" % tile.coord)
+				assert(Game.catalog.scenery_icon(tile.scenery_id) == null,
+					"Ô trống %s không được có biểu tượng" % tile.coord)
+				empty_tiles += 1
 			else:
 				assert(art_of.has(tile.description),
 					"Lời dẫn của ô %s không thuộc bộ biến thể nào" % tile.coord)
 				assert(art_of[tile.description] == tile.image_path,
 					"Ô %s ghép lời dẫn với tấm tranh khác" % tile.coord)
 			checked += 1
-	print("  soi %d ô: ảnh nào lời dẫn nấy, %d công trình đủ tranh và biểu tượng"
-		% [checked, Game.board.building_ids().size()])
+	print("  soi %d ô: ảnh nào lời dẫn nấy, %d công trình đủ tranh và biểu tượng, %d ô trống"
+		% [checked, Game.board.building_ids().size(), empty_tiles])
+	assert(empty_tiles > 0, "Bản đồ phải có ô trống xen giữa các khung cảnh")
 
 	print("\n=== BẢN ĐỒ NHỎ NHẤT VẪN CHỨA ĐỦ CÔNG TRÌNH ===")
 	var tiny := Board.custom(Board.MIN_SIZE, 7, Game.catalog)
@@ -173,7 +185,10 @@ func _ready() -> void:
 	assert(an_view["hunger"] == an.hunger and an_view["thirst"] == an.thirst,
 		"observe() phải nêu cả hai thanh")
 	assert(an_view["vital_max"] == Player.VITAL_MAX)
-	assert(not an_view.has("job"), "Nghề nghiệp chưa được công bố ở giai đoạn này")
+	# Nghề của chính mình thì mình được biết; nghề của người khác thì không.
+	assert(an_view["job"] == Player.NO_JOB, "Ai cũng vào ván khi chưa có việc làm")
+	for person: Dictionary in Game.observe("p1")["people"]:
+		assert(not person.has("job"), "Nghề của người khác chưa được công bố")
 
 	print("\n=== TIỀN TRỢ CẤP VÀ UY TÍN CÔNG DÂN ===")
 	print("  An vào ván với %d $ và %d điểm uy tín" % [an.money, an.reputation])
@@ -281,6 +296,8 @@ func _ready() -> void:
 	print("  máy B: %s" % [second])
 	assert(first == second, "Cùng hạt giống và cùng quyết định phải ra cùng kết quả")
 
+	_check_school()
+
 	print("\n=== HẾT GIỜ SUY NGHĨ THÌ TỰ CHỐT LƯỢT ===")
 	Game.start_game([{"id": "1", "name": "Một"}, {"id": "2", "name": "Hai"}], 999)
 	var where_before: Vector2i = Game.players["1"].coord
@@ -300,6 +317,185 @@ func _ready() -> void:
 
 	print("\nTẤT CẢ KIỂM TRA ĐỀU ĐẠT.")
 	get_tree().quit()
+
+
+## Ô trường học: từ khách vãng lai tới giáo viên, rồi mất việc.
+func _check_school() -> void:
+	print("\n=== TRƯỜNG HỌC: TÌNH HUỐNG ĐÃ GẶP THÌ KHÔNG GẶP LẠI ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260805)
+	var an: Player = Game.players["p1"]
+	var school := Game.board.coord_of_building("school")
+	_teleport("p1", school)
+
+	assert(not an.has_job(), "Chưa đi làm thì chưa có nghề")
+	assert(SchoolEvent.opening_page(an) == SchoolEvent.PAGE_INTRO)
+	var first := SchoolEvent.situation(an, Game.event_rng(Game.SCHOOL_PURPOSE, "p1"))
+	print("  lượt %d gặp: %s" % [Game.round_number, first["title"]])
+	Game.execute_round({"p1": TurnIntent.interact(SchoolEvent.ACT_LEAVE).to_dict()})
+	assert(an.has_seen(SchoolEvent.SEEN_SITUATIONS, first["id"]),
+		"Rời đi rồi thì tình huống vừa gặp phải được ghi nhớ")
+	Game.begin_next_round()
+	var second := SchoolEvent.situation(an, Game.event_rng(Game.SCHOOL_PURPOSE, "p1"))
+	print("  lượt %d gặp: %s" % [Game.round_number, second["title"]])
+	assert(second["id"] != first["id"], "Tình huống đã trải qua không được hiện lại")
+
+	print("\n=== BẢNG TUYỂN DỤNG CHỈ HIỆN VỚI NGƯỜI CÒN XIN VIỆC ĐƯỢC ===")
+	# Chưa có nghề thì bảng tuyển dụng vẫn nằm trong danh sách bốc.
+	assert(SchoolEvent.can_apply(an), "Người chưa có việc phải còn nộp hồ sơ được")
+	assert(_can_meet(an, "tuyen_dung"), "Chưa có nghề thì phải gặp được tình huống tuyển dụng")
+
+	# Đã đi dạy thì đọc bảng tuyển dụng cũng chẳng nộp hồ sơ được nữa.
+	an.job = SchoolEvent.JOB
+	assert(not _can_meet(an, "tuyen_dung"), "Có nghề rồi thì bảng tuyển dụng phải biến mất")
+	assert(_can_meet(an, "lop_an_toan"), "Lớp cộng đồng thì ai cũng học lại được")
+	an.job = Player.NO_JOB
+
+	# Bị đuổi việc là cánh cửa đóng hẳn.
+	an.add_flag(SchoolEvent.BANNED_FLAG)
+	assert(not _can_meet(an, "tuyen_dung"), "Bị cấm rồi thì không còn thấy bảng tuyển dụng")
+	an.remove_flag(SchoolEvent.BANNED_FLAG)
+	print("  chưa nghề: có · đã đi dạy: không · bị cấm: không")
+
+	print("\n=== QUY TRÌNH TUYỂN DỤNG: HỎNG BƯỚC NÀO CÓ LÝ DO BƯỚC ĐÓ ===")
+	var steps := SchoolEvent.step_names()
+	assert(steps.size() == 5, "Quy trình tuyển dụng phải đủ năm bước")
+	var passed := 0
+	var failed := 0
+	for i in 200:
+		var outcome := SchoolEvent.hiring(_seeded(i))
+		if outcome["ok"]:
+			passed += 1
+			continue
+		failed += 1
+		var at: int = outcome["reached"]
+		assert(at >= 0 and at < steps.size(), "Bước hỏng phải nằm trong quy trình")
+		assert(SchoolEvent.recruit()["steps"][at]["failures"].has(outcome["reason"]),
+			"Lý do hỏng phải thuộc đúng bước đã dừng")
+	print("  200 lượt thử: %d trúng tuyển, %d trượt" % [passed, failed])
+	assert(passed > 0 and failed > 0, "Xác suất 90% mỗi bước phải cho cả hai kết cục")
+
+	print("\n=== ĐĂNG KÍ HỌC: BA LƯỢT KHÔNG RỜI CHỖ ===")
+	an.reputation = 10
+	SchoolEvent.resolve_enroll(an, Game.event_rng(Game.SCHOOL_PURPOSE, "p1"))
+	assert(an.is_busy() and an.busy_left == 3, "Khóa học phải giữ chân đúng ba lượt")
+	var blocked := Game.validate("p1", TurnIntent.move_along([school + Vector2i(1, 0)]))
+	print("  đang học mà đòi đi -> %s | %s" % [blocked["ok"], blocked["reason"]])
+	assert(not blocked["ok"], "Đang theo khóa học thì không rời ô được")
+	for i in 3:
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+		Game.begin_next_round()
+	print("  học xong, uy tín công dân %d, còn bận=%s" % [an.reputation, an.is_busy()])
+	assert(not an.is_busy(), "Hết ba lượt thì khóa học phải khép lại")
+	assert(an.reputation >= 40 and an.reputation <= 61,
+		"Ba buổi học phải cho 30-51 điểm uy tín công dân")
+	assert(an.seen[SchoolEvent.SEEN_STORIES].size() == 3, "Mỗi buổi học một mẩu chuyện")
+	assert(an.seen[SchoolEvent.SEEN_RUMORS].size() == 3, "Mỗi buổi học một tin đồn")
+	# Học lớp cộng đồng không đóng cánh cửa nghề giáo: vẫn còn xin việc được.
+	assert(_can_meet(an, "tuyen_dung"), "Đi học rồi vẫn phải được gặp bảng tuyển dụng")
+
+	print("\n=== ĐỨNG LỚP: CƯ XỬ ĐÚNG SAI ĐỔI UY TÍN NGHỀ ===")
+	an.job = SchoolEvent.JOB
+	an.job_level = 1
+	an.salary = int(SchoolEvent.teaching()["salary"])
+	an.career = int(SchoolEvent.teaching()["credit_start"])
+	an.start_busy(Player.BUSY_WORK, 5)
+	assert(SchoolEvent.opening_page(an) == SchoolEvent.PAGE_CASE)
+
+	var before := an.career
+	_teach_with("p1", "wrong")
+	print("  cư xử sai -> uy tín nghề %d" % an.career)
+	assert(an.career == before - 1, "Cư xử sai phải trừ một điểm")
+	_teach_with("p1", "half")
+	print("  cư xử hơi đúng -> uy tín nghề %d" % an.career)
+	assert(an.career == before - 1, "Cư xử hơi đúng thì giữ nguyên điểm")
+	_teach_with("p1", "right")
+	print("  cư xử đúng -> uy tín nghề %d" % an.career)
+	assert(an.career == before, "Cư xử đúng phải cộng một điểm")
+
+	print("\n=== CÓ VIỆC THÌ NHẬN LƯƠNG, THÔI NHẬN TRỢ CẤP ===")
+	an.money = 0
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	print("  lượt mới: %d $ trong túi (lương %d)" % [an.money, SchoolEvent.wage(an)])
+	assert(an.money == SchoolEvent.wage(an), "Có việc thì mỗi lượt nhận đúng một lần lương")
+	an.career = 1
+	print("  uy tín nghề còn 1 -> lương %d $" % SchoolEvent.wage(an))
+	assert(SchoolEvent.wage(an) == int(SchoolEvent.teaching()["salary_warning"]),
+		"Uy tín nghề chạm đáy thì lương bị cắt")
+
+	print("\n=== THĂNG CHỨC: ĐỦ ĐIỂM MỚI ĐƯỢC MỜI ===")
+	an.career = int(SchoolEvent.teaching()["credit_promotion"])
+	an.busy_kind = ""
+	an.busy_left = 0
+	assert(SchoolEvent.opening_page(an) == SchoolEvent.PAGE_PROMOTION,
+		"Đủ điểm uy tín nghề thì phải hiện lời mời thăng chức")
+	var wins := 0
+	for i in 200:
+		var trial: Player = Player.create("t", "Thử", SchoolEvent.JOB, Vector2i.ZERO)
+		trial.job_level = 1
+		trial.mark_seen(SchoolEvent.SEEN_SITUATIONS, "gio_ra_choi")
+		if SchoolEvent.resolve_promotion(trial, _seeded(i))["ok"]:
+			wins += 1
+			assert(trial.job_level == 2 and trial.has_passive(Player.RESPECTABLE),
+				"Thăng chức thành công phải mở kĩ năng NGƯỜI ĐÁNG KÍNH")
+			assert(trial.salary == int(SchoolEvent.teaching()["salary_level2"]))
+			assert(not trial.has_seen(SchoolEvent.SEEN_SITUATIONS, "gio_ra_choi"),
+				"Vừa lên NGƯỜI ĐÁNG KÍNH thì danh sách tình huống phải được reset")
+			assert(not _can_meet(trial, "tuyen_dung"),
+				"NGƯỜI ĐÁNG KÍNH là giáo viên nên chỉ còn gặp 1, 2, 4, 5, 6")
+		else:
+			assert(trial.has_seen(SchoolEvent.SEEN_SITUATIONS, "gio_ra_choi"),
+				"Ứng cử trượt thì bộ nhớ tình huống phải giữ nguyên")
+	print("  200 lần ứng cử: %d lần thành công" % wins)
+	assert(wins > 0 and wins < 200, "Cơ hội thăng chức là 30%, không phải chắc chắn")
+
+	print("\n=== HẾT UY TÍN NGHỀ THÌ LƯỢT SAU MẤT VIỆC ===")
+	an.career = 0
+	var reputation_before := an.reputation
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	print("  %s" % Game.round_notices.get("p1", ""))
+	assert(not an.has_job(), "Cạn uy tín nghề thì phải bị cho thôi việc")
+	assert(an.has_flag(SchoolEvent.BANNED_FLAG), "Mất việc là mất luôn đường quay lại")
+	assert(an.former_job == SchoolEvent.JOB,
+		"Thất nghiệp rồi thì vẫn phải được ghi nhận là cựu giáo viên")
+	assert(an.reputation == maxi(reputation_before - 40, 0),
+		"Bị đuổi việc phải trừ 40 điểm uy tín công dân")
+	_teleport("p1", school)
+	var barred := Game.validate("p1", TurnIntent.interact(SchoolEvent.ACT_APPLY))
+	print("  nộp hồ sơ lại -> %s | %s" % [barred["ok"], barred["reason"]])
+	assert(not barred["ok"], "Đã bị đuổi thì không ứng tuyển lại được nữa")
+
+
+## Bốc thật nhiều lần xem tình huống này có còn nằm trong danh sách của người
+## chơi không. Tình huống bị lọc bỏ thì bốc bao nhiêu lần cũng không ra.
+func _can_meet(actor: Player, situation_id: String) -> bool:
+	for i in 60:
+		if SchoolEvent.situation(actor, _seeded(i)).get("id", "") == situation_id:
+			return true
+	return false
+
+
+## Chạy một lượt đứng lớp với cách cư xử ở mức chỉ định.
+func _teach_with(player_id: String, grade: String) -> void:
+	var actor: Player = Game.players[player_id]
+	var picked := SchoolEvent.teaching_case(actor, Game.event_rng(Game.SCHOOL_PURPOSE, player_id))
+	var choice := -1
+	var options: Array = picked.get("choices", [])
+	for i in options.size():
+		if options[i].get("grade", "") == grade:
+			choice = i
+	assert(choice >= 0, "Tình huống %s thiếu cách cư xử mức %s" % [picked.get("id", ""), grade])
+	Game.execute_round({
+		player_id: TurnIntent.interact(SchoolEvent.ACT_TEACH, choice).to_dict(),
+	})
+	Game.begin_next_round()
+
+
+func _seeded(value: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("thu:%d" % value)
+	return rng
 
 
 func _teleport(player_id: String, to: Vector2i) -> void:

@@ -155,6 +155,12 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			# Vòng cung hở ở đỉnh, chừa chỗ cho nét dọc ở giữa.
 			_arc(canvas, box, Vector2(0.5, 0.56), 0.28, -PI * 0.30, PI * 1.30, color, t)
 			_line(canvas, box, Vector2(0.5, 0.16), Vector2(0.5, 0.48), color, t)
+		"medal":
+			# Hai dải ruy băng buông xuống một mặt huy chương tròn.
+			_line(canvas, box, Vector2(0.34, 0.12), Vector2(0.45, 0.44), color, t)
+			_line(canvas, box, Vector2(0.66, 0.12), Vector2(0.55, 0.44), color, t)
+			_ring(canvas, box, Vector2(0.5, 0.63), 0.24, color, t)
+			_dot(canvas, box, Vector2(0.5, 0.63), 0.07, color)
 		"people":
 			_dot(canvas, box, Vector2(0.33, 0.32), 0.11, color)
 			_arc(canvas, box, Vector2(0.33, 0.66), 0.18, PI, TAU, color, t)

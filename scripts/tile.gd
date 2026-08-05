@@ -7,11 +7,13 @@ extends RefCounted
 ## Công trình cố định trong suốt ván chơi. Danh sách người đứng và danh sách
 ## sự kiện thì thay đổi theo diễn biến.
 
-enum Kind { NORMAL, BUILDING }
+## EMPTY là ô chẳng có gì: không công trình, không khung cảnh đáng kể, chỉ có
+## một lời dẫn nói rằng người đi qua không buồn để ý.
+enum Kind { NORMAL, BUILDING, EMPTY }
 
 var coord: Vector2i
 
-## NORMAL nếu không có công trình nào, BUILDING nếu có.
+## NORMAL nếu là khung cảnh có tên, BUILDING nếu có công trình, EMPTY nếu trống.
 var kind: Kind = Kind.NORMAL
 
 ## Công trình trên ô. Theo luật đặt bản đồ, tối đa một công trình mỗi ô.
@@ -41,6 +43,11 @@ func is_building() -> bool:
 	return not buildings.is_empty()
 
 
+## Ô trống: không có gì để xem, chỉ còn lời dẫn của người đi ngang qua.
+func is_empty_place() -> bool:
+	return kind == Kind.EMPTY
+
+
 ## Công trình chính của ô, chuỗi rỗng nếu là ô thường.
 func building_id() -> String:
 	return buildings[0] if not buildings.is_empty() else ""
@@ -64,6 +71,18 @@ static func make_normal(at: Vector2i, scenery: String, name_: String, desc: Stri
 	tile.display_name = name_
 	tile.description = desc
 	tile.image_path = image
+	return tile
+
+
+## Ô trống. Không có tranh và cũng không có biểu tượng riêng, chỉ mang một lời
+## dẫn bốc sẵn lúc dựng bản đồ nên lần nào đi qua cũng đọc được đúng câu đó.
+static func make_empty(at: Vector2i, name_: String, line: String) -> Tile:
+	var tile := Tile.new()
+	tile.coord = at
+	tile.kind = Kind.EMPTY
+	tile.scenery_id = Catalog.EMPTY_ID
+	tile.display_name = name_
+	tile.description = line
 	return tile
 
 

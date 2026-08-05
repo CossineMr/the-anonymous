@@ -140,7 +140,7 @@ func _guide_text() -> String:
 		tr("Hành động của mọi người diễn ra cùng lúc, nên thứ tự không quan trọng bằng việc đoán xem người khác định làm gì."),
 		"",
 		"[b]%s[/b]" % tr("Nghề nghiệp"),
-		tr("Nghề được bốc ngẫu nhiên khi ván bắt đầu và quyết định những hành động riêng bạn mở khoá được."),
+		tr("Ai cũng vào ván khi chưa có việc làm. Tự đi xin việc trong thành phố mới có lương mỗi lượt và mở khoá những hành động của riêng nghề đó."),
 	])
 
 

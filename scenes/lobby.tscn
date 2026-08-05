@@ -53,7 +53,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
 autowrap_mode = 2
-text = "Gửi mã phòng cho người cùng chơi, chờ họ vào đủ rồi bấm Bắt đầu. Nghề nghiệp của mỗi người được bốc ngẫu nhiên khi ván bắt đầu."
+text = "Gửi mã phòng cho người cùng chơi, chờ họ vào đủ rồi bấm Bắt đầu. Ai cũng vào ván khi chưa có việc làm."
 
 [node name="CodeRow" type="HBoxContainer" parent="Center/Panel/Margin/Box"]
 layout_mode = 2

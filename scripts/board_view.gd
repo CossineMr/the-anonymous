@@ -58,6 +58,26 @@ const ICON_ALPHA := 0.9
 ## Dưới cỡ này thì biểu tượng thu nhỏ tới mức thành một vệt nhoè, thà bỏ đi.
 const ICON_MIN_CELL := 14.0
 
+## Ô trống không có biểu tượng nào cả. Thay vào đó là mấy đốm sáng li ti nổi
+## lên rồi vụt tắt, đủ để biết ô đã được mở ra mà vẫn nói rằng ở đó chẳng có gì.
+const SPARKLE_COLOR := Color("#cdd6e8")
+const SPARKLE_COUNT := 3
+
+## Một đốm sáng đi hết một vòng sáng - tắt trong chừng này giây.
+const SPARKLE_PERIOD := 2.8
+
+## Số mũ của nhịp sáng: càng lớn thì đốm càng chỉ loé lên một cái rồi tắt hẳn,
+## thay vì sáng âm ỉ suốt cả chu kỳ.
+const SPARKLE_SHARPNESS := 7.0
+const SPARKLE_RADIUS := 0.045
+const SPARKLE_ALPHA := 0.85
+
+## Đốm sáng nằm trong khoảng này của ô, chừa lề để không dính vào lưới.
+const SPARKLE_INSET := 0.2
+
+## Dưới cỡ này thì đốm sáng bé hơn một điểm ảnh, thà bỏ đi.
+const SPARKLE_MIN_CELL := 10.0
+
 ## Ô được chọn để đi tới trong lượt này. Chúng chỉ phát sáng nhẹ — nội dung ô
 ## vẫn giữ nguyên bí mật cho tới khi nhân vật thật sự đặt chân tới.
 const PATH_GLOW := Color("#f0c674")
@@ -80,6 +100,11 @@ var path_preview: Array[Vector2i] = []
 var _hovered: Vector2i = Vector2i(-1, -1)
 var _cell: float = 0.0
 var _origin: Vector2 = Vector2.ZERO
+
+# Nhịp cho các đốm sáng của ô trống. Đồng hồ chỉ chạy khi trên màn hình đang có
+# ô trống nào đó được mở ra, nếu không thì bản đồ không việc gì phải vẽ lại.
+var _sparkle_time: float = 0.0
+var _sparkling: bool = false
 
 # Vẽ đường đi bằng cách giữ chuột trái rồi kéo qua từng ô.
 var _dragging: bool = false
@@ -169,6 +194,9 @@ func is_revealed(coord: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _sparkling:
+		_sparkle_time += delta
+		queue_redraw()
 	if not _walking:
 		return
 	_walk_t += delta / Game.MOVE_STEP_SECONDS
@@ -345,6 +373,10 @@ func _draw() -> void:
 	var abbr_size := int(clampf(_cell * 0.24, 8.0, 15.0))
 	var here := viewer.coord if viewer != null else Vector2i(-1, -1)
 
+	# Có ô trống nào hiện ra trong lần vẽ này không. Không có thì thôi chạy đồng
+	# hồ lấp lánh, khỏi vẽ lại cả bản đồ mỗi khung hình cho một màn hình đứng im.
+	var sparkling := false
+
 	for y in board.size:
 		for x in board.size:
 			var coord := Vector2i(x, y)
@@ -370,8 +402,17 @@ func _draw() -> void:
 			else:
 				var scenery := catalog.scenery_color(tile.scenery_id)
 				draw_rect(rect, scenery * Color(dim, dim, dim, TILE_ALPHA))
-				_draw_tile_icon(catalog.scenery_icon(tile.scenery_id), rect, dim)
+				if tile.is_empty_place():
+					# Ô trống không có biểu tượng nào để vẽ, chỉ có mấy đốm sáng
+					# lấp lánh — nếu để trơn thì ô đã đi qua mà chẳng có gì trông
+					# y hệt ô còn chưa khám phá.
+					_draw_sparkles(rect, coord, dim)
+					sparkling = true
+				else:
+					_draw_tile_icon(catalog.scenery_icon(tile.scenery_id), rect, dim)
 			draw_rect(rect, GRID_LINE, false, 1.0)
+
+	_sparkling = sparkling
 
 	# Ô đã chọn để đi tới: chỉ phát sáng, không hé lộ có gì bên trong.
 	for step: Vector2i in path_preview:
@@ -425,6 +466,36 @@ func _draw_tile_icon(icon: Texture2D, rect: Rect2, dim: float) -> void:
 		return
 	draw_texture_rect(icon, rect.grow(-_cell * ICON_INSET), false,
 		Color(dim, dim, dim, ICON_ALPHA))
+
+
+## Những đốm sáng li ti của một ô trống.
+##
+## Vị trí và nhịp sáng của mỗi đốm bốc từ chính toạ độ ô nên không ô nào lấp
+## lánh giống ô nào, mà ô nào cũng giữ nguyên nhịp của nó suốt ván — không cần
+## lưu trạng thái gì, vẽ lại lúc nào cũng ra đúng như vậy.
+func _draw_sparkles(rect: Rect2, coord: Vector2i, dim: float) -> void:
+	if _cell < SPARKLE_MIN_CELL:
+		return
+	var span := 1.0 - SPARKLE_INSET * 2.0
+	for i in SPARKLE_COUNT:
+		# Nhịp sáng: gần như tắt suốt chu kỳ, chỉ loé lên một cái ở giữa.
+		var beat := fposmod(_sparkle_time / SPARKLE_PERIOD + _scatter(coord, i * 3 + 2), 1.0)
+		var glow := pow(sin(beat * PI), SPARKLE_SHARPNESS)
+		if glow < 0.02:
+			continue
+		var center := rect.position + Vector2(
+			SPARKLE_INSET + _scatter(coord, i * 3) * span,
+			SPARKLE_INSET + _scatter(coord, i * 3 + 1) * span) * _cell
+		draw_circle(center, _cell * SPARKLE_RADIUS * (0.55 + 0.45 * glow),
+			Color(SPARKLE_COLOR, glow * SPARKLE_ALPHA * dim))
+
+
+## Một con số 0..1 cố định cho từng ô và từng đốm, dùng thay bộ sinh ngẫu nhiên:
+## rẻ, không cần giữ trạng thái, mà mỗi ô vẫn ra một bộ số riêng.
+func _scatter(coord: Vector2i, index: int) -> float:
+	var mixed := sin(float(coord.x) * 12.9898 + float(coord.y) * 78.233
+		+ float(index) * 37.719) * 43758.5453
+	return mixed - floorf(mixed)
 
 
 ## Chỉ vẽ người xem và những ai đang đứng cùng ô với người xem.

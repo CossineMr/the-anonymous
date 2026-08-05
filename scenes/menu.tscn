@@ -294,7 +294,7 @@ placeholder_text = "Nhập tên hiển thị"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.62, 0.66, 1)
 autowrap_mode = 2
-text = "Nghề nghiệp được bốc ngẫu nhiên khi ván bắt đầu."
+text = "Ai cũng vào ván khi chưa có việc làm, nghề nghiệp phải tự đi xin trong thành phố."
 
 [node name="Choices" type="HBoxContainer" parent="Overlay/RoomPanel/Body/Box/Center/Content"]
 layout_mode = 2

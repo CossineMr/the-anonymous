@@ -1,3 +1,68 @@
+****Lưu ý: tất cả lựa chọn là [Rời đi] sẽ đều là kết thúc lượt, khi đã có nghề nghiệp thì không nhận trợ cấp 200$ thất nghiệp sau mỗi 5 lượt nữa, tất cả danh sách liệt kê dưới đây đều sẽ được lược bỏ sau mỗi lần người chơi trải qua (tránh tình trạng lặp lại)
+Người chơi đi và dừng tại ô SCHOOL, (trường hợp dừng tại ô này nhưng người chơi lại click vào ô khác để xem thông tin thì phải click lại vào ô SCHOOL), cửa sổ quản lí thông tin sẽ hiện ra lời dẫn cùng nút [Vào tìm hiểu] và [Không quan tâm]
+NHẤN [Vào tìm hiểu] sẽ hiện ra LỚP CỬA SỔ 1
+/////////////////
+LỚP CỬA SỔ 1: Hệ thống sẽ chọn ngẫu nhiên 1 trong các tình huống theo danh sách dưới đây, tình huống nào mà người chơi đã trải qua rồi thì ở lượt sau nhấn vào ô SCHOOL, người chơi sẽ KHÔNG GẶP tình huống đó nữa
+-------------------------
+Tình huống 1 - Khu vực tiếp nhận tin
+Bạn bước vào sảnh của tòa soạn và nhìn thấy một quầy tiếp nhận thông tin dành cho người dân. Trên ghế chờ có vài người đang cầm theo tập tài liệu, ảnh in, USB và điện thoại để cung cấp tư liệu về những sự việc họ cho là đáng chú ý. Một nhân viên lễ tân lần lượt tiếp nhận từng hồ sơ, hỏi lại thời gian, địa điểm và nguồn gốc của các bằng chứng rồi ghi chép cẩn thận trước khi chuyển sang bộ phận phụ trách. Không khí diễn ra khá trật tự, không ai vội vàng kết luận điều gì. Trên tường treo một tấm bảng ghi quy trình xử lý thông tin với nhiều bước như tiếp nhận, kiểm chứng, xác minh và biên tập trước khi có thể xuất bản thành bài báo.
+[Rời đi]
+
+Tình huống 2 - Phòng biên tập
+Qua lớp cửa kính trong suốt, bạn nhìn thấy một căn phòng rộng với nhiều dãy bàn làm việc đặt sát nhau. Mỗi biên tập viên đều đang tập trung trước màn hình máy tính, liên tục chỉnh sửa bản thảo, đối chiếu hình ảnh và kiểm tra nguồn dẫn của từng thông tin. Một bài viết được chuyển qua lại giữa nhiều người để rà soát trước khi xuất bản. Thỉnh thoảng có người đứng dậy trao đổi với đồng nghiệp về một chi tiết chưa thống nhất rồi lại quay về tiếp tục làm việc. Trên bảng điện tử cuối phòng hiện danh sách các bài báo đang ở trạng thái "Chờ xác minh", "Đang bổ sung bằng chứng" và "Sẵn sàng xuất bản", cho thấy mỗi bài viết đều phải trải qua nhiều bước kiểm tra trước khi đến tay độc giả.
+[Rời đi]
+
+Tình huống 3 - Buổi họp giao ban
+Đi ngang qua một phòng họp mở, bạn bắt gặp buổi giao ban đầu ngày của các phóng viên. Trên màn hình lớn là danh sách nhiều vụ việc đang được theo dõi, kèm theo tiến độ xác minh của từng nhóm. Mỗi người lần lượt báo cáo những gì mình đã thu thập được, từ lời kể của nhân chứng, hình ảnh hiện trường cho đến các tài liệu liên quan. Tổng biên tập chăm chú lắng nghe rồi yêu cầu bổ sung thêm bằng chứng ở những điểm còn chưa rõ, đồng thời nhắc mọi người không được đưa ra kết luận khi thông tin vẫn còn thiếu hoặc mâu thuẫn. Cuộc họp diễn ra ngắn gọn nhưng cho thấy mọi quyết định đăng tải đều phải dựa trên quá trình kiểm chứng kỹ lưỡng.
+[Rời đi]
+
+Tình huống 4 - Góc trưng bày bài báo nổi bật
+Dọc theo hành lang là khu vực trưng bày những bài báo từng tạo ảnh hưởng lớn trong nhiều năm qua. Mỗi bài đều được đặt trong khung kính, bên cạnh là dòng thời gian tóm tắt quá trình điều tra, số lượng nguồn tin đã được kiểm chứng và các loại bằng chứng được sử dụng để xác minh sự việc. Một vài màn hình cảm ứng cho phép khách tham quan xem lại hình ảnh hiện trường, tài liệu đã công bố và những thay đổi tích cực sau khi bài báo được đăng tải. Có những vụ việc chỉ mất vài ngày để làm sáng tỏ, nhưng cũng có vụ kéo dài hàng tháng vì phải liên tục thu thập và đối chiếu thêm thông tin trước khi công bố với công chúng.
+[Rời đi]
+
+Tình huống 5 - Thông báo tuyển cộng tác viên
+Ở cuối hành lang, cạnh bảng thông báo nội bộ của tòa soạn, bạn chú ý đến một tờ áp phích lớn với dòng chữ "Tuyển Cộng tác viên Báo chí". Nội dung giới thiệu rằng tòa soạn đang tìm những người thường xuyên di chuyển trong thành phố, có khả năng quan sát tốt và sẵn sàng hỗ trợ thu thập thông tin tại hiện trường. Công việc chủ yếu là ghi nhận sự việc, chụp ảnh, phỏng vấn nhân chứng và gửi tư liệu về cho tòa soạn để các phóng viên tiếp tục xác minh. Ngay bên cạnh là quầy đăng ký, nơi một biên tập viên đang hướng dẫn cho vài người đến tìm hiểu về yêu cầu công việc, quy trình tuyển chọn và những nguyên tắc nghề nghiệp mà mọi cộng tác viên đều phải tuân thủ.
+[Đăng kí tuyển dụng]	[Trao đổi với những người xung quanh]	[Rời đi]
+
 /////////////
-LỚP CỬA SỔ 1
------------------
+LỚP CỬA SỔ 2 và 3
+-----------------------
+Tình huống 5 - Thông báo tuyển cộng tác viên
+>>>>>>>>>NHẤN [Đăng kí tuyển dụng]
+hiện ra cửa sổ xác nhận thông tin (tương tự như bên SCHOOL) nếu [Đăng kí tuyển dụng] thành công, người chơi chấp nhận mất 2 lượt để THỬ VIỆC
+
+Lượt 1 - Thử việc
+
+Ngày đầu thử việc
+
+Bạn được một biên tập viên hướng dẫn tham quan các bộ phận trong tòa soạn và giới thiệu quy trình làm việc. Từ quầy tiếp nhận thông tin, phòng biên tập cho đến kho lưu trữ, mỗi nơi đều đảm nhận một công đoạn khác nhau trước khi một bài báo được xuất bản. Bạn được nhắc rằng nhiệm vụ của cộng tác viên không phải là đưa ra kết luận, mà là ghi nhận sự việc một cách khách quan, thu thập đầy đủ hình ảnh, lời kể và các bằng chứng liên quan. Mọi thông tin đều phải được kiểm chứng từ nhiều nguồn trước khi chuyển đến phóng viên và biên tập viên xử lý. Trước khi kết thúc ngày đầu, bạn nhận một cuốn sổ tay nghiệp vụ để chuẩn bị cho những nhiệm vụ sắp tới.
+
+Bạn còn 1 lượt thử việc.
+
+Lượt 2 - Thử việc
+
+Hoàn tất thử việc
+
+Trong ngày tiếp theo, bạn được quan sát các phóng viên xử lý một số vụ việc đang điều tra. Có người đối chiếu lời kể của nhiều nhân chứng, có người kiểm tra thời gian và địa điểm trong ảnh, cũng có người trực tiếp gọi điện xác minh thông tin từ các cơ quan liên quan. Bạn nhận ra rằng một bài báo đáng tin cậy được xây dựng từ rất nhiều bước kiểm chứng, chứ không chỉ dựa vào một nguồn tin duy nhất. Sau khi hoàn thành chương trình thử việc, biên tập viên đánh giá bạn đã nắm được những nguyên tắc cơ bản của tòa soạn và chính thức đồng ý để bạn tham gia hỗ trợ các nhiệm vụ thực địa với vai trò Cộng tác viên Báo chí.
+
+lượt 3
+Bạn đã mở khóa nghề: Cộng tác viên Báo chí.(thêm hiệu ứng chúc mừng trong màn hình game)
+NHIỆM VỤ CỘNG TÁC VIÊN
+Thời gian thử việc đã kết thúc. Từ bây giờ, bạn chính thức được giao các nhiệm vụ đầu tiên với vai trò cộng tác viên của tòa soạn. Bạn sẽ có nhiệm vụ: tác nghiệp hiện trường hoặc biên tập tại tòa soạn. Hãy thu thập thông tin cẩn thận, phân biệt giữa quan sát, lời kể và tin đồn, sau đó sắp xếp hoặc hoàn thiện bản tin một cách chính xác. 
+Hoàn thành tốt và bạn sẽ nhận được thưởng.
+
+////////Chú thích thông tin
+Hoàn thành nhiệm vụ để nhận 80$, khi thực hiện nhiệm vụ người chơi MỚI CÓ QUYỀN di chuyển ra khỏi ô NEWS_OFFICE, nếu được giao nhiệm vụ đi điều tra, người chơi sẽ bị giới hạn số lượt là 2, quá 2 lượt mà chưa hoàn thành nhiệm vụ thì người chơi sẽ bị trừ 1 điểm, đúng hạn cộng 1 điểm, nếu còn 1 điểm uy tín nghề nghiệp người chơi sẽ bị đuổi khỏi tòa soạn báo và không bao giờ
+[Tiếp tục]
+NHẤN [Tiếp tục] sẽ hiện ra lớp cửa sổ 4
+
+/////////////
+LỚP CỬA SỔ 4
+Cửa sổ của ô NEWS_OFFICE sẽ hiện ra dòng ghi nhiệm vụ dành cho người chơi 
+
+
+
+
+
+
+

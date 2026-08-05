@@ -11,6 +11,10 @@ const CHAT_LINES_PATH := "res://data/chat_lines.json"
 ## Đánh dấu "cần bất kỳ trạng thái bất lợi nào" trong requires_statuses.
 const ANY_STATUS := "*"
 
+## Ô trống nằm chung danh sách khung cảnh để được bốc theo trọng số như mọi
+## loại khác, nhưng nó không có tranh, không có biểu tượng, chỉ có lời dẫn.
+const EMPTY_ID := "empty"
+
 var jobs: Dictionary = {}           ## job_id -> tên nghề hiển thị
 var buildings: Dictionary = {}      ## building_id -> Dictionary
 var building_order: Array[String] = []
@@ -144,9 +148,23 @@ func chat_line_icon(line_id: String) -> String:
 
 
 ## Chọn một loại khung cảnh theo trọng số, dùng RNG truyền vào để kết quả
-## lặp lại được với cùng một hạt giống.
+## lặp lại được với cùng một hạt giống. Kết quả có thể là EMPTY_ID: ô trống
+## cũng nằm trong cùng một lần bốc chứ không phải một lớp riêng.
 func pick_scenery(rng: RandomNumberGenerator) -> String:
 	return _pick_weighted(scenery, scenery_order, rng)
+
+
+func is_empty_scenery(id: String) -> bool:
+	return id == EMPTY_ID
+
+
+## Bốc một lời dẫn cho ô trống. Chốt luôn lúc dựng bản đồ nên mỗi ô trống giữ
+## nguyên một câu trong suốt ván.
+func pick_empty_line(rng: RandomNumberGenerator) -> String:
+	var lines: Array = scenery.get(EMPTY_ID, {}).get("lines", [])
+	if lines.is_empty():
+		return ""
+	return lines[rng.randi_range(0, lines.size() - 1)]
 
 
 func scenery_name(id: String) -> String:

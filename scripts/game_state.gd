@@ -23,6 +23,18 @@ const MOVE_STEP_SECONDS := 0.7
 ## Khoảng lặng ngắn sau khi hoạt ảnh chạy xong, trước khi mở lượt mới.
 const EXECUTION_TAIL_SECONDS := 0.4
 
+## Mỗi bước của một quy trình nhiều bước (ví dụ vòng tuyển dụng) chạy chừng này
+## giây. Chậm hẳn lại như vậy thì mỗi bước mới ra dáng một vòng xét duyệt đang
+## được cân nhắc, chứ không phải một danh sách chớp qua trong nháy mắt.
+const PROCESS_STEP_SECONDS := 1.8
+
+## Việc bốc nội dung của sự kiện trường học, dùng làm hạt giống cho event_rng.
+const SCHOOL_PURPOSE := "truong"
+
+## Buổi học của khóa cộng đồng — không phải một lựa chọn, chỉ là lượt học trôi
+## qua, nên nó không nằm trong danh mục hành động của công trình.
+const ACT_CLASS := "school_class"
+
 ## Màu quân cờ, gán theo thứ tự người chơi tham gia.
 const PLAYER_COLORS: Array[Color] = [
 	Color("#e8b04b"),
@@ -69,6 +81,10 @@ var drafts: Dictionary = {}
 ## nhất phải chạy.
 var execution_seconds: float = 0.0
 
+## Lời báo dành riêng cho từng người ở đầu lượt mới, ví dụ quyết định thôi
+## việc: player_id -> lời báo. Dọn sạch mỗi khi mở lượt.
+var round_notices: Dictionary = {}
+
 
 func _ready() -> void:
 	catalog = Catalog.shared()
@@ -102,7 +118,6 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	phase = Phase.PLANNING
 
 	var starts := board.random_coords(player_defs.size(), rng)
-	var job_pool := catalog.job_ids()
 	for def: Dictionary in player_defs:
 		var id: String = def.get("id", "")
 		if id.is_empty() or players.has(id):
@@ -110,8 +125,9 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 			continue
 		var index := player_order.size()
 		var at: Vector2i = starts[index] if index < starts.size() else Vector2i.ZERO
-		var job: String = job_pool[rng.randi_range(0, job_pool.size() - 1)]
-		var new_player := Player.create(id, def.get("name", id), job, at)
+		# Ai cũng vào ván với hai bàn tay trắng: chưa nghề, chưa lương, sống bằng
+		# trợ cấp cho tới khi tự đi xin được việc.
+		var new_player := Player.create(id, def.get("name", id), Player.NO_JOB, at)
 		new_player.color = PLAYER_COLORS[index % PLAYER_COLORS.size()]
 		players[id] = new_player
 		player_order.append(id)
@@ -131,10 +147,20 @@ func is_subsidy_round(which_round: int) -> bool:
 	return (which_round - 1) % Player.SUBSIDY_EVERY == 0
 
 
-## Phát trợ cấp nhà nước cho cả bàn.
+## Phát trợ cấp nhà nước. Chỉ người chưa có việc mới được nhận: đã đi làm thì
+## sống bằng lương của mình.
 func pay_subsidy() -> void:
 	for id: String in player_order:
-		players[id].earn(Player.SUBSIDY)
+		if not players[id].has_job():
+			players[id].earn(Player.SUBSIDY)
+
+
+## Trả lương của lượt cho những ai đang có việc.
+func pay_wages() -> void:
+	for id: String in player_order:
+		var actor: Player = players[id]
+		if actor.has_job():
+			actor.earn(SchoolEvent.wage(actor))
 
 
 func player(player_id: String) -> Player:
@@ -254,10 +280,21 @@ func observe(player_id: String) -> Dictionary:
 			"inventory": actor.inventory,
 			"quests": actor.quests,
 			"messages": actor.phone.messages.size(),
+			# Nghề nghiệp và công việc đang làm — chỉ mình người chơi thấy.
+			"job": actor.job,
+			"job_name": catalog.job_name(actor.job) if actor.has_job() else "",
+			"job_level": actor.job_level,
+			"career": actor.career,
+			"wage": SchoolEvent.wage(actor) if actor.has_job() else 0,
+			"busy_kind": actor.busy_kind,
+			"busy_left": actor.busy_left,
+			"passives": actor.passives,
 		},
 		"coord": actor.coord,
 		"place_name": tile.display_name,
 		"scene": tile.description,
+		# Ô trống thì lời dẫn đứng một mình, giao diện không nêu tên nơi chốn.
+		"empty": tile.is_empty_place(),
 		"buildings": buildings_here,
 		"people": people_here,
 		"events": tile.events,
@@ -299,6 +336,24 @@ func available_actions(player_id: String) -> Array:
 
 # --- Bước 5: kiểm tra hành động -------------------------------------------
 
+## Lời giải thích vì sao người chơi đang không rời chỗ được.
+func busy_reason(actor: Player) -> String:
+	if actor.busy_kind == Player.BUSY_COURSE:
+		return "Bạn đang theo khóa học, còn %d lượt nữa mới xong." % actor.busy_left
+	return "Bạn đang trong ca làm, còn %d lượt nữa mới xong." % actor.busy_left
+
+
+## Bộ sinh ngẫu nhiên cho một lần bốc nội dung hoặc một phép thử của sự kiện.
+##
+## Hạt giống dựng từ hạt giống ván, việc đang bốc, số vòng và người chơi, nên
+## giao diện bốc trước hay Giai đoạn Thực thi bốc sau đều ra cùng kết quả, và
+## máy nào cũng vậy.
+func event_rng(purpose: String, player_id: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:%s:%d:%s" % [match_seed, purpose, round_number, player_id])
+	return rng
+
+
 ## Kiểm tra một quyết định mà không đụng tới dữ liệu nào. Trả về
 ## { ok: bool, reason: String } — `reason` là lời giải thích để đưa lại cho
 ## người chơi khi hành động không hợp lệ.
@@ -320,6 +375,9 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			return {"ok": true, "reason": ""}
 
 		TurnIntent.Kind.MOVE:
+			# Việc đang làm giữ chân người chơi tại chỗ cho tới khi xong.
+			if actor.is_busy():
+				return {"ok": false, "reason": busy_reason(actor)}
 			if intent.path.is_empty():
 				return {"ok": false, "reason": "Bạn chưa chọn ô nào để đi tới."}
 			# Đường đi dài bao nhiêu ô cũng được, miễn là liền mạch và không
@@ -338,6 +396,9 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			return {"ok": true, "reason": ""}
 
 		TurnIntent.Kind.ACTION:
+			# Đang bận thì chỉ còn giải quyết được đúng việc mình đang làm.
+			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH:
+				return {"ok": false, "reason": busy_reason(actor)}
 			var tile := board.tile_at(actor.coord)
 			if tile == null or not tile.is_building():
 				return {"ok": false, "reason": "Ở đây không có công trình nào để tương tác."}
@@ -469,11 +530,21 @@ func execute_round(all_intents: Dictionary) -> Array:
 
 	execution_seconds = MOVE_STEP_SECONDS * float(longest) + EXECUTION_TAIL_SECONDS
 
-	# Tương tác giải quyết tại chỗ người chơi đang đứng đầu lượt.
+	# Người đang bận thì cả lượt của họ trôi qua trong buổi học hoặc ca làm.
+	# Người rảnh thì tương tác được giải quyết tại chỗ họ đứng đầu lượt.
 	for id: String in player_order:
 		var intent: TurnIntent = parsed[id]
-		if intent.kind == TurnIntent.Kind.ACTION:
-			results.append(_apply_action(id, intent.action_id))
+		if players[id].is_busy():
+			results.append(_apply_busy_turn(id, intent))
+		elif intent.kind == TurnIntent.Kind.ACTION:
+			var done := _apply_action(id, intent.action_id, intent.choice)
+			results.append(done)
+			# Hoạt ảnh quy trình tuyển dụng phải chạy hết trong Giai đoạn Thực
+			# thi, nên giai đoạn này không được kết thúc trước nó.
+			if done.get("action", "") == SchoolEvent.ACT_APPLY:
+				execution_seconds = maxf(execution_seconds,
+					PROCESS_STEP_SECONDS * float((done.get("steps", []) as Array).size())
+					+ EXECUTION_TAIL_SECONDS)
 
 	# Rồi mới dời quân, tất cả cùng lúc.
 	for id: String in player_order:
@@ -506,14 +577,28 @@ func begin_next_round() -> void:
 	# Lượt vừa khép lại kéo theo vài ngày trên lịch thành phố.
 	world.advance_after_round(round_number)
 	round_number += 1
+	round_notices.clear()
+	# Ai đã cạn uy tín nghề thì lượt này mới nhận quyết định thôi việc, và dĩ
+	# nhiên không còn lương của lượt đó nữa.
+	_dismiss_failing_workers()
 	if is_subsidy_round(round_number):
 		pay_subsidy()
+	pay_wages()
 	intents.clear()
 	drafts.clear()
 	confirmed.clear()
 	execution_seconds = 0.0
 	phase = Phase.PLANNING
 	round_started.emit(round_number)
+
+
+## Cho thôi việc những ai đã hết sạch uy tín nghề, rồi để lại lời báo cho họ
+## đọc ở đầu lượt.
+func _dismiss_failing_workers() -> void:
+	for id: String in player_order:
+		var actor: Player = players[id]
+		if SchoolEvent.should_fire(actor):
+			round_notices[id] = SchoolEvent.fire(actor)
 
 
 ## Đi hết đường đã chọn, khám phá từng ô đi qua.
@@ -553,11 +638,25 @@ func _walk_rng(player_id: String) -> RandomNumberGenerator:
 	return rng
 
 
+## Một lượt của người đang bận: buổi học hoặc ca làm tự trôi qua, quyết định
+## duy nhất của người chơi là cách cư xử trong tình huống gặp phải.
+func _apply_busy_turn(player_id: String, intent: TurnIntent) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(SCHOOL_PURPOSE, player_id)
+	if actor.busy_kind == Player.BUSY_COURSE:
+		return _school_result(player_id, ACT_CLASS, SchoolEvent.resolve_class_turn(actor, rng))
+	var choice := -1
+	if intent.kind == TurnIntent.Kind.ACTION and intent.action_id == SchoolEvent.ACT_TEACH:
+		choice = intent.choice
+	return _school_result(player_id, SchoolEvent.ACT_TEACH,
+		SchoolEvent.resolve_teaching_turn(actor, rng, choice))
+
+
 ## Kiểm tra lại điều kiện ngay lúc thực thi: trạng thái có thể đã đổi kể từ
 ## lúc người chơi chốt quyết định.
-func _apply_action(player_id: String, action_id: String) -> Dictionary:
+func _apply_action(player_id: String, action_id: String, choice: int = -1) -> Dictionary:
 	var actor: Player = players[player_id]
-	var recheck := check_legality(player_id, TurnIntent.interact(action_id))
+	var recheck := check_legality(player_id, TurnIntent.interact(action_id, choice))
 	if not recheck["ok"]:
 		return {
 			"player": player_id,
@@ -566,6 +665,8 @@ func _apply_action(player_id: String, action_id: String) -> Dictionary:
 			"text": "%s không thực hiện được: %s" % [actor.display_name, recheck["reason"]],
 		}
 	var tile := board.tile_at(actor.coord)
+	if tile.building_id() == SchoolEvent.BUILDING_ID:
+		return _apply_school_action(player_id, action_id, choice)
 	return {
 		"player": player_id,
 		"kind": "action",
@@ -578,12 +679,57 @@ func _apply_action(player_id: String, action_id: String) -> Dictionary:
 	}
 
 
+## Xử lý một lựa chọn trong cửa sổ sự kiện của trường học.
+func _apply_school_action(player_id: String, action_id: String, choice: int) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(SCHOOL_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		SchoolEvent.ACT_LEAVE:
+			outcome = SchoolEvent.resolve_leave(actor, rng)
+		SchoolEvent.ACT_APPLY:
+			outcome = SchoolEvent.resolve_apply(actor, rng)
+		SchoolEvent.ACT_ENROLL:
+			outcome = SchoolEvent.resolve_enroll(actor, rng)
+		SchoolEvent.ACT_TEACH:
+			outcome = SchoolEvent.resolve_teaching_turn(actor, rng, choice)
+		SchoolEvent.ACT_PROMOTE:
+			outcome = SchoolEvent.resolve_promotion(actor, rng)
+	return _school_result(player_id, action_id, outcome)
+
+
+## Gói kết quả của một sự kiện trường học về đúng một dạng cho giao diện đọc.
+##
+## `ok` ở đây nói rằng hành động đã được thực hiện, còn `success` mới là kết
+## quả của nó — trượt vòng tuyển dụng vẫn là một lượt đã diễn ra bình thường.
+func _school_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
+	return {
+		"player": player_id,
+		"kind": "school",
+		"ok": true,
+		"action": action_id,
+		"success": outcome.get("ok", true),
+		"text": outcome.get("text", ""),
+		"steps": outcome.get("steps", []),
+		"reached": outcome.get("reached", -1),
+		"reason": outcome.get("reason", ""),
+		"last": outcome.get("last", false),
+		"grade": outcome.get("grade", ""),
+		"career": outcome.get("career", players[player_id].career),
+		"reputation": outcome.get("reputation", 0),
+	}
+
+
 func _is_action_open(action: Dictionary, actor: Player) -> bool:
 	var allowed_jobs: Array = action.get("jobs", [])
 	if not allowed_jobs.is_empty() and not allowed_jobs.has(actor.job):
 		return false
 	for flag: String in action.get("requires_flags", []):
 		if not actor.has_flag(flag):
+			return false
+	# Cờ chặn: có nó là vĩnh viễn không làm được việc này nữa.
+	for flag: String in action.get("forbids_flags", []):
+		if actor.has_flag(flag):
 			return false
 	for status: String in action.get("requires_statuses", []):
 		if status == Catalog.ANY_STATUS:
@@ -605,6 +751,9 @@ func _blocking_reason(action: Dictionary, actor: Player) -> String:
 	for flag: String in action.get("requires_flags", []):
 		if not actor.has_flag(flag):
 			return "bạn chưa có thứ cần thiết để làm việc này."
+	for flag: String in action.get("forbids_flags", []):
+		if actor.has_flag(flag):
+			return "cánh cửa này đã đóng lại với bạn."
 	for status: String in action.get("requires_statuses", []):
 		if status == Catalog.ANY_STATUS and actor.statuses.is_empty():
 			return "bạn đang không mang trạng thái bất lợi nào."
@@ -630,7 +779,8 @@ func narrate(player_id: String) -> String:
 		info["self"]["money"], info["self"]["reputation"], info["self"]["reputation_max"],
 	])
 	lines.append("")
-	lines.append(info["place_name"])
+	if not info["empty"]:
+		lines.append(info["place_name"])
 	lines.append(info["scene"])
 
 	for building: Dictionary in info["buildings"]:

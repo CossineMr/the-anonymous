@@ -1,0 +1,353 @@
+{
+  "intro": "Cổng trường mở rộng, tấm bảng điện tử bên trụ cổng đang chạy những dòng thông báo mới. Bạn dừng lại trước cổng, còn vào hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "gio_ra_choi",
+      "title": "Giờ ra chơi",
+      "text": "Tiếng chuông báo giờ ra chơi vừa vang lên, sân trường nhanh chóng đông kín học sinh. Các em chia thành từng nhóm trò chuyện, chơi thể thao hoặc sử dụng những khu vực trải nghiệm ngoài trời. Một vài bạn hỗ trợ đang nhắc nhở học sinh giữ gìn trật tự và phân luồng di chuyển. Bạn chỉ có thể đứng ngoài cổng quan sát khung cảnh nhộn nhịp trước mắt."
+    },
+    {
+      "id": "gio_hoc",
+      "title": "Giờ học",
+      "text": "Qua hàng rào, bạn nhìn thấy các dãy lớp học đang diễn ra tiết học. Màn hình tương tác trong từng phòng liên tục hiển thị bài giảng và hình ảnh minh họa, trong khi giáo viên trực tiếp hướng dẫn, giải đáp cho học sinh. Khuôn viên trường khá yên tĩnh, chỉ còn tiếng giảng bài vọng ra từ những ô cửa mở. Khách bên ngoài không được phép vào trong."
+    },
+    {
+      "id": "tuyen_dung",
+      "title": "Thông báo tuyển dụng giáo viên",
+      "text": "Một bảng thông báo điện tử đặt cạnh cổng trường đang hiển thị thông tin tuyển dụng giáo viên cho nhiều bộ môn. Nhà trường ưu tiên ứng viên có khả năng phối hợp giảng dạy cùng hệ thống AI, biết quản lý lớp học số và hướng dẫn học sinh sử dụng công nghệ an toàn. Bên dưới còn ghi rõ người quan tâm có thể vào văn phòng tuyển dụng để tìm hiểu chi tiết.",
+      "enter": "recruit_notice",
+      "needs": "recruit"
+    },
+    {
+      "id": "ngay_nghi",
+      "title": "Đóng cửa ngày nghỉ",
+      "text": "Cổng trường đã khép kín, chỉ còn màn hình thông báo hôm nay là ngày nghỉ theo kế hoạch. Bên trong khuôn viên khá vắng vẻ, chỉ có một vài nhân viên bảo trì và robot vệ sinh đang làm việc. Các lớp học, thư viện và khu sinh hoạt đều tạm dừng hoạt động cho đến ngày học tiếp theo. Không có khách được phép vào trường trong thời gian này."
+    },
+    {
+      "id": "le_hoi",
+      "title": "Lễ hội văn nghệ",
+      "text": "Từ ngoài cổng, bạn nghe thấy tiếng nhạc và tiếng vỗ tay vang lên liên tục. Sân trường được trang trí bằng nhiều mô hình và màn hình trình chiếu phục vụ lễ hội văn nghệ thường niên. Học sinh lần lượt biểu diễn các tiết mục ca múa, kịch và trình diễn công nghệ do chính các em thực hiện. Chương trình chỉ dành cho học sinh, phụ huynh và khách mời đã đăng ký."
+    },
+    {
+      "id": "lop_an_toan",
+      "title": "Thông báo mở lớp an toàn thông tin",
+      "text": "Một màn hình điện tử trước cổng giới thiệu khóa học An toàn thông tin và Nhận diện nội dung giả mạo dành cho mọi công dân. Chương trình hướng dẫn cách kiểm chứng thông tin, nhận biết lừa đảo trực tuyến, sử dụng AI có trách nhiệm và bảo vệ dữ liệu cá nhân. Người quan tâm được phép vào khu tư vấn của trường để đăng ký hoặc tìm hiểu thêm.",
+      "enter": "course_notice"
+    }
+  ],
+
+  "recruit": {
+    "title": "📢 THÔNG BÁO TUYỂN DỤNG GIÁO VIÊN",
+    "notice": "Trường đang tuyển giáo viên cho nhiều bộ môn. Ứng viên cần có bằng cấp chuyên môn theo quy định, thành thạo sử dụng nền tảng giảng dạy số và có khả năng phối hợp với trợ giảng AI trong quá trình giảng dạy. Ưu tiên ứng viên có kỹ năng hướng dẫn học sinh sử dụng công nghệ an toàn, có tinh thần đổi mới và yêu thích môi trường giáo dục hiện đại. Vui lòng đến Văn phòng Tuyển dụng để được tư vấn và nộp hồ sơ.",
+    "gossip": "Bạn tiến lại gần nhóm người đang đứng trước bảng thông báo. Một người vừa hoàn thành phần tư vấn mỉm cười chia sẻ: \"Mình hỏi nhân viên tuyển dụng rồi, đợt này trường đang cần khá nhiều giáo viên nên cơ hội cũng tốt lắm. Nghe nói trung bình cứ khoảng 10 người ứng tuyển thì sẽ có khoảng 6 người được nhận, miễn là đáp ứng đủ yêu cầu và hoàn thành các vòng đánh giá. Nếu bạn đã chuẩn bị nghiêm túc thì cũng đáng để thử sức.\"",
+    "confirm": "Nếu đăng kí tuyển dụng thành công, bạn sẽ KHÔNG THỂ DI CHUYỂN đến ô khác trong 5 lượt. Vẫn tiếp tục chứ?",
+    "lock_turns": 5,
+    "step_chance": 0.9,
+    "hired": "Hội đồng tuyển dụng thông báo bạn đã trúng tuyển. Bạn ký hợp đồng, nhận tài khoản trên nền tảng giảng dạy số của trường và được xếp lớp ngay trong tuần này.",
+    "steps": [
+      {
+        "name": "Tiếp nhận hồ sơ",
+        "failures": [
+          "Thiếu giấy tờ bắt buộc. Hồ sơ chưa đủ các tài liệu theo quy định nên chưa thể tiếp nhận.",
+          "Thông tin kê khai không khớp. Một số thông tin cá nhân hoặc bằng cấp chưa được xác thực.",
+          "Chưa đáp ứng điều kiện tuyển dụng. Chuyên ngành hoặc trình độ chưa phù hợp với vị trí đang tuyển.",
+          "Đợt tuyển dụng đã đủ chỉ tiêu. Hồ sơ được trả lại và hẹn ứng tuyển vào đợt tiếp theo."
+        ]
+      },
+      {
+        "name": "Tìm hiểu về môi trường làm việc",
+        "failures": [
+          "Ứng viên không đồng ý với quy định nghề nghiệp. Một số quy định của nhà trường không phù hợp với định hướng cá nhân.",
+          "Không sẵn sàng sử dụng hệ thống giảng dạy số. Nhà trường yêu cầu mọi giáo viên phải làm việc trên nền tảng số.",
+          "Không chấp nhận phối hợp với trợ giảng AI. Ứng viên từ chối mô hình giảng dạy kết hợp giữa giáo viên và AI.",
+          "Tự nguyện rút hồ sơ. Sau khi tìm hiểu, ứng viên quyết định không tiếp tục vì cảm thấy khá áp lực."
+        ]
+      },
+      {
+        "name": "Kiểm tra năng lực chuyên môn",
+        "failures": [
+          "Điểm đánh giá chuyên môn chưa đạt yêu cầu.",
+          "Chưa thành thạo các công cụ giảng dạy số và AI hỗ trợ.",
+          "Xử lý tình huống sư phạm chưa phù hợp.",
+          "Không hoàn thành bài đánh giá trong thời gian quy định."
+        ]
+      },
+      {
+        "name": "Phỏng vấn",
+        "failures": [
+          "Điểm đánh giá chuyên môn chưa đạt yêu cầu.",
+          "Chưa thành thạo các công cụ giảng dạy số và AI hỗ trợ.",
+          "Xử lý tình huống sư phạm chưa phù hợp.",
+          "Không hoàn thành bài đánh giá trong thời gian quy định."
+        ]
+      },
+      {
+        "name": "Dạy thử",
+        "failures": [
+          "Không quản lý được lớp học. Học sinh mất tập trung hoặc lớp học trở nên lộn xộn.",
+          "Phối hợp với trợ giảng AI chưa hiệu quả. Chưa biết tận dụng AI để hỗ trợ bài giảng.",
+          "Nội dung bài giảng thiếu rõ ràng hoặc chưa phù hợp với trình độ học sinh.",
+          "Không xử lý tốt các tình huống phát sinh trong giờ học."
+        ]
+      }
+    ]
+  },
+
+  "course": {
+    "title": "🛡️ THÔNG BÁO MỞ LỚP HỌC CỘNG ĐỒNG — AN TOÀN THÔNG TIN TRONG KỶ NGUYÊN SỐ 2030",
+    "notice": "🌐 Bạn có chắc mình luôn nhận biết được tin giả, lừa đảo trực tuyến hay nội dung do AI tạo ra?\n\n=> Chỉ với vài buổi học thực hành, bạn sẽ được trang bị những kỹ năng thiết yếu để bảo vệ tài khoản, dữ liệu cá nhân và gia đình trước các nguy cơ trên không gian mạng. Khóa học hoàn toàn miễn phí, phù hợp với mọi lứa tuổi. Đăng ký ngay tại phòng tư vấn để cùng xây dựng một cộng đồng số an toàn và văn minh!",
+    "confirm": "Nếu đăng kí học thành công, bạn sẽ không thể di chuyển trong 3 lượt. Vẫn tiếp tục chứ?",
+    "lock_turns": 3,
+    "reputation_min": 10,
+    "reputation_max": 17,
+    "enrolled": "Bạn đến quầy tư vấn và đăng ký tham gia khóa học. Nhân viên nhà trường kiểm tra thông tin rồi nhanh chóng xác nhận hồ sơ của bạn trên hệ thống. Một lịch học điện tử cùng tài liệu giới thiệu được gửi đến thiết bị cá nhân. Khóa học kéo dài trong vài buổi, tập trung vào nhận diện tin giả, phòng tránh lừa đảo trực tuyến, bảo vệ dữ liệu cá nhân và sử dụng AI một cách an toàn, có trách nhiệm. Bạn có thể bắt đầu học ngay khi lớp khai giảng.",
+    "closing": "Chuông báo kết thúc buổi học vang lên, mọi người lần lượt thu dọn tài liệu và rời khỏi lớp. Trước khi chia tay, giảng viên nhắc rằng những kiến thức hôm nay sẽ chỉ thực sự có giá trị khi được áp dụng trong cuộc sống hằng ngày, mong mỗi học viên sẽ dành vài phút để kiểm chứng một thông tin trước khi chia sẻ, bởi chỉ một hành động nhỏ cũng có thể góp phần hạn chế sự lan truyền của tin giả. Trên đường ra cổng, bạn bắt gặp nhiều học viên vẫn tiếp tục trao đổi về những câu chuyện đã thảo luận trong lớp. Có người còn hẹn nhau tham gia buổi học tiếp theo, với hy vọng hiểu rõ hơn cách bảo vệ bản thân và cộng đồng trong môi trường số ngày càng phát triển.",
+    "place_prefixes": ["làng", "xã", "thị trấn", "phường", "thành phố", "tỉnh"],
+    "place_names": ["Mắm Ớt", "Mắm Cáy", "Mắm Tôm", "Tía Tô", "Mắc Khén", "Ngò Gai", "Sầu Đâu", "Riềng Sả"],
+    "rumors": [
+      {
+        "id": "tin_don_1",
+        "text": "Trong giờ giải lao, vài học viên bàn tán về một câu chuyện đang lan truyền trên mạng. Người ta nói tại {place}, chỉ trong một đêm đã xuất hiện hàng nghìn bài đăng ca ngợi một ứng dụng AI mới, dù trước đó hầu như không ai biết đến nó. Điều lạ là phần lớn tài khoản đều được tạo rất gần nhau và có cách viết giống hệt. Đến nay vẫn chưa có kết luận chính thức về nguồn gốc của chiến dịch này."
+      },
+      {
+        "id": "tin_don_2",
+        "text": "Một học viên kể rằng người thân ở {place} từng chứng kiến cả khu chợ trở nên náo loạn sau khi một đoạn video lan truyền trên mạng. Video ghi lại cảnh một tiểu thương bị tố bán thực phẩm giả, nhưng vài ngày sau cơ quan chức năng xác nhận đoạn video đã bị cắt ghép. Điều kỳ lạ là tài khoản đăng đầu tiên biến mất chỉ vài giờ sau khi vụ việc được làm rõ."
+      },
+      {
+        "id": "tin_don_3",
+        "text": "Có người trong lớp nhắc đến một câu chuyện ở {place}. Nhiều người dân cho biết họ liên tục nhận được những bản tin cá nhân hóa với nội dung rất khác nhau, nhưng đều dẫn đến cùng một kết luận. Khi đem so sánh, ai cũng bất ngờ vì tưởng mình đang đọc những thông tin hoàn toàn độc lập. Không ai biết hệ thống nào đã tạo ra những bản tin ấy."
+      },
+      {
+        "id": "tin_don_4",
+        "text": "Một học viên chia sẻ rằng tại {place}, có thời điểm nhiều người cùng khẳng định đã xem một buổi phát biểu trực tiếp của chủ tịch xã trên mạng. Tuy nhiên, lịch làm việc cho thấy hôm đó không hề có buổi phát biểu nào. Đoạn video vẫn còn lưu trên nhiều thiết bị, nhưng nguồn phát đầu tiên đến nay vẫn chưa được xác định."
+      },
+      {
+        "id": "tin_don_5",
+        "text": "Giảng viên kể vui rằng gần đây có nhiều tin đồn xoay quanh {place}. Một số người nói mỗi khi tìm kiếm cùng một chủ đề, họ lại nhận được những kết quả hoàn toàn khác nhau, đến mức tưởng như đang sống trong hai thành phố khác biệt. Các chuyên gia cho rằng đó có thể chỉ là thuật toán cá nhân hóa nội dung, nhưng cũng có người nghi ngờ còn tồn tại một nguyên nhân khác chưa được giải thích."
+      },
+      {
+        "id": "tin_don_6",
+        "text": "Một học viên hạ giọng kể rằng ở {place}, vài nhà báo từng điều tra một mạng lưới phát tán thông tin sai lệch quy mô lớn. Họ nói càng đến gần sự thật thì các dữ liệu lưu trữ càng lần lượt biến mất, còn những người tham gia điều tra thì đồng loạt nhận được những bản tin \"khuyên nên dừng lại\". Không ai biết ai là người gửi."
+      },
+      {
+        "id": "tin_don_7",
+        "text": "Có người nói tại {place}, một diễn đàn trực tuyến bỗng nổi tiếng chỉ sau vài ngày hoạt động. Điều lạ là hầu hết thành viên đều sử dụng ảnh đại diện và hồ sơ rất bình thường, nhưng cách họ tranh luận lại giống nhau đến kỳ lạ, như thể cùng được hướng dẫn theo một kịch bản. Chưa có bằng chứng nào cho thấy diễn đàn này được điều hành bởi một tổ chức cụ thể."
+      },
+      {
+        "id": "tin_don_8",
+        "text": "Một câu chuyện đang được truyền tai nhau kể rằng tại {place}, có người phát hiện nhiều bảng quảng cáo điện tử đồng loạt hiển thị cùng một thông điệp trong vài giây rồi trở lại bình thường. Camera an ninh không ghi nhận bất kỳ sự can thiệp nào vào hệ thống. Cơ quan quản lý cho biết đang kiểm tra nguyên nhân, nhưng đến nay vẫn chưa công bố kết quả."
+      },
+      {
+        "id": "tin_don_9",
+        "text": "Một học viên kể rằng ở {place}, có một nhóm tình nguyện chuyên xác minh tin tức. Ban đầu họ hoạt động rất hiệu quả, nhưng càng về sau, mỗi lần công bố kết quả kiểm chứng thì ngay lập tức lại xuất hiện hàng loạt bài viết mới với nội dung trái ngược. Tốc độ lan truyền nhanh đến mức nhiều người bắt đầu nghi ngờ có ai đó đang chủ động tạo ra những làn sóng thông tin nối tiếp nhau."
+      },
+      {
+        "id": "tin_don_10",
+        "text": "Cuối buổi học, giảng viên nhắc đến một tin đồn từng xuất hiện trên nhiều diễn đàn. Người ta nói ở {place} có một nhóm vô danh chuyên thử nghiệm những cách tác động đến dư luận bằng AI. Họ không bán sản phẩm, không công khai danh tính và cũng không đứng ra nhận trách nhiệm cho bất kỳ chiến dịch nào. Câu chuyện chưa từng được xác thực, nhưng mỗi khi có một vụ lan truyền thông tin bất thường, cái tên ấy lại xuất hiện trong những lời bàn tán. Đây chỉ là một tin đồn, và cũng là ví dụ để cả lớp nhớ rằng mọi thông tin chưa được kiểm chứng đều cần được nhìn nhận một cách thận trọng."
+      }
+    ],
+    "stories": [
+      {
+        "id": "buoi_hoc_dau_tien",
+        "title": "Buổi học đầu tiên",
+        "text": "Bạn bước vào phòng học, nơi có khoảng hai mươi học viên ở nhiều độ tuổi khác nhau. Trên màn hình hiện dòng chữ \"Không phải mọi điều AI nói đều là sự thật.\" Giảng viên kể rằng vài tháng trước, một đoạn video giả mạo khiến cả khu phố hiểu lầm một bác sĩ và lan truyền với tốc độ chóng mặt trước khi được đính chính. Cả lớp bắt đầu thảo luận vì sao rất nhiều người vẫn chia sẻ nội dung chưa kiểm chứng. Bạn nhận ra thời đại này, việc kiểm tra nguồn tin đã trở thành một kỹ năng thiết yếu như đọc và viết."
+      },
+      {
+        "id": "tieng_chuong_dien_thoai",
+        "title": "Tiếng chuông điện thoại",
+        "text": "Giờ giải lao vừa bắt đầu thì điện thoại của nhiều học viên đồng loạt nhận được một bản tin khẩn. Nội dung cảnh báo một cây cầu trong thành phố đã bị sập và yêu cầu người dân tránh đi qua khu vực đó. Chỉ vài phút sau, giảng viên mở bảng tin chính thức của thành phố và chứng minh đây chỉ là một tin giả được tạo bằng AI. Cả lớp được nhắc rằng những thông báo gây hoang mang luôn cần được kiểm chứng trước khi chia sẻ."
+      },
+      {
+        "id": "nguoi_khach_la",
+        "title": "Người khách lạ",
+        "text": "Khi buổi học kết thúc, một người đàn ông đứng gần cổng trường phát tờ rơi giới thiệu một nền tảng AI \"không bị kiểm duyệt\" có thể trả lời mọi câu hỏi và giúp kiếm tiền rất nhanh. Một vài học viên tỏ ra hứng thú, trong khi số khác dè dặt vì không rõ đơn vị phát triển là ai. Giảng viên chỉ mỉm cười và nhắc rằng đôi khi điều nguy hiểm nhất không phải là công nghệ, mà là việc đặt niềm tin vào những nơi mình chưa từng xác minh."
+      },
+      {
+        "id": "binh_luan_bien_mat",
+        "title": "Bình luận biến mất",
+        "text": "Giảng viên trình chiếu một bài đăng trên mạng xã hội. Chỉ trong vài phút, hàng trăm bình luận xuất hiện rồi đồng loạt biến mất. Hệ thống thống kê cho thấy phần lớn trong số đó được tạo bởi tài khoản tự động. Một học viên thắc mắc liệu mình còn có thể biết đâu là ý kiến thật của con người. Giảng viên trả lời rằng công nghệ có thể bắt chước hành vi, nhưng động cơ đứng sau mỗi chiến dịch mới là điều cần tìm hiểu."
+      },
+      {
+        "id": "doan_ghi_am",
+        "title": "Đoạn ghi âm",
+        "text": "Một học viên kể rằng anh vừa nhận cuộc gọi từ người quen, giọng nói giống hệt ngoài đời, nhưng nội dung cuộc gọi lại yêu cầu chuyển tiền gấp. May mắn anh đã gọi lại bằng số điện thoại quen thuộc nên phát hiện đó chỉ là giọng nói do AI giả lập. Cả lớp im lặng vài giây trước khi giảng viên nhấn mạnh rằng việc xác minh bằng nhiều kênh khác nhau sẽ ngày càng quan trọng trong tương lai."
+      },
+      {
+        "id": "mo_hinh_ai_bi_an",
+        "title": "Mô hình AI bí ẩn",
+        "text": "Trong giờ học, giảng viên giới thiệu danh sách các mô hình AI phổ biến đang được cấp phép sử dụng trong nước. Tuy nhiên, có học viên hỏi về một mô hình AI lạ gần đây được chia sẻ rất nhiều trên mạng nhưng không rõ nguồn gốc. Giảng viên chỉ nói ngắn gọn rằng một số hệ thống được phát triển với mục đích không minh bạch và khuyên mọi người không nên cung cấp dữ liệu cá nhân cho những nền tảng chưa được xác thực."
+      },
+      {
+        "id": "cuoc_khao_sat",
+        "title": "Cuộc khảo sát",
+        "text": "Trường tổ chức một cuộc khảo sát nhỏ. Mỗi học viên được xem ba bài đăng có cùng nội dung nhưng đến từ ba tài khoản khác nhau. Điều bất ngờ là đa số mọi người lại tin bài đăng có nhiều lượt thích nhất, dù đó là bài chứa thông tin sai. Giảng viên kết luận rằng con người thường bị ảnh hưởng bởi số đông, và đó chính là điểm yếu mà các chiến dịch thao túng thông tin thường khai thác."
+      },
+      {
+        "id": "goc_trien_lam",
+        "title": "Góc triển lãm",
+        "text": "Ở hành lang trường có một khu triển lãm nhỏ về lịch sử phát triển AI tại Việt Nam. Bên cạnh những thành tựu nổi bật là một góc trưng bày các vụ việc từng gây ảnh hưởng lớn do tin giả và nội dung giả mạo. Một dòng chữ trên bảng khiến nhiều người dừng lại đọc: \"Công nghệ không quyết định xã hội sẽ tốt hay xấu, chính cách con người sử dụng nó mới tạo nên khác biệt.\""
+      },
+      {
+        "id": "cuoc_tro_chuyen_nho",
+        "title": "Cuộc trò chuyện nhỏ",
+        "text": "Trong lúc chờ vào lớp, bạn nghe hai học viên bàn tán về một nhóm trên mạng chuyên \"tiết lộ sự thật\" mà truyền thông không đăng tải. Một người nói nhóm này thường đưa ra những bằng chứng rất thuyết phục, người còn lại lại cho rằng nhiều hình ảnh đã bị chỉnh sửa bằng AI. Câu chuyện kết thúc khi chuông vào lớp vang lên, nhưng bạn vẫn tự hỏi liệu bao nhiêu người ngoài kia đang tin vào những nội dung chưa từng được kiểm chứng."
+      },
+      {
+        "id": "loi_nhan_cuoi_buoi",
+        "title": "Lời nhắn cuối buổi",
+        "text": "Buổi học kết thúc, giảng viên tắt màn hình rồi nói với cả lớp rằng kiến thức hôm nay chỉ là bước khởi đầu. Ông nhắc rằng trong tương lai sẽ xuất hiện những hệ thống có khả năng tạo ra văn bản, hình ảnh, video và cả con người ảo giống thật đến mức rất khó phân biệt. Điều quan trọng nhất không phải nhớ hết mọi kỹ thuật, mà là luôn giữ thói quen kiểm chứng trước khi tin hoặc chia sẻ bất kỳ thông tin nào. Bạn rời lớp học, mang theo cảm giác rằng những điều mình vừa học sẽ sớm được sử dụng ngoài đời thực."
+      }
+    ]
+  },
+
+  "teaching": {
+    "salary": 80,
+    "salary_level2": 120,
+    "salary_warning": 30,
+    "credit_start": 3,
+    "credit_warning": 1,
+    "credit_promotion": 6,
+    "promotion_chance": 0.3,
+    "promotion_reputation": 15,
+    "fired_reputation": 40,
+    "promotion_offer": "Cuối buổi họp chuyên môn, hiệu trưởng nán lại nói chuyện riêng với bạn. Nhà trường đang chuẩn bị mở rộng khối lớp số và cần thêm một giáo viên đứng ra dẫn dắt tổ bộ môn: soạn khung bài giảng dùng chung, hướng dẫn đồng nghiệp phối hợp với trợ giảng AI và chịu trách nhiệm trước hội đồng về chất lượng giờ dạy. Hồ sơ của bạn đang nằm trong nhóm được cân nhắc, nhưng ghế thì chỉ có một và vài người khác cũng đã nộp đơn. Nếu muốn thử, bạn phải đăng ký ngay trong hôm nay.",
+    "promoted": "Hội đồng công bố kết quả: bạn được bổ nhiệm làm giáo viên chủ chốt của tổ bộ môn. Mức lương được điều chỉnh lên 120 $ mỗi lượt, và từ nay tên bạn xuất hiện trong danh sách những người đứng lớp mà cả thành phố đều biết mặt.",
+    "promotion_failed": "Hội đồng cảm ơn bạn đã ứng cử, nhưng lần này vị trí được trao cho một đồng nghiệp khác. Bạn vẫn đứng lớp như cũ và có thể thử lại vào đợt sau.",
+    "fired": "Nhà trường mời bạn lên phòng hội đồng và thông báo chấm dứt hợp đồng. Những sự việc trong các giờ dạy vừa qua đã được ghi nhận đầy đủ, phụ huynh cũng đã gửi ý kiến. Hồ sơ của bạn bị đánh dấu trong hệ thống tuyển dụng ngành giáo dục, nghĩa là bạn sẽ không bao giờ quay lại nghề giáo viên được nữa.",
+    "cases": [
+      {
+        "id": "bai_lam_ai",
+        "title": "Bài làm giống hệt nhau",
+        "text": "Hệ thống chấm bài báo rằng bốn học sinh trong lớp nộp bài luận gần như giống hệt nhau, và cả bốn đều có dấu hiệu do AI sinh ra. Các em ngồi im, một vài bạn khác trong lớp bắt đầu xì xào.",
+        "choices": [
+          {
+            "label": "Cho cả bốn em điểm 0 ngay trước lớp",
+            "grade": "wrong",
+            "result": "Bốn em cúi mặt, cả lớp lặng đi. Buổi học sau, phụ huynh gửi ý kiến lên nhà trường vì bạn kết luận mà chưa hề hỏi các em một câu nào."
+          },
+          {
+            "label": "Thu lại bốn bài, hẹn gặp riêng sau giờ học",
+            "grade": "half",
+            "result": "Giờ học tiếp tục trôi qua yên ổn. Việc xử lý được để lại cho buổi gặp riêng, dù cả lớp vẫn còn tò mò không rõ chuyện gì đang xảy ra."
+          },
+          {
+            "label": "Dừng bài giảng, cùng cả lớp mổ xẻ một đoạn văn AI viết",
+            "grade": "right",
+            "result": "Bạn chiếu một đoạn trong bài lên màn hình rồi hỏi cả lớp chỗ nào nghe không giống người viết. Các em tranh luận sôi nổi, bốn em kia tự nhận đã dùng AI. Buổi học biến thành một tiết học về liêm chính học thuật mà không ai bị bêu tên."
+          }
+        ]
+      },
+      {
+        "id": "tin_gia_lan_lop",
+        "title": "Tin giả lan trong lớp",
+        "text": "Giữa tiết, một học sinh giơ điện thoại khoe đoạn video cho thấy hiệu trưởng tuyên bố nghỉ học cả tuần. Cả lớp nhốn nháo, vài em đã kịp chia sẻ lại cho nhóm chat của khối.",
+        "choices": [
+          {
+            "label": "Quát các em cất điện thoại rồi giảng tiếp",
+            "grade": "wrong",
+            "result": "Lớp im lặng nhưng đoạn video vẫn tiếp tục lan ra ngoài. Đến chiều, văn phòng trường phải mất cả buổi để đính chính."
+          },
+          {
+            "label": "Khẳng định đó là tin giả và yêu cầu các em xóa đi",
+            "grade": "half",
+            "result": "Các em nghe lời xóa bài, nhưng vẫn chưa biết vì sao đoạn video ấy là giả. Lần sau gặp một video khác, chưa chắc các em đã nhận ra."
+          },
+          {
+            "label": "Mở bảng tin chính thức của trường và đối chiếu cùng cả lớp",
+            "grade": "right",
+            "result": "Bạn chiếu song song đoạn video và bảng tin chính thức, chỉ cho các em thấy khẩu hình lệch và tài khoản đăng mới lập hôm qua. Cả lớp tự rút ra kết luận, và vài em chủ động nhắn lại vào nhóm chat để đính chính."
+          }
+        ]
+      },
+      {
+        "id": "tro_giang_ai_sai",
+        "title": "Trợ giảng AI trả lời sai",
+        "text": "Trợ giảng AI của lớp vừa đưa ra một câu trả lời sai rõ ràng trong phần ôn tập. Một học sinh phát hiện và hỏi ngay: \"Thưa thầy cô, vậy máy cũng sai được ạ?\"",
+        "choices": [
+          {
+            "label": "Bảo em đừng bắt bẻ, cứ học theo tài liệu là được",
+            "grade": "wrong",
+            "result": "Em học sinh ngồi xuống, không hỏi thêm câu nào tới hết tiết. Vài em khác cũng thôi không nêu thắc mắc nữa."
+          },
+          {
+            "label": "Xác nhận là máy sai rồi sửa lại đáp án cho cả lớp",
+            "grade": "half",
+            "result": "Cả lớp ghi lại đáp án đúng. Câu hỏi được trả lời, dù các em vẫn chưa biết tự kiểm tra những câu trả lời sau này bằng cách nào."
+          },
+          {
+            "label": "Khen em phát hiện tốt, rồi cùng lớp truy nguồn để kiểm chứng",
+            "grade": "right",
+            "result": "Bạn khen em đã đọc kỹ, rồi hướng dẫn cả lớp tra lại trong tài liệu gốc để tự đối chiếu. Các em hiểu rằng trợ giảng AI là công cụ hỗ trợ chứ không phải nguồn cuối cùng để tin."
+          }
+        ]
+      },
+      {
+        "id": "du_lieu_hoc_sinh",
+        "title": "Dữ liệu của học sinh",
+        "text": "Một ứng dụng học tập miễn phí đang mời các lớp dùng thử, đổi lại trường phải cung cấp danh sách họ tên, ngày sinh và kết quả học tập của học sinh. Đồng nghiệp trong tổ bảo cứ ký cho nhanh vì lớp bên cạnh đã dùng rồi.",
+        "choices": [
+          {
+            "label": "Ký ngay để lớp mình không bị tụt lại",
+            "grade": "wrong",
+            "result": "Vài tuần sau, phụ huynh phản ánh con họ liên tục nhận được tin nhắn quảng cáo đúng tên, đúng lớp. Nhà trường ghi nhận trách nhiệm thuộc về người ký."
+          },
+          {
+            "label": "Chưa ký, để dành hỏi lại tổ bộ môn khi có dịp",
+            "grade": "half",
+            "result": "Bạn gác hồ sơ sang một bên. Lớp chưa gặp rủi ro gì, nhưng cũng chưa ai làm rõ ứng dụng kia dùng dữ liệu vào việc gì."
+          },
+          {
+            "label": "Yêu cầu bên cung cấp nêu rõ mục đích và xin ý kiến phụ huynh",
+            "grade": "right",
+            "result": "Bạn gửi văn bản hỏi rõ dữ liệu được lưu ở đâu, dùng vào việc gì, rồi gửi phiếu xin ý kiến phụ huynh. Bên cung cấp im lặng và rút lời mời, còn phụ huynh thì gửi lời cảm ơn tới trường."
+          }
+        ]
+      },
+      {
+        "id": "hoc_sinh_bi_bia_dat",
+        "title": "Học sinh bị bịa đặt",
+        "text": "Một tấm ảnh chế nhạo một học sinh trong lớp đang được chia sẻ khắp mạng xã hội của trường. Ảnh có dấu hiệu đã bị chỉnh sửa bằng AI. Em học sinh đó hôm nay không dám vào lớp.",
+        "choices": [
+          {
+            "label": "Coi đó là chuyện riêng của các em, không can thiệp",
+            "grade": "wrong",
+            "result": "Tấm ảnh tiếp tục lan rộng, em học sinh nghỉ học thêm mấy hôm. Phụ huynh gửi đơn hỏi vì sao giáo viên chủ nhiệm biết mà không làm gì."
+          },
+          {
+            "label": "Nhắc cả lớp gỡ ảnh xuống và không chia sẻ nữa",
+            "grade": "half",
+            "result": "Phần lớn các em gỡ bài. Chuyện lắng xuống, nhưng em học sinh kia vẫn chưa được ai đứng ra bảo vệ một cách rõ ràng."
+          },
+          {
+            "label": "Báo nhà trường, lưu bằng chứng và gặp riêng em học sinh",
+            "grade": "right",
+            "result": "Bạn chụp lại toàn bộ bằng chứng gửi nhà trường, đồng thời gặp riêng em để em biết mình không đơn độc. Trường phát thông báo chính thức, còn cả lớp có một buổi sinh hoạt về hậu quả của nội dung giả mạo."
+          }
+        ]
+      },
+      {
+        "id": "phu_huynh_nghi_ngo",
+        "title": "Phụ huynh nghi ngờ",
+        "text": "Một phụ huynh nhắn tin giữa đêm, nói rằng đọc được bài viết khẳng định trợ giảng AI đang thu âm học sinh trong giờ học, và yêu cầu bạn giải thích ngay lập tức.",
+        "choices": [
+          {
+            "label": "Nhắn lại rằng đó là tin nhảm và đừng tin linh tinh",
+            "grade": "wrong",
+            "result": "Phụ huynh cảm thấy bị coi thường, đăng lại toàn bộ đoạn tin nhắn lên nhóm phụ huynh. Câu chuyện lan sang cả các lớp khác."
+          },
+          {
+            "label": "Hẹn phụ huynh trao đổi vào giờ hành chính hôm sau",
+            "grade": "half",
+            "result": "Phụ huynh đồng ý chờ. Sự việc không lớn thêm, nhưng suốt đêm đó bài viết kia vẫn được chia sẻ tiếp trong nhóm."
+          },
+          {
+            "label": "Gửi tài liệu chính thức của trường và mời phụ huynh dự một tiết học",
+            "grade": "right",
+            "result": "Bạn gửi bản mô tả kỹ thuật do nhà trường công bố, chỉ rõ phần nào được ghi nhận và phần nào không, rồi mời phụ huynh vào dự một tiết. Hôm sau, chính phụ huynh ấy đứng ra đính chính giúp bạn trong nhóm."
+          }
+        ]
+      }
+    ]
+  }
+}

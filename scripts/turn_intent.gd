@@ -19,6 +19,10 @@ var path: Array[Vector2i] = []
 
 var action_id: String = ""
 
+## Lựa chọn thứ mấy bên trong hành động, -1 khi hành động không có nhánh nào.
+## Ví dụ: chọn cách cư xử nào cho tình huống đang gặp trên lớp.
+var choice: int = -1
+
 
 static func wait_turn() -> TurnIntent:
 	return TurnIntent.new()
@@ -32,10 +36,11 @@ static func move_along(path_: Array) -> TurnIntent:
 	return intent
 
 
-static func interact(action_id_: String) -> TurnIntent:
+static func interact(action_id_: String, choice_: int = -1) -> TurnIntent:
 	var intent := TurnIntent.new()
 	intent.kind = Kind.ACTION
 	intent.action_id = action_id_
+	intent.choice = choice_
 	return intent
 
 
@@ -44,13 +49,14 @@ func to_dict() -> Dictionary:
 	var plain: Array = []
 	for step: Vector2i in path:
 		plain.append(step)
-	return {"kind": int(kind), "path": plain, "action_id": action_id}
+	return {"kind": int(kind), "path": plain, "action_id": action_id, "choice": choice}
 
 
 static func from_dict(data: Dictionary) -> TurnIntent:
 	var intent := TurnIntent.new()
 	intent.kind = data.get("kind", Kind.WAIT) as Kind
 	intent.action_id = data.get("action_id", "")
+	intent.choice = int(data.get("choice", -1))
 	for step: Vector2i in data.get("path", []):
 		intent.path.append(step)
 	return intent

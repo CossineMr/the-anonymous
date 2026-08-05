@@ -245,30 +245,53 @@
       "description": "Ngôi trường khang trang với dãy nhà hai tầng màu vàng rực rỡ, mái ngói đỏ tươi và khuôn viên rợp bóng cây xanh, tạo nên một không gian học tập thân thiện và hứng khởi.",
       "actions": [
         {
-          "id": "digital_skills_class",
-          "label": "Tham gia buổi học kỹ năng số",
-          "icon": "book",
-          "description": "Ngồi vào lớp học ngắn về nhận biết thông tin sai lệch và tự bảo vệ trên mạng.",
+          "id": "school_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi cổng trường, kết thúc lượt tại đây.",
           "jobs": [],
           "requires_flags": [],
+          "forbids_flags": [],
           "requires_statuses": []
         },
         {
-          "id": "teaching_duty",
-          "label": "Thực hiện nhiệm vụ giáo viên",
+          "id": "school_enroll",
+          "label": "Đăng kí học",
           "icon": "book",
-          "description": "Lên lớp hoặc xử lý công việc chuyên môn được giao.",
+          "description": "Ghi danh khóa An toàn thông tin của trường, kéo dài ba lượt.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "school_apply",
+          "label": "Đăng kí tuyển dụng",
+          "icon": "report",
+          "description": "Nộp hồ sơ ứng tuyển giáo viên tại văn phòng tuyển dụng.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["teacher_banned"],
+          "requires_statuses": []
+        },
+        {
+          "id": "school_teach",
+          "label": "Xử lý tình huống trên lớp",
+          "icon": "book",
+          "description": "Chọn cách cư xử cho tình huống đang diễn ra trong giờ dạy.",
           "jobs": ["teacher"],
           "requires_flags": [],
+          "forbids_flags": [],
           "requires_statuses": []
         },
         {
-          "id": "study_duty",
-          "label": "Thực hiện nhiệm vụ học sinh",
-          "icon": "pencil",
-          "description": "Hoàn thành phần việc học tập được giao tại trường.",
-          "jobs": ["student"],
+          "id": "school_promote",
+          "label": "Ứng cử thăng chức",
+          "icon": "star",
+          "description": "Nộp đơn vào vị trí giáo viên chủ chốt của tổ bộ môn.",
+          "jobs": ["teacher"],
           "requires_flags": [],
+          "forbids_flags": [],
           "requires_statuses": []
         }
       ]
