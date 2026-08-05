@@ -49,9 +49,8 @@ func _run_client() -> void:
 
 
 func _on_match_started() -> void:
-	print("[%s] ván bắt đầu — bản đồ %dx%d, seed=%d, %s, thời tiết %s" % [
-		_who, Game.board.size, Game.board.size, Lobby.match_seed,
-		Game.world.time_text(), Game.world.weather_name,
+	print("[%s] ván bắt đầu — bản đồ %dx%d, seed=%d, %s" % [
+		_who, Game.board.size, Game.board.size, Lobby.match_seed, Game.world.time_text(),
 	])
 	_report_positions("đầu ván")
 

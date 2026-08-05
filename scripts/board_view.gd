@@ -145,6 +145,29 @@ func is_walking() -> bool:
 	return _walking
 
 
+## Hướng dẫn dùng bản đồ chỉ bung ra khi con trỏ nằm trong bàn ô. Control này
+## phủ cả khoảng trống quanh lưới, rê vào lề mà vẫn hiện chú thích thì phiền.
+func _get_tooltip(at_position: Vector2) -> String:
+	if board == null or not board.in_bounds(_coord_at(at_position)):
+		return ""
+	return tooltip_text
+
+
+## Ô này đã được mở ra cho người xem chưa.
+##
+## Giai đoạn Thực thi ghi nhận cả lộ trình là đã khám phá ngay từ đầu lượt, vì
+## đó là dữ liệu phải giống nhau trên mọi máy. Nhưng mắt người chơi thì chưa
+## tới: chừng nào quân cờ còn đang đi, những ô phía trước vẫn phải kín như cũ và
+## chỉ hé ra đúng lúc đặt chân lên.
+func is_revealed(coord: Vector2i) -> bool:
+	if viewer == null or not viewer.has_discovered(coord):
+		return false
+	if not _walking:
+		return true
+	var step := _walk.find(coord)
+	return step < 0 or step <= _walk_index
+
+
 func _process(delta: float) -> void:
 	if not _walking:
 		return
@@ -281,10 +304,6 @@ func _on_mouse_exited() -> void:
 	hover_ended.emit()
 
 
-func _is_known(coord: Vector2i) -> bool:
-	return viewer != null and viewer.has_discovered(coord)
-
-
 ## Ô này có nối thêm được vào đường đi đang chọn không. Số ô đi mỗi lượt không
 ## giới hạn nên chỉ còn phải xét ô có liền kề và chưa đi qua hay chưa.
 func _can_step_onto(coord: Vector2i) -> bool:
@@ -330,7 +349,7 @@ func _draw() -> void:
 		for x in board.size:
 			var coord := Vector2i(x, y)
 			var rect := _rect_of(coord)
-			if not _is_known(coord):
+			if not is_revealed(coord):
 				draw_rect(rect, UNKNOWN_FILL)
 				draw_rect(rect, UNKNOWN_LINE, false, 1.0)
 				continue
@@ -340,13 +359,18 @@ func _draw() -> void:
 			if tile.is_building():
 				var color := catalog.building_color(tile.building_id())
 				draw_rect(rect, color * Color(dim, dim, dim, TILE_ALPHA))
-				if abbr_size >= 8:
+				# Công trình đã có biểu tượng riêng thì để tranh nói thay; chữ
+				# viết tắt chỉ dùng khi chưa có tranh hoặc ô quá nhỏ để vẽ.
+				var emblem := catalog.building_icon(tile.building_id())
+				if emblem != null and _cell >= ICON_MIN_CELL:
+					_draw_tile_icon(emblem, rect, dim)
+				elif abbr_size >= 8:
 					_draw_centered(font, rect, catalog.building_abbr(tile.building_id()),
 						abbr_size, LABEL_DIM)
 			else:
 				var scenery := catalog.scenery_color(tile.scenery_id)
 				draw_rect(rect, scenery * Color(dim, dim, dim, TILE_ALPHA))
-				_draw_scenery_icon(catalog.scenery_icon(tile.scenery_id), rect, dim)
+				_draw_tile_icon(catalog.scenery_icon(tile.scenery_id), rect, dim)
 			draw_rect(rect, GRID_LINE, false, 1.0)
 
 	# Ô đã chọn để đi tới: chỉ phát sáng, không hé lộ có gì bên trong.
@@ -394,9 +418,9 @@ func _draw_arrow(from: Vector2, to: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), PATH_GLOW)
 
 
-## Biểu tượng đại diện cho khung cảnh, vẽ vuông và nằm giữa ô. Loại ô chưa có
-## tranh thì bỏ qua, ô vẫn còn màu nền để nhận ra.
-func _draw_scenery_icon(icon: Texture2D, rect: Rect2, dim: float) -> void:
+## Biểu tượng đại diện cho ô — khung cảnh hoặc công trình — vẽ vuông và nằm
+## giữa ô. Ô chưa có tranh thì bỏ qua, vẫn còn màu nền để nhận ra.
+func _draw_tile_icon(icon: Texture2D, rect: Rect2, dim: float) -> void:
 	if icon == null or _cell < ICON_MIN_CELL:
 		return
 	draw_texture_rect(icon, rect.grow(-_cell * ICON_INSET), false,

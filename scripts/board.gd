@@ -157,16 +157,19 @@ func _build(board_size: int, board_seed: int) -> void:
 					coord,
 					building_id,
 					_catalog.building_name(building_id),
-					_catalog.building(building_id).get("description", "")
+					_catalog.building(building_id).get("description", ""),
+					_catalog.building_image(building_id)
 				)
 			else:
 				var scenery_id := _catalog.pick_scenery(rng)
+				# Ảnh và lời dẫn bốc chung một lần nên luôn tả đúng tấm tranh.
+				var variant := _catalog.pick_scenery_variant(scenery_id, rng)
 				tile = Tile.make_normal(
 					coord,
 					scenery_id,
 					_catalog.scenery_name(scenery_id),
-					_catalog.pick_scenery_description(scenery_id, rng),
-					_catalog.pick_scenery_image(scenery_id, rng)
+					variant.get("description", ""),
+					variant.get("image", "")
 				)
 			_tiles[y * size + x] = tile
 

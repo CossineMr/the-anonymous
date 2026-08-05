@@ -67,11 +67,13 @@ static func make_normal(at: Vector2i, scenery: String, name_: String, desc: Stri
 	return tile
 
 
-static func make_building(at: Vector2i, id: String, name_: String, desc: String) -> Tile:
+static func make_building(at: Vector2i, id: String, name_: String, desc: String,
+		image: String = "") -> Tile:
 	var tile := Tile.new()
 	tile.coord = at
 	tile.kind = Kind.BUILDING
 	tile.buildings = [id]
 	tile.display_name = name_
 	tile.description = desc
+	tile.image_path = image
 	return tile

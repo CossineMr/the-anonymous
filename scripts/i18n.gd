@@ -99,6 +99,12 @@ const EN := {
 	"Khát %d/%d — hạ mức khát thì thanh đói mới hạ theo được.":
 		"Thirst %d/%d — lower this before hunger can come down with it.",
 
+	# Tiền và uy tín
+	"Tiền mặt: %d $ — nhà nước trợ cấp %d $ mỗi %d lượt.":
+		"Cash: %d $ — the state pays a %d $ subsidy every %d rounds.",
+	"Uy tín công dân: %d/%d — mức ảnh hưởng của bạn với xã hội.":
+		"Citizen standing: %d/%d — how much sway you hold over society.",
+
 	# Lỗi mạng
 	"Không mở được phòng (cổng %d có thể đang bận).":
 		"Could not open the room (port %d may already be in use).",

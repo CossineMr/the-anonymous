@@ -6,15 +6,19 @@
       "weight": 5,
       "color": "#3d424b",
       "icon": "res://art/LANDSCAPE/STREET_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/STREET1.png",
-        "res://art/LANDSCAPE/STREET2.png",
-        "res://art/LANDSCAPE/STREET3.png"
-      ],
-      "descriptions": [
-        "Một đoạn đường hai chiều, xe cộ qua lại đều đặn và vạch kẻ đã bạc màu.",
-        "Mặt đường vừa được vá lại, hai bên là hàng cột đèn cao áp thẳng tắp.",
-        "Con đường rộng với dải phân cách trồng cây thấp, còi xe vọng lại từ xa."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/STREET1.png",
+          "description": "Con đường sạch sẽ chạy qua dãy nhà thấp tầng, nơi những cửa hàng nhỏ và tán cây xanh tạo nên một góc phố yên ả."
+        },
+        {
+          "image": "res://art/LANDSCAPE/STREET2.png",
+          "description": "Con đường đêm được thắp sáng bởi ngọn đèn ven đường, bên cạnh là khu vực thi công còn dang dở giữa khoảng không yên tĩnh."
+        },
+        {
+          "image": "res://art/LANDSCAPE/STREET3.png",
+          "description": "Tuyến đường xanh rộng rãi với tàu điện trên cao, làn xe hiện đại và những mảng cây xanh dẫn lối vào khu đô thị tương lai."
+        }
       ]
     },
     {
@@ -23,14 +27,19 @@
       "weight": 4,
       "color": "#3f4b41",
       "icon": "res://art/LANDSCAPE/SIDEWALK_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/SIDEWALK1.png",
-        "res://art/LANDSCAPE/SIDEWALK2.png",
-        "res://art/LANDSCAPE/SIDEWALK3.png"
-      ],
-      "descriptions": [
-        "Vỉa hè lát gạch đỏ dưới tán cây lớn, vài chiếc ghế đá đặt rải rác.",
-        "Lối đi bộ râm mát, rễ cây làm gạch nền gồ lên từng đoạn."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/SIDEWALK1.png",
+          "description": "Một con đường ven cánh đồng với hàng cây, vỉa hè lát gạch và những thửa ruộng xanh trải dài, xen vào giữa hàng lan can là một cây cổ thụ to."
+        },
+        {
+          "image": "res://art/LANDSCAPE/SIDEWALK2.png",
+          "description": "Quán nước nhỏ được dựng tạm trên vỉa hè ở góc phố, dưới tán cây có một chiếc ghế đá cũ với vài vị khách quen đang ghé mua nước."
+        },
+        {
+          "image": "res://art/LANDSCAPE/SIDEWALK3.png",
+          "description": "Khu phố bận rộn lên đèn với những cửa hàng còn mở cửa, xe cộ qua lại và người dân tản bộ trên vỉa hè rộng."
+        }
       ]
     },
     {
@@ -39,15 +48,19 @@
       "weight": 3,
       "color": "#34353c",
       "icon": "res://art/LANDSCAPE/ALLEY_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/ALLEY1.png",
-        "res://art/LANDSCAPE/ALLEY2.png",
-        "res://art/LANDSCAPE/ALLEY3.png"
-      ],
-      "descriptions": [
-        "Con hẻm chỉ vừa một xe máy, tường hai bên dán chồng lớp tờ rơi cũ.",
-        "Hẻm sâu và tối, dây điện chằng chịt phía trên đầu.",
-        "Ngách nhỏ với vài bậc tam cấp và mùi ẩm từ bức tường rêu."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/ALLEY1.png",
+          "description": "Con hẻm nhỏ rợp bóng dây điện, tường vàng rêu phong dán rải rác vài tờ quảng cáo cũ rách, tái hiện không gian bình yên, mộc mạc đậm chất đô thị xưa."
+        },
+        {
+          "image": "res://art/LANDSCAPE/ALLEY2.png",
+          "description": "Con hẻm sâu hút với dây điện chằng chịt, một bên là nhà dân khang trang, bên kia là công trình thi công rộn ràng, khắc họa nhịp sống đô thị giao thoa."
+        },
+        {
+          "image": "res://art/LANDSCAPE/ALLEY3.png",
+          "description": "Con hẻm nhỏ về đêm tĩnh mịch, le lói dưới ánh đèn vàng hiu hắt, một chiếc xe máy cũ dựng bên bờ tường đầy rêu phong và những chậu cây xanh."
+        }
       ]
     },
     {
@@ -56,14 +69,19 @@
       "weight": 3,
       "color": "#3a4d3e",
       "icon": "res://art/LANDSCAPE/PARK_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/PARK1.png",
-        "res://art/LANDSCAPE/PARK2.png",
-        "res://art/LANDSCAPE/PARK3.png"
-      ],
-      "descriptions": [
-        "Bãi cỏ rộng có lối đi vòng, mấy người đang tập thể dục gần đài phun nước.",
-        "Công viên nhỏ với xích đu, ghế dài và một bảng nội quy đã phai chữ."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/PARK1.png",
+          "description": "Khung cảnh công viên lúc hoàng hôn, mọi người đang tập thể dục dưỡng sinh xung quanh đài phun nước, bao quanh là cây xanh và ánh đèn vàng ấm áp."
+        },
+        {
+          "image": "res://art/LANDSCAPE/PARK2.png",
+          "description": "Một góc công viên nhỏ tĩnh mịch lúc xế chiều, dưới tán cây xanh mát là bộ xích đu cũ và tấm bảng gỗ nội quy đã phai màu đôi chút."
+        },
+        {
+          "image": "res://art/LANDSCAPE/PARK3.png",
+          "description": "Con đường gỗ uốn lượn êm đềm qua thảm cỏ xanh mướt, dẫn bước dưới tán cây cổ thụ rợp bóng. Những chiếc ghế mộc mạc và đèn đường cổ kính dịu dàng đón ánh nắng ban mai."
+        }
       ]
     },
     {
@@ -72,13 +90,15 @@
       "weight": 3,
       "color": "#42424c",
       "icon": "res://art/LANDSCAPE/PARKING_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/PARKING1.png",
-        "res://art/LANDSCAPE/PARKING2.png"
-      ],
-      "descriptions": [
-        "Bãi xe kẻ ô trắng, chốt bảo vệ đặt ngay lối ra vào.",
-        "Khoảng sân bê tông đỗ kín xe máy, mái tôn che nắng đã hoen gỉ."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/PARKING1.png",
+          "description": "Một con phố xưa về đêm, nơi vừa dành cho người đi bộ vừa làm bãi đỗ xe, cảm giác bình yên và hoài cổ."
+        },
+        {
+          "image": "res://art/LANDSCAPE/PARKING2.png",
+          "description": "Một đô thị lúc chạng vạng với bãi đỗ xe cao tầng hiện đại, vài người đang đi bộ trên vỉa hè lát đá hãy còn mới tinh."
+        }
       ]
     },
     {
@@ -87,14 +107,19 @@
       "weight": 4,
       "color": "#48404a",
       "icon": "res://art/LANDSCAPE/RESIDENTIAL_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/RESIDENTIAL1.png",
-        "res://art/LANDSCAPE/RESIDENTIAL2.png",
-        "res://art/LANDSCAPE/RESIDENTIAL3.png"
-      ],
-      "descriptions": [
-        "Dãy nhà ống san sát, ban công phơi đầy quần áo.",
-        "Khu chung cư cũ với sân chung lát xi măng và bảng tin tổ dân phố."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/RESIDENTIAL1.png",
+          "description": "Những dãy nhà hiện đại sáng đèn dọc theo con đường rộng, xen giữa là hàng cây xanh cùng vỉa hè rộng rãi."
+        },
+        {
+          "image": "res://art/LANDSCAPE/RESIDENTIAL2.png",
+          "description": "Một khu chung cư cũ với những căn hộ phía trên, tầng trệt là quán ăn, tiệm tạp hóa và cửa hàng sửa xe, xung quanh là con phố nhộn nhịp."
+        },
+        {
+          "image": "res://art/LANDSCAPE/RESIDENTIAL3.png",
+          "description": "Xóm nhỏ yên bình với mái nhà cũ, hàng cây xanh mướt dọc theo con đường đã dần xuống cấp qua năm tháng, một vài cụ già đang ngồi trò chuyện bên tiệm tạp hóa cũ."
+        }
       ]
     },
     {
@@ -103,14 +128,15 @@
       "weight": 2,
       "color": "#2f4a35",
       "icon": "res://art/LANDSCAPE/FOREST_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/FOREST1.png",
-        "res://art/LANDSCAPE/FOREST2.png"
-      ],
-      "descriptions": [
-        "Vạt cây rậm rạp, tán lá khép kín khiến nắng chỉ lọt xuống thành từng đốm.",
-        "Lối mòn đất nện len giữa những thân cây cao, lá khô lạo xạo dưới chân.",
-        "Khoảnh rừng ven thành phố, tiếng chim lẫn trong tiếng xe vọng lại từ đường lớn."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/FOREST1.png",
+          "description": "Một con đường mòn xuyên qua rừng già rậm rạp với những cây cổ thụ và dây leo, phía xa là dãy núi hùng vĩ dưới bầu trời nắng nhẹ buổi sáng."
+        },
+        {
+          "image": "res://art/LANDSCAPE/FOREST2.png",
+          "description": "Cảnh đường đèo uốn lượn ven sườn núi thông, nhìn xuống vịnh biển yên bình với thị trấn và cảng nhỏ dưới ánh bình minh vàng dịu."
+        }
       ]
     },
     {
@@ -119,23 +145,15 @@
       "weight": 2,
       "color": "#3a4a55",
       "icon": "res://art/LANDSCAPE/BUSstop_ICON.png",
-      "images": [
-        "res://art/LANDSCAPE/BUSstop1.png",
-        "res://art/LANDSCAPE/BUSstop2.png"
-      ],
-      "descriptions": [
-        "Nhà chờ mái kính với bảng tuyến điện tử nhấp nháy số phút.",
-        "Trạm dừng đơn sơ, vài người ngồi chờ dưới tấm biển sơ đồ tuyến."
-      ]
-    },
-    {
-      "id": "square",
-      "name": "Quảng trường",
-      "weight": 1,
-      "color": "#524b3c",
-      "descriptions": [
-        "Khoảng sân rộng lát đá, cột cờ ở giữa và bồ câu đậu quanh bậc thềm.",
-        "Quảng trường thoáng đãng, loa phát thanh gắn trên cột đèn."
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/BUSstop1.png",
+          "description": "Nơi trạm xe buýt giữa đường phố thành thị hối hả, dưới mái kính trong suốt, có người đứng chờ xe, có người ngồi ngắm cảnh, một khung cảnh đầy sức sống."
+        },
+        {
+          "image": "res://art/LANDSCAPE/BUSstop2.png",
+          "description": "Trạm dừng chân bình yên nơi miền quê yên ả, dưới bóng cây xanh và mái che cũ kỹ, vài người lặng lẽ đợi chuyến xe buýt đang chầm chậm tiến vào."
+        }
       ]
     }
   ]

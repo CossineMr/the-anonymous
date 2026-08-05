@@ -17,11 +17,16 @@ const SCENERY_ALPHA := 0.22
 ## ngắn hơn một bước đi để phông kịp theo hoạt ảnh di chuyển.
 const SCENERY_FADE_SECONDS := 0.22
 
+## Đổi phông theo con trỏ thì không mờ dần: rê chuột sang ô khác là muốn thấy
+## ngay nơi đó, chờ hết một nhịp chuyển cảnh sẽ thành ì ạch.
+const SCENERY_SNAP_SECONDS := 0.0
+
 @onready var _board_view: BoardView = %BoardView
 @onready var _scenery: TextureRect = %Scenery
 @onready var _time: Label = %Time
 @onready var _self: Label = %Self
 @onready var _vitals: VitalBars = %Vitals
+@onready var _wallet: WalletRow = %Wallet
 @onready var _phase: Label = %Phase
 @onready var _info: RichTextLabel = %Info
 @onready var _actions: VBoxContainer = %Actions
@@ -48,9 +53,12 @@ var _scenery_tween: Tween
 
 func _ready() -> void:
 	# Chạy thẳng scene này (F6) mà chưa qua sảnh chờ thì dựng tạm một ván bốn
-	# người trên bản đồ 15x15 để xem thử.
+	# người trên bản đồ 15x15 để xem thử. Hạt giống bốc theo đồng hồ giống hệt
+	# lúc chủ phòng mở ván thật, nếu không thì chạy thử lần nào cũng ra đúng một
+	# bản đồ và đúng một ngày mở màn.
 	if Game.board == null:
-		Game.start_game([{"id": "1", "name": "Bạn"}], 1, 15)
+		var trial_seed := int(Time.get_unix_time_from_system() * 1000.0) & 0x7FFFFFFF
+		Game.start_game([{"id": "1", "name": "Bạn"}], trial_seed, 15)
 		Lobby.in_match = true
 		Lobby.planning_left = Lobby.PLANNING_SECONDS
 
@@ -59,13 +67,14 @@ func _ready() -> void:
 		_viewer = Game.players[Game.player_order[0]]
 
 	_vitals.setup(_viewer)
+	_wallet.setup(_viewer)
 	_board_view.setup(Game.board, _viewer)
 	_board_view.tile_hovered.connect(_on_tile_hovered)
 	_board_view.hover_ended.connect(_on_hover_ended)
 	_board_view.tile_clicked.connect(_on_tile_clicked)
 	_board_view.tile_activated.connect(_on_tile_activated)
 	_board_view.path_drawn.connect(_on_path_drawn)
-	_board_view.walk_stepped.connect(_show_scenery)
+	_board_view.walk_stepped.connect(_on_walk_stepped)
 	# Hướng dẫn dùng bản đồ nằm trong chú thích chứ không chiếm chỗ trên màn hình.
 	_board_view.tooltip_text = "Rê chuột qua ô đã đi qua để xem lại nơi đó." \
 		+ "\nGiữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi." \
@@ -96,6 +105,7 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	_refresh_phase()
+	_refresh_clock()
 
 
 func _is_locked() -> bool:
@@ -231,13 +241,19 @@ func _on_round_executed(results: Array) -> void:
 		if not result.get("ok", false):
 			_notice = result.get("text", "")
 		elif result.get("kind", "") == "move":
+			# Ghim lại ô xuất phát rồi mới chạy hoạt ảnh: bảng thông tin đi
+			# cùng quân cờ qua từng ô chứ không tả sẵn nơi chưa tới.
+			_pin(result["from"])
 			_board_view.play_walk(result["from"], result["path"])
 	_refresh()
 
 
-func _on_round_started(_round_number: int) -> void:
+func _on_round_started(round_number: int) -> void:
 	_set_path([])
 	_pin(_viewer.coord)
+	# Kỳ trợ cấp thì báo một câu, nếu không người chơi chỉ thấy con số tự nhảy.
+	if Game.is_subsidy_round(round_number):
+		_notice = "Bạn vừa nhận %d $ tiền trợ cấp nhà nước." % Player.SUBSIDY
 	_refresh()
 
 
@@ -249,18 +265,24 @@ func _refresh() -> void:
 	_refresh_players()
 	_rebuild_actions()
 	_board_view.refresh()
-	# Đang chạy hoạt ảnh di chuyển thì để walk_stepped dẫn phông theo từng ô,
-	# nếu nhảy thẳng tới ô đích thì phông đi trước quân cờ.
-	if not _board_view.is_walking():
-		_show_scenery(_viewer.coord)
 
 
-## Đổi phông nền sang khung cảnh của ô đang đứng. Ảnh cũ phải mờ hẳn đi rồi
-## mới đổi ảnh: phông vốn đã rất nhạt nên hai tấm chồng lên nhau sẽ thành một
-## mảng nhoè chứ không ra hiệu ứng chuyển cảnh.
-func _show_scenery(coord: Vector2i) -> void:
+## Quân cờ vừa đặt chân sang một ô mới trong lúc chạy hoạt ảnh. Ô đó giờ mới
+## được mở ra, nên bảng thông tin và phông nền cùng dời theo bước chân thay vì
+## nhảy thẳng tới đích.
+func _on_walk_stepped(coord: Vector2i) -> void:
+	_pin(coord)
+	_show_scenery(coord, SCENERY_FADE_SECONDS)
+	_refresh_info()
+
+
+## Đổi phông nền sang khung cảnh của một ô. Ô chưa được mở ra thì để phông
+## trống — tranh của ô lạ mà hiện lên là lộ mất nơi chưa đặt chân tới.
+func _show_scenery(coord: Vector2i, fade: float) -> void:
 	var tile := Game.board.tile_at(coord)
-	var path: String = tile.image_path if tile != null else ""
+	var path := ""
+	if tile != null and _board_view.is_revealed(coord):
+		path = tile.image_path
 	if path == _scenery_path:
 		return
 	_scenery_path = path
@@ -269,14 +291,28 @@ func _show_scenery(coord: Vector2i) -> void:
 		_scenery_tween.kill()
 	var next := Game.catalog.texture_at(path)
 
+	# Đổi thẳng thì gán luôn, khỏi dựng tween cho một khung hình.
+	if is_zero_approx(fade):
+		_scenery.texture = next
+		_scenery.modulate.a = SCENERY_ALPHA if next != null else 0.0
+		return
+
+	# Ảnh cũ phải mờ hẳn đi rồi mới đổi ảnh: phông vốn đã rất nhạt nên hai tấm
+	# chồng lên nhau sẽ thành một mảng nhoè chứ không ra hiệu ứng chuyển cảnh.
 	_scenery_tween = create_tween()
 	if _scenery.texture != null:
-		_scenery_tween.tween_property(_scenery, "modulate:a", 0.0, SCENERY_FADE_SECONDS)
+		_scenery_tween.tween_property(_scenery, "modulate:a", 0.0, fade)
 	_scenery_tween.tween_callback(func() -> void: _scenery.texture = next)
 	# Ô chưa có tranh riêng thì dừng ở đây, phông để trống.
 	if next != null:
-		_scenery_tween.tween_property(
-			_scenery, "modulate:a", SCENERY_ALPHA, SCENERY_FADE_SECONDS)
+		_scenery_tween.tween_property(_scenery, "modulate:a", SCENERY_ALPHA, fade)
+
+
+## Đồng hồ ở góc trên bên phải bảng điều khiển: ngày trong thành phố ở dòng
+## trên, thời gian ván đã chạy ngoài đời ở dòng dưới. Dòng dưới nhích từng giây
+## nên phải vẽ lại mỗi khung hình chứ không chờ tới lượt sau.
+func _refresh_clock() -> void:
+	_time.text = "%s\nĐã chơi %s" % [Game.world.time_text(), Game.world.elapsed_text()]
 
 
 func _refresh_phase() -> void:
@@ -303,17 +339,25 @@ func _refresh_info() -> void:
 	var view := Game.observe(_viewer.id)
 	if view.is_empty():
 		return
-	_time.text = "%s · %s" % [view["time"], view["weather"]]
-	_self.text = "%s — %s" % [view["self"]["name"], view["self"]["job"]]
+	# Nghề nghiệp chưa công bố ở giai đoạn này nên trên đầu bảng chỉ có tên.
+	_self.text = view["self"]["name"]
 	_vitals.refresh()
+	_wallet.refresh()
 
 	var coord := _hovered if Game.board.in_bounds(_hovered) else _pinned
-	if coord == _viewer.coord:
-		_show_here(view)
-	elif _viewer.has_discovered(coord):
-		_show_remembered(coord)
-	else:
+
+	# Phông nền bám theo đúng ô mà bảng thông tin đang tả, đổi ngay chứ không
+	# chờ chuyển cảnh. Lúc đang chạy hoạt ảnh thì để bước chân dẫn phông, nếu
+	# không con trỏ sẽ giật phông ra khỏi nước đi đang xem.
+	if not _board_view.is_walking():
+		_show_scenery(coord, SCENERY_SNAP_SECONDS)
+
+	if not _board_view.is_revealed(coord):
 		_show_unknown()
+	elif coord == _viewer.coord:
+		_show_here(view)
+	else:
+		_show_remembered(coord)
 
 
 ## Ô đang đứng: thấy được cả người cùng ô, sự kiện và nhiệm vụ tại đây.
@@ -335,8 +379,8 @@ func _show_here(view: Dictionary) -> void:
 	if not people.is_empty():
 		var names: PackedStringArray = []
 		for person: Dictionary in people:
-			names.append("[color=#%s]%s[/color] (%s)" % [
-				(person["color"] as Color).to_html(false), person["name"], person["job"]
+			names.append("[color=#%s]%s[/color]" % [
+				(person["color"] as Color).to_html(false), person["name"]
 			])
 		lines.append("")
 		lines.append("[color=#8a8d94]Cùng ô với bạn:[/color] %s" % ", ".join(names))
@@ -418,18 +462,9 @@ func _rebuild_actions() -> void:
 
 		row.add_child(VSeparator.new())
 
-	# Tương tác tại chỗ. Chọn một cái là bỏ đường đi: mỗi lượt một quyết định.
-	for action: Dictionary in Game.observe(_viewer.id)["actions"]:
-		var button := IconButton.make(
-			action.get("icon", Glyph.FALLBACK),
-			"%s\n%s" % [action.get("label", ""), action.get("description", "")]
-		)
-		button.pressed.connect(func() -> void:
-			_board_view.show_path([])
-			_path.clear()
-			_submit(TurnIntent.interact(action.get("id", "")))
-		)
-		row.add_child(button)
+	# Hàng nút tương tác của công trình tạm thời chưa dựng: phần hành động tại
+	# công trình còn đang chờ thiết kế. Dữ liệu và khâu kiểm tra hợp lệ vẫn giữ
+	# nguyên trong Game.observe()/validate(), chỉ chưa có nút để bấm.
 
 	var end_button := IconButton.make("hourglass",
 		"Kết thúc lượt và đứng yên tại chỗ." if _path.is_empty()
@@ -483,7 +518,7 @@ func _build_bottom_row() -> void:
 ## trình, không biết hiện giờ ai đang ở đấy.
 func _show_remembered(coord: Vector2i) -> void:
 	var tile := Game.board.tile_at(coord)
-	if tile == null or not _viewer.has_discovered(coord):
+	if tile == null or not _board_view.is_revealed(coord):
 		return
 
 	var lines: PackedStringArray = []

@@ -1,0 +1,213 @@
+****Lưu ý: tất cả lựa chọn là [Rời đi] sẽ đều là kết thúc lượt, khi đã có nghề nghiệp thì không nhận trợ cấp 200$ thất nghiệp sau mỗi 5 lượt nữa, tất cả danh sách liệt kê dưới đây đều sẽ được lược bỏ sau mỗi lần người chơi trải qua (tránh tình trạng lặp lại), nếu người chơi đã có kĩ năng bị động NGƯỜI ĐÁNG KÍNH mà người chơi còn nhấn vào ô SCHOOL thì người chơi sẽ chỉ gặp danh sách tình huống 1,2,4,5
+
+//////////
+LỚP CỬA SỔ 1: Hệ thống sẽ chọn ngẫu nhiên 1 trong các tình huống theo danh sách dưới đây, tình huống nào mà người chơi đã trải qua rồi thì ở lượt sau nhấn vào ô SCHOOL, người chơi sẽ KHÔNG GẶP tình huống đó nữa
+-------------------
+
+1. Giờ ra chơi
+
+Tiếng chuông báo giờ ra chơi vừa vang lên, sân trường nhanh chóng đông kín học sinh. Các em chia thành từng nhóm trò chuyện, chơi thể thao hoặc sử dụng những khu vực trải nghiệm ngoài trời. Một vài bạn hỗ trợ đang nhắc nhở học sinh giữ gìn trật tự và phân luồng di chuyển. Bạn chỉ có thể đứng ngoài cổng quan sát khung cảnh nhộn nhịp trước mắt.
+
+Lựa chọn: [Đóng]
+
+2. Giờ học
+
+Qua hàng rào, bạn nhìn thấy các dãy lớp học đang diễn ra tiết học. Màn hình tương tác trong từng phòng liên tục hiển thị bài giảng và hình ảnh minh họa, trong khi giáo viên trực tiếp hướng dẫn, giải đáp cho học sinh. Khuôn viên trường khá yên tĩnh, chỉ còn tiếng giảng bài vọng ra từ những ô cửa mở. Khách bên ngoài không được phép vào trong.
+
+Lựa chọn: [Đóng]
+
+3. Thông báo tuyển dụng giáo viên
+
+Một bảng thông báo điện tử đặt cạnh cổng trường đang hiển thị thông tin tuyển dụng giáo viên cho nhiều bộ môn. Nhà trường ưu tiên ứng viên có khả năng phối hợp giảng dạy cùng hệ thống AI, biết quản lý lớp học số và hướng dẫn học sinh sử dụng công nghệ an toàn. Bên dưới còn ghi rõ người quan tâm có thể vào văn phòng tuyển dụng để tìm hiểu chi tiết.
+
+Lựa chọn:
+[Vào tìm hiểu]
+[Rời đi]
+
+4. Đóng cửa ngày nghỉ
+
+Cổng trường đã khép kín, chỉ còn màn hình thông báo hôm nay là ngày nghỉ theo kế hoạch. Bên trong khuôn viên khá vắng vẻ, chỉ có một vài nhân viên bảo trì và robot vệ sinh đang làm việc. Các lớp học, thư viện và khu sinh hoạt đều tạm dừng hoạt động cho đến ngày học tiếp theo. Không có khách được phép vào trường trong thời gian này.
+
+Lựa chọn: [Đóng]
+
+5. Lễ hội văn nghệ
+
+Từ ngoài cổng, bạn nghe thấy tiếng nhạc và tiếng vỗ tay vang lên liên tục. Sân trường được trang trí bằng nhiều mô hình và màn hình trình chiếu phục vụ lễ hội văn nghệ thường niên. Học sinh lần lượt biểu diễn các tiết mục ca múa, kịch và trình diễn công nghệ do chính các em thực hiện. Chương trình chỉ dành cho học sinh, phụ huynh và khách mời đã đăng ký.
+
+Lựa chọn: [Đóng]
+
+6. Thông báo mở lớp an toàn thông tin
+
+Một màn hình điện tử trước cổng giới thiệu khóa học An toàn thông tin và Nhận diện nội dung giả mạo dành cho mọi công dân. Chương trình hướng dẫn cách kiểm chứng thông tin, nhận biết lừa đảo trực tuyến, sử dụng AI có trách nhiệm và bảo vệ dữ liệu cá nhân. Người quan tâm được phép vào khu tư vấn của trường để đăng ký hoặc tìm hiểu thêm.
+
+Lựa chọn:
+[Vào tìm hiểu]
+[Rời đi]
+
+Theo mình, Thông báo tuyển dụng giáo viên và Thông báo mở lớp an toàn thông tin nên trở thành hai nhánh "điểm vào" của trường học. Sau khi người chơi chọn [Vào tìm hiểu], chatbot sẽ chuyển sang một hệ thống sự kiện hoàn toàn mới diễn ra bên trong trường (phỏng vấn tuyển dụng, tham quan, tham gia lớp học, gặp NPC, nhiệm vụ...). Điều này giúp việc "vào trường" trở nên hợp lý và có giá trị hơn thay vì cho phép vào trong ở mọi tình huống. 
+///////////////////
+LỚP CỬA SỔ 2:
+-------------------------
+3. Thông báo tuyển dụng giáo viên: NHẤN [Vào tìm hiểu]
+
+📢 THÔNG BÁO TUYỂN DỤNG GIÁO VIÊN
+
+Trường đang tuyển giáo viên cho nhiều bộ môn. Ứng viên cần có bằng cấp chuyên môn theo quy định, thành thạo sử dụng nền tảng giảng dạy số và có khả năng phối hợp với trợ giảng AI trong quá trình giảng dạy. Ưu tiên ứng viên có kỹ năng hướng dẫn học sinh sử dụng công nghệ an toàn, có tinh thần đổi mới và yêu thích môi trường giáo dục hiện đại. Vui lòng đến Văn phòng Tuyển dụng để được tư vấn và nộp hồ sơ.
+
+Lựa chọn:	[Đăng kí tuyển dụng]	[Trao đổi với những người xung quanh]	[Rời đi]
+
+6. Thông báo mở lớp an toàn thông tin NHẤN [Vào tìm hiểu]
+
+🛡️ THÔNG BÁO MỞ LỚP HỌC CỘNG ĐỒNG
+AN TOÀN THÔNG TIN TRONG KỶ NGUYÊN SỐ 2030
+
+🌐 Bạn có chắc mình luôn nhận biết được tin giả, lừa đảo trực tuyến hay nội dung do AI tạo ra? 
+=> Chỉ với vài buổi học thực hành, bạn sẽ được trang bị những kỹ năng thiết yếu để bảo vệ tài khoản, dữ liệu cá nhân và gia đình trước các nguy cơ trên không gian mạng. Khóa học hoàn toàn miễn phí, phù hợp với mọi lứa tuổi. Đăng ký ngay tại phòng tư vấn để cùng xây dựng một cộng đồng số an toàn và văn minh!
+
+Lựa chọn:	[Đăng kí học]	[Rời đi]
+//////////////////
+LỚP CỬA SỔ 3:
+--------------------------------
+3. Thông báo tuyển dụng giáo viên: 
+>>>>>>>> NHẤN [Đăng kí tuyển dụng] (=Kết thúc lượt)
+Hiện ra cửa sổ thông báo xác nhận LẠI việc [Đăng kí tuyển dụng] rằng nếu [Đăng kí tuyển dụng] thành công bạn sẽ KHÔNG THỂ DI CHUYỂN ĐẾN Ô KHÁC TRONG 5 lượt: [Xác nhận]	[Hủy bỏ]
+Nếu nhấn [Hủy bỏ] sẽ quay lại LỚP CỬA SỔ 2
+Nếu nhấn [Xác nhận] thì sẽ hiện ra hoạt ảnh quy trình 
+
+1.Tiếp nhận hồ sơ--->2.Tìm hiểu về môi trường làm việc--->3.Kiểm tra năng lực chuyên môn--->4.Phỏng vấn--->5.Dạy thử--->>>Thông báo kết quả: Mở khóa nghề GIÁO VIÊN<<<
+
+Toàn bộ quy trình ở trên sẽ là hoạt ảnh, diễn ra trong lượt thực thi của hệ thống, hoạt ảnh diễn ra như sau: 1.Tiếp nhận hồ sơ--->2--->3--->4--->5, 1--->2.Tìm hiểu về môi trường làm việc--->3--->4--->5,... cứ tiếp diễn như vậy, phông chữ sẽ chuyển dần từ xám qua xanh lục giống như loading, người chơi có xác suất 90% thành công ở mỗi bước, nếu thất bại, phông chữ sẽ chuyển đỏ và hiện MỘT lý do thất bại ở bên dưới quy trình (nằm trong cùng cửa sổ), hệ thống sẽ lấy ngẫu nhiên lý do thất bại tương ứng với bước mà quy trình dừng lại theo danh sách như sau:
+(với bước 1)	Thiếu giấy tờ bắt buộc. Hồ sơ chưa đủ các tài liệu theo quy định nên chưa thể tiếp nhận.
+		Thông tin kê khai không khớp. Một số thông tin cá nhân hoặc bằng cấp chưa được xác thực.
+		Chưa đáp ứng điều kiện tuyển dụng. Chuyên ngành hoặc trình độ chưa phù hợp với vị trí đang tuyển.
+		Đợt tuyển dụng đã đủ chỉ tiêu. Hồ sơ được trả lại và hẹn ứng tuyển vào đợt tiếp theo.
+
+(với bước 2)	Ứng viên không đồng ý với quy định nghề nghiệp. Một số quy định của nhà trường không phù hợp với định hướng cá nhân.
+		Không sẵn sàng sử dụng hệ thống giảng dạy số. Nhà trường yêu cầu mọi giáo viên phải làm việc trên nền tảng số.
+		Không chấp nhận phối hợp với trợ giảng AI. Ứng viên từ chối mô hình giảng dạy kết hợp giữa giáo viên và AI.
+		Tự nguyện rút hồ sơ. Sau khi tìm hiểu, ứng viên quyết định không tiếp tục vì cảm thấy khá áp lực.
+
+(với bước 3)	Điểm đánh giá chuyên môn chưa đạt yêu cầu.
+		Chưa thành thạo các công cụ giảng dạy số và AI hỗ trợ.
+		Xử lý tình huống sư phạm chưa phù hợp.
+		Không hoàn thành bài đánh giá trong thời gian quy định.
+
+(với bước 4)	Điểm đánh giá chuyên môn chưa đạt yêu cầu.
+		Chưa thành thạo các công cụ giảng dạy số và AI hỗ trợ.
+		Xử lý tình huống sư phạm chưa phù hợp.
+		Không hoàn thành bài đánh giá trong thời gian quy định.
+(với bước 5)	Không quản lý được lớp học. Học sinh mất tập trung hoặc lớp học trở nên lộn xộn.
+		Phối hợp với trợ giảng AI chưa hiệu quả. Chưa biết tận dụng AI để hỗ trợ bài giảng.
+		Nội dung bài giảng thiếu rõ ràng hoặc chưa phù hợp với trình độ học sinh.
+		Không xử lý tốt các tình huống phát sinh trong giờ học.
+
+>>>>>>>>>>NHẤN [Trao đổi với những người xung quanh] (chưa kết thúc lượt)
+Trong cửa sổ của thẻ trường học, ngay dưới đoạn thông báo sẽ hiện ra câu thoại (chữ hiện ra giống như gõ văn bản)
+	
+	Bạn tiến lại gần nhóm người đang đứng trước bảng thông báo. Một người vừa hoàn thành phần tư vấn mỉm cười 	chia sẻ: "Mình hỏi nhân viên tuyển dụng rồi, đợt này trường đang cần khá nhiều giáo viên nên cơ hội cũng 	tốt lắm. Nghe nói trung bình cứ khoảng 10 người ứng tuyển thì sẽ có khoảng 7 người được nhận, miễn là đáp 	ứng đủ yêu cầu và hoàn thành các vòng đánh giá. Nếu bạn đã chuẩn bị nghiêm túc thì cũng đáng để thử sức."
+
+Sau khi xong, sẽ lại hiện ra 2 lựa chọn:[Đăng kí tuyển dụng]	[Rời đi]
+
+6.Thông báo mở lớp an toàn thông tin
+>>>>>>>>>>>>NHẤN [Đăng kí học] (Kết thúc lượt)
+Hiện ra cửa sổ nhỏ thông báo xác nhận lại việc [Đăng kí học] nếu [Đăng kí học] thành công bạn sẽ không thể di chuyển trong 3 lượt: [Xác nhận]	[Hủy bỏ]
+Nhấn [Hủy bỏ] thì quay lại LỚP CỬA SỔ 2
+Nhấn [Xác nhận] xong cửa sổ nhỏ thông báo đó đóng lại, trong cửa sổ thẻ sự kiện school hiện ra dòng văn bản với hiệu ứng gõ bàn phím:
+
+Bạn đến quầy tư vấn và đăng ký tham gia khóa học. Nhân viên nhà trường kiểm tra thông tin rồi nhanh chóng xác nhận hồ sơ của bạn trên hệ thống. Một lịch học điện tử cùng tài liệu giới thiệu được gửi đến thiết bị cá nhân. Khóa học kéo dài trong vài buổi, tập trung vào nhận diện tin giả, phòng tránh lừa đảo trực tuyến, bảo vệ dữ liệu cá nhân và sử dụng AI một cách an toàn, có trách nhiệm. Bạn có thể bắt đầu học ngay khi lớp khai giảng.
+
+/////////////////
+Với tình huống 3, người chơi thành công nhận thưởng: nghề GIÁO VIÊN cùng mức lương 80$ mỗi lượt, sau đó mỗi lượt là những mẩu chuyện tình huống nhỏ trong lúc dạy, nhiệm vụ người chơi là chọn hành xử cho phù hợp, sẽ có hành xử sai, hành xử HƠI ĐÚNG, hành xử ĐÚNG; người chơi lúc này sẽ có 3 điểm gọi là điểm uy tín NGHỀ NGHIỆP, mỗi lần chọn hành xử sai trừ 1 điểm, chọn hành xử HƠI ĐÚNG không trừ điểm, chọn hành xử ĐÚNG cộng 1 điểm; nếu còn 1 điểm uy tín NGHỀ NGHIỆP, lương người chơi nhận được từ lượt sau trở đi còn 30$, còn 0 điểm thì lượt sau bị đuổi việc và vĩnh viễn không bao giờ quay lại làm giáo viên được nữa đồng thời điểm uy tín CÔNG DÂN cũng bị trừ 40/100 điểm, nếu đạt 6 điểm thì ở lượt sau sẽ xuất hiện cửa sổ mô tả tình hình lúc đó ở trường rằng bạn sẽ có nhiều cơ hội được thăng chức (cái này nhờ bạn viết giúp tôi) cùng nút [Thăng chức] và [Không quan tâm]; người chơi khi nhấn [Thăng chức] có 30% cơ hội thành công, người chơi từ GIÁO VIÊN mức 1 lên mức 2 (cái này tôi không biết gọi ra sao cho đúng), khi lên mức 2, người chơi sẽ được tăng lương lên 120$ và nhận 15 điểm uy tín CÔNG DÂN cùng kĩ năng bị động NGƯỜI ĐÁNG KÍNH (từ giờ khi nhấn nút gửi tin lên mạng xã hội, những người chơi mà có kỹ năng soi độ tin cậy của bài đăng (về độ tin cậy của bài đăng tôi sẽ nói sau) sẽ luôn thấy bài đăng của người chơi có kỹ năng bị động NGƯỜI ĐÁNG KÍNH có độ tin cậy cao)
+////////////////
+Với tình huống 6, người chơi sau khi đăng kí học, người chơi sẽ được nhận ngẫu nhiên từ 10-17 điểm uy tín CÔNG DÂN sau mỗi lượt học.
+
+
+------------ Trong cửa sổ thẻ sự kiện, người chơi có thể đọc được 1 tin đồn trong danh sách sau (X là tên: làng/xã/thị trấn/phường/thành phố/tỉnh; Y là tên: Mắm Ớt/Mắm Cáy/Mắm Tôm/Tía Tô/Mắc Khén/Ngò Gai/Sầu Đâu/Riềng Sả; hệ thống game sẽ bốc ngẫu nhiên tên trong danh sách X và Y để ghép thành địa danh ví dụ làng Riềng Sả), tin đồn mà người chơi đã trải qua trước đó thì sẽ bị lược bỏ khỏi danh sách tránh việc gặp lại tin đồn.
+1. Tin đồn về X Y
+
+Trong giờ giải lao, vài học viên bàn tán về một câu chuyện đang lan truyền trên mạng. Người ta nói tại thành phố Muối, chỉ trong một đêm đã xuất hiện hàng nghìn bài đăng ca ngợi một ứng dụng AI mới, dù trước đó hầu như không ai biết đến nó. Điều lạ là phần lớn tài khoản đều được tạo rất gần nhau và có cách viết giống hệt. Đến nay vẫn chưa có kết luận chính thức về nguồn gốc của chiến dịch này.
+
+2. Tin đồn về X Y
+
+Một học viên kể rằng người thân ở xã Đường từng chứng kiến cả khu chợ trở nên náo loạn sau khi một đoạn video lan truyền trên mạng. Video ghi lại cảnh một tiểu thương bị tố bán thực phẩm giả, nhưng vài ngày sau cơ quan chức năng xác nhận đoạn video đã bị cắt ghép. Điều kỳ lạ là tài khoản đăng đầu tiên biến mất chỉ vài giờ sau khi vụ việc được làm rõ.
+
+3. Tin đồn về X Y
+
+Có người trong lớp nhắc đến một câu chuyện ở thành phố Mì Chính. Nhiều người dân cho biết họ liên tục nhận được những bản tin cá nhân hóa với nội dung rất khác nhau, nhưng đều dẫn đến cùng một kết luận. Khi đem so sánh, ai cũng bất ngờ vì tưởng mình đang đọc những thông tin hoàn toàn độc lập. Không ai biết hệ thống nào đã tạo ra những bản tin ấy.
+
+4. Tin đồn về X Y
+
+Một học viên chia sẻ rằng tại xã Hạt Nêm, có thời điểm nhiều người cùng khẳng định đã xem một buổi phát biểu trực tiếp của chủ tịch xã trên mạng. Tuy nhiên, lịch làm việc cho thấy hôm đó không hề có buổi phát biểu nào. Đoạn video vẫn còn lưu trên nhiều thiết bị, nhưng nguồn phát đầu tiên đến nay vẫn chưa được xác định.
+
+5. Tin đồn về X Y
+
+Giảng viên kể vui rằng gần đây có nhiều tin đồn xoay quanh thành phố Tiêu. Một số người nói mỗi khi tìm kiếm cùng một chủ đề, họ lại nhận được những kết quả hoàn toàn khác nhau, đến mức tưởng như đang sống trong hai thành phố khác biệt. Các chuyên gia cho rằng đó có thể chỉ là thuật toán cá nhân hóa nội dung, nhưng cũng có người nghi ngờ còn tồn tại một nguyên nhân khác chưa được giải thích.
+
+Dưới đây là 5 đoạn có dấu hiệu mơ hồ hơn, liên quan đến một tổ chức bí ẩn (không nhắc tên COS).
+6. Tin đồn về X Y
+
+Một học viên hạ giọng kể rằng ở thành phố Muối, vài nhà báo từng điều tra một mạng lưới phát tán thông tin sai lệch quy mô lớn. Họ nói càng đến gần sự thật thì các dữ liệu lưu trữ càng lần lượt biến mất, còn những người tham gia điều tra thì đồng loạt nhận được những bản tin "khuyên nên dừng lại". Không ai biết ai là người gửi.
+
+7. Tin đồn về X Y
+
+Có người nói tại xã Đường, một diễn đàn trực tuyến bỗng nổi tiếng chỉ sau vài ngày hoạt động. Điều lạ là hầu hết thành viên đều sử dụng ảnh đại diện và hồ sơ rất bình thường, nhưng cách họ tranh luận lại giống nhau đến kỳ lạ, như thể cùng được hướng dẫn theo một kịch bản. Chưa có bằng chứng nào cho thấy diễn đàn này được điều hành bởi một tổ chức cụ thể.
+
+8. Tin đồn về X Y
+
+Một câu chuyện đang được truyền tai nhau kể rằng tại thành phố Mì Chính, có người phát hiện nhiều bảng quảng cáo điện tử đồng loạt hiển thị cùng một thông điệp trong vài giây rồi trở lại bình thường. Camera an ninh không ghi nhận bất kỳ sự can thiệp nào vào hệ thống. Cơ quan quản lý cho biết đang kiểm tra nguyên nhân, nhưng đến nay vẫn chưa công bố kết quả.
+
+9. Tin đồn về X Y
+
+Một học viên kể rằng ở xã Hạt Nêm, có một nhóm tình nguyện chuyên xác minh tin tức. Ban đầu họ hoạt động rất hiệu quả, nhưng càng về sau, mỗi lần công bố kết quả kiểm chứng thì ngay lập tức lại xuất hiện hàng loạt bài viết mới với nội dung trái ngược. Tốc độ lan truyền nhanh đến mức nhiều người bắt đầu nghi ngờ có ai đó đang chủ động tạo ra những làn sóng thông tin nối tiếp nhau.
+
+10. Tin đồn về X Y
+
+Cuối buổi học, giảng viên nhắc đến một tin đồn từng xuất hiện trên nhiều diễn đàn. Người ta nói ở thành phố Đường Phèn có một nhóm vô danh chuyên thử nghiệm những cách tác động đến dư luận bằng AI. Họ không bán sản phẩm, không công khai danh tính và cũng không đứng ra nhận trách nhiệm cho bất kỳ chiến dịch nào. Câu chuyện chưa từng được xác thực, nhưng mỗi khi có một vụ lan truyền thông tin bất thường, cái tên ấy lại xuất hiện trong những lời bàn tán. Đây chỉ là một tin đồn, và cũng là ví dụ để cả lớp nhớ rằng mọi thông tin chưa được kiểm chứng đều cần được nhìn nhận một cách thận trọng.
+
+
+---------Trong cửa sổ thẻ sự kiện, người chơi có thể đọc được 1 mẩu chuyện nhỏ trong danh sách sau, mẩu chuyện mà người chơi đã đọc qua sẽ BỊ LƯỢC BỎ TẠM THỜI trong danh sách này (tránh lần sau vào gặp lại mẩu chuyện đó 1 lần nữa):
+1. Buổi học đầu tiên
+
+Bạn bước vào phòng học, nơi có khoảng hai mươi học viên ở nhiều độ tuổi khác nhau. Trên màn hình hiện dòng chữ "Không phải mọi điều AI nói đều là sự thật." Giảng viên kể rằng vài tháng trước, một đoạn video giả mạo khiến cả khu phố hiểu lầm một bác sĩ và lan truyền với tốc độ chóng mặt trước khi được đính chính. Cả lớp bắt đầu thảo luận vì sao rất nhiều người vẫn chia sẻ nội dung chưa kiểm chứng. Bạn nhận ra thời đại này, việc kiểm tra nguồn tin đã trở thành một kỹ năng thiết yếu như đọc và viết.
+
+2. Tiếng chuông điện thoại
+
+Giờ giải lao vừa bắt đầu thì điện thoại của nhiều học viên đồng loạt nhận được một bản tin khẩn. Nội dung cảnh báo một cây cầu trong thành phố đã bị sập và yêu cầu người dân tránh đi qua khu vực đó. Chỉ vài phút sau, giảng viên mở bảng tin chính thức của thành phố và chứng minh đây chỉ là một tin giả được tạo bằng AI. Cả lớp được nhắc rằng những thông báo gây hoang mang luôn cần được kiểm chứng trước khi chia sẻ.
+
+3. Người khách lạ
+
+Khi buổi học kết thúc, một người đàn ông đứng gần cổng trường phát tờ rơi giới thiệu một nền tảng AI "không bị kiểm duyệt" có thể trả lời mọi câu hỏi và giúp kiếm tiền rất nhanh. Một vài học viên tỏ ra hứng thú, trong khi số khác dè dặt vì không rõ đơn vị phát triển là ai. Giảng viên chỉ mỉm cười và nhắc rằng đôi khi điều nguy hiểm nhất không phải là công nghệ, mà là việc đặt niềm tin vào những nơi mình chưa từng xác minh.
+
+4. Bình luận biến mất
+
+Giảng viên trình chiếu một bài đăng trên mạng xã hội. Chỉ trong vài phút, hàng trăm bình luận xuất hiện rồi đồng loạt biến mất. Hệ thống thống kê cho thấy phần lớn trong số đó được tạo bởi tài khoản tự động. Một học viên thắc mắc liệu mình còn có thể biết đâu là ý kiến thật của con người. Giảng viên trả lời rằng công nghệ có thể bắt chước hành vi, nhưng động cơ đứng sau mỗi chiến dịch mới là điều cần tìm hiểu.
+
+5. Đoạn ghi âm
+
+Một học viên kể rằng anh vừa nhận cuộc gọi từ người quen, giọng nói giống hệt ngoài đời, nhưng nội dung cuộc gọi lại yêu cầu chuyển tiền gấp. May mắn anh đã gọi lại bằng số điện thoại quen thuộc nên phát hiện đó chỉ là giọng nói do AI giả lập. Cả lớp im lặng vài giây trước khi giảng viên nhấn mạnh rằng việc xác minh bằng nhiều kênh khác nhau sẽ ngày càng quan trọng trong tương lai.
+
+6. Mô hình AI bí ẩn
+
+Trong giờ học, giảng viên giới thiệu danh sách các mô hình AI phổ biến đang được cấp phép sử dụng trong nước. Tuy nhiên, có học viên hỏi về một mô hình AI lạ gần đây được chia sẻ rất nhiều trên mạng nhưng không rõ nguồn gốc. Giảng viên chỉ nói ngắn gọn rằng một số hệ thống được phát triển với mục đích không minh bạch và khuyên mọi người không nên cung cấp dữ liệu cá nhân cho những nền tảng chưa được xác thực.
+
+7. Cuộc khảo sát
+
+Trường tổ chức một cuộc khảo sát nhỏ. Mỗi học viên được xem ba bài đăng có cùng nội dung nhưng đến từ ba tài khoản khác nhau. Điều bất ngờ là đa số mọi người lại tin bài đăng có nhiều lượt thích nhất, dù đó là bài chứa thông tin sai. Giảng viên kết luận rằng con người thường bị ảnh hưởng bởi số đông, và đó chính là điểm yếu mà các chiến dịch thao túng thông tin thường khai thác.
+
+8. Góc triển lãm
+
+Ở hành lang trường có một khu triển lãm nhỏ về lịch sử phát triển AI tại Việt Nam. Bên cạnh những thành tựu nổi bật là một góc trưng bày các vụ việc từng gây ảnh hưởng lớn do tin giả và nội dung giả mạo. Một dòng chữ trên bảng khiến nhiều người dừng lại đọc: "Công nghệ không quyết định xã hội sẽ tốt hay xấu, chính cách con người sử dụng nó mới tạo nên khác biệt."
+
+9. Cuộc trò chuyện nhỏ
+
+Trong lúc chờ vào lớp, bạn nghe hai học viên bàn tán về một nhóm trên mạng chuyên "tiết lộ sự thật" mà truyền thông không đăng tải. Một người nói nhóm này thường đưa ra những bằng chứng rất thuyết phục, người còn lại lại cho rằng nhiều hình ảnh đã bị chỉnh sửa bằng AI. Câu chuyện kết thúc khi chuông vào lớp vang lên, nhưng bạn vẫn tự hỏi liệu bao nhiêu người ngoài kia đang tin vào những nội dung chưa từng được kiểm chứng.
+
+10. Lời nhắn cuối buổi
+
+Buổi học kết thúc, giảng viên tắt màn hình rồi nói với cả lớp rằng kiến thức hôm nay chỉ là bước khởi đầu. Ông nhắc rằng trong tương lai sẽ xuất hiện những hệ thống có khả năng tạo ra văn bản, hình ảnh, video và cả con người ảo giống thật đến mức rất khó phân biệt. Điều quan trọng nhất không phải nhớ hết mọi kỹ thuật, mà là luôn giữ thói quen kiểm chứng trước khi tin hoặc chia sẻ bất kỳ thông tin nào. Bạn rời lớp học, mang theo cảm giác rằng những điều mình vừa học sẽ sớm được sử dụng ngoài đời thực.
+
+/////////////
+Vì có 3 lượt học nên lượt cuối cùng cửa sổ sẽ dòng văn bản kèm hiệu ứng gõ phím:
+
+Chuông báo kết thúc buổi học vang lên, mọi người lần lượt thu dọn tài liệu và rời khỏi lớp. Trước khi chia tay, giảng viên nhắc rằng những kiến thức hôm nay sẽ chỉ thực sự có giá trị khi được áp dụng trong cuộc sống hằng ngày, mong mỗi học viên sẽ dành vài phút để kiểm chứng một thông tin trước khi chia sẻ, bởi chỉ một hành động nhỏ cũng có thể góp phần hạn chế sự lan truyền của tin giả. Trên đường ra cổng, bạn bắt gặp nhiều học viên vẫn tiếp tục trao đổi về những câu chuyện đã thảo luận trong lớp. Có người còn hẹn nhau tham gia buổi học tiếp theo, với hy vọng hiểu rõ hơn cách bảo vệ bản thân và cộng đồng trong môi trường số ngày càng phát triển.
+

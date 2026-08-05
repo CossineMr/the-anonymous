@@ -16,14 +16,17 @@ func _ready() -> void:
 
 	print("=== BƯỚC 1: ĐỌC TRẠNG THÁI ===")
 	var snapshot := Game.world_snapshot()
-	print("  vòng=%d giai đoạn=%d %s %s"
-		% [snapshot["round"], snapshot["phase"], snapshot["time"], snapshot["weather"]])
+	print("  vòng=%d giai đoạn=%d %s (đã chơi %s)"
+		% [snapshot["round"], snapshot["phase"], snapshot["time"], snapshot["elapsed"]])
+	assert(snapshot["time"].ends_with("/%d · 07:00" % WorldState.YEAR),
+		"Ván phải mở màn vào một ngày của năm %d" % WorldState.YEAR)
 	print("  người chơi=%d công trình=%d sự kiện=%d ô có người=%d hoà bình=%s" % [
 		snapshot["players"].size(), snapshot["buildings"].size(),
 		snapshot["events"].size(), snapshot["occupied_tiles"].size(), snapshot["peaceful"],
 	])
 	assert(snapshot["players"].size() == 4)
-	assert(snapshot["buildings"].size() == 8)
+	assert(snapshot["buildings"].size() == Game.catalog.building_order.size(),
+		"Mọi công trình trong danh mục đều phải có mặt trên bản đồ")
 	assert(snapshot["events"].is_empty(), "Đầu ván chưa được có sự kiện nào")
 
 	print("\n=== BƯỚC 2 & 3: CHỈ THẤY Ô ĐANG ĐỨNG ===")
@@ -32,6 +35,54 @@ func _ready() -> void:
 	for forbidden: String in ["board", "tiles", "all_players", "map"]:
 		assert(not view.has(forbidden), "observe() lộ dữ liệu %s" % forbidden)
 	print("  An mới biết %d/%d ô" % [an.discovered.size(), Game.board.size * Game.board.size])
+
+	print("\n=== ẢNH VÀ LỜI DẪN CỦA MỖI Ô PHẢI ĐI THÀNH CẶP ===")
+	# Dựng bảng tra ngược từ lời dẫn sang tấm tranh mà nó tả, rồi soi mọi ô trên
+	# bản đồ xem có ô nào ghép nhầm tranh với lời không.
+	var art_of := {}
+	for scenery_id: String in Game.catalog.scenery_order:
+		for variant: Dictionary in Game.catalog.scenery.get(scenery_id, {}).get("variants", []):
+			art_of[variant.get("description", "")] = variant.get("image", "")
+	var checked := 0
+	for y in Game.board.size:
+		for x in Game.board.size:
+			var tile := Game.board.tile_at(Vector2i(x, y))
+			if tile.is_building():
+				assert(not tile.image_path.is_empty(),
+					"%s chưa có ảnh riêng" % tile.display_name)
+				assert(ResourceLoader.exists(tile.image_path),
+					"Không tìm thấy ảnh %s" % tile.image_path)
+				assert(Game.catalog.building_icon(tile.building_id()) != null,
+					"%s chưa có biểu tượng" % tile.display_name)
+			else:
+				assert(art_of.has(tile.description),
+					"Lời dẫn của ô %s không thuộc bộ biến thể nào" % tile.coord)
+				assert(art_of[tile.description] == tile.image_path,
+					"Ô %s ghép lời dẫn với tấm tranh khác" % tile.coord)
+			checked += 1
+	print("  soi %d ô: ảnh nào lời dẫn nấy, %d công trình đủ tranh và biểu tượng"
+		% [checked, Game.board.building_ids().size()])
+
+	print("\n=== BẢN ĐỒ NHỎ NHẤT VẪN CHỨA ĐỦ CÔNG TRÌNH ===")
+	var tiny := Board.custom(Board.MIN_SIZE, 7, Game.catalog)
+	print("  bản đồ %dx%d đặt được %d/%d công trình" % [
+		tiny.size, tiny.size, tiny.building_ids().size(), Game.catalog.building_order.size(),
+	])
+	assert(tiny.building_ids().size() == Game.catalog.building_order.size(),
+		"Bản đồ nhỏ nhất phải đặt đủ mọi công trình")
+
+	print("\n=== MỖI HÀNH ĐỘNG MỘT MÃ RIÊNG ===")
+	# action_label() và action_icon() dò khắp mọi công trình rồi lấy mã trùng đầu
+	# tiên, nên hai công trình dùng chung một mã sẽ lặng lẽ hiện nhầm nhãn.
+	var owner_of := {}
+	for building_id: String in Game.catalog.building_order:
+		for action: Dictionary in Game.catalog.building_actions(building_id):
+			var action_id: String = action.get("id", "")
+			assert(not owner_of.has(action_id), "Mã hành động %s dùng ở cả %s lẫn %s"
+				% [action_id, owner_of.get(action_id, ""), building_id])
+			owner_of[action_id] = building_id
+	print("  %d hành động trên %d công trình, không mã nào trùng"
+		% [owner_of.size(), Game.catalog.building_order.size()])
 
 	print("\n=== BƯỚC 5: HÀNH ĐỘNG KHÔNG HỢP LỆ BỊ TỪ CHỐI ===")
 	# Đẩy An ra góc để có hướng chắc chắn ra ngoài bản đồ.
@@ -113,26 +164,43 @@ func _ready() -> void:
 	print("\n=== ĐÓI VÀ KHÁT TĂNG THEO SỐ Ô ĐI QUA ===")
 	print("  An đi 2 ô -> đói %d/%d, khát %d/%d"
 		% [an.hunger, Player.VITAL_MAX, an.thirst, Player.VITAL_MAX])
-	assert(an.hunger == 2 and an.thirst == 2, "Mỗi ô đi qua phải tăng 1 điểm cho cả hai thanh")
+	assert(an.hunger >= 2 * Player.WALK_COST_MIN and an.hunger <= 2 * Player.WALK_COST_MAX,
+		"Hai ô đi bộ phải tốn từ %d tới %d điểm"
+			% [2 * Player.WALK_COST_MIN, 2 * Player.WALK_COST_MAX])
+	assert(an.thirst == an.hunger, "Đi bộ tính cùng một khoản cho cả hai thanh")
 	assert(Game.players["p3"].hunger == 0, "Chi đứng yên nên không tốn gì")
 	var an_view: Dictionary = Game.observe("p1")["self"]
-	assert(an_view["hunger"] == 2 and an_view["thirst"] == 2, "observe() phải nêu cả hai thanh")
+	assert(an_view["hunger"] == an.hunger and an_view["thirst"] == an.thirst,
+		"observe() phải nêu cả hai thanh")
 	assert(an_view["vital_max"] == Player.VITAL_MAX)
+	assert(not an_view.has("job"), "Nghề nghiệp chưa được công bố ở giai đoạn này")
+
+	print("\n=== TIỀN TRỢ CẤP VÀ UY TÍN CÔNG DÂN ===")
+	print("  An vào ván với %d $ và %d điểm uy tín" % [an.money, an.reputation])
+	assert(an.money == Player.SUBSIDY, "Lượt 1 phải có sẵn tiền trợ cấp")
+	assert(an.reputation == Player.START_REPUTATION)
+	assert(an_view["money"] == Player.SUBSIDY and an_view["reputation"] == an.reputation)
+	assert(Game.is_subsidy_round(1) and Game.is_subsidy_round(6) and Game.is_subsidy_round(11),
+		"Trợ cấp phải rơi vào các lượt 1, 6, 11")
+	assert(not Game.is_subsidy_round(2) and not Game.is_subsidy_round(5))
 
 	print("\n=== THANH ĐÓI KHÔNG XUỐNG DƯỚI MỨC KHÁT ===")
-	an.relieve_hunger(2)
-	print("  ăn no khi đang khát 2 -> đói %d, khát %d" % [an.hunger, an.thirst])
-	assert(an.hunger == 2, "Chưa uống thì đói không hạ xuống dưới mức khát")
-	an.relieve_thirst(1)
-	print("  uống bớt 1 -> đói %d, khát %d" % [an.hunger, an.thirst])
-	assert(an.thirst == 1 and an.hunger == 2, "Hạ khát không tự hạ đói")
-	an.relieve_hunger(5)
+	# Đặt mốc cố định để phần này không phụ thuộc quãng đường vừa đi tốn bao nhiêu.
+	an.set_thirst(40)
+	an.set_hunger(40)
+	an.relieve_hunger(15)
+	print("  ăn no khi đang khát 40 -> đói %d, khát %d" % [an.hunger, an.thirst])
+	assert(an.hunger == 40, "Chưa uống thì đói không hạ xuống dưới mức khát")
+	an.relieve_thirst(10)
+	print("  uống bớt 10 -> đói %d, khát %d" % [an.hunger, an.thirst])
+	assert(an.thirst == 30 and an.hunger == 40, "Hạ khát không tự hạ đói")
+	an.relieve_hunger(25)
 	print("  ăn tiếp -> đói %d, khát %d" % [an.hunger, an.thirst])
-	assert(an.hunger == 1, "Sàn mới của đói là mức khát vừa hạ")
+	assert(an.hunger == 30, "Sàn mới của đói là mức khát vừa hạ")
 
 	print("\n=== HAI THANH DỪNG Ở %d ĐIỂM ===" % Player.VITAL_MAX)
-	an.add_travel_cost(50)
-	print("  đi 50 ô -> đói %d, khát %d, kiệt sức=%s"
+	an.add_travel_cost(Player.VITAL_MAX * 2)
+	print("  đi thật xa -> đói %d, khát %d, kiệt sức=%s"
 		% [an.hunger, an.thirst, an.is_starving()])
 	assert(an.hunger == Player.VITAL_MAX and an.thirst == Player.VITAL_MAX)
 	assert(an.is_starving() and an.is_parched())
@@ -150,11 +218,17 @@ func _ready() -> void:
 		Game.MOVE_STEP_SECONDS * 2.0 + Game.EXECUTION_TAIL_SECONDS))
 	assert(Game.round_number == 1, "Số vòng chỉ tăng khi lượt mới thật sự mở")
 
+	var date_before := Game.world.timestamp
 	Game.begin_next_round()
 	print("\n=== SAU THỰC THI: LƯỢT MỚI ===")
 	print("  vòng %d, %s, đã chốt %d người"
 		% [Game.round_number, Game.world.time_text(), Game.confirmed.size()])
 	assert(Game.round_number == 2)
+	var days_passed := (Game.world.timestamp - date_before) / WorldState.SECONDS_PER_DAY
+	print("  lịch nhảy %d ngày" % days_passed)
+	assert(days_passed >= WorldState.MIN_DAY_STEP and days_passed <= WorldState.MAX_DAY_STEP,
+		"Mỗi lượt phải trôi qua từ %d tới %d ngày"
+			% [WorldState.MIN_DAY_STEP, WorldState.MAX_DAY_STEP])
 	assert(Game.confirmed.is_empty(), "Lượt mới phải xoá hết quyết định cũ")
 	assert(Game.drafts.is_empty(), "Lượt mới phải xoá hết bản nháp cũ")
 	assert(Game.phase == Game.Phase.PLANNING)
@@ -183,6 +257,17 @@ func _ready() -> void:
 	print("  sau thực thi An ở %s" % Game.players["p1"].coord)
 	assert(Game.players["p1"].coord == draft_target, "Đường đang chọn phải được thực thi")
 	Game.begin_next_round()
+
+	print("\n=== ĐI BỘ TỐN NGẪU NHIÊN NHƯNG MỌI MÁY RA CÙNG CON SỐ ===")
+	var rng_a := RandomNumberGenerator.new()
+	var rng_b := RandomNumberGenerator.new()
+	rng_a.seed = hash("cùng một lượt")
+	rng_b.seed = hash("cùng một lượt")
+	var cost_a := Player.walk_cost(4, rng_a)
+	var cost_b := Player.walk_cost(4, rng_b)
+	print("  đi 4 ô: máy A tốn %d điểm, máy B tốn %d điểm" % [cost_a, cost_b])
+	assert(cost_a == cost_b, "Cùng hạt giống thì phải tốn y hệt nhau")
+	assert(cost_a >= 4 * Player.WALK_COST_MIN and cost_a <= 4 * Player.WALK_COST_MAX)
 
 	print("\n=== HAI MÁY CÙNG QUYẾT ĐỊNH THÌ RA CÙNG KẾT QUẢ ===")
 	var seed_value := 4242
@@ -232,5 +317,6 @@ func _replay(seed_value: int, intents: Dictionary) -> Array:
 	Game.execute_round(intents)
 	var out: Array = []
 	for id: String in Game.player_order:
-		out.append("%s@%s/%s" % [id, Game.players[id].coord, Game.players[id].job])
+		var actor: Player = Game.players[id]
+		out.append("%s@%s/%s/đói%d" % [id, actor.coord, actor.job, actor.hunger])
 	return out

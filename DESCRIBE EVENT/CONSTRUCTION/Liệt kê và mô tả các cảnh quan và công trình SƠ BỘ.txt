@@ -1,0 +1,88 @@
+1. street — Đường phố (weight 5, #3d424b)
+
+Một đoạn đường hai chiều, xe cộ qua lại đều đặn và vạch kẻ đã bạc màu.
+Mặt đường vừa được vá lại, hai bên là hàng cột đèn cao áp thẳng tắp.
+Con đường rộng với dải phân cách trồng cây thấp, còi xe vọng lại từ xa.
+2. sidewalk — Vỉa hè cây xanh (weight 4, #3f4b41)
+
+Vỉa hè lát gạch đỏ dưới tán cây lớn, vài chiếc ghế đá đặt rải rác.
+Lối đi bộ râm mát, rễ cây làm gạch nền gồ lên từng đoạn.
+3. alley — Hẻm nhỏ (weight 3, #34353c)
+
+Con hẻm chỉ vừa một xe máy, tường hai bên dán chồng lớp tờ rơi cũ.
+Hẻm sâu và tối, dây điện chằng chịt phía trên đầu.
+Ngách nhỏ với vài bậc tam cấp và mùi ẩm từ bức tường rêu.
+4. park — Công viên (weight 3, #3a4d3e)
+
+Bãi cỏ rộng có lối đi vòng, mấy người đang tập thể dục gần đài phun nước.
+Công viên nhỏ với xích đu, ghế dài và một bảng nội quy đã phai chữ.
+5. parking_lot — Bãi đỗ xe (weight 3, #42424c)
+
+Bãi xe kẻ ô trắng, chốt bảo vệ đặt ngay lối ra vào.
+Khoảng sân bê tông đỗ kín xe máy, mái tôn che nắng đã hoen gỉ.
+6. residential — Khu dân cư (weight 4, #48404a)
+
+Dãy nhà ống san sát, ban công phơi đầy quần áo.
+Khu chung cư cũ với sân chung lát xi măng và bảng tin tổ dân phố.
+7. forest — Rừng cây (weight 2, #2f4a35)
+
+Vạt cây rậm rạp, tán lá khép kín khiến nắng chỉ lọt xuống thành từng đốm.
+Lối mòn đất nện len giữa những thân cây cao, lá khô lạo xạo dưới chân.
+Khoảnh rừng ven thành phố, tiếng chim lẫn trong tiếng xe vọng lại từ đường lớn.
+8. bus_stop — Trạm xe buýt (weight 2, #3a4a55)
+
+Nhà chờ mái kính với bảng tuyến điện tử nhấp nháy số phút.
+Trạm dừng đơn sơ, vài người ngồi chờ dưới tấm biển sơ đồ tuyến.
+
+
+
+
+
+
+1. newsroom — Tòa soạn Báo chí (BÁO, #d97757)
+
+Tòa nhà ba tầng với bảng tin điện tử chạy dòng chữ đỏ trước sảnh. Bên trong vang tiếng bàn phím lẫn tiếng điện thoại; một quầy tiếp nhận thông tin đặt ngay lối vào.
+
+Hành động: Kiểm chứng thông tin · Tiếp nhận thông báo chính thức · Xuất bản tin tức (nhà báo) · Lan truyền thông tin đã xác minh (cần cờ has_verified_info)
+
+2. cyber_safety_center — Trung tâm An toàn Mạng (MẠNG, #5b9dd9)
+
+Khối nhà kính xanh nhạt, sảnh chờ có màn hình lớn hiển thị bản đồ cảnh báo tấn công theo thời gian thực. Quầy hỗ trợ kỹ thuật luôn có người trực.
+
+Hành động: Kiểm tra dấu hiệu tấn công mạng · Xác minh ứng dụng/đường dẫn đáng ngờ · Xem cảnh báo bảo mật · Phân tích mã độc (cần has_malware_sample)
+
+3. police_station — Đồn Cảnh sát (CA, #4f6bd9)
+
+Nhà hai tầng sơn vàng, cổng có barie và bảng niêm yết thủ tục. Phòng trực ban sáng đèn suốt ngày đêm.
+
+Hành động: Gửi tố giác · Báo cáo hành vi phạm pháp · Phối hợp xử lý tình huống an ninh (cần has_security_case)
+
+4. hospital — Bệnh viện (BV, #d95f74)
+
+Khu điều trị màu trắng với lối vào cấp cứu riêng. Sân trước có ghế chờ và bảng chỉ dẫn các khoa.
+
+Hành động: Nhận hỗ trợ y tế · Điều trị trạng thái bất lợi (cần đang mang trạng thái bất kỳ — requires_statuses: ["*"])
+
+5. power_station — Trạm Điện lực (ĐIỆN, #d9b24f)
+
+Khu trạm quây lưới thép, máy biến áp ù đều và bảng cảnh báo điện áp cao. Nhà điều hành nhỏ nằm sát cổng.
+
+Hành động: Kiểm tra hệ thống điện thành phố (nhân viên điện lực) · Thực hiện nhiệm vụ nhân viên điện lực (nhân viên điện lực)
+
+6. water_plant — Nhà máy Nước (NƯỚC, #4fb5d9)
+
+Dãy bể lắng hình tròn và đường ống lớn chạy dọc tường rào. Tiếng bơm chạy đều vọng ra từ nhà điều hành.
+
+Hành động: Kiểm tra hệ thống cấp nước (nhân viên ngành nước) · Thực hiện nhiệm vụ nhân viên ngành nước (nhân viên ngành nước)
+
+7. school — Trường học (HỌC, #7bb662)
+
+Sân trường lát gạch đỏ, dãy lớp hai tầng và bảng thông báo trước phòng giám thị.
+
+Hành động: Tham gia buổi học kỹ năng số · Thực hiện nhiệm vụ giáo viên (giáo viên) · Thực hiện nhiệm vụ học sinh (học sinh)
+
+8. convenience_store — Cửa hàng Tiện lợi (SHOP, #a97bd9)
+
+Cửa kính sáng đèn suốt ngày đêm, kệ hàng xếp sát nhau và quầy thu ngân ngay lối ra.
+
+Hành động: Mua vật phẩm · Bán vật phẩm · Thực hiện nhiệm vụ nhân viên bán hàng (nhân viên bán hàng)

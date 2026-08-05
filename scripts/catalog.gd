@@ -6,7 +6,6 @@ extends RefCounted
 
 const BUILDINGS_PATH := "res://data/buildings.json"
 const SCENERY_PATH := "res://data/scenery.json"
-const WEATHER_PATH := "res://data/weather.json"
 const CHAT_LINES_PATH := "res://data/chat_lines.json"
 
 ## Đánh dấu "cần bất kỳ trạng thái bất lợi nào" trong requires_statuses.
@@ -17,8 +16,6 @@ var buildings: Dictionary = {}      ## building_id -> Dictionary
 var building_order: Array[String] = []
 var scenery: Dictionary = {}        ## scenery_id -> Dictionary
 var scenery_order: Array[String] = []
-var weather: Dictionary = {}        ## weather_id -> Dictionary
-var weather_order: Array[String] = []
 
 ## Câu thoại dựng sẵn, thứ duy nhất người chơi được gửi khi đang chờ lượt.
 var chat_lines: Dictionary = {}     ## line_id -> Dictionary
@@ -51,7 +48,6 @@ func load_all() -> void:
 		building_order.append(id)
 
 	_load_list(SCENERY_PATH, "scenery", scenery, scenery_order)
-	_load_list(WEATHER_PATH, "weather", weather, weather_order)
 	_load_list(CHAT_LINES_PATH, "lines", chat_lines, chat_line_order)
 
 
@@ -100,6 +96,16 @@ func building_abbr(id: String) -> String:
 
 func building_color(id: String) -> Color:
 	return Color.from_string(building(id).get("color", ""), Color("#8a8a8a"))
+
+
+## Biểu tượng của công trình, vẽ ngay trên ô. Null nếu công trình chưa có tranh.
+func building_icon(id: String) -> Texture2D:
+	return texture_at(building(id).get("icon", ""))
+
+
+## Ảnh nền của công trình, dùng làm phông khi người xem đứng tại đây.
+func building_image(id: String) -> String:
+	return building(id).get("image", "")
 
 
 func scenery_color(id: String) -> Color:
@@ -153,12 +159,15 @@ func scenery_icon(id: String) -> Texture2D:
 	return texture_at(scenery.get(id, {}).get("icon", ""))
 
 
-## Bốc một tấm ảnh nền cho ô. Chốt luôn lúc dựng bản đồ để mỗi ô giữ đúng một
-## khung cảnh trong suốt ván.
-func pick_scenery_image(id: String, rng: RandomNumberGenerator) -> String:
-	var options: Array = scenery.get(id, {}).get("images", [])
+## Bốc một biến thể của loại khung cảnh: { "image": ..., "description": ... }.
+##
+## Ảnh và lời dẫn đi thành cặp chứ không bốc rời, nên lời dẫn luôn tả đúng tấm
+## tranh đang làm phông. Chốt luôn lúc dựng bản đồ để mỗi ô giữ nguyên một khung
+## cảnh trong suốt ván.
+func pick_scenery_variant(id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var options: Array = scenery.get(id, {}).get("variants", [])
 	if options.is_empty():
-		return ""
+		return {"image": "", "description": ""}
 	return options[rng.randi_range(0, options.size() - 1)]
 
 
@@ -173,22 +182,6 @@ func texture_at(path: String) -> Texture2D:
 			push_warning("Không tìm thấy ảnh %s" % path)
 			_textures[path] = null
 	return _textures[path]
-
-
-func pick_scenery_description(id: String, rng: RandomNumberGenerator) -> String:
-	var options: Array = scenery.get(id, {}).get("descriptions", [])
-	if options.is_empty():
-		return ""
-	return options[rng.randi_range(0, options.size() - 1)]
-
-
-## Thời tiết đầu ván, chọn ngẫu nhiên theo trọng số.
-func pick_weather(rng: RandomNumberGenerator) -> String:
-	return _pick_weighted(weather, weather_order, rng)
-
-
-func weather_entry(id: String) -> Dictionary:
-	return weather.get(id, {})
 
 
 ## Bốc một id theo trọng số khai báo trong dữ liệu.

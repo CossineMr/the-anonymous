@@ -119,6 +119,14 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 		"coin":
 			_ring(canvas, box, Vector2(0.5, 0.5), 0.3, color, t)
 			_ring(canvas, box, Vector2(0.5, 0.5), 0.13, color, t * 0.8)
+		"star":
+			# Mười đỉnh so le: nhọn ra ngoài rồi hõm vào trong.
+			var star: Array = []
+			for i in 10:
+				var reach := 0.36 if i % 2 == 0 else 0.16
+				var turn := -PI * 0.5 + TAU * float(i) / 10.0
+				star.append(Vector2(0.5, 0.5) + Vector2(cos(turn), sin(turn)) * reach)
+			_fill(canvas, box, star, color)
 		"chevrons":
 			_poly(canvas, box, [Vector2(0.24, 0.28), Vector2(0.46, 0.5), Vector2(0.24, 0.72)], color, t)
 			_poly(canvas, box, [Vector2(0.5, 0.28), Vector2(0.72, 0.5), Vector2(0.5, 0.72)], color, t)

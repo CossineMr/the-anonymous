@@ -3,9 +3,9 @@ extends Control
 
 ## Hai thanh thuộc tính của nhân vật mình đang cầm: đói và khát.
 ##
-## Mỗi thanh là 10 ô vuông, đầy dần từ trái sang phải — càng nhiều ô sáng thì
-## càng đói hoặc càng khát. Cả hai bắt đầu ván ở 0 và mỗi ô đi qua trên bản đồ
-## đẩy cả hai lên 1 điểm.
+## Mỗi thanh chạy từ 0 tới 100 điểm, chia thành 10 ô vuông nên mỗi ô là 10
+## điểm; ô cuối cùng có thể đầy dở. Cả hai bắt đầu ván ở 0 và mỗi ô đi bộ trên
+## bản đồ đẩy cả hai lên chừng 13-22 điểm.
 ##
 ## Trên thanh đói, phần nằm dưới mức khát hiện tại được vẽ mờ đi: đó là sàn mà
 ## ăn uống không hạ xuống dưới được chừng nào chưa uống nước. Đây là thông tin
@@ -24,12 +24,16 @@ const CRITICAL_COLOR := Color("#e0574f")
 
 const ICON_SIZE := 15.0
 const ICON_GAP := 6.0
-const LABEL_WIDTH := 40.0
-const VALUE_WIDTH := 40.0
+## Đủ chỗ cho nhãn dài nhất của cả hai ngôn ngữ ("Hunger") và cho "100/100".
+const LABEL_WIDTH := 52.0
+const VALUE_WIDTH := 52.0
 const FONT_SIZE := 12
 
 const BAR_HEIGHT := 11.0
 const SEGMENT_GAP := 3.0
+
+## Số ô vuông chia đều thang điểm. Thang 100 điểm chia 10 ô nên mỗi ô 10 điểm.
+const SEGMENTS := 10
 const ROW_HEIGHT := 16.0
 const ROW_GAP := 6.0
 
@@ -86,16 +90,30 @@ func _draw_row(y: float, icon: String, label: String, value: int, floor_value: i
 	var bar_x := label_x + LABEL_WIDTH
 	var bar_width := maxf(size.x - VALUE_WIDTH - bar_x, 20.0)
 	var bar_top := y + (ROW_HEIGHT - BAR_HEIGHT) * 0.5
-	var step := (bar_width + SEGMENT_GAP) / float(Player.VITAL_MAX)
-	for i in Player.VITAL_MAX:
+	var step := (bar_width + SEGMENT_GAP) / float(SEGMENTS)
+	var per_cell := float(Player.VITAL_MAX) / float(SEGMENTS)
+	for i in SEGMENTS:
 		var cell := Rect2(bar_x + float(i) * step, bar_top, step - SEGMENT_GAP, BAR_HEIGHT)
-		var fill := EMPTY_COLOR
-		if i < floor_value:
-			fill = FLOOR_COLOR
-		elif i < value:
-			fill = color
-		draw_rect(cell, fill)
+		var low := float(i) * per_cell
+		draw_rect(cell, EMPTY_COLOR)
+		# Phần sàn trước, rồi phần hạ được vẽ tiếp ngay sau nó.
+		_fill_span(cell, low, per_cell, 0.0, float(floor_value), FLOOR_COLOR)
+		_fill_span(cell, low, per_cell, float(floor_value), float(value), color)
 
 	draw_string(font, Vector2(size.x - VALUE_WIDTH, baseline),
 		"%d/%d" % [value, Player.VITAL_MAX],
 		HORIZONTAL_ALIGNMENT_RIGHT, VALUE_WIDTH, FONT_SIZE, label_color)
+
+
+## Tô khoảng điểm `from`..`to` vào một ô vuông đại diện cho khoảng
+## `low`..`low + per_cell`. Đoạn nào không rơi vào ô này thì bị cắt bỏ, nên ô
+## cuối cùng của một thanh dở dang chỉ đầy một phần.
+func _fill_span(cell: Rect2, low: float, per_cell: float, from: float, to: float,
+		color: Color) -> void:
+	var start := clampf((from - low) / per_cell, 0.0, 1.0)
+	var finish := clampf((to - low) / per_cell, 0.0, 1.0)
+	if finish <= start:
+		return
+	draw_rect(Rect2(
+		cell.position.x + cell.size.x * start, cell.position.y,
+		cell.size.x * (finish - start), cell.size.y), color)

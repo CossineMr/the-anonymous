@@ -15,7 +15,9 @@
       "short": "tòa soạn",
       "abbr": "BÁO",
       "color": "#d97757",
-      "description": "Tòa nhà ba tầng với bảng tin điện tử chạy dòng chữ đỏ trước sảnh. Bên trong vang tiếng bàn phím lẫn tiếng điện thoại; một quầy tiếp nhận thông tin đặt ngay lối vào.",
+      "icon": "res://art/CONSTRUCTION/NEWS_OFFICE_ICON.png",
+      "image": "res://art/CONSTRUCTION/NEWS_OFFICE.png",
+      "description": "Một tòa nhà với khối vòm kính xanh mướt uốn lượn ở trung tâm. Ban ngày, vòm kính phản chiếu bầu trời tạo nên một vẻ đẹp lung linh; ban đêm, ánh đèn từ bên trong tỏa ra khiến tòa nhà trông như một ngọn hải đăng tri thức giữa lòng thành phố.",
       "actions": [
         {
           "id": "verify_info",
@@ -61,7 +63,9 @@
       "short": "trung tâm an toàn mạng",
       "abbr": "MẠNG",
       "color": "#5b9dd9",
-      "description": "Khối nhà kính xanh nhạt, sảnh chờ có màn hình lớn hiển thị bản đồ cảnh báo tấn công theo thời gian thực. Quầy hỗ trợ kỹ thuật luôn có người trực.",
+      "icon": "res://art/CONSTRUCTION/CYBER_SECURITY CENTER_icon.png",
+      "image": "res://art/CONSTRUCTION/CYBER_SECURITY_CENTER.png",
+      "description": "Sảnh chính mang đậm không khí khoa học công nghệ, hiện đại với ánh sáng tự nhiên và cây xanh. Các nhân viên an ninh mạng làm việc tập trung, chuyên nghiệp tại các trạm điều khiển thông minh.",
       "actions": [
         {
           "id": "check_attack_signs",
@@ -107,7 +111,9 @@
       "short": "đồn cảnh sát",
       "abbr": "CA",
       "color": "#4f6bd9",
-      "description": "Nhà hai tầng sơn vàng, cổng có barie và bảng niêm yết thủ tục. Phòng trực ban sáng đèn suốt ngày đêm.",
+      "icon": "res://art/CONSTRUCTION/POLICE_STATION_ICON.png",
+      "image": "res://art/CONSTRUCTION/POLICE_STATION.png",
+      "description": "Tòa nhà trụ sở công an toát lên vẻ hùng dũng và oai phong với cờ Tổ quốc cùng bảng hiệu trang trọng. Sân trước rộng rãi và sạch sẽ, hàng cây xanh mướt tạo cảm giác vừa nghiêm minh vừa thư thái.",
       "actions": [
         {
           "id": "file_denunciation",
@@ -144,7 +150,9 @@
       "short": "bệnh viện",
       "abbr": "BV",
       "color": "#d95f74",
-      "description": "Khu điều trị màu trắng với lối vào cấp cứu riêng. Sân trước có ghế chờ và bảng chỉ dẫn các khoa.",
+      "icon": "res://art/CONSTRUCTION/HOSPITAL_ICON.png",
+      "image": "res://art/CONSTRUCTION/HOSPITAL.png",
+      "description": "Bệnh viện hiện đại, xanh mát với nhiều cây cối, nằm trong khu đô thị sinh thái. Nhân viên y tế và bệnh nhân đang tấp nập đi lại dưới sân.",
       "actions": [
         {
           "id": "medical_support",
@@ -172,7 +180,9 @@
       "short": "trạm điện",
       "abbr": "ĐIỆN",
       "color": "#d9b24f",
-      "description": "Khu trạm quây lưới thép, máy biến áp ù đều và bảng cảnh báo điện áp cao. Nhà điều hành nhỏ nằm sát cổng.",
+      "icon": "res://art/CONSTRUCTION/POWER_PLANT_ICON.png",
+      "image": "res://art/CONSTRUCTION/POWER_PLANT.png",
+      "description": "Một khối kiến trúc cơ khí vững chãi làm chủ cảnh quan. Tiếng gầm rú nhẹ nhàng của tua-bin hòa cùng nhịp đập của trạm cao áp. Tháp làm mát đồ sộ lặng lẽ xả hơi, minh chứng cho sức mạnh công nghiệp chinh phục thiên nhiên.",
       "actions": [
         {
           "id": "inspect_grid",
@@ -200,7 +210,9 @@
       "short": "nhà máy nước",
       "abbr": "NƯỚC",
       "color": "#4fb5d9",
-      "description": "Dãy bể lắng hình tròn và đường ống lớn chạy dọc tường rào. Tiếng bơm chạy đều vọng ra từ nhà điều hành.",
+      "icon": "res://art/CONSTRUCTION/WATER_PLANT_ICON.png",
+      "image": "res://art/CONSTRUCTION/WATER_PLANT.png",
+      "description": "Những tòa nhà trắng và xanh lam nổi bật giữa không gian xanh mướt của cây cối và cánh đồng xung quanh. Bên cạnh khu phức hợp là một hồ chứa nước nhân tạo khổng lồ, xa xa là khu dân cư với những mái nhà đầy màu sắc nằm uốn lượn theo con sông.",
       "actions": [
         {
           "id": "inspect_supply",
@@ -228,7 +240,9 @@
       "short": "trường học",
       "abbr": "HỌC",
       "color": "#7bb662",
-      "description": "Sân trường lát gạch đỏ, dãy lớp hai tầng và bảng thông báo trước phòng giám thị.",
+      "icon": "res://art/CONSTRUCTION/SCHOOL_ICON.png",
+      "image": "res://art/CONSTRUCTION/SCHOOL.png",
+      "description": "Ngôi trường khang trang với dãy nhà hai tầng màu vàng rực rỡ, mái ngói đỏ tươi và khuôn viên rợp bóng cây xanh, tạo nên một không gian học tập thân thiện và hứng khởi.",
       "actions": [
         {
           "id": "digital_skills_class",
@@ -265,7 +279,9 @@
       "short": "cửa hàng tiện lợi",
       "abbr": "SHOP",
       "color": "#a97bd9",
-      "description": "Cửa kính sáng đèn suốt ngày đêm, kệ hàng xếp sát nhau và quầy thu ngân ngay lối ra.",
+      "icon": "res://art/CONSTRUCTION/CONVENIENCE_STORE_icon.png",
+      "image": "res://art/CONSTRUCTION/CONVENIENCE_STORE.png",
+      "description": "Cửa hàng tiện lợi hiện đại nằm bên đường vắng, bao quanh bởi mảng xanh tươi mát. Phía xa là những tòa nhà chọc trời lung linh dưới ánh nắng mai dịu nhẹ.",
       "actions": [
         {
           "id": "buy_item",
@@ -290,6 +306,123 @@
           "label": "Thực hiện nhiệm vụ nhân viên bán hàng",
           "icon": "wrench",
           "description": "Trực quầy và xử lý phần việc được phân công trong ca.",
+          "jobs": ["shop_clerk"],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "rent_house",
+      "name": "Nhà trọ",
+      "short": "nhà trọ",
+      "abbr": "TRỌ",
+      "color": "#9c8574",
+      "icon": "res://art/CONSTRUCTION/RENT_HOUSE_ICON.png",
+      "image": "res://art/CONSTRUCTION/RENT_HOUSE.png",
+      "description": "Con phố nhộn nhịp dường như chậm lại bên dãy nhà trọ khoác màu thời gian, nơi những mảng tường rêu phong, xe máy tấp nập và vạt nắng chiều dịu nhẹ đan dệt nên nhịp sống đô thị bình dị.",
+      "actions": [
+        {
+          "id": "rent_room",
+          "label": "Thuê phòng trọ",
+          "icon": "home_plus",
+          "description": "Trả tiền thuê một chỗ ngả lưng, có nơi cất đồ và quay về giữa các lượt.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "rest_here",
+          "label": "Nghỉ lấy sức",
+          "icon": "hourglass",
+          "description": "Ngả lưng một lát cho lại sức sau quãng đường vừa đi.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "ask_neighbours",
+          "label": "Hỏi chuyện hàng xóm",
+          "icon": "people",
+          "description": "Bắt chuyện với người ở trọ cùng dãy để nghe ngóng chuyện trong xóm.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "restaurant",
+      "name": "Quán ăn",
+      "short": "quán ăn",
+      "abbr": "QUÁN",
+      "color": "#d972b8",
+      "icon": "res://art/CONSTRUCTION/RESTAURANT_ICON.png",
+      "image": "res://art/CONSTRUCTION/RESTAURANT.png",
+      "description": "Quán ăn hiện đại với dãy bàn ghế gỗ tối giản, tường xám họa tiết, hệ thống đèn lồng hình học độc đáo và các bức tranh thực phẩm tươi ngon, tạo nên không gian ấm cúng.",
+      "actions": [
+        {
+          "id": "order_meal",
+          "label": "Gọi một bữa ăn",
+          "icon": "meal",
+          "description": "Ngồi xuống ăn một bữa tử tế để hạ mức đói.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "order_drink",
+          "label": "Gọi nước uống",
+          "icon": "drop",
+          "description": "Uống một ly cho đỡ khát; hạ khát rồi thì mới hạ đói được.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "overhear_talk",
+          "label": "Nghe chuyện bàn bên",
+          "icon": "people",
+          "description": "Ngồi im nghe khách bàn bên bàn tán, biết đâu lại lọt vào tai chuyện đáng chú ý.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "supermarket",
+      "name": "Siêu thị",
+      "short": "siêu thị",
+      "abbr": "SIÊU",
+      "color": "#5cc9a0",
+      "icon": "res://art/CONSTRUCTION/SUPERMARKET_ICON.png",
+      "image": "res://art/CONSTRUCTION/SUPERMARKET.png",
+      "description": "Một trung tâm thương mại sầm uất với kiến trúc hiện đại, nổi bật nhờ mảng tường kính màu hồng cánh sen rực rỡ. Phía trước là bãi đỗ xe rộng lớn cùng thảm cỏ và cây xanh phủ kín, tạo cảm giác tươi mát dễ chịu giữa chốn đô thị tấp nập.",
+      "actions": [
+        {
+          "id": "stock_up",
+          "label": "Mua thực phẩm dự trữ",
+          "icon": "cart",
+          "description": "Mua nhiều một lúc, rẻ hơn cửa hàng tiện lợi nhưng phải đi xa hơn.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "sell_bulk",
+          "label": "Bán lại hàng cho siêu thị",
+          "icon": "coin",
+          "description": "Đẩy cả lô vật phẩm đang mang cho quầy thu mua.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "market_shift",
+          "label": "Nhận ca làm tại siêu thị",
+          "icon": "wrench",
+          "description": "Đứng quầy một ca và nhận phần công được trả.",
           "jobs": ["shop_clerk"],
           "requires_flags": [],
           "requires_statuses": []

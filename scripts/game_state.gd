@@ -44,6 +44,10 @@ var catalog: Catalog
 var board: Board
 var world: WorldState
 
+## Hạt giống của ván. Giữ lại để dựng những lần bốc ngẫu nhiên giữa ván sao cho
+## mọi máy ra cùng kết quả.
+var match_seed: int = 0
+
 var players: Dictionary = {}            ## player_id -> Player
 var player_order: Array[String] = []    ## thứ tự tham gia, dùng để duyệt xác định
 var round_number: int = 1
@@ -81,6 +85,7 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = board_seed
+	match_seed = board_seed
 
 	if board_size > 0:
 		board = Board.custom(board_size, board_seed, catalog)
@@ -112,10 +117,24 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 		player_order.append(id)
 		board.tile_at(at).add_occupant(id)
 
-	world = WorldState.create(rng, catalog)
+	world = WorldState.create(rng, board_seed)
+
+	# Lượt 1 cũng là một kỳ trợ cấp, nên ai cũng vào ván với tiền sẵn trong túi.
+	pay_subsidy()
 
 	game_started.emit(board)
 	round_started.emit(round_number)
+
+
+## Lượt này có phải kỳ phát trợ cấp không: lượt 1, 6, 11...
+func is_subsidy_round(which_round: int) -> bool:
+	return (which_round - 1) % Player.SUBSIDY_EVERY == 0
+
+
+## Phát trợ cấp nhà nước cho cả bàn.
+func pay_subsidy() -> void:
+	for id: String in player_order:
+		players[id].earn(Player.SUBSIDY)
 
 
 func player(player_id: String) -> Player:
@@ -140,6 +159,8 @@ func world_snapshot() -> Dictionary:
 			"coord": p.coord,
 			"hunger": p.hunger,
 			"thirst": p.thirst,
+			"money": p.money,
+			"reputation": p.reputation,
 			"statuses": p.statuses.duplicate(),
 			"inventory": p.inventory.size(),
 			"quests": p.quests.size(),
@@ -167,7 +188,7 @@ func world_snapshot() -> Dictionary:
 		"round": round_number,
 		"phase": phase,
 		"time": world.time_text(),
-		"weather": world.weather_name,
+		"elapsed": world.elapsed_text(),
 		"peaceful": world.is_peaceful(),
 		"city_systems": world.city_systems.duplicate(),
 		"players": player_states,
@@ -201,10 +222,10 @@ func observe(player_id: String) -> Dictionary:
 		if other_id == player_id:
 			continue
 		var other: Player = players[other_id]
+		# Nghề nghiệp chưa được công bố ở giai đoạn này nên không nêu ra đây.
 		people_here.append({
 			"id": other.id,
 			"name": other.display_name,
-			"job": catalog.job_name(other.job),
 			"color": other.color,
 		})
 
@@ -215,18 +236,20 @@ func observe(player_id: String) -> Dictionary:
 
 	return {
 		"round": round_number,
+		"date": world.date_text(),
 		"time": world.time_text(),
-		"weather": world.weather_name,
-		"weather_description": world.weather_description,
+		"elapsed": world.elapsed_text(),
 		"self": {
 			"id": actor.id,
 			"name": actor.display_name,
-			"job": catalog.job_name(actor.job),
 			"hunger": actor.hunger,
 			"thirst": actor.thirst,
 			# Thanh đói không hạ xuống dưới mốc này chừng nào chưa uống nước.
 			"hunger_floor": actor.hunger_floor(),
 			"vital_max": Player.VITAL_MAX,
+			"money": actor.money,
+			"reputation": actor.reputation,
+			"reputation_max": Player.REPUTATION_MAX,
 			"statuses": actor.statuses,
 			"inventory": actor.inventory,
 			"quests": actor.quests,
@@ -480,7 +503,11 @@ func execute_round(all_intents: Dictionary) -> Array:
 func begin_next_round() -> void:
 	if phase != Phase.EXECUTING:
 		return
+	# Lượt vừa khép lại kéo theo vài ngày trên lịch thành phố.
+	world.advance_after_round(round_number)
 	round_number += 1
+	if is_subsidy_round(round_number):
+		pay_subsidy()
 	intents.clear()
 	drafts.clear()
 	confirmed.clear()
@@ -498,8 +525,9 @@ func _apply_move(player_id: String, path: Array) -> Dictionary:
 		actor.discover(step)
 	actor.coord = path[-1]
 	board.tile_at(actor.coord).add_occupant(player_id)
-	# Đi bao nhiêu ô thì đói và khát lên bấy nhiêu điểm.
-	actor.add_travel_cost(path.size())
+	# Mỗi ô đi bộ ngốn một khoản đói khát bốc riêng, cộng vào cả hai thanh.
+	var cost := Player.walk_cost(path.size(), _walk_rng(player_id))
+	actor.add_travel_cost(cost)
 	return {
 		"player": player_id,
 		"kind": "move",
@@ -507,12 +535,22 @@ func _apply_move(player_id: String, path: Array) -> Dictionary:
 		"from": from,
 		"path": path,
 		"to": actor.coord,
+		"cost": cost,
 		"hunger": actor.hunger,
 		"thirst": actor.thirst,
 		"text": "%s đi %d ô tới %s." % [
 			actor.display_name, path.size(), board.tile_at(actor.coord).display_name
 		],
 	}
+
+
+## Bộ sinh ngẫu nhiên cho một lần đi bộ. Hạt giống dựng từ hạt giống ván, số
+## vòng và người đang đi nên máy nào cũng bốc ra đúng bấy nhiêu điểm, không phụ
+## thuộc vào thứ tự gọi.
+func _walk_rng(player_id: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:di:%d:%s" % [match_seed, round_number, player_id])
+	return rng
 
 
 ## Kiểm tra lại điều kiện ngay lúc thực thi: trạng thái có thể đã đổi kể từ
@@ -582,11 +620,14 @@ func narrate(player_id: String) -> String:
 		return ""
 
 	var lines: PackedStringArray = []
-	lines.append("%s · %s" % [info["time"], info["weather"]])
-	lines.append("%s — %s" % [info["self"]["name"], info["self"]["job"]])
+	lines.append("%s · đã chơi %s" % [info["time"], info["elapsed"]])
+	lines.append(info["self"]["name"])
 	lines.append("Đói %d/%d · Khát %d/%d" % [
 		info["self"]["hunger"], info["self"]["vital_max"],
 		info["self"]["thirst"], info["self"]["vital_max"],
+	])
+	lines.append("%d $ · uy tín %d/%d" % [
+		info["self"]["money"], info["self"]["reputation"], info["self"]["reputation_max"],
 	])
 	lines.append("")
 	lines.append(info["place_name"])
@@ -599,7 +640,7 @@ func narrate(player_id: String) -> String:
 	if not people.is_empty():
 		var names: PackedStringArray = []
 		for person: Dictionary in people:
-			names.append("%s (%s)" % [person["name"], person["job"]])
+			names.append(person["name"])
 		lines.append("Cùng ô với bạn: %s." % ", ".join(names))
 
 	var actions: Array = info["actions"]
