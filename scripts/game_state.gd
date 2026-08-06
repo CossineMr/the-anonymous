@@ -40,9 +40,21 @@ const RIDE_FARE_PER_TILE := 12
 ## qua, nên nó không nằm trong danh mục hành động của công trình.
 const ACT_CLASS := "school_class"
 
-## Hai việc làm được qua điện thoại trong một lượt.
+## Những việc làm được qua điện thoại trong một lượt.
 const ORDER_BUY := "buy"
 const ORDER_USE := "use"
+const ORDER_POST := "post"
+
+## Hai kiểu bài người chơi đăng lên mục BUBBLE.
+const POST_TILE := "tile"   ## vị trí và những gì thấy được ở một ô
+const POST_LOG := "log"     ## một chuyện mình đã trải qua, chép từ nhật ký
+
+## Tên hiện lên thay cho tên thật khi người chơi đăng ẩn danh.
+const ANONYMOUS_NAME := "Người ẩn danh"
+
+## Bảng tin giữ lại chừng này mẩu gần nhất. Ván dài thì phần đuôi chẳng ai đọc,
+## mà giữ hết thì mỗi máy phải ôm một danh sách lớn dần mãi.
+const FEED_LIMIT := 200
 
 ## Các loại dòng trong nhật ký hoạt động.
 const LOG_MOVE := "move"      ## lộ trình của một lượt
@@ -50,6 +62,7 @@ const LOG_PLACE := "place"    ## chuyện gặp ở một ô, chốt lại khi �
 const LOG_SHOP := "shop"      ## mua bán qua điện thoại
 const LOG_BAG := "bag"        ## lấy đồ trong túi ra dùng
 const LOG_MEET := "meet"      ## chạm mặt người chơi khác
+const LOG_POST := "post"      ## bài đã đăng lên bảng tin
 
 ## Màu quân cờ, gán theo thứ tự người chơi tham gia.
 const PLAYER_COLORS: Array[Color] = [
@@ -97,6 +110,16 @@ var drafts: Dictionary = {}
 ## nhất phải chạy.
 var execution_seconds: float = 0.0
 
+## Mục BUBBLE của ứng dụng FLOW: những bài do chính người chơi đăng lên, mới
+## nhất nằm đầu. Mỗi bài:
+## { "author": String, "anonymous": bool, "date": String, "time": String,
+##   "coord": Vector2i hoặc null, "place": String, "text": String }
+##
+## Bảng tin này là của chung cả bàn: nó chỉ được viết thêm ở Giai đoạn Thực thi
+## từ những con số bốc theo hạt giống ván, nên máy nào cũng dựng ra đúng một
+## bảng như nhau mà không cần gửi gì qua mạng.
+var feed: Array[Dictionary] = []
+
 ## Lời báo dành riêng cho từng người ở đầu lượt mới, ví dụ quyết định thôi việc
 ## hay ngày cuối ở trường: player_id -> { title, text, label }. Dọn sạch mỗi khi
 ## mở lượt.
@@ -130,6 +153,7 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	intents.clear()
 	drafts.clear()
 	confirmed.clear()
+	feed.clear()
 	execution_seconds = 0.0
 	round_number = 1
 	phase = Phase.PLANNING
@@ -391,6 +415,10 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				if int(stock.get(id, 0)) <= 0:
 					return {"ok": false, "reason": "Trong túi không còn món này để dùng."}
 				stock[id] = int(stock[id]) - 1
+			ORDER_POST:
+				var post_check := _check_post(actor, entry)
+				if not post_check["ok"]:
+					return post_check
 			_:
 				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
 
@@ -402,6 +430,25 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				% [spend, fare, actor.money]}
 		return {"ok": false, "reason":
 			"Đơn hàng hết %d $, mà bạn chỉ còn %d $." % [spend, actor.money]}
+	return {"ok": true, "reason": ""}
+
+
+## Soát một bài sắp đăng: người chơi chỉ kể được về nơi mình đã thấy, và bài
+## chép từ nhật ký thì phải có chữ.
+func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
+	match entry.get("post", ""):
+		POST_TILE:
+			var at := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
+			if not board.in_bounds(at):
+				return {"ok": false, "reason": "Ô này không nằm trong thành phố."}
+			if not actor.has_discovered(at):
+				return {"ok": false, "reason":
+					"Bạn chưa từng đặt chân tới ô đó nên không kể được gì về nó."}
+		POST_LOG:
+			if String(entry.get("text", "")).strip_edges().is_empty():
+				return {"ok": false, "reason": "Bài đăng không có nội dung."}
+		_:
+			return {"ok": false, "reason": "Kiểu bài đăng không hợp lệ."}
 	return {"ok": true, "reason": ""}
 
 
@@ -690,6 +737,62 @@ func execute_round(all_intents: Dictionary) -> Array:
 	return results
 
 
+## Đưa một bài lên mục BUBBLE của bảng tin chung.
+##
+## Giờ đăng bốc theo hạt giống của chính bài đó chứ không theo người đăng: bài
+## là thứ cả bàn cùng đọc nên ai mở điện thoại ra cũng phải thấy đúng một mốc
+## giờ. Bài ẩn danh thì tên người đăng không được ghi vào bảng tin dưới bất kỳ
+## dạng nào — có ghi kèm rồi giấu đi thì máy nào cũng đọc ra được.
+func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
+	var actor: Player = players[player_id]
+	var anonymous: bool = entry.get("anon", false)
+	var post := {
+		"author": ANONYMOUS_NAME if anonymous else actor.display_name,
+		"anonymous": anonymous,
+		"date": world.date_text(),
+		"time": shared_stamp("bai:%d:%s" % [index, player_id], player_order),
+		"coord": null,
+		"place": "",
+		"text": "",
+	}
+
+	if entry.get("post", "") == POST_TILE:
+		var at := Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
+		var tile := board.tile_at(at)
+		post["coord"] = at
+		post["place"] = "" if tile.is_empty_place() else tile.display_name
+		post["text"] = tile.description
+	else:
+		post["text"] = String(entry.get("text", ""))
+		# Chuyện đã trải qua thì người đăng tự chọn có kèm chỗ xảy ra hay không.
+		if entry.get("where", false):
+			var at := Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
+			if board.in_bounds(at):
+				post["coord"] = at
+				post["place"] = board.tile_at(at).display_name
+
+	feed.push_front(post)
+	if feed.size() > FEED_LIMIT:
+		feed.resize(FEED_LIMIT)
+
+	# Chính người đăng cũng ghi vào nhật ký của mình rằng đã đăng bài đó.
+	actor.remember({
+		"date": post["date"],
+		"time": post["time"],
+		"coord": post["coord"],
+		"kind": LOG_POST,
+		"text": "Đăng lên BUBBLE %s: %s" % [
+			"ẩn danh" if anonymous else "công khai", post["text"]],
+	})
+	return {
+		"player": player_id,
+		"kind": "phone",
+		"ok": true,
+		"order": ORDER_POST,
+		"text": "Bài của bạn đã lên BUBBLE.",
+	}
+
+
 ## Ghi dở lại những gì người chơi đang gặp ở ô mình đứng: công trình ở đây, và
 ## những người chơi khác đang cùng ô.
 ##
@@ -771,6 +874,8 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 				"order": ORDER_BUY,
 				"text": "%s đã vào túi đồ của bạn." % goods["name"],
 			})
+		elif entry.get("kind", "") == ORDER_POST:
+			done.append(_publish(player_id, entry, i))
 		else:
 			var item := actor.take_item(id)
 			if item.is_empty():

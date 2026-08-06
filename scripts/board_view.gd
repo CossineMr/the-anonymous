@@ -7,6 +7,9 @@ extends Control
 ## công trình hay khung cảnh ở đó. Quân cờ cũng chỉ hiện người đang đứng cùng
 ## ô với người xem; vị trí những người khác là thông tin không được để lộ.
 
+## Bấm chuột phải lên một ô đã đi qua: muốn kể về nơi đó trên mạng.
+signal tile_reported(coord: Vector2i)
+
 ## Bấm một cái để ghim thông tin của ô đó lại.
 signal tile_clicked(coord: Vector2i)
 
@@ -279,7 +282,11 @@ func _gui_input(event: InputEvent) -> void:
 				if _drag_changed:
 					path_drawn.emit(_drag_undo.duplicate(), true)
 			else:
+				# Không vẽ gì thì bấm phải là muốn kể về ô đó lên mạng. Ô chưa
+				# mở ra thì chẳng có gì mà kể.
 				tile_clicked.emit(at)
+				if is_revealed(at):
+					tile_reported.emit(at)
 
 
 ## Nét vẽ chỉ bắt đầu được từ ô đang đứng hoặc từ một ô đã nằm trong đường đi —

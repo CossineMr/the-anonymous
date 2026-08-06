@@ -16,6 +16,10 @@ const ANY_STATUS := "*"
 const EMPTY_ID := "empty"
 
 var jobs: Dictionary = {}           ## job_id -> tên nghề hiển thị
+
+## Kĩ năng bị động: skill_id -> { name, note, from }. Mã kĩ năng nằm trong
+## player.gd, còn chữ nghĩa của nó thì để ngoài dữ liệu như tên nghề.
+var skills: Dictionary = {}
 var buildings: Dictionary = {}      ## building_id -> Dictionary
 var building_order: Array[String] = []
 var scenery: Dictionary = {}        ## scenery_id -> Dictionary
@@ -43,6 +47,7 @@ static func shared() -> Catalog:
 func load_all() -> void:
 	var buildings_data: Dictionary = _read_json(BUILDINGS_PATH)
 	jobs = buildings_data.get("jobs", {})
+	skills = buildings_data.get("skills", {})
 	for entry: Dictionary in buildings_data.get("buildings", []):
 		var id: String = entry.get("id", "")
 		if id.is_empty():
@@ -84,6 +89,22 @@ func job_name(id: String) -> String:
 
 func has_job(id: String) -> bool:
 	return jobs.has(id)
+
+
+## Tên một kĩ năng bị động. Chưa khai trong dữ liệu thì trả về chính cái mã, để
+## thiếu sót lộ ra trên màn hình chứ không lặng lẽ mất tiêu.
+func skill_name(id: String) -> String:
+	return (skills.get(id, {}) as Dictionary).get("name", id)
+
+
+## Kĩ năng ấy làm được gì.
+func skill_note(id: String) -> String:
+	return (skills.get(id, {}) as Dictionary).get("note", "")
+
+
+## Kĩ năng ấy mở ra từ đâu.
+func skill_source(id: String) -> String:
+	return (skills.get(id, {}) as Dictionary).get("from", "")
 
 
 ## Danh sách nghề theo thứ tự khai báo, dùng khi bốc nghề cho người chơi.

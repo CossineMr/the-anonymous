@@ -12,6 +12,16 @@ extends Control
 ## Người chơi bấm dùng một món trong túi.
 signal use_item(item_id: String)
 
+## Người chơi muốn đăng lại một chuyện trong nhật ký lên mạng.
+signal post_entry(entry: Dictionary)
+
+## Cửa sổ vừa đóng lại, dù đóng bằng nút, bằng Esc hay bằng cách bấm lại chính
+## biểu tượng đã mở nó.
+signal closed()
+
+const VIEW_BAG := "bag"
+const VIEW_HISTORY := "history"
+
 const DIM := Color(0.02, 0.02, 0.03, 0.55)
 const PANEL := Color("#14161d")
 const PANEL_LINE := Color("#333744")
@@ -38,6 +48,9 @@ const MAX_ROWS := 120
 
 var player: Player
 
+## Đang mở cái gì: VIEW_BAG, VIEW_HISTORY, hoặc rỗng khi cửa sổ đóng.
+var view: String = ""
+
 var _panel: PanelContainer
 var _title: Label
 var _column: VBoxContainer
@@ -53,10 +66,23 @@ func is_open() -> bool:
 
 
 func close() -> void:
+	if not visible:
+		return
 	visible = false
+	view = ""
+	closed.emit()
+
+
+## Mở đúng một trong hai cửa sổ theo mã của nó.
+func show_view(view_: String) -> void:
+	if view_ == VIEW_BAG:
+		show_bag()
+	else:
+		show_history()
 
 
 func show_bag() -> void:
+	view = VIEW_BAG
 	_reset(tr("Túi đồ"))
 	if player == null:
 		return
@@ -75,6 +101,7 @@ func show_bag() -> void:
 
 
 func show_history() -> void:
+	view = VIEW_HISTORY
 	_reset(tr("Nhật ký hoạt động"))
 	if player == null:
 		return
@@ -241,8 +268,23 @@ func _history_row(entry: Dictionary) -> PanelContainer:
 		head.add_child(PhoneData.line(tr("· cùng người khác"), MUTED, 11))
 	column.add_child(head)
 
-	column.add_child(PhoneData.line(entry.get("text", ""),
-		KIND_COLOR.get(entry.get("kind", ""), TEXT), 13, true))
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	var text := PhoneData.line(entry.get("text", ""),
+		KIND_COLOR.get(entry.get("kind", ""), TEXT), 13, true)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(text)
+
+	# Chuyện mình đã trải qua thì kể lại lên mạng được. Riêng bài đã đăng rồi
+	# thì thôi, đăng lại chính bài của mình là chuyện vô nghĩa.
+	if entry.get("kind", "") != Game.LOG_POST:
+		var share := Button.new()
+		share.text = tr("Đăng")
+		var copy := entry.duplicate()
+		# Bấm xong là cả cửa sổ đóng lại nên tín hiệu phải bắn ở khung hình sau.
+		share.pressed.connect(func() -> void: post_entry.emit.call_deferred(copy))
+		body.add_child(share)
+	column.add_child(body)
 	return card
 
 

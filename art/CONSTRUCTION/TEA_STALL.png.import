@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwg4jymdifby6"
-path="res://.godot/imported/WATER_PLANT.png-678fba74c60c1ab304cee6214afb7696.ctex"
+uid="uid://c8m18p063gbsi"
+path="res://.godot/imported/TEA_STALL.png-c1d627c1c33ede3205edb77b4e7d1cd7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/WATER_PLANT.png"
-dest_files=["res://.godot/imported/WATER_PLANT.png-678fba74c60c1ab304cee6214afb7696.ctex"]
+source_file="res://art/CONSTRUCTION/TEA_STALL.png"
+dest_files=["res://.godot/imported/TEA_STALL.png-c1d627c1c33ede3205edb77b4e7d1cd7.ctex"]
 
 [params]
 

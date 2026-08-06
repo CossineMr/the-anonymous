@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pq1yg3g3b3to"
-path="res://.godot/imported/CONVENIENCE_STORE_icon.png-32ae1d8bd3a8ee20aecbfc6ce82b6476.ctex"
+uid="uid://bxgvi7510bkni"
+path="res://.godot/imported/FAST_FOOD_RESTAURANT_icon.png-54ab68a8875936e60ecbc4cfa08bd86c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/CONVENIENCE_STORE_icon.png"
-dest_files=["res://.godot/imported/CONVENIENCE_STORE_icon.png-32ae1d8bd3a8ee20aecbfc6ce82b6476.ctex"]
+source_file="res://art/CONSTRUCTION/FAST_FOOD_RESTAURANT_icon.png"
+dest_files=["res://.godot/imported/FAST_FOOD_RESTAURANT_icon.png-54ab68a8875936e60ecbc4cfa08bd86c.ctex"]
 
 [params]
 

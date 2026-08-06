@@ -1,12 +1,15 @@
 class_name PocketBar
 extends Control
 
-## Hàng vật dụng ở góc dưới bên trái bàn đấu: điện thoại, túi đồ và nhật ký
-## hoạt động.
+## Hàng vật dụng ở góc dưới bên trái bàn đấu: nhật ký hoạt động, túi đồ và điện
+## thoại, xếp thành một cột thẳng từ trên xuống.
 ##
-## Điện thoại nằm sát góc, túi đồ đứng cạnh nó, còn nhật ký thì nằm trên túi.
-## Cả ba đều là ảnh vẽ tay không nền, và tấm ảnh tự đổi sang bản "chạm tay" khi
-## con trỏ chỉ vào.
+## Điện thoại nằm dưới cùng sát góc, trên nó là túi, trên cùng là nhật ký. Cả
+## ba cùng một chiều cao và cùng canh giữa theo một trục dọc, cách nhau một
+## quãng cho khỏi dính nhau.
+##
+## Bấm một cái là mở, bấm lại là đóng, và cái nào đang mở thì tấm ảnh của nó
+## sáng lên — nhìn hàng biểu tượng là biết trong tay đang cầm thứ gì.
 ##
 ## Lớp này chỉ lo mấy cái nút và cửa sổ của túi với nhật ký; ruột chiếc điện
 ## thoại vẫn nằm ở PhoneUI.
@@ -15,33 +18,45 @@ extends Control
 ## việc của lượt, chứ ở đây không đụng vào dữ liệu ván.
 signal use_item(item_id: String)
 
-const MARGIN := 16.0
-const GAP := 10.0
+## Người chơi muốn đăng lại một chuyện trong nhật ký lên mạng.
+signal post_entry(entry: Dictionary)
 
-## Túi và nhật ký thấp hơn điện thoại để cả ba nhìn ra một nhóm chứ không cái
-## nào lấn cái nào — ảnh túi nằm ngang nên cùng chiều cao là nó to gấp đôi.
-const SMALL_HEIGHT := 76.0
+const MARGIN := 16.0
+const GAP := 14.0
+
+## Chiều cao của tấm ảnh thường trong mỗi biểu tượng.
+const ICON_HEIGHT := 88.0
 
 var player: Player
 var phone: PhoneUI
 
 var _window: PocketWindow
+var _phone_button: ArtButton
 var _bag: ArtButton
 var _history: ArtButton
+
+## Cả cột chiếm chừng này chiều cao tính từ đáy màn hình, kể cả lề.
+var _stack_height: float = 0.0
 
 
 func setup(player_: Player, phone_: PhoneUI) -> void:
 	player = player_
 	phone = phone_
 	_window.setup(player_)
-	# Cả chồng biểu tượng cao tới đâu thì máy phải bung ra từ phía trên chỗ đó.
-	phone.set_bottom_clearance(MARGIN * 2.0 + SMALL_HEIGHT * 2.0 + GAP)
+	# Cột cao tới đâu thì máy phải bung ra từ phía trên chỗ đó.
+	phone.set_bottom_clearance(_stack_height)
+	phone.opened.connect(_sync)
+	phone.closed.connect(_sync)
+	_sync()
 
 
 func refresh() -> void:
 	# Cửa sổ đang mở thì dựng lại cho khớp trạng thái mới của lượt.
-	if _window.is_open():
-		_window.queue_redraw()
+	match _window.view:
+		PocketWindow.VIEW_BAG:
+			_window.show_bag()
+		PocketWindow.VIEW_HISTORY:
+			_window.show_history()
 
 
 func _ready() -> void:
@@ -53,53 +68,77 @@ func _ready() -> void:
 		_window.close()
 		use_item.emit(id)
 	)
+	_window.post_entry.connect(func(entry: Dictionary) -> void:
+		_window.close()
+		post_entry.emit(entry)
+	)
+	_window.closed.connect(_sync)
 	add_child(_window)
 
-	var launcher := ArtButton.make(Sticker.PHONE, Sticker.PHONE_TOUCH,
-		PhoneUI.LAUNCHER_HEIGHT, "Mở điện thoại. Bấm Esc để gập lại.")
-	launcher.pressed.connect(func() -> void:
-		if phone == null:
-			return
-		if phone.is_open():
-			phone.close()
-		else:
-			phone.open()
-	)
-	_place(launcher, MARGIN, MARGIN)
-	add_child(launcher)
-
-	var phone_width := PhoneUI.LAUNCHER_HEIGHT * Sticker.aspect(Sticker.PHONE)
-	var column := MARGIN + phone_width + GAP
-
-	_bag = ArtButton.make(Sticker.BAG, Sticker.BAG_TOUCH, SMALL_HEIGHT,
-		"Túi đồ: xem và dùng những thứ đã mua.")
-	_bag.pressed.connect(func() -> void: _open(_window.show_bag))
-	_place(_bag, column, MARGIN)
-	add_child(_bag)
-
-	# Nhật ký đứng trên túi, canh giữa theo bề ngang của túi cho thẳng hàng.
-	_history = ArtButton.make(Sticker.HISTORY, Sticker.HISTORY_TOUCH, SMALL_HEIGHT,
+	_history = ArtButton.make(Sticker.HISTORY, Sticker.HISTORY_TOUCH, ICON_HEIGHT,
 		"Nhật ký hoạt động: xem lại mình đã đi những đâu và gặp những gì.")
-	_place(_history,
-		column + (_bag.custom_minimum_size.x - _history.custom_minimum_size.x) * 0.5,
-		MARGIN + SMALL_HEIGHT + GAP)
-	add_child(_history)
-	_history.pressed.connect(func() -> void: _open(_window.show_history))
+	_history.pressed.connect(func() -> void: _toggle(PocketWindow.VIEW_HISTORY))
+
+	_bag = ArtButton.make(Sticker.BAG, Sticker.BAG_TOUCH, ICON_HEIGHT,
+		"Túi đồ: xem và dùng những thứ đã mua.")
+	_bag.pressed.connect(func() -> void: _toggle(PocketWindow.VIEW_BAG))
+
+	_phone_button = ArtButton.make(Sticker.PHONE, Sticker.PHONE_TOUCH, ICON_HEIGHT,
+		"Mở điện thoại. Bấm lần nữa hoặc bấm Esc để gập lại.")
+	_phone_button.pressed.connect(_toggle_phone)
+
+	_stack([_history, _bag, _phone_button])
 
 
-## Ghim một nút vào góc dưới bên trái, cách mép trái `left` và cách đáy `bottom`.
-func _place(button: Control, left: float, bottom: float) -> void:
-	var span := button.custom_minimum_size
-	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	button.offset_left = left
-	button.offset_right = left + span.x
-	button.offset_bottom = -bottom
-	button.offset_top = -(bottom + span.y)
+## Xếp cả cột: phần tử cuối nằm sát đáy, các phần tử trước chồng dần lên trên.
+## Biểu tượng nào hẹp hơn thì được đẩy vào cho cân với biểu tượng rộng nhất, để
+## cả cột thẳng một trục dọc.
+func _stack(buttons: Array) -> void:
+	var widest := 0.0
+	for button: ArtButton in buttons:
+		widest = maxf(widest, button.custom_minimum_size.x)
+
+	var bottom := MARGIN
+	for i in range(buttons.size() - 1, -1, -1):
+		var button: ArtButton = buttons[i]
+		var span := button.custom_minimum_size
+		button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		button.offset_left = MARGIN + (widest - span.x) * 0.5
+		button.offset_right = button.offset_left + span.x
+		button.offset_bottom = -bottom
+		button.offset_top = -(bottom + span.y)
+		add_child(button)
+		bottom += span.y + GAP
+
+	_stack_height = bottom - GAP + MARGIN
 
 
-## Mở một cửa sổ vật dụng. Điện thoại phải gập lại trước: hai thứ cùng bung ra
-## một lúc thì chẳng đọc được cái nào.
-func _open(build: Callable) -> void:
+## Bấm túi hay nhật ký: đang mở đúng cái đó thì đóng lại, không thì mở nó ra.
+## Điện thoại phải gập lại trước — hai thứ cùng bung ra thì chẳng đọc được cái
+## nào.
+func _toggle(view: String) -> void:
+	if _window.view == view:
+		_window.close()
+		return
 	if phone != null and phone.is_open():
 		phone.close()
-	build.call()
+	_window.show_view(view)
+	_sync()
+
+
+func _toggle_phone() -> void:
+	if phone == null:
+		return
+	_window.close()
+	if phone.is_open():
+		phone.close()
+	else:
+		phone.open()
+	_sync()
+
+
+## Biểu tượng nào đang mở thì sáng lên.
+func _sync() -> void:
+	_phone_button.active = phone != null and phone.is_open()
+	_bag.active = _window.view == PocketWindow.VIEW_BAG
+	_history.active = _window.view == PocketWindow.VIEW_HISTORY

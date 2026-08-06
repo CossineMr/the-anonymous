@@ -30,6 +30,16 @@ const SCENERY_FADE_SECONDS := 0.22
 ## chờ hết một nhịp chuyển cảnh sẽ thành ì ạch.
 const SCENERY_SNAP_SECONDS := 0.0
 
+## Hai trang hỏi đăng bài, dùng chung cửa sổ sự kiện.
+const PAGE_POST_TILE := "post_tile"
+const PAGE_POST_LOG := "post_log"
+
+## Bốn cách chốt một bài đăng: tên thật hay ẩn danh, kèm vị trí hay không.
+const PICK_POST_OPEN := "post_open"
+const PICK_POST_ANON := "post_anon"
+const PICK_POST_OPEN_WHERE := "post_open_where"
+const PICK_POST_ANON_WHERE := "post_anon_where"
+
 @onready var _board_view: BoardView = %BoardView
 @onready var _scenery: TextureRect = %Scenery
 @onready var _time: Label = %Time
@@ -37,6 +47,7 @@ const SCENERY_SNAP_SECONDS := 0.0
 @onready var _vitals: VitalBars = %Vitals
 @onready var _wallet: WalletRow = %Wallet
 @onready var _job: JobRow = %Job
+@onready var _skills: SkillRow = %Skills
 @onready var _phase: Label = %Phase
 @onready var _info: RichTextLabel = %Info
 @onready var _actions: VBoxContainer = %Actions
@@ -68,6 +79,10 @@ var _ride: bool = false
 ## sự thật, nên bấm xong vẫn huỷ được bằng cách bỏ luôn cả lượt.
 var _orders: Array[Dictionary] = []
 
+## Ô và mẩu nhật ký đang chờ người chơi chốt xem có đăng lên không.
+var _post_coord: Vector2i = Vector2i(-1, -1)
+var _post_entry: Dictionary = {}
+
 ## Ô bảng thông tin đang tả, đổi khi bấm chuột. Con trỏ rê ngang qua bản đồ thì
 ## không đụng tới nó: ảnh và lời dẫn của một ô chỉ hiện khi người chơi bấm hẳn
 ## vào ô đó, nên đưa chuột đi ngang không làm trôi mất nơi đang đọc dở.
@@ -96,9 +111,11 @@ func _ready() -> void:
 	_vitals.setup(_viewer)
 	_wallet.setup(_viewer)
 	_job.setup(_viewer)
+	_skills.setup(_viewer)
 	_phone.setup(_viewer)
 	_board_view.setup(Game.board, _viewer)
 	_board_view.tile_clicked.connect(_on_tile_clicked)
+	_board_view.tile_reported.connect(_on_tile_reported)
 	_board_view.tile_activated.connect(_on_tile_activated)
 	_board_view.path_drawn.connect(_on_path_drawn)
 	_board_view.walk_stepped.connect(_on_walk_stepped)
@@ -117,6 +134,7 @@ func _ready() -> void:
 	_phone.ordered.connect(_on_ordered)
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
+	_pocket.post_entry.connect(_on_post_log)
 
 	Game.round_started.connect(_on_round_started)
 	Game.intent_recorded.connect(_on_intent_recorded)
@@ -280,13 +298,17 @@ func _on_use_item(item_id: String) -> void:
 ## việc đã bấm trước đó — hết tiền hay hết đồ thì báo ngay chứ không để tới lúc
 ## thực thi mới hỏng cả đơn.
 func _queue_order(kind: String, item_id: String) -> bool:
+	return _queue_order_entry({"kind": kind, "id": item_id})
+
+
+func _queue_order_entry(order: Dictionary) -> bool:
 	if _is_locked():
 		_notice = "Bạn đã chốt lượt rồi, không đổi được nữa."
 		_refresh()
 		return false
 
 	var wanted := _orders.duplicate(true)
-	wanted.append({"kind": kind, "id": item_id})
+	wanted.append(order)
 	var probe := _travel_intent()
 	probe.orders = wanted
 	var check := Game.check_orders(_viewer, probe)
@@ -299,6 +321,90 @@ func _queue_order(kind: String, item_id: String) -> bool:
 	Lobby.set_draft(_travel_intent() if not _path.is_empty()
 		else _with_orders(TurnIntent.wait_turn()))
 	return true
+
+
+# --- Đăng bài lên BUBBLE ---------------------------------------------------
+
+## Bấm chuột phải lên một ô đã đi qua: hỏi xem muốn kể về nơi đó dưới tên mình
+## hay giấu tên. Chỉ hỏi, chưa đăng — bài chỉ lên mạng ở cuối lượt.
+func _on_tile_reported(coord: Vector2i) -> void:
+	if _is_locked() or _event.is_open():
+		return
+	var tile := Game.board.tile_at(coord)
+	if tile == null:
+		return
+	_post_coord = coord
+	_event_page = PAGE_POST_TILE
+	var where := "(%d, %d)" % [coord.x, coord.y]
+	if not tile.is_empty_place():
+		where += " · %s" % tile.display_name
+	_event.show_page({
+		"title": "Đăng lên BUBBLE",
+		"body": "%s\n\n%s\n\n%s" % [where, tile.description,
+			"Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì "
+			+ "kèm tên bạn, đăng ẩn danh thì không ai biết ai viết."],
+		"typing": false,
+		"choices": [
+			{"id": PICK_POST_OPEN, "label": "Đăng công khai"},
+			{"id": PICK_POST_ANON, "label": "Đăng ẩn danh"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+		],
+	})
+
+
+## Đăng lại một chuyện đã ghi trong nhật ký. Chuyện của mình nên còn được chọn
+## có kèm chỗ xảy ra hay không.
+func _on_post_log(entry: Dictionary) -> void:
+	if _is_locked():
+		_notice = "Bạn đã chốt lượt rồi, không đổi được nữa."
+		_refresh()
+		return
+	_post_entry = entry
+	_event_page = PAGE_POST_LOG
+	var coord: Variant = entry.get("coord", null)
+	var body: String = entry.get("text", "")
+	var choices: Array = []
+	if coord is Vector2i:
+		var at: Vector2i = coord
+		body += "\n\n[color=#e0b877](%d, %d)[/color]" % [at.x, at.y]
+		choices.append({"id": PICK_POST_OPEN_WHERE, "label": "Công khai · kèm vị trí"})
+		choices.append({"id": PICK_POST_ANON_WHERE, "label": "Ẩn danh · kèm vị trí"})
+	choices.append({"id": PICK_POST_OPEN, "label": "Công khai · giấu vị trí"})
+	choices.append({"id": PICK_POST_ANON, "label": "Ẩn danh · giấu vị trí"})
+	choices.append({"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"})
+	_event.show_page({
+		"title": "Đăng lên BUBBLE",
+		"body": body,
+		"typing": false,
+		"choices": choices,
+	})
+
+
+## Chốt một lựa chọn trong cửa sổ hỏi đăng bài.
+func _submit_post(pick: String) -> void:
+	var anonymous := pick == PICK_POST_ANON or pick == PICK_POST_ANON_WHERE
+	var with_place := pick == PICK_POST_OPEN_WHERE or pick == PICK_POST_ANON_WHERE
+	var order := {"kind": Game.ORDER_POST, "id": "", "anon": anonymous}
+
+	if _event_page == PAGE_POST_TILE:
+		order["post"] = Game.POST_TILE
+		order["x"] = _post_coord.x
+		order["y"] = _post_coord.y
+	else:
+		order["post"] = Game.POST_LOG
+		order["text"] = _post_entry.get("text", "")
+		order["where"] = with_place
+		var coord: Variant = _post_entry.get("coord", null)
+		if with_place and coord is Vector2i:
+			order["x"] = (coord as Vector2i).x
+			order["y"] = (coord as Vector2i).y
+
+	_close_event()
+	if not _queue_order_entry(order):
+		return
+	_notice = "Cuối lượt bài sẽ lên BUBBLE %s." % [
+		"dưới tên Người ẩn danh" if anonymous else "dưới tên bạn"]
+	_refresh()
 
 
 ## Tiền của những món đã đặt trong lượt này.
@@ -380,6 +486,15 @@ func _close_event() -> void:
 ## Lựa chọn trong cửa sổ sự kiện. Lựa chọn nào kết thúc lượt thì gửi đi thành
 ## quyết định của lượt; lựa chọn chỉ để xem tiếp thì đổi trang tại chỗ.
 func _on_event_choice(pick: String) -> void:
+	# Cửa sổ hỏi đăng bài dùng chung khung với sự kiện, nhưng lựa chọn của nó
+	# không dính gì tới trường học nên tách ra xử lý trước.
+	if _event_page == PAGE_POST_TILE or _event_page == PAGE_POST_LOG:
+		if pick == SchoolEvent.PICK_CLOSE:
+			_close_event()
+		else:
+			_submit_post(pick)
+		return
+
 	if pick.begins_with(SchoolEvent.PICK_TEACH_PREFIX):
 		_submit_event(TurnIntent.interact(SchoolEvent.ACT_TEACH,
 			int(pick.trim_prefix(SchoolEvent.PICK_TEACH_PREFIX))))
@@ -655,6 +770,7 @@ func _refresh_info() -> void:
 	_vitals.refresh()
 	_wallet.refresh()
 	_job.refresh()
+	_skills.refresh()
 
 	var coord := _pinned
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djvrl107p47kh"
-path="res://.godot/imported/POWER_PLANT.png-f615696f1e49c6ebf591fc97515a442b.ctex"
+uid="uid://blarbws32d8eo"
+path="res://.godot/imported/TEA_STALL_icon.png-95388bbbe923de7017a9ff9e1deec1f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/POWER_PLANT.png"
-dest_files=["res://.godot/imported/POWER_PLANT.png-f615696f1e49c6ebf591fc97515a442b.ctex"]
+source_file="res://art/CONSTRUCTION/TEA_STALL_icon.png"
+dest_files=["res://.godot/imported/TEA_STALL_icon.png-95388bbbe923de7017a9ff9e1deec1f3.ctex"]
 
 [params]
 

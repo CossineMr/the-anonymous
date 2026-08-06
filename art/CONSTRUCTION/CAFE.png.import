@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://si4rlkex2bno"
-path="res://.godot/imported/CONVENIENCE_STORE.png-08c5e76b7b59e644be231d635a657e9e.ctex"
+uid="uid://di1v2od0j8o3u"
+path="res://.godot/imported/CAFE.png-119517a580653970b5f93033f8eb094e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/CONVENIENCE_STORE.png"
-dest_files=["res://.godot/imported/CONVENIENCE_STORE.png-08c5e76b7b59e644be231d635a657e9e.ctex"]
+source_file="res://art/CONSTRUCTION/CAFE.png"
+dest_files=["res://.godot/imported/CAFE.png-119517a580653970b5f93033f8eb094e.ctex"]
 
 [params]
 

@@ -2,11 +2,15 @@
   "jobs": {
     "citizen": "Người dân",
     "journalist": "Nhà báo",
-    "power_worker": "Nhân viên điện lực",
-    "water_worker": "Nhân viên ngành nước",
     "teacher": "Giáo viên",
-    "student": "Học sinh",
-    "shop_clerk": "Nhân viên bán hàng"
+    "student": "Học sinh"
+  },
+  "skills": {
+    "respectable": {
+      "name": "Người đáng kính",
+      "note": "Bài bạn đăng lên mạng xã hội luôn được người khác đánh giá là đáng tin.",
+      "from": "Mở ra khi bạn được thăng lên giáo viên chủ chốt của tổ bộ môn."
+    }
   },
   "buildings": [
     {
@@ -175,66 +179,6 @@
       ]
     },
     {
-      "id": "power_station",
-      "name": "Trạm Điện lực",
-      "short": "trạm điện",
-      "abbr": "ĐIỆN",
-      "color": "#d9b24f",
-      "icon": "res://art/CONSTRUCTION/POWER_PLANT_ICON.png",
-      "image": "res://art/CONSTRUCTION/POWER_PLANT.png",
-      "description": "Một khối kiến trúc cơ khí vững chãi làm chủ cảnh quan. Tiếng gầm rú nhẹ nhàng của tua-bin hòa cùng nhịp đập của trạm cao áp. Tháp làm mát đồ sộ lặng lẽ xả hơi, minh chứng cho sức mạnh công nghiệp chinh phục thiên nhiên.",
-      "actions": [
-        {
-          "id": "inspect_grid",
-          "label": "Kiểm tra hệ thống điện thành phố",
-          "icon": "bolt",
-          "description": "Xem tình trạng lưới điện và các tuyến đang có sự cố.",
-          "jobs": ["power_worker"],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "power_duty",
-          "label": "Thực hiện nhiệm vụ nhân viên điện lực",
-          "icon": "wrench",
-          "description": "Nhận và xử lý phần việc được phân công tại trạm.",
-          "jobs": ["power_worker"],
-          "requires_flags": [],
-          "requires_statuses": []
-        }
-      ]
-    },
-    {
-      "id": "water_plant",
-      "name": "Nhà máy Nước",
-      "short": "nhà máy nước",
-      "abbr": "NƯỚC",
-      "color": "#4fb5d9",
-      "icon": "res://art/CONSTRUCTION/WATER_PLANT_ICON.png",
-      "image": "res://art/CONSTRUCTION/WATER_PLANT.png",
-      "description": "Những tòa nhà trắng và xanh lam nổi bật giữa không gian xanh mướt của cây cối và cánh đồng xung quanh. Bên cạnh khu phức hợp là một hồ chứa nước nhân tạo khổng lồ, xa xa là khu dân cư với những mái nhà đầy màu sắc nằm uốn lượn theo con sông.",
-      "actions": [
-        {
-          "id": "inspect_supply",
-          "label": "Kiểm tra hệ thống cấp nước",
-          "icon": "drop",
-          "description": "Xem áp lực và chất lượng nước trên các tuyến cấp chính.",
-          "jobs": ["water_worker"],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "water_duty",
-          "label": "Thực hiện nhiệm vụ nhân viên ngành nước",
-          "icon": "wrench",
-          "description": "Nhận và xử lý phần việc được phân công tại nhà máy.",
-          "jobs": ["water_worker"],
-          "requires_flags": [],
-          "requires_statuses": []
-        }
-      ]
-    },
-    {
       "id": "school",
       "name": "Trường học",
       "short": "trường học",
@@ -297,51 +241,12 @@
       ]
     },
     {
-      "id": "convenience_store",
-      "name": "Cửa hàng Tiện lợi",
-      "short": "cửa hàng tiện lợi",
-      "abbr": "SHOP",
-      "color": "#a97bd9",
-      "icon": "res://art/CONSTRUCTION/CONVENIENCE_STORE_icon.png",
-      "image": "res://art/CONSTRUCTION/CONVENIENCE_STORE.png",
-      "description": "Cửa hàng tiện lợi hiện đại nằm bên đường vắng, bao quanh bởi mảng xanh tươi mát. Phía xa là những tòa nhà chọc trời lung linh dưới ánh nắng mai dịu nhẹ.",
-      "actions": [
-        {
-          "id": "buy_item",
-          "label": "Mua vật phẩm",
-          "icon": "cart",
-          "description": "Xem kệ hàng và mua vật phẩm đang bày bán.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "sell_item",
-          "label": "Bán vật phẩm",
-          "icon": "coin",
-          "description": "Bán lại vật phẩm bạn đang mang cho cửa hàng.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "clerk_duty",
-          "label": "Thực hiện nhiệm vụ nhân viên bán hàng",
-          "icon": "wrench",
-          "description": "Trực quầy và xử lý phần việc được phân công trong ca.",
-          "jobs": ["shop_clerk"],
-          "requires_flags": [],
-          "requires_statuses": []
-        }
-      ]
-    },
-    {
       "id": "rent_house",
       "name": "Nhà trọ",
       "short": "nhà trọ",
       "abbr": "TRỌ",
       "color": "#9c8574",
-      "icon": "res://art/CONSTRUCTION/RENT_HOUSE_ICON.png",
+      "icon": "res://art/CONSTRUCTION/RENT_HOUSE_icon.png",
       "image": "res://art/CONSTRUCTION/RENT_HOUSE.png",
       "description": "Con phố nhộn nhịp dường như chậm lại bên dãy nhà trọ khoác màu thời gian, nơi những mảng tường rêu phong, xe máy tấp nập và vạt nắng chiều dịu nhẹ đan dệt nên nhịp sống đô thị bình dị.",
       "actions": [
@@ -375,12 +280,12 @@
       ]
     },
     {
-      "id": "restaurant",
+      "id": "restaurant1",
       "name": "Quán ăn",
       "short": "quán ăn",
       "abbr": "QUÁN",
       "color": "#d972b8",
-      "icon": "res://art/CONSTRUCTION/RESTAURANT_ICON.png",
+      "icon": "res://art/CONSTRUCTION/RESTAURANT_icon.png",
       "image": "res://art/CONSTRUCTION/RESTAURANT.png",
       "description": "Quán ăn hiện đại với dãy bàn ghế gỗ tối giản, tường xám họa tiết, hệ thống đèn lồng hình học độc đáo và các bức tranh thực phẩm tươi ngon, tạo nên không gian ấm cúng.",
       "actions": [
@@ -414,39 +319,99 @@
       ]
     },
     {
-      "id": "supermarket",
-      "name": "Siêu thị",
-      "short": "siêu thị",
-      "abbr": "SIÊU",
-      "color": "#5cc9a0",
-      "icon": "res://art/CONSTRUCTION/SUPERMARKET_ICON.png",
-      "image": "res://art/CONSTRUCTION/SUPERMARKET.png",
-      "description": "Một trung tâm thương mại sầm uất với kiến trúc hiện đại, nổi bật nhờ mảng tường kính màu hồng cánh sen rực rỡ. Phía trước là bãi đỗ xe rộng lớn cùng thảm cỏ và cây xanh phủ kín, tạo cảm giác tươi mát dễ chịu giữa chốn đô thị tấp nập.",
+      "id": "restaurant2",
+      "name": "Nhà hàng Thức ăn nhanh",
+      "short": "nhà hàng thức ăn nhanh",
+      "abbr": "NHANH",
+      "color": "#e0653f",
+      "icon": "res://art/CONSTRUCTION/FAST_FOOD_RESTAURANT_icon.png",
+      "image": "res://art/CONSTRUCTION/FAST_FOOD_RESTAURANT.png",
+      "description": "Không gian nhà hàng thức ăn nhanh hiện đại, nổi bật với tông màu đỏ, vàng và trắng. Các dãy bàn ghế xếp ngăn nắp trước quầy phục vụ có bảng thực đơn điện tử và các thiết bị chế biến tiện nghi.",
       "actions": [
         {
-          "id": "stock_up",
-          "label": "Mua thực phẩm dự trữ",
-          "icon": "cart",
-          "description": "Mua nhiều một lúc, rẻ hơn cửa hàng tiện lợi nhưng phải đi xa hơn.",
+          "id": "grab_fastfood",
+          "label": "Gọi một suất ăn nhanh",
+          "icon": "meal",
+          "description": "Xếp hàng gọi một suất ở quầy, ăn xong là đi ngay được.",
           "jobs": [],
           "requires_flags": [],
           "requires_statuses": []
         },
         {
-          "id": "sell_bulk",
-          "label": "Bán lại hàng cho siêu thị",
-          "icon": "coin",
-          "description": "Đẩy cả lô vật phẩm đang mang cho quầy thu mua.",
+          "id": "grab_soda",
+          "label": "Lấy một ly nước",
+          "icon": "drop",
+          "description": "Rót một ly ở quầy tự phục vụ cho đỡ khát.",
           "jobs": [],
           "requires_flags": [],
           "requires_statuses": []
         },
         {
-          "id": "market_shift",
-          "label": "Nhận ca làm tại siêu thị",
-          "icon": "wrench",
-          "description": "Đứng quầy một ca và nhận phần công được trả.",
-          "jobs": ["shop_clerk"],
+          "id": "watch_menu_board",
+          "label": "Đứng xem bảng thực đơn điện tử",
+          "icon": "news",
+          "description": "Bảng điện tử ở quầy chạy xen cả tin tức lẫn quảng cáo, đứng lâu một chút biết đâu nghe được gì.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "tea_stall",
+      "name": "Quán nước Vỉa hè",
+      "short": "quán nước vỉa hè",
+      "abbr": "NƯỚC",
+      "color": "#e0b84f",
+      "icon": "res://art/CONSTRUCTION/TEA_STALL_icon.png",
+      "image": "res://art/CONSTRUCTION/TEA_STALL.png",
+      "description": "Góc quán nước vỉa hè ấm cúng với tường vàng, giàn hoa giấy rực rỡ và đèn treo lung linh. Khoảng sân lát gạch bày nhiều bàn ghế nhựa vàng mộc mạc, tạo nét hoài cổ và gần gũi.",
+      "actions": [
+        {
+          "id": "sip_iced_tea",
+          "label": "Làm một ly trà đá",
+          "icon": "drop",
+          "description": "Ngồi ghế nhựa làm một ly trà đá, rẻ nhất phố mà mát nhất phố.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "street_gossip",
+          "label": "Nghe chuyện trong xóm",
+          "icon": "people",
+          "description": "Quán nước vỉa hè là nơi tin đồn chạy nhanh hơn tin thật, ngồi lâu là biết hết chuyện phố.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "cafe",
+      "name": "Quán Cà phê",
+      "short": "quán cà phê",
+      "abbr": "CÀ PHÊ",
+      "color": "#b5744f",
+      "icon": "res://art/CONSTRUCTION/CAFE_icon.png",
+      "image": "res://art/CONSTRUCTION/CAFE.png",
+      "description": "Góc quán cà phê sân vườn được tô điểm bằng giàn hoa giấy đỏ rực rỡ và những chiếc đèn lồng treo cao. Không gian ngoài trời bày nhiều bàn ghế nhựa vàng mộc mạc, tạo cảm giác gần gũi và thư giãn.",
+      "actions": [
+        {
+          "id": "order_coffee",
+          "label": "Gọi một ly cà phê",
+          "icon": "drop",
+          "description": "Ngồi lại một lát với ly cà phê, vừa đỡ khát vừa tỉnh người.",
+          "jobs": [],
+          "requires_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "sit_and_think",
+          "label": "Ngồi lại nghĩ ngợi",
+          "icon": "search",
+          "description": "Ngồi một mình bên bàn cà phê, sắp xếp lại những gì mình đang biết.",
+          "jobs": [],
           "requires_flags": [],
           "requires_statuses": []
         }

@@ -17,16 +17,27 @@ signal ride_requested()
 ## Người chơi vừa đặt một món trong ứng dụng đồ ăn.
 signal ordered(item_id: String)
 
+## Máy vừa bung ra hoặc vừa gập lại. Hàng vật dụng nghe hai tín hiệu này để tô
+## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
+signal opened()
+signal closed()
+
 ## Tiền đã hứa cho những việc chưa tới Giai đoạn Thực thi (đơn hàng trong lượt,
 ## chuyến xe đang vẽ). Bàn đấu cập nhật, ứng dụng nào tiêu tiền thì trừ sẵn.
 var pending_cost: int = 0
 
-## Kích thước máy, và chiều cao của biểu tượng gọi máy ra. Nút bấm gọi máy nằm
-## bên PocketBar cùng với túi đồ và nhật ký, nhưng chỗ dành cho nó thì khai ở
-## đây, vì chính khung máy phải nhường chỗ ấy khi bung ra.
-const PHONE_SIZE := Vector2(330.0, 620.0)
-const LAUNCHER_HEIGHT := 118.0
+## Kích thước máy. Chiều cao vừa đủ để cả cột vật dụng ở góc dưới bên trái vẫn
+## còn chỗ đứng phía dưới máy — cột đó cao bao nhiêu thì PocketBar báo sang
+## bằng set_bottom_clearance().
+const PHONE_SIZE := Vector2(330.0, 540.0)
 const EDGE_MARGIN := 16.0
+
+## Khoảng chừa sẵn ở đáy trước khi PocketBar báo con số thật.
+const DEFAULT_CLEARANCE := 320.0
+
+## Kéo máy ra tới mép thì vẫn phải chừa lại chừng này điểm ảnh còn nhìn thấy,
+## nếu không thì máy lọt hẳn ra ngoài và không còn chỗ nào để cầm nó về.
+const KEEP_VISIBLE := 80.0
 
 ## Máy phóng ra rồi thu lại trong chừng này giây.
 const OPEN_SECONDS := 0.18
@@ -50,8 +61,8 @@ const HOMEBAR_HEIGHT := 30.0
 ## nào có hình vẽ tay riêng thì ghi đường dẫn vào "art" và nền ô để màu nhạt cho
 ## hình nổi lên.
 const APPS: Array[Dictionary] = [
-	{"id": "social", "label": "Dòng chảy", "glyph": "chat", "color": Color("#5b9dd9")},
-	{"id": "food", "label": "Ăn Gì Đây", "glyph": "meal", "color": Color("#d97757")},
+	{"id": "social", "label": "FLOW", "glyph": "chat", "color": Color("#5b9dd9")},
+	{"id": "food", "label": "NgonGo", "glyph": "meal", "color": Color("#d97757")},
 	{"id": "ride", "label": "ViVu", "art": "res://art/UTILITIES/GREEN_SM.png",
 		"color": Color("#dff3ef")},
 	{"id": "settings", "label": "Cài đặt", "glyph": "gear", "color": Color("#6d717c")},
@@ -73,6 +84,16 @@ var _open_tween: Tween
 
 ## Trang đang mở: HOME hoặc id của một ứng dụng.
 var _page: String = HOME
+
+## Máy đang mở hay đã gập, không kể nhịp hoạt ảnh còn chạy dở.
+var _open: bool = false
+
+## Người chơi đang cầm máy kéo đi, và khoảng lệch giữa tay với góc máy.
+var _dragging: bool = false
+var _grab_offset: Vector2 = Vector2.ZERO
+
+## Máy đã bị dời khỏi chỗ mặc định chưa. Dời rồi thì thôi ghim vào góc nữa.
+var _moved: bool = false
 
 ## Các trang đã dựng, giữ lại để quay ra quay vào không mất trạng thái đang dở
 ## — nhất là ván Ăn Chấm đang chơi.
@@ -112,13 +133,19 @@ func refresh() -> void:
 		page.call("refresh")
 
 
+## Máy còn nằm trên tay hay đã gập lại. Hỏi cái cờ riêng chứ không hỏi khung
+## máy: lúc gập, khung còn phải hiện thêm một nhịp cho hoạt ảnh thu nhỏ chạy
+## hết, mà với người chơi thì máy đã gập từ lúc bấm rồi.
 func is_open() -> bool:
-	return _frame.visible
+	return _open
 
 
 ## Chừa sẵn chừng này khoảng trống ở đáy màn hình cho hàng vật dụng. Máy bung ra
 ## phải nằm hẳn phía trên chúng, không đè lên cái túi hay cuốn nhật ký.
 func set_bottom_clearance(pixels: float) -> void:
+	# Người chơi đã tự dời máy đi rồi thì tôn trọng chỗ họ đặt.
+	if _moved:
+		return
 	_frame.offset_bottom = -pixels
 	_frame.offset_top = _frame.offset_bottom - PHONE_SIZE.y
 
@@ -148,12 +175,48 @@ func _process(_delta: float) -> void:
 
 ## Bấm Esc là gập máy lại, khỏi phải rê chuột xuống nút.
 func _input(event: InputEvent) -> void:
-	if not _frame.visible:
+	if not _open:
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
 		accept_event()
 		close()
+
+
+# --- Cầm máy lên mà dời chỗ ------------------------------------------------
+
+## Kéo thanh trạng thái thì cả chiếc máy đi theo tay.
+##
+## Máy vốn được ghim vào góc dưới bên trái bằng lề; kéo lần đầu là đổi sang toạ
+## độ tự do, và từ đó nó nằm yên ở chỗ người chơi đặt cho tới hết ván — gập vào
+## mở ra vẫn đúng chỗ ấy.
+func _on_grip_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index != MOUSE_BUTTON_LEFT:
+			return
+		_dragging = button.pressed
+		if _dragging:
+			_grab_offset = _frame.global_position - button.global_position
+		accept_event()
+	elif event is InputEventMouseMotion and _dragging:
+		_move_frame_to((event as InputEventMouseMotion).global_position + _grab_offset)
+		accept_event()
+
+
+## Đặt máy vào một chỗ trên màn hình, nhưng luôn chừa lại một mẩu nhìn thấy
+## được: kéo máy ra hẳn ngoài mép rồi thì không còn gì để kéo nó về nữa.
+func _move_frame_to(where: Vector2) -> void:
+	var room := size - Vector2(KEEP_VISIBLE, KEEP_VISIBLE)
+	var placed := Vector2(
+		clampf(where.x, KEEP_VISIBLE - _frame.size.x, room.x),
+		clampf(where.y, 0.0, room.y))
+	_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_frame.offset_left = placed.x
+	_frame.offset_top = placed.y
+	_frame.offset_right = placed.x + PHONE_SIZE.x
+	_frame.offset_bottom = placed.y + PHONE_SIZE.y
+	_moved = true
 
 
 # --- Vỏ máy ---------------------------------------------------------------
@@ -164,7 +227,7 @@ func _build_frame() -> void:
 	_frame.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_frame.offset_left = EDGE_MARGIN
 	_frame.offset_right = EDGE_MARGIN + PHONE_SIZE.x
-	_frame.offset_bottom = -(LAUNCHER_HEIGHT + EDGE_MARGIN * 2.0)
+	_frame.offset_bottom = -DEFAULT_CLEARANCE
 	_frame.offset_top = _frame.offset_bottom - PHONE_SIZE.y
 	_frame.visible = false
 	add_child(_frame)
@@ -184,6 +247,11 @@ func _build_frame() -> void:
 
 	_status = PhoneStatusBar.new()
 	_status.custom_minimum_size = Vector2(0.0, STATUS_HEIGHT)
+	# Thanh trạng thái kiêm luôn chỗ cầm máy: giữ chuột ở đó rồi kéo là cả cái
+	# máy đi theo tay.
+	_status.mouse_filter = Control.MOUSE_FILTER_STOP
+	_status.gui_input.connect(_on_grip_input)
+	_status.tooltip_text = "Giữ chuột ở đây rồi kéo để dời cả chiếc máy."
 	column.add_child(_status)
 
 	_build_header(column)
@@ -270,10 +338,12 @@ func _screen_style() -> StyleBoxFlat:
 # --- Mở, gập và chuyển trang ----------------------------------------------
 
 func open() -> void:
-	if _frame.visible:
+	if _open:
 		return
+	_open = true
 	_dim.visible = true
 	_frame.visible = true
+	opened.emit()
 	refresh()
 	# Máy lớn dần lên từ đúng góc dưới bên trái, tức là từ chỗ biểu tượng.
 	_frame.pivot_offset = Vector2(0.0, _frame.size.y)
@@ -288,9 +358,11 @@ func open() -> void:
 
 
 func close() -> void:
-	if not _frame.visible:
+	if not _open:
 		return
+	_open = false
 	_dim.visible = false
+	closed.emit()
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
 	_open_tween = create_tween().set_parallel(true)

@@ -65,6 +65,24 @@ static func fit(path: String, box: Rect2) -> Rect2:
 	return Rect2(box.position + (box.size - span) * 0.5, span)
 
 
+## Vẽ hình ở đúng tỉ lệ `scale` (một điểm ảnh của tấm gốc thành chừng ấy điểm
+## ảnh trên màn hình), canh giữa trong `box`.
+##
+## Khác `draw_on` ở chỗ không co hình cho vừa khung. Hai tấm của cùng một vật
+## dụng — tấm thường và tấm chạm tay — vẽ ở cùng một tỉ lệ thì cái vật trong
+## tranh giữ nguyên cỡ khi đổi qua đổi lại, dù tấm này có nhiều hoa văn quanh
+## viền hơn tấm kia nên khung ảnh rộng hơn.
+static func draw_scaled(canvas: CanvasItem, path: String, box: Rect2, scale: float,
+		modulate: Color = Color.WHITE) -> void:
+	var tex := texture(path)
+	if tex == null:
+		return
+	var rect := ink(path)
+	var span := rect.size * scale
+	canvas.draw_texture_rect_region(tex,
+		Rect2(box.position + (box.size - span) * 0.5, span), rect, modulate)
+
+
 static func draw_on(canvas: CanvasItem, path: String, box: Rect2,
 		modulate: Color = Color.WHITE) -> void:
 	var tex := texture(path)

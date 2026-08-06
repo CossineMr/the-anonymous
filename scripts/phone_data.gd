@@ -26,8 +26,10 @@ static func data() -> Dictionary:
 	return _data
 
 
-static func social() -> Dictionary:
-	return data().get("social", {})
+## Ứng dụng FLOW: mục tin tức của thành phố. Mục BUBBLE không nằm ở đây vì nó
+## do chính người chơi viết ra trong lúc chơi, giữ ở Game.feed.
+static func flow() -> Dictionary:
+	return data().get("flow", {})
 
 
 static func food() -> Dictionary:

@@ -129,25 +129,25 @@ func _ready() -> void:
 	print("  tương tác khi không có công trình -> %s | %s" % [bad_action["ok"], bad_action["reason"]])
 	assert(not bad_action["ok"])
 
-	# Đưa Bình tới trạm điện để thử điều kiện nghề nghiệp.
-	var power_coord := Game.board.coord_of_building("power_station")
+	# Đưa Bình tới tòa soạn để thử điều kiện nghề nghiệp.
+	var newsroom_coord := Game.board.coord_of_building("newsroom")
 	Game.board.tile_at(binh.coord).remove_occupant("p2")
-	binh.coord = power_coord
-	Game.board.tile_at(power_coord).add_occupant("p2")
+	binh.coord = newsroom_coord
+	Game.board.tile_at(newsroom_coord).add_occupant("p2")
 	binh.job = "teacher"
-	var wrong_job := Game.validate("p2", TurnIntent.interact("power_duty"))
-	print("  giáo viên làm việc của điện lực -> %s | %s" % [wrong_job["ok"], wrong_job["reason"]])
+	var wrong_job := Game.validate("p2", TurnIntent.interact("publish_news"))
+	print("  giáo viên xuất bản tin của tòa soạn -> %s | %s" % [wrong_job["ok"], wrong_job["reason"]])
 	assert(not wrong_job["ok"])
-	binh.job = "power_worker"
-	var right_job := Game.validate("p2", TurnIntent.interact("power_duty"))
-	print("  nhân viên điện lực làm việc đó -> %s" % right_job["ok"])
+	binh.job = "journalist"
+	var right_job := Game.validate("p2", TurnIntent.interact("publish_news"))
+	print("  nhà báo làm việc đó -> %s" % right_job["ok"])
 	assert(right_job["ok"])
 
 	print("\n=== BƯỚC 5: CHỐT QUYẾT ĐỊNH KHÔNG ĐỔI THẾ GIỚI ===")
 	var an_before := an.coord
 	assert(Game.record_intent("p1",
 		TurnIntent.move_along([Vector2i(1, 0), Vector2i(2, 0)]))["ok"])
-	assert(Game.record_intent("p2", TurnIntent.interact("power_duty"))["ok"])
+	assert(Game.record_intent("p2", TurnIntent.interact("publish_news"))["ok"])
 	print("  đã chốt %d/%d người, An vẫn ở %s"
 		% [Game.confirmed.size(), Game.player_order.size(), an.coord])
 	assert(an.coord == an_before, "Chốt quyết định mà vị trí đã đổi")
@@ -315,6 +315,7 @@ func _ready() -> void:
 	_check_ride()
 	_check_bag()
 	_check_history()
+	_check_feed()
 
 	print("\n=== HẾT GIỜ SUY NGHĨ THÌ TỰ CHỐT LƯỢT ===")
 	Game.start_game([{"id": "1", "name": "Một"}, {"id": "2", "name": "Hai"}], 999)
@@ -526,6 +527,18 @@ func _check_school() -> void:
 		% [wins, rate * 100.0, chance * 100.0])
 	assert(absf(rate - chance) < 0.1,
 		"Tỉ lệ thăng chức thật phải bám sát mức %.0f%% đã khai báo" % (chance * 100.0))
+
+	print("\n=== KĨ NĂNG ĐÃ MỞ PHẢI CÓ CHỖ HIỆN RA ===")
+	# Kĩ năng nào cũng phải có tên và lời giải thích trong dữ liệu, nếu không
+	# bảng điều khiển sẽ hiện ra một cái mã trần trụi.
+	for skill: String in [Player.RESPECTABLE]:
+		var skill_name := Game.catalog.skill_name(skill)
+		print("  %s -> \"%s\" · %s" % [skill, skill_name, Game.catalog.skill_note(skill)])
+		assert(skill_name != skill, "Kĩ năng %s chưa được đặt tên trong dữ liệu" % skill)
+		assert(not Game.catalog.skill_note(skill).is_empty(),
+			"Kĩ năng %s chưa có lời giải thích" % skill)
+		assert(not Game.catalog.skill_source(skill).is_empty(),
+			"Kĩ năng %s chưa nói rõ mở ra từ đâu" % skill)
 
 	print("\n=== HẾT UY TÍN NGHỀ THÌ LƯỢT SAU MẤT VIỆC ===")
 	an.career = 0
@@ -774,6 +787,76 @@ func _check_history() -> void:
 			walk_time = entry["time"]
 	print("  giờ đi đường của An: %s (khác giờ chạm mặt)" % walk_time)
 	assert(walk_time != mine, "Hai việc khác nhau trong cùng lượt không được trùng giờ")
+
+
+## Mục BUBBLE: bài chỉ lên mạng ở Giai đoạn Thực thi, cả bàn đọc chung một
+## bảng, và bài ẩn danh thì không để lại dấu vết nào của người viết.
+func _check_feed() -> void:
+	print("\n=== BUBBLE: BÀI CHỈ LÊN MẠNG Ở CUỐI LƯỢT ===")
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260809, 15)
+	var an: Player = Game.players["p1"]
+	var here := an.coord
+	assert(Game.feed.is_empty(), "Đầu ván bảng tin phải trống")
+
+	var tell := TurnIntent.wait_turn()
+	tell.orders.append({"kind": Game.ORDER_POST, "post": Game.POST_TILE,
+		"x": here.x, "y": here.y, "anon": false})
+	assert(Game.validate("p1", tell)["ok"])
+	assert(Game.feed.is_empty(), "Bấm đăng đã đưa bài lên mạng ngay")
+
+	Game.execute_round({"p1": tell.to_dict()})
+	print("  bảng tin có %d bài" % Game.feed.size())
+	assert(Game.feed.size() == 1, "Bài phải lên mạng đúng một lần")
+	var post: Dictionary = Game.feed[0]
+	print("  %s · %s %s (%d, %d) — %s" % [post["author"], post["time"], post["date"],
+		(post["coord"] as Vector2i).x, (post["coord"] as Vector2i).y, post["text"]])
+	assert(post["author"] == an.display_name, "Bài công khai phải mang tên người đăng")
+	assert((post["coord"] as Vector2i) == here, "Bài kể về một ô phải kèm đúng toạ độ")
+	assert(post["text"] == Game.board.tile_at(here).description,
+		"Nội dung bài phải là chính lời dẫn của ô đó")
+
+	print("\n=== BUBBLE: BÀI ẨN DANH KHÔNG ĐỂ LẠI TÊN ===")
+	Game.phase = Game.Phase.PLANNING
+	var hidden := TurnIntent.wait_turn()
+	hidden.orders.append({"kind": Game.ORDER_POST, "post": Game.POST_LOG,
+		"text": "Tôi thấy một chuyện lạ ở gần đây.", "where": false, "anon": true})
+	Game.execute_round({"p1": hidden.to_dict()})
+	var secret: Dictionary = Game.feed[0]
+	print("  %s · %s" % [secret["author"], secret["text"]])
+	assert(secret["author"] == Game.ANONYMOUS_NAME, "Bài ẩn danh không được mang tên thật")
+	assert(secret["coord"] == null, "Chọn giấu vị trí thì bài không được kèm toạ độ")
+	for key: String in secret:
+		assert(str(secret[key]).find(an.display_name) < 0,
+			"Tên người đăng vẫn còn sót lại trong bài ẩn danh ở khoá %s" % key)
+
+	print("\n=== BUBBLE: CHỈ KỂ ĐƯỢC VỀ NƠI MÌNH ĐÃ THẤY ===")
+	Game.phase = Game.Phase.PLANNING
+	var unseen := Vector2i(-1, -1)
+	for y in Game.board.size:
+		for x in Game.board.size:
+			if not an.has_discovered(Vector2i(x, y)):
+				unseen = Vector2i(x, y)
+				break
+		if unseen.x >= 0:
+			break
+	var faked := TurnIntent.wait_turn()
+	faked.orders.append({"kind": Game.ORDER_POST, "post": Game.POST_TILE,
+		"x": unseen.x, "y": unseen.y, "anon": false})
+	var refused := Game.validate("p1", faked)
+	print("  kể về ô %s chưa từng tới -> %s | %s" % [unseen, refused["ok"], refused["reason"]])
+	assert(not refused["ok"])
+
+	print("\n=== BUBBLE: CẢ BÀN ĐỌC CHUNG MỘT BẢNG, CÙNG MỘT GIỜ ===")
+	# Bảng tin dựng trong execute_round nên máy nào chạy cùng bộ quyết định cũng
+	# ra đúng một bảng: đem chạy lại lần nữa từ đầu và so từng mẩu.
+	var first := Game.feed.duplicate(true)
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260809, 15)
+	Game.execute_round({"p1": tell.to_dict()})
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": hidden.to_dict()})
+	print("  máy A: %d bài, máy B: %d bài, giờ bài mới nhất %s / %s"
+		% [first.size(), Game.feed.size(), first[0]["time"], Game.feed[0]["time"]])
+	assert(first == Game.feed, "Hai máy phải dựng ra đúng cùng một bảng tin")
 
 
 func _teleport(player_id: String, to: Vector2i) -> void:

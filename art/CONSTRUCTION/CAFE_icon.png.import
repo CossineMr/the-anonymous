@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdqum22k2lkk4"
-path="res://.godot/imported/WATER_PLANT_ICON.png-28391a521d0240ecc8c4712c89a29e7c.ctex"
+uid="uid://he8jfxkhabub"
+path="res://.godot/imported/CAFE_icon.png-acac950dbf7c9b3bb033f916aa3689ac.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/WATER_PLANT_ICON.png"
-dest_files=["res://.godot/imported/WATER_PLANT_ICON.png-28391a521d0240ecc8c4712c89a29e7c.ctex"]
+source_file="res://art/CONSTRUCTION/CAFE_icon.png"
+dest_files=["res://.godot/imported/CAFE_icon.png-acac950dbf7c9b3bb033f916aa3689ac.ctex"]
 
 [params]
 

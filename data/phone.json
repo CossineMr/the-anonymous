@@ -1,8 +1,8 @@
 {
-  "social": {
-    "name": "Dòng chảy",
+  "flow": {
+    "name": "FLOW",
     "handle_suffix": "@cd",
-    "posts": [
+    "news": [
       {
         "author": "Bản tin Thành phố",
         "handle": "@bantin.tp",
@@ -55,7 +55,7 @@
   },
 
   "food": {
-    "name": "Ăn Gì Đây",
+    "name": "NgonGo",
     "menu": [
       {
         "name": "Cơm tấm sườn bì",
@@ -115,7 +115,7 @@
       },
       {
         "name": "Combo mì gói trứng",
-        "shop": "Cửa hàng Tiện lợi",
+        "shop": "Tạp hóa Đầu hẻm",
         "price": 18,
         "hunger": 18,
         "thirst": 8,

@@ -199,6 +199,21 @@ const EN := {
 	"Đồ trong túi dùng được bất cứ lúc nào, dùng xong có tác dụng ngay ở cuối lượt.":
 		"Anything in the bag can be used at any time; it takes effect at the end of the turn.",
 
+	# FLOW và việc đăng bài
+	"Giữ chuột ở đây rồi kéo để dời cả chiếc máy.":
+		"Hold here and drag to move the whole phone.",
+	"Chưa ai đăng gì lên BUBBLE. Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký hoạt động rồi đăng lại một chuyện mình đã trải qua.":
+		"Nobody has posted to BUBBLE yet. Right-click a tile on the board to tell people about that place, or open your activity log and share something you went through.",
+	"Đăng lên BUBBLE": "Post to BUBBLE",
+	"Đăng": "Share",
+	"Đăng công khai": "Post publicly",
+	"Đăng ẩn danh": "Post anonymously",
+	"Công khai · kèm vị trí": "Public · with location",
+	"Ẩn danh · kèm vị trí": "Anonymous · with location",
+	"Công khai · giấu vị trí": "Public · no location",
+	"Ẩn danh · giấu vị trí": "Anonymous · no location",
+	"Thôi": "Never mind",
+
 	# Nhật ký hoạt động
 	"Nhật ký hoạt động": "Activity log",
 	"Chưa có gì để xem lại. Nhật ký ghi lại lộ trình mỗi lượt và những gì bạn gặp ở một ô, sau khi bạn đã rời khỏi ô đó.":

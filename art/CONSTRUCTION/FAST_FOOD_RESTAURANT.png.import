@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddpmsrabv5wfi"
-path="res://.godot/imported/SUPERMARKET_ICON.png-70aacffb5bad46fd9463776ec4b4ce9c.ctex"
+uid="uid://bobnbvx5eqdpv"
+path="res://.godot/imported/FAST_FOOD_RESTAURANT.png-fb1593d31cb8c47e01ea712e4e8999d6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/SUPERMARKET_ICON.png"
-dest_files=["res://.godot/imported/SUPERMARKET_ICON.png-70aacffb5bad46fd9463776ec4b4ce9c.ctex"]
+source_file="res://art/CONSTRUCTION/FAST_FOOD_RESTAURANT.png"
+dest_files=["res://.godot/imported/FAST_FOOD_RESTAURANT.png-fb1593d31cb8c47e01ea712e4e8999d6.ctex"]
 
 [params]
 

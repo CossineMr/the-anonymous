@@ -3,24 +3,49 @@ extends Button
 
 ## Nút là một tấm ảnh vẽ tay, không nền không viền.
 ##
-## Rê chuột vào thì đổi hẳn sang tấm "chạm tay" của chính nó — tấm ảnh tự nói
-## rằng nó đang được chỉ tới, khỏi cần tô sáng hay đổi màu.
+## Ba trạng thái, và không trạng thái nào làm vật trong tranh đổi cỡ:
+##   - thường: tấm ảnh thường
+##   - con trỏ chỉ vào: đổi sang tấm "chạm tay" của chính nó
+##   - đang mở: vẫn tấm chạm tay nhưng sáng lên, để biết cửa sổ của nó đang bật
 ##
-## Bề ngang của nút bốc theo tỉ lệ tấm ảnh thường, và tấm "chạm tay" cũng được
-## vẽ vừa đúng trong khung đó: hai tấm không cùng tỉ lệ nên nếu để nút co giãn
-## theo tấm đang vẽ thì cả hàng biểu tượng sẽ giật mỗi lần chuột lướt qua.
+## Hai tấm ảnh không cùng khổ (tấm chạm tay có thêm hoa văn quanh viền nên rộng
+## hơn), nên nút đo sẵn một tỉ lệ vẽ chung từ tấm thường rồi vẽ cả hai bằng
+## đúng tỉ lệ ấy. Nếu để mỗi tấm tự co cho vừa khung thì đưa chuột vào là cái
+## vật trong tranh co bé lại, trông như nút bị thụt xuống.
+
+## Đang mở thì tấm ảnh sáng lên chừng này.
+const ACTIVE_TINT := Color(1.35, 1.35, 1.35)
+
 var art: String = ""
 var art_touch: String = ""
 
+## Cửa sổ của nút này có đang mở không.
+var active: bool = false:
+	set(value):
+		if active == value:
+			return
+		active = value
+		queue_redraw()
 
-## Dựng một nút cao `height`, bề ngang tự tính cho khớp tỉ lệ tấm ảnh.
+## Tỉ lệ vẽ chung của cả hai tấm.
+var _scale: float = 1.0
+
+
+## Dựng một nút mà tấm ảnh thường cao đúng `height`. Khung nút lấy theo tấm to
+## hơn trong hai tấm, để tấm chạm tay có rộng hơn cũng không bị cắt mất viền và
+## vùng bấm vẫn phủ trọn hình.
 static func make(art_: String, touch: String, height: float, tooltip: String) -> ArtButton:
 	var button := ArtButton.new()
 	button.art = art_
 	button.art_touch = touch
 	button.tooltip_text = tooltip
 	button.flat = true
-	button.custom_minimum_size = Vector2(height * Sticker.aspect(art_), height)
+
+	var normal := Sticker.ink(art_)
+	var lit := Sticker.ink(touch) if not touch.is_empty() else normal
+	button._scale = height / maxf(normal.size.y, 1.0)
+	button.custom_minimum_size = Vector2(
+		maxf(normal.size.x, lit.size.x), maxf(normal.size.y, lit.size.y)) * button._scale
 	return button
 
 
@@ -35,6 +60,6 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var lit := is_hovered() or has_focus()
-	Sticker.draw_on(self, art_touch if lit and not art_touch.is_empty() else art,
-		Rect2(Vector2.ZERO, size))
+	var lit := active or is_hovered() or has_focus()
+	Sticker.draw_scaled(self, art_touch if lit and not art_touch.is_empty() else art,
+		Rect2(Vector2.ZERO, size), _scale, ACTIVE_TINT if active else Color.WHITE)
