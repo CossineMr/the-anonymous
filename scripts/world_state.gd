@@ -20,7 +20,7 @@ const START_MINUTE := 0
 
 ## Mỗi lượt kết thúc thì lịch nhảy thêm chừng này ngày.
 const MIN_DAY_STEP := 1
-const MAX_DAY_STEP := 5
+const MAX_DAY_STEP := 7
 
 const SECONDS_PER_DAY := 86400
 
@@ -28,6 +28,9 @@ const SECONDS_PER_DAY := 86400
 const DAYS_IN_MONTH: Array[int] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
 const SYSTEM_NORMAL := "bình thường"
+
+## Số vạch sóng đầy đủ trên thanh trạng thái điện thoại.
+const MAX_SIGNAL_BARS := 4
 
 ## Hạt giống của ván, dùng để bốc bước nhảy ngày. Mọi máy trong cùng ván nhận
 ## cùng hạt giống nên đọc ra cùng một cuốn lịch.
@@ -92,6 +95,16 @@ func time_text() -> String:
 	return "%s · %s" % [date_text(), clock_text()]
 
 
+## Một giờ giấc bốc ngẫu nhiên trong ngày hôm nay, dạng "14:37".
+##
+## Nhật ký hoạt động dùng nó để đóng dấu giờ cho từng việc: người chơi không
+## theo dõi đồng hồ trong ngày, chỉ nhớ mang máng là chuyện xảy ra lúc nào.
+## Giờ giấc bốc từ RNG bên gọi truyền vào, nên hai người cùng dự một việc thì
+## chỉ cần đưa cùng một bộ sinh là ra cùng một giờ.
+func stamp_within_day(rng: RandomNumberGenerator) -> String:
+	return "%02d:%02d" % [rng.randi_range(0, 23), rng.randi_range(0, 59)]
+
+
 ## Ván này đã chạy bao nhiêu giây ngoài đời thực.
 func elapsed_seconds() -> int:
 	return int((Time.get_ticks_msec() - started_msec) / 1000)
@@ -133,6 +146,12 @@ func is_peaceful() -> bool:
 		if status != SYSTEM_NORMAL:
 			return false
 	return true
+
+
+## Số vạch sóng mà điện thoại trong thành phố bắt được lúc này. Mạng chạy bình
+## thường thì đầy vạch; hệ thống trục trặc thì chỉ còn lay lắt một vạch.
+func signal_bars() -> int:
+	return MAX_SIGNAL_BARS if city_systems.get("network", "") == SYSTEM_NORMAL else 1
 
 
 func advance_minutes(amount: int) -> void:

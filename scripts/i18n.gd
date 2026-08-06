@@ -125,6 +125,8 @@ const EN := {
 	"Tới ô Trường học để tìm một công việc.": "Head to the School tile to look for work.",
 	"Bạn từng là %s nhưng đã bị cho thôi việc, và không bao giờ quay lại nghề đó được nữa.":
 		"You used to be a %s but were dismissed, and can never return to that profession.",
+	"Bạn từng là %s và đã đi trọn nhiệm kỳ của mình. Nơi cũ vẫn mở cửa đón bạn ghé thăm, nhưng chặng đường ấy thì đã khép lại.":
+		"You served your full term as a %s. The old place still welcomes a visit, but that chapter is closed.",
 	"%s — mỗi lượt bạn nhận %d $ tiền lương.": "%s — you earn %d $ in wages each round.",
 	"Đã có việc thì thôi nhận trợ cấp thất nghiệp %d $ mỗi %d lượt.":
 		"Once you have a job, the %d $ unemployment subsidy every %d rounds stops.",
@@ -141,6 +143,108 @@ const EN := {
 		"At zero: you are dismissed next round, lose %d citizen standing, and can never return to this profession.",
 	"Đủ %d điểm: nơi làm việc sẽ mời bạn ứng cử thăng chức.":
 		"At %d points: your workplace will invite you to stand for promotion.",
+
+	# Điện thoại
+	"Mở điện thoại. Bấm Esc để gập lại.": "Open your phone. Press Esc to put it away.",
+	"Quay lại màn hình chính": "Back to the home screen",
+	"Về màn hình chính, đang ở đó rồi thì gập máy lại":
+		"Back to the home screen, or put the phone away if you are already there",
+	"Chập chờn": "Weak",
+	"· đã xác minh": "· verified",
+	"%d lượt thích": "%d likes",
+	"Đăng bài sẽ mở khi phần gửi tin lên mạng xã hội được nối vào lượt chơi.":
+		"Posting will open once sending messages to social media is wired into the turn loop.",
+	"Ví của bạn: %d $. Đặt món sẽ mở khi hệ thống giao đồ ăn theo lượt được nối vào.":
+		"Your wallet: %d $. Ordering will open once turn-based food delivery is wired in.",
+	"Đói −%d": "Hunger −%d",
+	"Khát −%d": "Thirst −%d",
+	"Màn hình": "Display",
+
+	# Ứng dụng gọi xe
+	"Tài xế online · có mặt khắp thành phố": "Online drivers · all across the city",
+	"Giá cước": "Fare",
+	"%d $ mỗi ô": "%d $ per tile",
+	"Ví của bạn": "Your wallet",
+	"Ví này đủ cho một chuyến dài nhất %d ô.":
+		"This wallet covers a ride of up to %d tiles.",
+	"Ngồi xe thì không tốn sức: quãng đường đi bằng xe không cộng đói và khát.":
+		"Riding costs no effort: tiles covered by car add no hunger or thirst.",
+	"Lượt này bạn còn đang dở việc nên chưa gọi xe được.":
+		"You are in the middle of something this turn, so you cannot book a ride yet.",
+	"Bấm gọi xe rồi vẽ lộ trình và điểm đến ngay trên bàn ô.":
+		"Book a ride, then draw the route and destination right on the board.",
+	"Mỗi ô nối thêm là thêm tiền, và bạn không vẽ được quá số tiền đang có.":
+		"Every tile you add costs more, and you cannot draw past the money you have.",
+	"Gọi xe · vẽ lộ trình": "Book a ride · draw the route",
+	"Không đủ tiền cho dù chỉ một ô.": "Not enough money for even one tile.",
+	"Huỷ chuyến": "Cancel the ride",
+	"Chuyến xe: %d ô · %d $": "Ride: %d tiles · %d $",
+	"Gọi xe · %d $": "Book the ride · %d $",
+	"Kéo chuột từ ô bạn đang đứng để vẽ lộ trình và điểm đến. Bạn tiêu được %d $.":
+		"Drag from the tile you are standing on to draw the route and destination. You can spend %d $.",
+	"Còn lại %d $, không đủ cho thêm một ô nào nữa.":
+		"%d $ left, not enough for even one more tile.",
+	"Còn lại %d $ sau chuyến này, đi thêm được %d ô nữa.":
+		"%d $ left after this ride, enough for %d more tiles.",
+
+	# Đặt hàng và túi đồ
+	"Còn tiêu được: %d $": "Left to spend: %d $",
+	"Hàng đặt xong sẽ vào túi đồ ở cuối lượt, mở túi ra mới dùng được.":
+		"What you order lands in your bag at the end of the turn; open the bag to use it.",
+	"Đặt món": "Order",
+	"Túi đồ": "Bag",
+	"Dùng": "Use",
+	"Túi đang rỗng. Đặt đồ ăn thức uống trong điện thoại, hàng mua xong sẽ nằm ở đây.":
+		"The bag is empty. Order food and drinks on your phone and they will show up here.",
+	"Đồ trong túi dùng được bất cứ lúc nào, dùng xong có tác dụng ngay ở cuối lượt.":
+		"Anything in the bag can be used at any time; it takes effect at the end of the turn.",
+
+	# Nhật ký hoạt động
+	"Nhật ký hoạt động": "Activity log",
+	"Chưa có gì để xem lại. Nhật ký ghi lại lộ trình mỗi lượt và những gì bạn gặp ở một ô, sau khi bạn đã rời khỏi ô đó.":
+		"Nothing to look back on yet. The log records each turn's route and what you met on a tile, once you have left that tile.",
+	"...và %d dòng cũ hơn.": "...and %d older entries.",
+	"· cùng người khác": "· with someone else",
+
+	# Bảng điều khiển của bàn đấu
+	"Đã chơi": "Played",
+	"Đang thực thi lượt...": "Running the turn...",
+	"Vòng %d · đã chốt, chờ %d người (%ds)": "Round %d · locked in, waiting for %d (%ds)",
+	"Vòng %d · đang tổng hợp lượt...": "Round %d · gathering the turn...",
+	"Vòng %d · còn %d giây để quyết định": "Round %d · %d seconds left to decide",
+	"Đã chốt: %s": "Locked in: %s",
+	"lượt này": "this turn",
+	"Bạn thấy tâm trí mình như làn sương che phủ...":
+		"Your mind feels like it is under a blanket of fog...",
+	"Bạn nhớ về nơi này": "You remember this place",
+	"Công trình tại đây:": "Building here:",
+	"Cùng ô với bạn:": "On your tile:",
+	"Đang diễn ra tại đây:": "Happening here:",
+	"Nhiệm vụ tại đây:": "Quests here:",
+	"Đang mang:": "Carrying:",
+	"Vùng chưa khám phá": "Unexplored ground",
+	"Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì.":
+		"You have never set foot on this tile, so you do not know what is there.",
+	"Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó.":
+		"Click a tile you have visited to see its picture and description again.",
+	"Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi.":
+		"Hold the left button on the tile you are standing on and drag across tiles to draw a route.",
+	"Hoặc bấm đúp vào ô liền kề để nối thêm từng ô một.":
+		"Or double-click an adjacent tile to add one tile at a time.",
+	"Bấm đúp lại ô đã chọn để cắt bớt, bấm đúp ô mình đang đứng để bỏ hết.":
+		"Double-click a chosen tile to cut the route back, or your own tile to clear it.",
+	"Cài đặt ở đây dùng chung với bảng Cài đặt ngoài menu chính.":
+		"These settings are shared with the Settings panel in the main menu.",
+
+	# Trò chơi trong điện thoại
+	"Điểm %d · Kỷ lục %d · Mạng %d": "Score %d · Best %d · Lives %d",
+	"Dùng phím mũi tên hoặc W A S D để đi.": "Use the arrow keys or W A S D to move.",
+	"Ăn hạt lớn ở bốn góc để đuổi ngược lại lũ ma.":
+		"Eat a big pellet in a corner to turn the tables on the ghosts.",
+	"Lũ ma đang sợ — đuổi đi!": "The ghosts are scared — chase them!",
+	"Sạch bàn! Bạn thắng ván này.": "Board cleared! You win this one.",
+	"Hết mạng rồi.": "Out of lives.",
+	"Chơi lại": "Play again",
 
 	# Lỗi mạng
 	"Không mở được phòng (cổng %d có thể đang bận).":

@@ -5,6 +5,16 @@ extends RefCounted
 ## hệ nào. Đây là nơi các giai đoạn sau gắn tin nhắn, đường dẫn đáng ngờ và
 ## thông báo chính thức vào.
 
+## Pin còn lại, tính theo phần trăm. Mỗi lượt trôi qua thì hao một ít.
+##
+## Hiện chưa có cách sạc lại và cạn pin cũng chưa gây hậu quả gì — đây mới là
+## phần hiển thị, luật của nó chờ thiết kế.
+const BATTERY_FULL := 100
+const BATTERY_PER_ROUND := 1
+const BATTERY_LOW := 20
+
+var battery: int = BATTERY_FULL
+
 ## Mỗi tin nhắn: { "from": String, "body": String, "day": int, "time": String }
 var messages: Array[Dictionary] = []
 
@@ -13,6 +23,16 @@ var contacts: Array[Dictionary] = []
 
 ## Id các ứng dụng đã cài.
 var apps: Array[String] = []
+
+
+## Hao pin sau một lượt. Gọi trong Giai đoạn Thực thi nên máy nào cũng ra cùng
+## một con số.
+func drain(amount: int = BATTERY_PER_ROUND) -> void:
+	battery = clampi(battery - amount, 0, BATTERY_FULL)
+
+
+func battery_low() -> bool:
+	return battery <= BATTERY_LOW
 
 
 func receive(sender: String, body: String, day: int, time: String) -> void:

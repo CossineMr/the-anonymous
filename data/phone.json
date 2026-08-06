@@ -1,0 +1,126 @@
+{
+  "social": {
+    "name": "Dòng chảy",
+    "handle_suffix": "@cd",
+    "posts": [
+      {
+        "author": "Bản tin Thành phố",
+        "handle": "@bantin.tp",
+        "time": "07:12",
+        "body": "Sở Giao thông thông báo tuyến tàu điện trên cao sẽ chạy thêm chuyến trong giờ cao điểm từ tuần sau. Người dân theo dõi lịch chạy trên bảng tin chính thức.",
+        "likes": 412,
+        "verified": true
+      },
+      {
+        "author": "Ngò Gai Hôm Nay",
+        "handle": "@ngogai.today",
+        "time": "06:58",
+        "body": "CẢNH BÁO: nghe nói cả khu Tây mất nước ba ngày tới!!! Ai biết gì thêm không, share gấp cho bà con biết đường trữ nước.",
+        "likes": 2841,
+        "verified": false
+      },
+      {
+        "author": "Trung tâm An toàn Mạng",
+        "handle": "@antoanmang",
+        "time": "06:30",
+        "body": "Ba dấu hiệu của một bài đăng đáng ngờ: không dẫn nguồn, thúc giục bạn chia sẻ ngay, và tài khoản vừa lập trong tuần. Gặp đủ ba thì hãy dừng lại kiểm chứng.",
+        "likes": 733,
+        "verified": true
+      },
+      {
+        "author": "Minh Đăng",
+        "handle": "@dangminh92",
+        "time": "06:04",
+        "body": "Sáng nay đi ngang trường thấy bảng tuyển giáo viên vẫn còn treo. Ai đang tìm việc thì ghé xem thử, nghe nói đợt này tuyển khá nhiều.",
+        "likes": 58,
+        "verified": false
+      },
+      {
+        "author": "Người Qua Đường",
+        "handle": "@nguoiquaduong",
+        "time": "05:47",
+        "body": "Hôm qua có người gọi cho mẹ mình, giọng y hệt mình luôn, đòi chuyển tiền gấp. May mẹ gọi lại số cũ nên không mất gì. Mọi người cẩn thận nhé.",
+        "likes": 1206,
+        "verified": false
+      },
+      {
+        "author": "Sở Thông tin",
+        "handle": "@sothongtin",
+        "time": "05:20",
+        "body": "Đã có kết luận về đoạn video lan truyền tối qua: nội dung được dựng bằng AI, không phản ánh sự việc có thật. Đề nghị người dân không tiếp tục chia sẻ.",
+        "likes": 967,
+        "verified": true
+      }
+    ]
+  },
+
+  "food": {
+    "name": "Ăn Gì Đây",
+    "menu": [
+      {
+        "name": "Cơm tấm sườn bì",
+        "shop": "Quán Cô Ba",
+        "price": 45,
+        "hunger": 35,
+        "thirst": 0,
+        "note": "Đầy đặn, ăn xong no tới chiều."
+      },
+      {
+        "name": "Phở bò tái nạm",
+        "shop": "Phở Gánh",
+        "price": 55,
+        "hunger": 40,
+        "thirst": 10,
+        "note": "Nước dùng nóng, vừa no vừa đỡ khát."
+      },
+      {
+        "name": "Bánh mì thịt nướng",
+        "shop": "Xe Bánh Mì Góc Phố",
+        "price": 25,
+        "hunger": 20,
+        "thirst": 0,
+        "note": "Rẻ, nhanh, cầm đi đường được."
+      },
+      {
+        "name": "Bún chả Hà Nội",
+        "shop": "Bún Chả Số 7",
+        "price": 50,
+        "hunger": 38,
+        "thirst": 5,
+        "note": "Chả nướng than, ăn kèm rau sống."
+      },
+      {
+        "name": "Trà đá",
+        "shop": "Quán Nước Vỉa Hè",
+        "price": 5,
+        "hunger": 0,
+        "thirst": 25,
+        "note": "Rẻ nhất bảng, hạ khát là chính."
+      },
+      {
+        "name": "Nước mía tắc",
+        "shop": "Xe Nước Mía",
+        "price": 15,
+        "hunger": 5,
+        "thirst": 40,
+        "note": "Ngọt mát, uống xong đi bộ tiếp được một quãng."
+      },
+      {
+        "name": "Cà phê sữa đá",
+        "shop": "Cà Phê Cóc",
+        "price": 20,
+        "hunger": 0,
+        "thirst": 20,
+        "note": "Tỉnh táo, nhưng đừng uống lúc đang đói."
+      },
+      {
+        "name": "Combo mì gói trứng",
+        "shop": "Cửa hàng Tiện lợi",
+        "price": 18,
+        "hunger": 18,
+        "thirst": 8,
+        "note": "Cứu đói lúc túi cạn tiền."
+      }
+    ]
+  }
+}

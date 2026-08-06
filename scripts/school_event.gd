@@ -22,6 +22,10 @@ const JOB := "teacher"
 ## Cờ đánh dấu đã bị đuổi khỏi nghề giáo, không bao giờ quay lại được nữa.
 const BANNED_FLAG := "teacher_banned"
 
+## Cờ đánh dấu đã đi hết nhiệm kỳ rồi tự rời trường. Người mang cờ này cũng
+## không ứng tuyển lại nữa, nhưng quay về thì được đón như người nhà.
+const RETIRED_FLAG := "teacher_retired"
+
 ## Các danh sách nội dung có nhớ: đã trải qua thì lần sau không gặp lại.
 const SEEN_SITUATIONS := "school_situations"
 const SEEN_RUMORS := "school_rumors"
@@ -116,20 +120,27 @@ static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 
 ## Tình huống này còn hiện ra với người chơi không.
 ##
-## Bảng tuyển dụng chỉ còn nghĩa lý với người chưa có việc và chưa bị gạch tên
-## khỏi ngành — đã đi dạy rồi hay đã bị đuổi thì có đọc cũng không nộp hồ sơ
-## được nữa. Người mang NGƯỜI ĐÁNG KÍNH luôn là giáo viên nên cũng rơi vào diện
-## này, tức là chỉ còn gặp đúng danh sách 1, 2, 4, 5, 6.
+## Bảng tuyển dụng chỉ còn nghĩa lý với người chưa từng đi dạy và chưa bị gạch
+## tên khỏi ngành. Ngược lại, buổi hội ngộ với bác bảo vệ chỉ dành cho người đã
+## đi hết nhiệm kỳ rồi tự rời trường — tức là chỉ một trong hai tình huống này
+## có mặt trong danh sách, tuỳ chặng đường của người chơi.
 static func _is_open(entry: Dictionary, actor: Player) -> bool:
-	if entry.get("needs", "") == "recruit":
-		return can_apply(actor)
+	match entry.get("needs", ""):
+		"recruit":
+			return can_apply(actor)
+		"retired":
+			return actor.has_flag(RETIRED_FLAG)
 	return true
 
 
 ## Người này còn nộp được hồ sơ ứng tuyển giáo viên không. Đúng bằng điều kiện
 ## của hành động ACT_APPLY khai trong buildings.json.
+##
+## Đã từng đứng lớp rồi thì thôi: dù ra đi trong danh dự hay bị mời ra khỏi
+## cổng, bảng tuyển dụng cũng không còn dành cho bạn nữa.
 static func can_apply(actor: Player) -> bool:
-	return not actor.has_job() and not actor.has_flag(BANNED_FLAG)
+	return not actor.has_job() and actor.former_job != JOB \
+		and not actor.has_flag(BANNED_FLAG) and not actor.has_flag(RETIRED_FLAG)
 
 
 static func rumor(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
@@ -373,6 +384,7 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 	if outcome["ok"]:
 		actor.job = JOB
 		actor.job_level = 1
+		actor.job_turns = 0
 		actor.salary = int(teaching().get("salary", 80))
 		actor.career = int(teaching().get("credit_start", 3))
 		actor.start_busy(Player.BUSY_WORK, int(recruit().get("lock_turns", 5)))
@@ -466,9 +478,37 @@ static func warning_wage() -> int:
 	return int(teaching().get("salary_warning", 30))
 
 
+## Nhiệm kỳ của một người đứng lớp kéo dài bao nhiêu lượt.
+static func tenure_turns() -> int:
+	return int(teaching().get("tenure_turns", 10))
+
+
 ## Đã hết điểm uy tín nghề thì lượt sau bị cho thôi việc.
 static func should_fire(actor: Player) -> bool:
 	return actor.job == JOB and actor.career <= 0
+
+
+## Đã đứng lớp đủ nhiệm kỳ thì tự khép lại chặng đường này.
+static func should_retire(actor: Player) -> bool:
+	return actor.job == JOB and actor.job_turns >= tenure_turns()
+
+
+## Rời trường sau khi đi hết nhiệm kỳ. Khác hẳn bị đuổi: giữ nguyên uy tín công
+## dân, giữ nguyên kĩ năng đã mở, và cửa trường vẫn mở cho những lần ghé thăm.
+static func retire(actor: Player) -> String:
+	actor.job = Player.NO_JOB
+	actor.former_job = JOB
+	actor.job_level = 0
+	actor.salary = 0
+	actor.career = 0
+	actor.job_turns = 0
+	actor.busy_kind = ""
+	actor.busy_left = 0
+	actor.add_flag(RETIRED_FLAG)
+	# Trường cũ mở ra một trang khác: bộ nhớ tình huống xoá sạch để lần ghé thăm
+	# đầu tiên nào cũng có thể là buổi hội ngộ.
+	actor.seen.erase(SEEN_SITUATIONS)
+	return teaching().get("farewell", "")
 
 
 ## Cho thôi việc: mất nghề, mất lương, mất uy tín công dân và không bao giờ

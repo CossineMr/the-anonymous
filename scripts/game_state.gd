@@ -31,9 +31,25 @@ const PROCESS_STEP_SECONDS := 1.8
 ## Việc bốc nội dung của sự kiện trường học, dùng làm hạt giống cho event_rng.
 const SCHOOL_PURPOSE := "truong"
 
+## Giá một chuyến xe của dịch vụ tài xế online: cứ thêm một ô vào lộ trình là
+## cộng thêm chừng này tiền, không có giá mở cửa. Tính thẳng như vậy thì người
+## chơi nhìn lộ trình đang vẽ là nhẩm ra tiền, không phải đoán.
+const RIDE_FARE_PER_TILE := 12
+
 ## Buổi học của khóa cộng đồng — không phải một lựa chọn, chỉ là lượt học trôi
 ## qua, nên nó không nằm trong danh mục hành động của công trình.
 const ACT_CLASS := "school_class"
+
+## Hai việc làm được qua điện thoại trong một lượt.
+const ORDER_BUY := "buy"
+const ORDER_USE := "use"
+
+## Các loại dòng trong nhật ký hoạt động.
+const LOG_MOVE := "move"      ## lộ trình của một lượt
+const LOG_PLACE := "place"    ## chuyện gặp ở một ô, chốt lại khi đã rời đi
+const LOG_SHOP := "shop"      ## mua bán qua điện thoại
+const LOG_BAG := "bag"        ## lấy đồ trong túi ra dùng
+const LOG_MEET := "meet"      ## chạm mặt người chơi khác
 
 ## Màu quân cờ, gán theo thứ tự người chơi tham gia.
 const PLAYER_COLORS: Array[Color] = [
@@ -81,8 +97,9 @@ var drafts: Dictionary = {}
 ## nhất phải chạy.
 var execution_seconds: float = 0.0
 
-## Lời báo dành riêng cho từng người ở đầu lượt mới, ví dụ quyết định thôi
-## việc: player_id -> lời báo. Dọn sạch mỗi khi mở lượt.
+## Lời báo dành riêng cho từng người ở đầu lượt mới, ví dụ quyết định thôi việc
+## hay ngày cuối ở trường: player_id -> { title, text, label }. Dọn sạch mỗi khi
+## mở lượt.
 var round_notices: Dictionary = {}
 
 
@@ -336,11 +353,85 @@ func available_actions(player_id: String) -> Array:
 
 # --- Bước 5: kiểm tra hành động -------------------------------------------
 
-## Lời giải thích vì sao người chơi đang không rời chỗ được.
+## Lời giải thích vì sao người chơi đang không rời chỗ được, kèm số lượt còn
+## phải ở lại.
 func busy_reason(actor: Player) -> String:
 	if actor.busy_kind == Player.BUSY_COURSE:
-		return "Bạn đang theo khóa học, còn %d lượt nữa mới xong." % actor.busy_left
-	return "Bạn đang trong ca làm, còn %d lượt nữa mới xong." % actor.busy_left
+		return "Đang theo khóa học: bị khoá di chuyển, còn %d lượt nữa mới rời lớp được." \
+			% actor.busy_left
+	return "Đang trong ca dạy: bị khoá di chuyển, còn %d lượt nữa mới rời trường được." \
+		% actor.busy_left
+
+
+## Soát những việc đã bấm trong điện thoại của một lượt: tiền hàng cộng với
+## tiền xe có vượt ví không, và món đem ra dùng có thật nằm trong túi không.
+##
+## Túi đồ được đếm nhẩm theo đúng thứ tự đã bấm, nên mua một món rồi dùng ngay
+## món đó trong cùng lượt là hợp lệ, còn dùng hai lần một món chỉ có một thì
+## không.
+func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
+	if intent.orders.is_empty():
+		return {"ok": true, "reason": ""}
+
+	var spend := 0
+	var stock := {}
+	for item: Dictionary in actor.inventory:
+		stock[item["id"]] = int(item.get("count", 0))
+
+	for entry: Dictionary in intent.orders:
+		var id: String = entry.get("id", "")
+		match entry.get("kind", ""):
+			ORDER_BUY:
+				var goods := PhoneData.goods(id)
+				if goods.is_empty():
+					return {"ok": false, "reason": "Ứng dụng không còn món hàng này."}
+				spend += int(goods["price"])
+				stock[id] = int(stock.get(id, 0)) + 1
+			ORDER_USE:
+				if int(stock.get(id, 0)) <= 0:
+					return {"ok": false, "reason": "Trong túi không còn món này để dùng."}
+				stock[id] = int(stock[id]) - 1
+			_:
+				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
+
+	var fare := ride_fare(intent.path.size()) if intent.kind == TurnIntent.Kind.RIDE else 0
+	if spend + fare > actor.money:
+		if fare > 0:
+			return {"ok": false, "reason":
+				"Đơn hàng %d $ cộng tiền xe %d $ là quá ví %d $ của bạn."
+				% [spend, fare, actor.money]}
+		return {"ok": false, "reason":
+			"Đơn hàng hết %d $, mà bạn chỉ còn %d $." % [spend, actor.money]}
+	return {"ok": true, "reason": ""}
+
+
+## Tiền của một chuyến xe dài `tiles` ô.
+static func ride_fare(tiles: int) -> int:
+	return RIDE_FARE_PER_TILE * maxi(tiles, 0)
+
+
+## Chuyến xe dài nhất mà người này còn đủ tiền trả, tính bằng ô. Bàn ô lấy con
+## số này làm chỗ dừng bút: vẽ thêm một ô nữa là vượt ví.
+static func ride_limit(actor: Player) -> int:
+	return actor.money / RIDE_FARE_PER_TILE if actor != null else 0
+
+
+## Giờ giấc của một việc chỉ mình người chơi trải qua: bốc riêng theo người và
+## theo việc, nên hai chuyện khác nhau trong cùng một lượt không trùng giờ.
+func personal_stamp(player_id: String, purpose: String) -> String:
+	return world.stamp_within_day(event_rng("gio:%s" % purpose, player_id))
+
+
+## Giờ giấc của một việc có nhiều người trong cuộc.
+##
+## Hạt giống dựng từ danh sách người trong cuộc đã xếp thứ tự, nên ai ghi nhật
+## ký cũng ra đúng một giờ: hai người mua bán với nhau thì nhật ký của họ chép
+## lại cùng một thời điểm, không ai lệch ai một phút nào.
+func shared_stamp(purpose: String, participants: Array) -> String:
+	var ids: Array = participants.duplicate()
+	ids.sort()
+	return world.stamp_within_day(
+		event_rng("chung:%s:%s" % [purpose, ":".join(PackedStringArray(ids))], ""))
 
 
 ## Bộ sinh ngẫu nhiên cho một lần bốc nội dung hoặc một phép thử của sự kiện.
@@ -370,16 +461,23 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 	if actor == null:
 		return {"ok": false, "reason": "Không có người chơi %s." % player_id}
 
+	# Việc bấm trong điện thoại đi kèm mọi loại quyết định nên soát trước, không
+	# nằm trong nhánh nào cả.
+	var phone_check := check_orders(actor, intent)
+	if not phone_check["ok"]:
+		return phone_check
+
 	match intent.kind:
 		TurnIntent.Kind.WAIT:
 			return {"ok": true, "reason": ""}
 
-		TurnIntent.Kind.MOVE:
+		TurnIntent.Kind.MOVE, TurnIntent.Kind.RIDE:
 			# Việc đang làm giữ chân người chơi tại chỗ cho tới khi xong.
 			if actor.is_busy():
 				return {"ok": false, "reason": busy_reason(actor)}
 			if intent.path.is_empty():
-				return {"ok": false, "reason": "Bạn chưa chọn ô nào để đi tới."}
+				return {"ok": false, "reason": "Bạn chưa vẽ lộ trình cho chuyến xe."
+					if intent.kind == TurnIntent.Kind.RIDE else "Bạn chưa chọn ô nào để đi tới."}
 			# Đường đi dài bao nhiêu ô cũng được, miễn là liền mạch và không
 			# quay lại ô đã qua trong cùng lượt.
 			var previous := actor.coord
@@ -393,6 +491,14 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 					return {"ok": false, "reason": "Không được đi lại ô đã qua trong cùng lượt."}
 				seen[step] = true
 				previous = step
+			# Tiền xe phải soát lại ở đây chứ không tin vào giao diện: ví có thể
+			# đã vơi đi vì chuyện khác trong lúc người chơi còn đang vẽ lộ trình.
+			if intent.kind == TurnIntent.Kind.RIDE:
+				var fare := ride_fare(intent.path.size())
+				if fare > actor.money:
+					return {"ok": false, "reason":
+						"Chuyến xe %d ô hết %d $, mà bạn chỉ còn %d $."
+						% [intent.path.size(), fare, actor.money]}
 			return {"ok": true, "reason": ""}
 
 		TurnIntent.Kind.ACTION:
@@ -442,7 +548,8 @@ func record_intent(player_id: String, intent: TurnIntent) -> Dictionary:
 func record_draft(player_id: String, intent: TurnIntent) -> void:
 	if has_confirmed(player_id):
 		return
-	if intent.kind == TurnIntent.Kind.WAIT:
+	# Đứng yên mà có bấm điện thoại thì vẫn là một bản nháp đáng giữ.
+	if intent.kind == TurnIntent.Kind.WAIT and intent.orders.is_empty():
 		drafts.erase(player_id)
 	else:
 		drafts[player_id] = intent
@@ -516,16 +623,19 @@ func execute_round(all_intents: Dictionary) -> Array:
 		else:
 			parsed[id] = TurnIntent.wait_turn()
 
-	# Chốt trước đường đi của mọi người dựa trên vị trí đầu lượt.
+	# Chốt trước đường đi của mọi người dựa trên vị trí đầu lượt. Đi bộ hay đi xe
+	# thì cũng là dời chỗ, chỉ khác cái giá phải trả nên chỉ cần nhớ ai đi xe.
 	var routes := {}
+	var by_car := {}
 	var longest := 0
 	for id: String in player_order:
 		var intent: TurnIntent = parsed[id]
-		if intent.kind != TurnIntent.Kind.MOVE:
+		if not intent.is_travel():
 			continue
 		if not check_legality(id, intent)["ok"]:
 			continue
 		routes[id] = intent.path.duplicate()
+		by_car[id] = intent.kind == TurnIntent.Kind.RIDE
 		longest = maxi(longest, intent.path.size())
 
 	execution_seconds = MOVE_STEP_SECONDS * float(longest) + EXECUTION_TAIL_SECONDS
@@ -546,11 +656,16 @@ func execute_round(all_intents: Dictionary) -> Array:
 					PROCESS_STEP_SECONDS * float((done.get("steps", []) as Array).size())
 					+ EXECUTION_TAIL_SECONDS)
 
+	# Việc bấm trong điện thoại giải quyết trước khi dời quân: người chơi đặt
+	# hàng lúc còn đang đứng ở chỗ cũ.
+	for id: String in player_order:
+		results.append_array(_apply_orders(id, parsed[id]))
+
 	# Rồi mới dời quân, tất cả cùng lúc.
 	for id: String in player_order:
 		if routes.has(id):
-			results.append(_apply_move(id, routes[id]))
-		elif parsed[id].kind == TurnIntent.Kind.MOVE:
+			results.append(_apply_move(id, routes[id], by_car[id]))
+		elif parsed[id].is_travel():
 			results.append({
 				"player": id,
 				"kind": "move",
@@ -565,8 +680,118 @@ func execute_round(all_intents: Dictionary) -> Array:
 				"text": "%s đứng yên hết lượt." % players[id].display_name,
 			})
 
+	# Cuối cùng mới ghi lại chỗ ai nấy đang đứng: người vừa đi tới nơi mới và
+	# người đứng yên cả lượt đều đang có mặt ở một ô nào đó, và những gì gặp ở
+	# đó bắt đầu được ghi dở từ đây.
+	for id: String in player_order:
+		_note_surroundings(id)
+
 	round_executed.emit(results)
 	return results
+
+
+## Ghi dở lại những gì người chơi đang gặp ở ô mình đứng: công trình ở đây, và
+## những người chơi khác đang cùng ô.
+##
+## Chưa vào nhật ký ngay — chuyện ở một ô chỉ được chốt khi người chơi rời đi.
+## Riêng giờ giấc thì đóng dấu ngay lúc này: chuyện xảy ra hôm nay thì phải mang
+## ngày hôm nay, dù mãi mấy lượt sau người chơi mới bước khỏi ô.
+func _note_surroundings(player_id: String) -> void:
+	var actor: Player = players[player_id]
+	var tile := board.tile_at(actor.coord)
+	if tile == null:
+		return
+	var today := world.date_text()
+
+	for building_id: String in tile.buildings:
+		actor.note_here({
+			"text": "Ghé %s" % catalog.building_name(building_id),
+			"kind": LOG_PLACE,
+			"date": today,
+			"time": personal_stamp(player_id, "ghe:%s" % building_id),
+		})
+
+	# Chạm mặt nhau là chuyện của cả hai bên nên giờ giấc phải khớp: cả hai
+	# cùng bốc từ một hạt giống dựng trên tên hai người.
+	for other_id: String in tile.occupants:
+		if other_id == player_id or not players.has(other_id):
+			continue
+		actor.note_here({
+			"text": "Chạm mặt %s" % players[other_id].display_name,
+			"kind": LOG_MEET,
+			"date": today,
+			"time": shared_stamp("gapmat", [player_id, other_id]),
+			"shared": true,
+		})
+
+
+## Chốt lại mọi chuyện đã gặp ở ô vừa rời khỏi và đưa chúng vào nhật ký.
+func _log_departure(actor: Player, from: Vector2i) -> void:
+	for note: Dictionary in actor.flush_here():
+		var entry := note.duplicate()
+		entry["coord"] = from
+		actor.remember(entry)
+
+
+## Giải quyết những việc đã bấm trong điện thoại của một lượt.
+func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
+	if intent.orders.is_empty():
+		return []
+	var actor: Player = players[player_id]
+	# Soát lại lần nữa ở đây: ví có thể đã vơi đi vì chuyện khác trong lượt.
+	if not check_orders(actor, intent)["ok"]:
+		return [{
+			"player": player_id,
+			"kind": "phone",
+			"ok": false,
+			"text": "Đơn hàng trong điện thoại không thực hiện được.",
+		}]
+
+	var done: Array = []
+	var today := world.date_text()
+	for i in intent.orders.size():
+		var entry: Dictionary = intent.orders[i]
+		var id: String = entry.get("id", "")
+		if entry.get("kind", "") == ORDER_BUY:
+			var goods := PhoneData.goods(id)
+			actor.spend(int(goods["price"]))
+			actor.store_goods(goods)
+			actor.remember({
+				"date": today,
+				"time": personal_stamp(player_id, "mua:%d" % i),
+				"coord": actor.coord,
+				"kind": LOG_SHOP,
+				"text": "Đặt mua %s của %s, trả %d $" % [
+					goods["name"], goods["shop"], int(goods["price"])],
+			})
+			done.append({
+				"player": player_id,
+				"kind": "phone",
+				"ok": true,
+				"order": ORDER_BUY,
+				"text": "%s đã vào túi đồ của bạn." % goods["name"],
+			})
+		else:
+			var item := actor.take_item(id)
+			if item.is_empty():
+				continue
+			actor.relieve_hunger(int(item.get("hunger", 0)))
+			actor.relieve_thirst(int(item.get("thirst", 0)))
+			actor.remember({
+				"date": today,
+				"time": personal_stamp(player_id, "dung:%d" % i),
+				"coord": actor.coord,
+				"kind": LOG_BAG,
+				"text": "Lấy %s trong túi ra dùng" % item.get("name", ""),
+			})
+			done.append({
+				"player": player_id,
+				"kind": "phone",
+				"ok": true,
+				"order": ORDER_USE,
+				"text": "Bạn vừa dùng %s." % item.get("name", ""),
+			})
+	return done
 
 
 ## Mở lượt suy nghĩ tiếp theo. Gọi sau khi hoạt ảnh của Giai đoạn Thực thi đã
@@ -578,12 +803,17 @@ func begin_next_round() -> void:
 	world.advance_after_round(round_number)
 	round_number += 1
 	round_notices.clear()
-	# Ai đã cạn uy tín nghề thì lượt này mới nhận quyết định thôi việc, và dĩ
-	# nhiên không còn lương của lượt đó nữa.
-	_dismiss_failing_workers()
+	# Người đang đi làm có thêm một lượt thâm niên, rồi mới xét xem lượt này họ
+	# còn giữ được việc hay không — mất việc thì cũng mất luôn lương lượt đó.
+	for id: String in player_order:
+		if players[id].has_job():
+			players[id].job_turns += 1
+	_settle_careers()
 	if is_subsidy_round(round_number):
 		pay_subsidy()
 	pay_wages()
+	for id: String in player_order:
+		players[id].phone.drain()
 	intents.clear()
 	drafts.clear()
 	confirmed.clear()
@@ -592,17 +822,31 @@ func begin_next_round() -> void:
 	round_started.emit(round_number)
 
 
-## Cho thôi việc những ai đã hết sạch uy tín nghề, rồi để lại lời báo cho họ
-## đọc ở đầu lượt.
-func _dismiss_failing_workers() -> void:
+## Khép lại chuyện nghề nghiệp của lượt: ai cạn uy tín nghề thì nhận quyết định
+## thôi việc, ai đi hết nhiệm kỳ thì tự rời đi. Lời báo để dành cho họ đọc ở đầu
+## lượt mới.
+func _settle_careers() -> void:
 	for id: String in player_order:
 		var actor: Player = players[id]
 		if SchoolEvent.should_fire(actor):
-			round_notices[id] = SchoolEvent.fire(actor)
+			round_notices[id] = {
+				"title": "Thông báo từ nơi làm việc",
+				"text": SchoolEvent.fire(actor),
+				"label": "Đóng",
+			}
+		elif SchoolEvent.should_retire(actor):
+			round_notices[id] = {
+				"title": "Ngày cuối ở trường",
+				"text": SchoolEvent.retire(actor),
+				"label": "Rời đi",
+			}
 
 
 ## Đi hết đường đã chọn, khám phá từng ô đi qua.
-func _apply_move(player_id: String, path: Array) -> Dictionary:
+##
+## Đi xe thì trả bằng tiền, đi bộ thì trả bằng sức: ngồi trên xe không ai đói
+## khát thêm vì quãng đường đó, nhưng tiền xe thì mất ngay khi xe lăn bánh.
+func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictionary:
 	var actor: Player = players[player_id]
 	var from := actor.coord
 	board.tile_at(from).remove_occupant(player_id)
@@ -610,9 +854,31 @@ func _apply_move(player_id: String, path: Array) -> Dictionary:
 		actor.discover(step)
 	actor.coord = path[-1]
 	board.tile_at(actor.coord).add_occupant(player_id)
-	# Mỗi ô đi bộ ngốn một khoản đói khát bốc riêng, cộng vào cả hai thanh.
-	var cost := Player.walk_cost(path.size(), _walk_rng(player_id))
-	actor.add_travel_cost(cost)
+
+	var cost := 0
+	var fare := 0
+	if by_car:
+		fare = ride_fare(path.size())
+		actor.spend(fare)
+	else:
+		# Mỗi ô đi bộ ngốn một khoản đói khát bốc riêng, cộng vào cả hai thanh.
+		cost = Player.walk_cost(path.size(), _walk_rng(player_id))
+		actor.add_travel_cost(cost)
+
+	# Đã bước khỏi ô cũ thì mọi chuyện gặp ở đó mới thành chuyện đã qua, giờ mới
+	# chép được vào nhật ký. Rồi tới lượt chính lộ trình này thành một dòng.
+	_log_departure(actor, from)
+	actor.remember({
+		"date": world.date_text(),
+		"time": personal_stamp(player_id, "dichuyen"),
+		"coord": actor.coord,
+		"kind": LOG_MOVE,
+		"text": "%s %d ô, từ (%d, %d) tới (%d, %d)" % [
+			"Gọi xe đi" if by_car else "Đi bộ", path.size(),
+			from.x, from.y, actor.coord.x, actor.coord.y],
+	})
+
+	var where := board.tile_at(actor.coord).display_name
 	return {
 		"player": player_id,
 		"kind": "move",
@@ -620,12 +886,13 @@ func _apply_move(player_id: String, path: Array) -> Dictionary:
 		"from": from,
 		"path": path,
 		"to": actor.coord,
+		"by_car": by_car,
+		"fare": fare,
 		"cost": cost,
 		"hunger": actor.hunger,
 		"thirst": actor.thirst,
-		"text": "%s đi %d ô tới %s." % [
-			actor.display_name, path.size(), board.tile_at(actor.coord).display_name
-		],
+		"text": "%s gọi xe đi %d ô tới %s, trả %d $." % [actor.display_name, path.size(), where, fare]
+			if by_car else "%s đi %d ô tới %s." % [actor.display_name, path.size(), where],
 	}
 
 
@@ -665,6 +932,14 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1) -> Di
 			"text": "%s không thực hiện được: %s" % [actor.display_name, recheck["reason"]],
 		}
 	var tile := board.tile_at(actor.coord)
+	# Việc đã làm ở đây thành một mẩu ký ức của ô này, chờ lúc rời đi mới chép
+	# vào nhật ký cùng với toạ độ.
+	actor.note_here({
+		"text": catalog.action_label(action_id),
+		"kind": LOG_PLACE,
+		"date": world.date_text(),
+		"time": personal_stamp(player_id, "viec:%s" % action_id),
+	})
 	if tile.building_id() == SchoolEvent.BUILDING_ID:
 		return _apply_school_action(player_id, action_id, choice)
 	return {

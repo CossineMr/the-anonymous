@@ -15,7 +15,8 @@ const EMPTY_TEXT := "[i][color=#8a8d94]%s[/color][/i]"
 
 ## Ô trống không để lại ký ức nào rõ ràng, nên thay cho "Bạn nhớ về nơi này" là
 ## một câu nói thẳng rằng chính trí nhớ mới là thứ mờ đi.
-const EMPTY_HEAD := "[color=#8a8d94]Bạn thấy tâm trí mình như làn sương che phủ...[/color]"
+const EMPTY_HEAD := "[color=#8a8d94]%s[/color]"
+const EMPTY_LINE := "Bạn thấy tâm trí mình như làn sương che phủ..."
 
 ## Ảnh khung cảnh chỉ hiện rất mờ: nó là phông cho bàn cờ chứ không được át
 ## màu ô hay làm chữ trong bảng bên khó đọc.
@@ -25,8 +26,8 @@ const SCENERY_ALPHA := 0.22
 ## ngắn hơn một bước đi để phông kịp theo hoạt ảnh di chuyển.
 const SCENERY_FADE_SECONDS := 0.22
 
-## Đổi phông theo con trỏ thì không mờ dần: rê chuột sang ô khác là muốn thấy
-## ngay nơi đó, chờ hết một nhịp chuyển cảnh sẽ thành ì ạch.
+## Bấm sang ô khác thì không mờ dần: bấm vào một ô là muốn thấy ngay nơi đó,
+## chờ hết một nhịp chuyển cảnh sẽ thành ì ạch.
 const SCENERY_SNAP_SECONDS := 0.0
 
 @onready var _board_view: BoardView = %BoardView
@@ -42,6 +43,8 @@ const SCENERY_SNAP_SECONDS := 0.0
 @onready var _players_box: HFlowContainer = %Players
 @onready var _bottom: HBoxContainer = %Bottom
 @onready var _event: EventWindow = %EventWindow
+@onready var _phone: PhoneUI = %Phone
+@onready var _pocket: PocketBar = %Pocket
 
 var _viewer: Player
 var _notice: String = ""
@@ -56,12 +59,19 @@ var _event_dismissed: bool = false
 ## Đường đi đang chọn trong lượt này, chưa xác nhận.
 var _path: Array[Vector2i] = []
 
-## Ô đang được ghim ở bảng thông tin, đổi khi bấm chuột.
-var _pinned: Vector2i = Vector2i(-1, -1)
+## Đang vẽ lộ trình cho một chuyến xe chứ không phải đường đi bộ. Bật lên khi
+## người chơi gọi xe trong điện thoại, tắt khi huỷ chuyến hoặc sang lượt mới.
+var _ride: bool = false
 
-## Ô con trỏ đang rê qua. Còn hiệu lực thì bảng thông tin tả ô này thay cho ô
-## đã ghim, nên xem lướt cả vùng đã đi qua chỉ cần đưa chuột.
-var _hovered: Vector2i = Vector2i(-1, -1)
+## Những việc đã bấm trong điện thoại của lượt này: đặt hàng, lấy đồ trong túi
+## ra dùng. Chúng đi kèm quyết định của lượt, tới Giai đoạn Thực thi mới thành
+## sự thật, nên bấm xong vẫn huỷ được bằng cách bỏ luôn cả lượt.
+var _orders: Array[Dictionary] = []
+
+## Ô bảng thông tin đang tả, đổi khi bấm chuột. Con trỏ rê ngang qua bản đồ thì
+## không đụng tới nó: ảnh và lời dẫn của một ô chỉ hiện khi người chơi bấm hẳn
+## vào ô đó, nên đưa chuột đi ngang không làm trôi mất nơi đang đọc dở.
+var _pinned: Vector2i = Vector2i(-1, -1)
 
 ## Ảnh nền đang hiện, giữ lại để không dựng hoạt ảnh mờ dần khi chẳng có gì đổi.
 var _scenery_path: String = ""
@@ -86,20 +96,27 @@ func _ready() -> void:
 	_vitals.setup(_viewer)
 	_wallet.setup(_viewer)
 	_job.setup(_viewer)
+	_phone.setup(_viewer)
 	_board_view.setup(Game.board, _viewer)
-	_board_view.tile_hovered.connect(_on_tile_hovered)
-	_board_view.hover_ended.connect(_on_hover_ended)
 	_board_view.tile_clicked.connect(_on_tile_clicked)
 	_board_view.tile_activated.connect(_on_tile_activated)
 	_board_view.path_drawn.connect(_on_path_drawn)
 	_board_view.walk_stepped.connect(_on_walk_stepped)
 	# Hướng dẫn dùng bản đồ nằm trong chú thích chứ không chiếm chỗ trên màn hình.
-	_board_view.tooltip_text = "Rê chuột qua ô đã đi qua để xem lại nơi đó." \
-		+ "\nGiữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi." \
-		+ "\nHoặc bấm đúp vào ô liền kề để nối thêm từng ô một." \
-		+ "\nBấm đúp lại ô đã chọn để cắt bớt, bấm đúp ô mình đang đứng để bỏ hết."
+	# Mỗi dòng dịch riêng: cả khối ghép lại thì không có mục nào trong bảng dịch
+	# khớp được với nó.
+	_board_view.tooltip_text = "\n".join([
+		tr("Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó."),
+		tr("Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi."),
+		tr("Hoặc bấm đúp vào ô liền kề để nối thêm từng ô một."),
+		tr("Bấm đúp lại ô đã chọn để cắt bớt, bấm đúp ô mình đang đứng để bỏ hết."),
+	])
 
 	_event.chose.connect(_on_event_choice)
+	_phone.ride_requested.connect(_on_ride_requested)
+	_phone.ordered.connect(_on_ordered)
+	_pocket.setup(_viewer, _phone)
+	_pocket.use_item.connect(_on_use_item)
 
 	Game.round_started.connect(_on_round_started)
 	Game.intent_recorded.connect(_on_intent_recorded)
@@ -134,24 +151,8 @@ func _is_locked() -> bool:
 
 # --- Bấm lên bản đồ: xem là xem, chọn đường là chọn đường -----------------
 
-## Rê chuột chỉ để xem trước, nên không đụng gì tới đường đi và cũng không dựng
-## lại hàng nút — chuột đi qua cả chục ô một lúc là chuyện thường.
-func _on_tile_hovered(coord: Vector2i) -> void:
-	if coord == _hovered:
-		return
-	_hovered = coord
-	_refresh_info()
-
-
-func _on_hover_ended() -> void:
-	if not Game.board.in_bounds(_hovered):
-		return
-	_hovered = Vector2i(-1, -1)
-	_refresh_info()
-
-
-## Bấm một cái thì ghim ô đó lại: đưa chuột đi chỗ khác bảng thông tin vẫn giữ
-## nội dung này. Không đổi đường đi.
+## Bấm một cái thì bảng thông tin chuyển sang tả ô đó: ảnh, lời dẫn và những gì
+## còn nhớ về nơi ấy. Không đổi đường đi.
 ##
 ## Hàng nút cũng dựng lại theo: lời mời của công trình chỉ hiện khi bảng thông
 ## tin đang tả đúng ô mình đứng, bấm sang ô khác là mất, bấm lại thì có lại.
@@ -200,6 +201,11 @@ func _update_path(coord: Vector2i) -> void:
 		_set_path(_path.slice(0, existing))
 		return
 
+	if _board_view.is_full():
+		_notice = "Chuyến xe %d ô đã hết %d $, thêm một ô nữa là quá số tiền bạn có." % [
+			_path.size(), Game.ride_fare(_path.size())]
+		return
+
 	var last: Vector2i = _path[-1] if not _path.is_empty() else _viewer.coord
 	if not Game.board.is_adjacent(last, coord):
 		_notice = "Chỉ nối được ô liền kề ô cuối của đường đi. Kéo chuột từ ô bạn đang " \
@@ -213,10 +219,13 @@ func _update_path(coord: Vector2i) -> void:
 
 ## Vẽ đường đang chọn ra bản đồ và cập nhật hàng nút, chưa đụng tới bản nháp.
 func _preview_path(new_path: Array) -> void:
+	_apply_ride_limit()
 	_path.clear()
 	for step: Vector2i in new_path:
 		_path.append(step)
 	_board_view.show_path(_path)
+	# Tiền xe bám ngay cuối lộ trình đang vẽ, để vừa kéo đường vừa nhìn được giá.
+	_board_view.route_note = "%d $" % Game.ride_fare(_path.size()) if _ride else ""
 	_rebuild_actions()
 
 
@@ -224,7 +233,116 @@ func _preview_path(new_path: Array) -> void:
 ## xác nhận thì nước đi này vẫn được thực thi.
 func _set_path(new_path: Array) -> void:
 	_preview_path(new_path)
-	Lobby.set_draft(TurnIntent.move_along(_path) if not _path.is_empty() else TurnIntent.wait_turn())
+	Lobby.set_draft(_travel_intent() if not _path.is_empty()
+		else _with_orders(TurnIntent.wait_turn()))
+
+
+## Quyết định của lượt, đã gắn sẵn những việc đã bấm trong điện thoại.
+func _with_orders(intent: TurnIntent) -> TurnIntent:
+	intent.orders = _orders.duplicate(true)
+	return intent
+
+
+## Nước đi của lộ trình đang vẽ: chuyến xe nếu đang gọi xe, không thì đi bộ.
+func _travel_intent() -> TurnIntent:
+	return _with_orders(TurnIntent.ride_along(_path) if _ride
+		else TurnIntent.move_along(_path))
+
+
+# --- Điện thoại và túi đồ --------------------------------------------------
+
+## Đặt một món trong ứng dụng đồ ăn: ghi vào lượt chứ chưa trừ tiền. Hàng về
+## túi ở Giai đoạn Thực thi cùng lúc với mọi thứ khác.
+func _on_ordered(item_id: String) -> void:
+	var goods := PhoneData.goods(item_id)
+	if goods.is_empty():
+		return
+	if not _queue_order(Game.ORDER_BUY, item_id):
+		return
+	_notice = "Đã đặt %s (%d $). Cuối lượt hàng sẽ vào túi đồ." % [
+		goods["name"], int(goods["price"])]
+	_refresh()
+
+
+## Lấy một món trong túi ra dùng: cũng là một việc của lượt, tác dụng tới ở
+## Giai đoạn Thực thi.
+func _on_use_item(item_id: String) -> void:
+	var item := _viewer.find_item(item_id)
+	if item.is_empty():
+		return
+	if not _queue_order(Game.ORDER_USE, item_id):
+		return
+	_notice = "Cuối lượt bạn sẽ dùng %s." % item.get("name", "")
+	_refresh()
+
+
+## Xếp thêm một việc vào lượt, nhưng chỉ khi nó vẫn hợp lệ khi đứng cùng những
+## việc đã bấm trước đó — hết tiền hay hết đồ thì báo ngay chứ không để tới lúc
+## thực thi mới hỏng cả đơn.
+func _queue_order(kind: String, item_id: String) -> bool:
+	if _is_locked():
+		_notice = "Bạn đã chốt lượt rồi, không đổi được nữa."
+		_refresh()
+		return false
+
+	var wanted := _orders.duplicate(true)
+	wanted.append({"kind": kind, "id": item_id})
+	var probe := _travel_intent()
+	probe.orders = wanted
+	var check := Game.check_orders(_viewer, probe)
+	if not check["ok"]:
+		_notice = check["reason"]
+		_refresh()
+		return false
+
+	_orders = wanted
+	Lobby.set_draft(_travel_intent() if not _path.is_empty()
+		else _with_orders(TurnIntent.wait_turn()))
+	return true
+
+
+## Tiền của những món đã đặt trong lượt này.
+func _goods_cost() -> int:
+	var total := 0
+	for entry: Dictionary in _orders:
+		if entry.get("kind", "") == Game.ORDER_BUY:
+			total += int(PhoneData.goods(entry.get("id", "")).get("price", 0))
+	return total
+
+
+## Tiền đã hứa cho lượt này: đơn hàng đã đặt cộng với chuyến xe đang vẽ dở.
+func _pending_cost() -> int:
+	return _goods_cost() + (Game.ride_fare(_path.size()) if _ride else 0)
+
+
+# --- Gọi xe ---------------------------------------------------------------
+
+## Bấm gọi xe trong điện thoại: gập máy lại rồi chuyển bàn ô sang chế độ vẽ lộ
+## trình. Người chơi tự vẽ đường đi và điểm đến, ứng dụng không chọn thay.
+func _on_ride_requested() -> void:
+	if _is_locked() or _viewer.is_busy():
+		return
+	_phone.close()
+	_ride = true
+	# Lộ trình cũ là đường đi bộ, giá khác hẳn, nên bắt đầu lại từ đầu.
+	_set_path([])
+
+
+## Thôi gọi xe, quay về đi bộ như thường.
+func _cancel_ride() -> void:
+	_ride = false
+	_board_view.max_steps = -1
+	_set_path([])
+
+
+## Bút dừng lại ở đúng chỗ ví hết kham nổi. Tiền hàng đã đặt trong lượt cũng bị
+## trừ ra trước: đặt đồ ăn xong thì quãng đường đi xe được ngắn lại đúng chừng
+## ấy. Đi bộ thì không giới hạn ô nào.
+func _apply_ride_limit() -> void:
+	if not _ride:
+		_board_view.max_steps = -1
+		return
+	_board_view.max_steps = maxi(_viewer.money - _goods_cost(), 0) / Game.RIDE_FARE_PER_TILE
 
 
 # --- Sự kiện tại công trình ------------------------------------------------
@@ -324,7 +442,7 @@ func _submit_event(intent: TurnIntent) -> void:
 	_close_event()
 	_path.clear()
 	_board_view.show_path([])
-	_submit(intent)
+	_submit(_with_orders(intent))
 
 
 ## Cửa sổ kết quả sau khi Giai đoạn Thực thi đã xử lý xong lựa chọn.
@@ -357,13 +475,13 @@ func _show_event_result(result: Dictionary) -> void:
 			_notice = result.get("text", "")
 
 
-func _open_result(title: String, body: String, typing: bool) -> void:
+func _open_result(title: String, body: String, typing: bool, label: String = "Đóng") -> void:
 	_event_page = "result"
 	_event.show_page({
 		"title": title,
 		"body": body,
 		"typing": typing,
-		"choices": [{"id": SchoolEvent.PICK_CLOSE, "label": "Đóng"}],
+		"choices": [{"id": SchoolEvent.PICK_CLOSE, "label": label}],
 	})
 
 
@@ -397,6 +515,7 @@ func _on_round_executed(results: Array) -> void:
 	# nước đi của chính mình thì cho chạy hoạt ảnh trên bản đồ.
 	_path.clear()
 	_board_view.show_path([])
+	_board_view.route_note = ""
 	# Đã sang ô khác thì bảng thông tin quay về tả nơi mình vừa tới.
 	_pin(_viewer.coord)
 	for result: Dictionary in results:
@@ -410,11 +529,16 @@ func _on_round_executed(results: Array) -> void:
 			# Ghim lại ô xuất phát rồi mới chạy hoạt ảnh: bảng thông tin đi
 			# cùng quân cờ qua từng ô chứ không tả sẵn nơi chưa tới.
 			_pin(result["from"])
-			_board_view.play_walk(result["from"], result["path"])
+			_board_view.play_walk(result["from"], result["path"],
+				result.get("by_car", false))
 	_refresh()
 
 
 func _on_round_started(round_number: int) -> void:
+	# Chuyến xe và mấy đơn hàng của lượt trước đã xong, lượt mới bắt đầu lại từ
+	# đôi chân và một cái điện thoại chưa bấm gì.
+	_ride = false
+	_orders.clear()
 	_set_path([])
 	_pin(_viewer.coord)
 	_event_dismissed = false
@@ -424,10 +548,11 @@ func _on_round_started(round_number: int) -> void:
 		_notice = "Bạn vừa nhận %d $ tiền trợ cấp nhà nước." % Player.SUBSIDY
 	elif _viewer.has_job():
 		_notice = "Bạn vừa nhận %d $ tiền lương." % SchoolEvent.wage(_viewer)
-	# Quyết định thôi việc và những lời báo tương tự chờ sẵn ở đầu lượt.
-	var notice: String = Game.round_notices.get(_viewer.id, "")
+	# Quyết định thôi việc, ngày cuối ở trường... chờ sẵn ở đầu lượt.
+	var notice: Dictionary = Game.round_notices.get(_viewer.id, {})
 	if not notice.is_empty():
-		_open_result("Thông báo từ nơi làm việc", notice, false)
+		_open_result(notice.get("title", ""), notice.get("text", ""), false,
+			notice.get("label", "Đóng"))
 	elif _viewer.is_busy() and not _event.is_open():
 		# Đang trong buổi học hay ca làm thì lượt này là của việc đó, mở luôn.
 		_open_event(SchoolEvent.opening_page(_viewer))
@@ -442,6 +567,11 @@ func _refresh() -> void:
 	_refresh_players()
 	_rebuild_actions()
 	_board_view.refresh()
+	# Điện thoại chỉ đọc lại ở đây chứ không theo bảng thông tin: nội dung trong
+	# máy đổi theo lượt, không đổi theo việc đang xem ô nào.
+	_phone.pending_cost = _pending_cost()
+	_phone.refresh()
+	_pocket.refresh()
 
 
 ## Quân cờ vừa đặt chân sang một ô mới trong lúc chạy hoạt ảnh. Ô đó giờ mới
@@ -488,30 +618,33 @@ func _show_scenery(coord: Vector2i, fade: float) -> void:
 ## Đồng hồ ở góc trên bên phải bảng điều khiển: ngày trong thành phố ở dòng
 ## trên, thời gian ván đã chạy ngoài đời ở dòng dưới. Dòng dưới nhích từng giây
 ## nên phải vẽ lại mỗi khung hình chứ không chờ tới lượt sau.
+##
+## Chỉ có ngày tháng năm, không có giờ: một lượt là vài ngày trôi qua nên giờ
+## giấc của thành phố không đứng yên ở 07:00 được. Giờ giấc từng việc cụ thể
+## nằm trong nhật ký hoạt động.
 func _refresh_clock() -> void:
-	_time.text = "%s\nĐã chơi %s" % [Game.world.time_text(), Game.world.elapsed_text()]
+	_time.text = "%s\n%s %s" % [Game.world.date_text(), tr("Đã chơi"), Game.world.elapsed_text()]
 
 
 func _refresh_phase() -> void:
 	if Game.phase == Game.Phase.EXECUTING:
-		_phase.text = "Đang thực thi lượt..."
+		_phase.text = tr("Đang thực thi lượt...")
 		return
 	var seconds := int(ceil(Lobby.planning_left))
 	if Game.has_confirmed(_viewer.id):
 		var pending := Game.pending_count()
 		if pending > 0:
-			_phase.text = "Vòng %d · đã chốt, chờ %d người (%ds)" % [
+			_phase.text = tr("Vòng %d · đã chốt, chờ %d người (%ds)") % [
 				Game.round_number, pending, seconds
 			]
 		else:
-			_phase.text = "Vòng %d · đang tổng hợp lượt..." % Game.round_number
+			_phase.text = tr("Vòng %d · đang tổng hợp lượt...") % Game.round_number
 	else:
-		_phase.text = "Vòng %d · còn %d giây để quyết định" % [Game.round_number, seconds]
+		_phase.text = tr("Vòng %d · còn %d giây để quyết định") % [Game.round_number, seconds]
 
 
-## Bảng thông tin luôn tả đúng một ô: ô con trỏ đang rê qua nếu có, không thì ô
-## đã bấm ghim. Ô đang đứng thì tả hiện tại, ô đã đi qua thì tả theo trí nhớ, ô
-## chưa tới thì nói thẳng là chưa biết gì.
+## Bảng thông tin luôn tả đúng một ô: ô đã bấm ghim. Ô đang đứng thì tả hiện
+## tại, ô đã đi qua thì tả theo trí nhớ, ô chưa tới thì nói thẳng là chưa biết gì.
 func _refresh_info() -> void:
 	var view := Game.observe(_viewer.id)
 	if view.is_empty():
@@ -523,11 +656,11 @@ func _refresh_info() -> void:
 	_wallet.refresh()
 	_job.refresh()
 
-	var coord := _hovered if Game.board.in_bounds(_hovered) else _pinned
+	var coord := _pinned
 
 	# Phông nền bám theo đúng ô mà bảng thông tin đang tả, đổi ngay chứ không
-	# chờ chuyển cảnh. Lúc đang chạy hoạt ảnh thì để bước chân dẫn phông, nếu
-	# không con trỏ sẽ giật phông ra khỏi nước đi đang xem.
+	# chờ chuyển cảnh — bấm vào ô nào là muốn thấy ngay nơi đó. Lúc đang chạy
+	# hoạt ảnh thì để bước chân dẫn phông, mỗi ô đi qua một nhịp chuyển cảnh.
 	if not _board_view.is_walking():
 		_show_scenery(coord, SCENERY_SNAP_SECONDS)
 
@@ -544,7 +677,7 @@ func _show_here(view: Dictionary) -> void:
 	var lines: PackedStringArray = []
 	if view["empty"]:
 		# Ô trống không có tên nơi chốn để nêu: chỉ còn lời dẫn của người đi qua.
-		lines.append(EMPTY_HEAD)
+		lines.append(EMPTY_HEAD % tr(EMPTY_LINE))
 		lines.append(EMPTY_TEXT % view["scene"])
 	else:
 		lines.append("[b]%s[/b]" % view["place_name"])
@@ -556,7 +689,8 @@ func _show_here(view: Dictionary) -> void:
 		if building["name"] == view["place_name"]:
 			continue
 		lines.append("")
-		lines.append("[color=#8a8d94]Công trình tại đây:[/color] [b]%s[/b]" % building["name"])
+		lines.append("[color=#8a8d94]%s[/color] [b]%s[/b]"
+			% [tr("Công trình tại đây:"), building["name"]])
 		lines.append(building["description"])
 
 	var people: Array = view["people"]
@@ -567,34 +701,30 @@ func _show_here(view: Dictionary) -> void:
 				(person["color"] as Color).to_html(false), person["name"]
 			])
 		lines.append("")
-		lines.append("[color=#8a8d94]Cùng ô với bạn:[/color] %s" % ", ".join(names))
+		lines.append("[color=#8a8d94]%s[/color] %s" % [tr("Cùng ô với bạn:"), ", ".join(names)])
 
 	var events: Array = view["events"]
 	if not events.is_empty():
 		lines.append("")
-		lines.append("[color=#8a8d94]Đang diễn ra tại đây:[/color]")
+		lines.append("[color=#8a8d94]%s[/color]" % tr("Đang diễn ra tại đây:"))
 		for event: Dictionary in events:
 			lines.append("• %s" % event.get("title", event.get("id", "")))
 
 	var quests: Array = view["quests_here"]
 	if not quests.is_empty():
 		lines.append("")
-		lines.append("[color=#8a8d94]Nhiệm vụ tại đây:[/color]")
+		lines.append("[color=#8a8d94]%s[/color]" % tr("Nhiệm vụ tại đây:"))
 		for quest: Dictionary in quests:
 			lines.append("• %s" % quest.get("title", quest.get("id", "")))
 
-	# Việc đang giữ chân người chơi tại chỗ, nói rõ còn mấy lượt nữa mới xong.
-	if _viewer.is_busy():
-		lines.append("")
-		lines.append("[color=#f0c674]%s[/color]" % Game.busy_reason(_viewer))
-	elif _school_offer():
+	if _school_offer():
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color]" % SchoolEvent.data().get("intro", ""))
 
 	var statuses: Array = view["self"]["statuses"]
 	if not statuses.is_empty():
 		lines.append("")
-		lines.append("[color=#d99a9a]Đang mang:[/color] %s" % ", ".join(statuses))
+		lines.append("[color=#d99a9a]%s[/color] %s" % [tr("Đang mang:"), ", ".join(statuses)])
 
 	_render(lines)
 
@@ -602,17 +732,25 @@ func _show_here(view: Dictionary) -> void:
 ## Ô chưa từng đặt chân tới: không được để lộ gì, kể cả tên ô.
 func _show_unknown() -> void:
 	var lines: PackedStringArray = []
-	lines.append("[color=#8a8d94]Vùng chưa khám phá[/color]")
-	lines.append("Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì.")
+	lines.append("[color=#8a8d94]%s[/color]" % tr("Vùng chưa khám phá"))
+	lines.append(tr("Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì."))
 	_render(lines)
 
 
 ## Lời nhắc của lượt luôn nằm cuối bảng, dù đang tả ô nào.
+##
+## Việc đang giữ chân người chơi thì ngược lại: nó nói về chính người chơi chứ
+## không phải về ô đang xem, nên nằm hẳn trên đầu bảng và hiện dù đang xem ô nào.
 func _render(lines: PackedStringArray) -> void:
+	var full: PackedStringArray = []
+	if _viewer.is_busy():
+		full.append("[color=#f0c674]%s[/color]" % Game.busy_reason(_viewer))
+		full.append("")
+	full.append_array(lines)
 	if not _notice.is_empty():
-		lines.append("")
-		lines.append("[color=#e0a0a0]%s[/color]" % _notice)
-	_info.text = "\n".join(lines)
+		full.append("")
+		full.append("[color=#e0a0a0]%s[/color]" % _notice)
+	_info.text = "\n".join(full)
 
 
 ## Dựng lại hàng nút của lượt. Mỗi lựa chọn là một biểu tượng; ý nghĩa nằm
@@ -633,8 +771,13 @@ func _rebuild_actions() -> void:
 		var label := Label.new()
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_color_override("font_color", Color("#9fd39f"))
-		label.text = "Đã chốt: %s" % (chosen.summary(Game.catalog) if chosen != null else "lượt này")
+		label.text = tr("Đã chốt: %s") % (chosen.summary(Game.catalog) if chosen != null
+			else tr("lượt này"))
 		_actions.add_child(label)
+		return
+
+	if _ride:
+		_add_ride_row()
 		return
 
 	var row := HBoxContainer.new()
@@ -645,7 +788,7 @@ func _rebuild_actions() -> void:
 		var confirm := IconButton.make("flag",
 			"Xác nhận đi theo đường đã chọn (%d ô).\nHết giờ mà chưa bấm thì vẫn đi theo đường này."
 				% _path.size())
-		confirm.pressed.connect(func() -> void: _submit(TurnIntent.move_along(_path)))
+		confirm.pressed.connect(func() -> void: _submit(_travel_intent()))
 		row.add_child(confirm)
 
 		var clear := IconButton.make("cancel", "Bỏ đường đi đang chọn.")
@@ -664,17 +807,60 @@ func _rebuild_actions() -> void:
 	end_button.pressed.connect(func() -> void:
 		_board_view.show_path([])
 		_path.clear()
-		_submit(TurnIntent.wait_turn())
+		_submit(_with_orders(TurnIntent.wait_turn()))
 	)
 	row.add_child(end_button)
 
 	_add_event_buttons()
 
 
+## Hàng lựa chọn khi đang gọi xe. Cả lượt lúc này chỉ còn hai đường: chốt chuyến
+## hoặc bỏ chuyến, nên hàng nút của lượt nhường chỗ hẳn cho nó.
+##
+## Tiền chuyến xe hiện ngay đây và đổi theo từng ô vừa vẽ, còn tiền ở cuối lộ
+## trình trên bản đồ thì bám theo nét vẽ — nhìn chỗ nào cũng biết giá.
+func _add_ride_row() -> void:
+	var fare := Game.ride_fare(_path.size())
+	var head := Label.new()
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_theme_color_override("font_color", Color("#e8c96a"))
+	head.text = tr("Chuyến xe: %d ô · %d $") % [_path.size(), fare]
+	_actions.add_child(head)
+	var spare := _viewer.money - _pending_cost()
+
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_color_override("font_color", Color("#8a8d94"))
+	note.add_theme_font_size_override("font_size", 12)
+	if _path.is_empty():
+		note.text = tr("Kéo chuột từ ô bạn đang đứng để vẽ lộ trình và điểm đến. Bạn tiêu được %d $.") \
+			% spare
+	elif _board_view.is_full():
+		note.text = tr("Còn lại %d $, không đủ cho thêm một ô nào nữa.") % spare
+	else:
+		note.text = tr("Còn lại %d $ sau chuyến này, đi thêm được %d ô nữa.") % [
+			spare, spare / Game.RIDE_FARE_PER_TILE]
+	_actions.add_child(note)
+
+	# Hai nút xếp dọc như hàng nút của sự kiện, không gói vào hàng ngang: nút ở
+	# đây có bật tự xuống dòng nên nằm ngang cạnh nhau là bị bóp lại còn một sợi.
+	if not _path.is_empty():
+		_actions.add_child(_text_button(tr("Gọi xe · %d $") % fare,
+			func() -> void: _submit(_travel_intent())))
+	_actions.add_child(_text_button("Huỷ chuyến", _cancel_ride))
+
+
 ## Hàng lựa chọn của sự kiện tại chỗ: lời mời trước cổng trường, hoặc lối vào
 ## buổi học và ca làm đang dở. Đây là những lựa chọn có chữ hẳn hoi, không gói
 ## vào biểu tượng như hàng nút của lượt.
+##
+## Nút nào cũng là nút của công trình dưới chân người chơi, nên chỉ hiện khi bảng
+## thông tin đang tả đúng ô ấy. Bấm sang ô khác để xem là mất, bấm lại ô mình
+## đứng thì có lại — chứ không để nút của nơi này còn nằm đó lúc đang đọc nơi kia.
 func _add_event_buttons() -> void:
+	if _pinned != _viewer.coord:
+		return
+
 	if _viewer.is_busy():
 		_actions.add_child(_text_button(
 			"Vào buổi học hôm nay" if _viewer.busy_kind == Player.BUSY_COURSE
@@ -754,18 +940,18 @@ func _show_remembered(coord: Vector2i) -> void:
 
 	var lines: PackedStringArray = []
 	if tile.is_empty_place():
-		lines.append(EMPTY_HEAD)
+		lines.append(EMPTY_HEAD % tr(EMPTY_LINE))
 		lines.append(EMPTY_TEXT % tile.description)
 	else:
-		lines.append("[color=#8a8d94]Bạn nhớ về nơi này[/color]")
+		lines.append("[color=#8a8d94]%s[/color]" % tr("Bạn nhớ về nơi này"))
 		lines.append("[b]%s[/b]" % tile.display_name)
 		lines.append(tile.description)
 	for building_id: String in tile.buildings:
 		if Game.catalog.building_name(building_id) == tile.display_name:
 			continue
 		lines.append("")
-		lines.append("[color=#8a8d94]Công trình tại đây:[/color] [b]%s[/b]"
-			% Game.catalog.building_name(building_id))
+		lines.append("[color=#8a8d94]%s[/color] [b]%s[/b]"
+			% [tr("Công trình tại đây:"), Game.catalog.building_name(building_id)])
 	_render(lines)
 
 

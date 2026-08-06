@@ -248,6 +248,21 @@ func _ready() -> void:
 	assert(Game.drafts.is_empty(), "Lượt mới phải xoá hết bản nháp cũ")
 	assert(Game.phase == Game.Phase.PLANNING)
 
+	print("\n=== ĐIỆN THOẠI: PIN HAO DẦN, SÓNG THEO HỆ THỐNG MẠNG ===")
+	var battery_before: int = an.phone.battery
+	Game.execute_round(Game.collect_intents())
+	Game.begin_next_round()
+	print("  qua một lượt: pin %d -> %d" % [battery_before, an.phone.battery])
+	assert(an.phone.battery == battery_before - Phone.BATTERY_PER_ROUND,
+		"Mỗi lượt trôi qua phải hao đúng %d%% pin" % Phone.BATTERY_PER_ROUND)
+	assert(Game.world.signal_bars() == WorldState.MAX_SIGNAL_BARS,
+		"Mạng thành phố đang bình thường thì phải đủ vạch sóng")
+	Game.world.city_systems["network"] = "trục trặc"
+	print("  mạng thành phố trục trặc -> %d vạch sóng" % Game.world.signal_bars())
+	assert(Game.world.signal_bars() < WorldState.MAX_SIGNAL_BARS,
+		"Mạng trục trặc thì sóng phải yếu đi")
+	Game.world.city_systems["network"] = WorldState.SYSTEM_NORMAL
+
 	print("\n=== ĐI CÙNG LÚC VÀO MỘT Ô ===")
 	# Đặt An và Chi cạnh nhau rồi cho cả hai cùng bước vào ô ở giữa.
 	var meeting := Vector2i(5, 5)
@@ -297,6 +312,9 @@ func _ready() -> void:
 	assert(first == second, "Cùng hạt giống và cùng quyết định phải ra cùng kết quả")
 
 	_check_school()
+	_check_ride()
+	_check_bag()
+	_check_history()
 
 	print("\n=== HẾT GIỜ SUY NGHĨ THÌ TỰ CHỐT LƯỢT ===")
 	Game.start_game([{"id": "1", "name": "Một"}, {"id": "2", "name": "Hai"}], 999)
@@ -374,6 +392,26 @@ func _check_school() -> void:
 	print("  200 lượt thử: %d trúng tuyển, %d trượt" % [passed, failed])
 	assert(passed > 0 and failed > 0, "Xác suất 90% mỗi bước phải cho cả hai kết cục")
 
+	print("\n=== TRÚNG TUYỂN THÌ BỊ KHOÁ DI CHUYỂN 5 LƯỢT ===")
+	var hired: Player = null
+	for i in 100:
+		var trial: Player = Player.create("h", "Thử", Player.NO_JOB, Vector2i.ZERO)
+		if SchoolEvent.resolve_apply(trial, _seeded(i))["ok"]:
+			hired = trial
+			break
+	assert(hired != null, "Thử 100 lần mà không ai trúng tuyển")
+	print("  vừa nhận việc: khoá %d lượt, uy tín nghề %d/%d, lương %d $"
+		% [hired.busy_left, hired.career, SchoolEvent.career_max(), hired.salary])
+	assert(hired.busy_left == 5, "Nhận việc xong phải bị khoá di chuyển đúng 5 lượt")
+	assert(hired.busy_left == int(SchoolEvent.recruit()["lock_turns"]),
+		"Số lượt khoá phải khớp với con số khai trong school.json")
+	assert(hired.job_turns == 0, "Thâm niên bắt đầu đếm từ 0")
+	for i in 5:
+		assert(hired.is_busy(), "Trong 5 lượt đầu thì vẫn phải bị khoá di chuyển")
+		SchoolEvent.resolve_teaching_turn(hired, _seeded(i), -1)
+	print("  qua 5 buổi đứng lớp: còn bận=%s" % hired.is_busy())
+	assert(not hired.is_busy(), "Hết 5 lượt thì phải được đi lại tự do")
+
 	print("\n=== ĐĂNG KÍ HỌC: BA LƯỢT KHÔNG RỜI CHỖ ===")
 	an.reputation = 10
 	SchoolEvent.resolve_enroll(an, Game.event_rng(Game.SCHOOL_PURPOSE, "p1"))
@@ -423,7 +461,43 @@ func _check_school() -> void:
 	assert(SchoolEvent.wage(an) == int(SchoolEvent.teaching()["salary_warning"]),
 		"Uy tín nghề chạm đáy thì lương bị cắt")
 
+	print("\n=== ĐI TRỌN NHIỆM KỲ THÌ TỰ RỜI TRƯỜNG ===")
+	# Đặt sát mốc nhiệm kỳ rồi cho trôi thêm một lượt.
+	an.job = SchoolEvent.JOB
+	an.job_level = 1
+	an.career = 4
+	an.job_turns = SchoolEvent.tenure_turns() - 1
+	an.busy_kind = ""
+	an.busy_left = 0
+	var standing_before := an.reputation
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	var goodbye: Dictionary = Game.round_notices.get("p1", {})
+	print("  lượt thứ %d: %s" % [SchoolEvent.tenure_turns(), goodbye.get("title", "")])
+	assert(goodbye.get("label", "") == "Rời đi", "Lời chia tay chỉ có đúng một lựa chọn [Rời đi]")
+	assert(not goodbye.get("text", "").is_empty(), "Thiếu lời chia tay khi hết nhiệm kỳ")
+	assert(not an.has_job(), "Hết nhiệm kỳ thì thôi làm giáo viên")
+	assert(an.has_flag(SchoolEvent.RETIRED_FLAG), "Rời trường trong danh dự phải được ghi nhận")
+	assert(not an.has_flag(SchoolEvent.BANNED_FLAG), "Tự rời đi không phải là bị đuổi")
+	assert(an.reputation == standing_before, "Tự rời đi thì không mất uy tín công dân")
+	assert(an.former_job == SchoolEvent.JOB)
+
+	print("\n=== QUAY LẠI TRƯỜNG: GẶP LẠI NGƯỜI CŨ, KHÔNG CÒN BẢNG TUYỂN DỤNG ===")
+	assert(not _can_meet(an, "tuyen_dung"), "Đã đi dạy rồi thì không ứng tuyển lại nữa")
+	assert(_can_meet(an, "nguoi_cu_tro_ve"), "Người cũ quay lại phải gặp được buổi hội ngộ")
+	assert(_can_meet(an, "gio_ra_choi"), "Vẫn còn gặp các tình huống thường")
+	# Gặp rồi thì lọc bỏ như mọi tình huống khác.
+	an.mark_seen(SchoolEvent.SEEN_SITUATIONS, "nguoi_cu_tro_ve")
+	assert(not _can_meet(an, "nguoi_cu_tro_ve"), "Buổi hội ngộ đã gặp thì phải bị lọc bỏ")
+	an.seen.erase(SchoolEvent.SEEN_SITUATIONS)
+	print("  danh sách còn: 1, 2, 4, 5, 6 và tình huống 7 hội ngộ")
+
 	print("\n=== THĂNG CHỨC: ĐỦ ĐIỂM MỚI ĐƯỢC MỜI ===")
+	an.remove_flag(SchoolEvent.RETIRED_FLAG)
+	an.former_job = ""
+	an.job = SchoolEvent.JOB
+	an.job_level = 1
+	an.job_turns = 0
 	an.career = int(SchoolEvent.teaching()["credit_promotion"])
 	an.busy_kind = ""
 	an.busy_left = 0
@@ -446,15 +520,19 @@ func _check_school() -> void:
 		else:
 			assert(trial.has_seen(SchoolEvent.SEEN_SITUATIONS, "gio_ra_choi"),
 				"Ứng cử trượt thì bộ nhớ tình huống phải giữ nguyên")
-	print("  200 lần ứng cử: %d lần thành công" % wins)
-	assert(wins > 0 and wins < 200, "Cơ hội thăng chức là 30%, không phải chắc chắn")
+	var chance := float(SchoolEvent.teaching()["promotion_chance"])
+	var rate := float(wins) / 200.0
+	print("  200 lần ứng cử: %d lần thành công (%.0f%%, khai báo %.0f%%)"
+		% [wins, rate * 100.0, chance * 100.0])
+	assert(absf(rate - chance) < 0.1,
+		"Tỉ lệ thăng chức thật phải bám sát mức %.0f%% đã khai báo" % (chance * 100.0))
 
 	print("\n=== HẾT UY TÍN NGHỀ THÌ LƯỢT SAU MẤT VIỆC ===")
 	an.career = 0
 	var reputation_before := an.reputation
 	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
 	Game.begin_next_round()
-	print("  %s" % Game.round_notices.get("p1", ""))
+	print("  %s" % Game.round_notices.get("p1", {}).get("text", ""))
 	assert(not an.has_job(), "Cạn uy tín nghề thì phải bị cho thôi việc")
 	assert(an.has_flag(SchoolEvent.BANNED_FLAG), "Mất việc là mất luôn đường quay lại")
 	assert(an.former_job == SchoolEvent.JOB,
@@ -496,6 +574,206 @@ func _seeded(value: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("thu:%d" % value)
 	return rng
+
+
+## Dịch vụ tài xế online: giá theo ô, không vẽ quá ví, và đi xe thì trả bằng
+## tiền chứ không bằng sức.
+func _check_ride() -> void:
+	print("\n=== GỌI XE: GIÁ TÍNH THEO Ô, KHÔNG VẼ QUÁ VÍ ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260805, 15)
+	var an: Player = Game.players["p1"]
+	_teleport("p1", Vector2i(2, 2))
+
+	assert(Game.ride_fare(0) == 0)
+	assert(Game.ride_fare(3) == Game.RIDE_FARE_PER_TILE * 3)
+	an.money = Game.RIDE_FARE_PER_TILE * 4
+	print("  ví %d $, giá %d $ mỗi ô -> đi được nhiều nhất %d ô"
+		% [an.money, Game.RIDE_FARE_PER_TILE, Game.ride_limit(an)])
+	assert(Game.ride_limit(an) == 4)
+
+	# Ví chỉ đủ 4 ô thì chuyến 5 ô phải bị chặn, dù đường đi vẫn liền mạch.
+	var route: Array[Vector2i] = []
+	for i in 5:
+		route.append(Vector2i(3 + i, 2))
+	var too_far := Game.validate("p1", TurnIntent.ride_along(route))
+	print("  chuyến 5 ô -> %s | %s" % [too_far["ok"], too_far["reason"]])
+	assert(not too_far["ok"])
+	# Đúng ngần ấy tiền thì đi được, và đi bộ thì bao xa cũng chẳng tốn đồng nào.
+	assert(Game.validate("p1", TurnIntent.ride_along(route.slice(0, 4)))["ok"])
+	assert(Game.validate("p1", TurnIntent.move_along(route))["ok"])
+
+	print("\n=== GỌI XE: TRẢ BẰNG TIỀN, KHÔNG TRẢ BẰNG SỨC ===")
+	var walker := Player.create("p2", "Bình", Player.NO_JOB, Vector2i(2, 6))
+	walker.color = Color.WHITE
+	Game.players["p2"] = walker
+	Game.player_order.append("p2")
+	Game.board.tile_at(walker.coord).add_occupant("p2")
+	var walk_route: Array[Vector2i] = []
+	for i in 4:
+		walk_route.append(Vector2i(3 + i, 6))
+	walker.money = an.money
+
+	var results := Game.execute_round({
+		"p1": TurnIntent.ride_along(route.slice(0, 4)).to_dict(),
+		"p2": TurnIntent.move_along(walk_route).to_dict(),
+	})
+	for result: Dictionary in results:
+		print("  [%s] %s" % ["ok" if result["ok"] else "hỏng", result["text"]])
+	var ride_result := {}
+	for result: Dictionary in results:
+		if result.get("player", "") == "p1" and result.get("kind", "") == "move":
+			ride_result = result
+
+	assert(ride_result.get("by_car", false), "Chuyến xe phải được ghi nhận là đi xe")
+	assert(an.coord == route[3], "Xe phải chở tới đúng điểm đến đã vẽ")
+	assert(an.money == 0, "Tiền xe phải trừ đúng bằng giá của lộ trình")
+	assert(ride_result["fare"] == Game.RIDE_FARE_PER_TILE * 4)
+	assert(an.hunger == 0 and an.thirst == 0, "Ngồi xe thì không đói khát thêm")
+	print("  đi xe 4 ô: ví %d $, đói %d, khát %d" % [an.money, an.hunger, an.thirst])
+	print("  đi bộ 4 ô: ví %d $, đói %d, khát %d" % [walker.money, walker.hunger, walker.thirst])
+	assert(walker.money == Game.RIDE_FARE_PER_TILE * 4, "Đi bộ thì không mất đồng nào")
+	assert(walker.hunger > 0 and walker.thirst > 0, "Đi bộ thì phải tốn sức")
+
+	print("\n=== GỌI XE: HẾT TIỀN THÌ CHUYẾN BỊ TỪ CHỐI ===")
+	# Lượt vừa rồi còn đang thực thi nên hỏi thẳng phần xét tính hợp lệ, khỏi
+	# vướng cái chốt "đang thực thi thì không nhận quyết định mới".
+	var next_tile := route[3] + Vector2i(0, 1)
+	var broke := Game.check_legality("p1", TurnIntent.ride_along([next_tile]))
+	print("  ví %d $, gọi thêm chuyến 1 ô -> %s | %s" % [an.money, broke["ok"], broke["reason"]])
+	assert(not broke["ok"])
+	assert(Game.check_legality("p1", TurnIntent.move_along([next_tile]))["ok"],
+		"Hết tiền thì vẫn phải đi bộ được")
+
+
+## Đặt hàng qua điện thoại: tiền trừ ở Giai đoạn Thực thi, hàng vào túi, mở túi
+## ra dùng thì mới hạ đói khát.
+func _check_bag() -> void:
+	print("\n=== TÚI ĐỒ: MUA XONG HÀNG VÀO TÚI, DÙNG MỚI CÓ TÁC DỤNG ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260806, 15)
+	var an: Player = Game.players["p1"]
+	an.set_hunger(60)
+	an.set_thirst(60)
+	var wallet := an.money
+
+	var drink := PhoneData.goods_id(4)
+	var goods := PhoneData.goods(drink)
+	print("  đặt %s giá %d $ (đói −%d, khát −%d)"
+		% [goods["name"], goods["price"], goods["hunger"], goods["thirst"]])
+
+	# Đặt hàng mà chưa thực thi thì ví và túi chưa được đụng tới.
+	var order := TurnIntent.wait_turn()
+	order.order(Game.ORDER_BUY, drink)
+	assert(Game.validate("p1", order)["ok"])
+	assert(an.money == wallet and an.inventory.is_empty(), "Bấm đặt hàng đã trừ tiền ngay")
+
+	Game.execute_round({"p1": order.to_dict()})
+	print("  sau lượt: ví %d $, trong túi %d món" % [an.money, an.item_count()])
+	assert(an.money == wallet - int(goods["price"]), "Tiền hàng phải trừ đúng giá")
+	assert(an.item_count() == 1, "Hàng mua xong phải nằm trong túi")
+	assert(an.thirst == 60, "Chưa dùng thì chưa được hạ khát")
+
+	# Lấy ra dùng: cũng phải qua một lượt nữa.
+	Game.phase = Game.Phase.PLANNING
+	var use := TurnIntent.wait_turn()
+	use.order(Game.ORDER_USE, drink)
+	assert(Game.validate("p1", use)["ok"])
+	Game.execute_round({"p1": use.to_dict()})
+	print("  dùng xong: khát %d, trong túi %d món" % [an.thirst, an.item_count()])
+	assert(an.thirst == 60 - int(goods["thirst"]), "Dùng xong phải hạ khát đúng mức")
+	assert(an.item_count() == 0, "Dùng xong phải hết món trong túi")
+
+	print("\n=== TÚI ĐỒ: KHÔNG ĐẶT QUÁ VÍ, KHÔNG DÙNG ĐỒ KHÔNG CÓ ===")
+	Game.phase = Game.Phase.PLANNING
+	an.money = int(goods["price"])
+	var two := TurnIntent.wait_turn()
+	two.order(Game.ORDER_BUY, drink)
+	two.order(Game.ORDER_BUY, drink)
+	var over := Game.validate("p1", two)
+	print("  ví %d $, đặt 2 phần -> %s | %s" % [an.money, over["ok"], over["reason"]])
+	assert(not over["ok"])
+
+	var ghost := TurnIntent.wait_turn()
+	ghost.order(Game.ORDER_USE, PhoneData.goods_id(0))
+	var missing := Game.validate("p1", ghost)
+	print("  dùng món không có trong túi -> %s | %s" % [missing["ok"], missing["reason"]])
+	assert(not missing["ok"])
+
+	# Mua rồi dùng ngay trong cùng một lượt thì hợp lệ: túi được đếm nhẩm theo
+	# đúng thứ tự đã bấm.
+	var both := TurnIntent.wait_turn()
+	both.order(Game.ORDER_BUY, drink)
+	both.order(Game.ORDER_USE, drink)
+	print("  mua rồi dùng ngay trong một lượt -> %s" % Game.validate("p1", both)["ok"])
+	assert(Game.validate("p1", both)["ok"])
+
+
+## Nhật ký hoạt động: ghi lộ trình, chốt chuyện ở một ô khi đã rời đi, và giờ
+## giấc thì riêng ai nấy giữ trừ việc có người khác trong cuộc.
+func _check_history() -> void:
+	print("\n=== NHẬT KÝ: RỜI Ô RỒI CHUYỆN Ở ĐÓ MỚI ĐƯỢC CHÉP LẠI ===")
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260807, 15)
+	var an: Player = Game.players["p1"]
+	var binh: Player = Game.players["p2"]
+	var school := Game.board.coord_of_building("school")
+	_teleport("p1", school)
+	_teleport("p2", school)
+
+	# Một lượt đứng yên tại trường: chuyện được ghi dở chứ chưa vào nhật ký.
+	Game.execute_round({})
+	print("  đứng ở trường: nhật ký %d dòng, đang ghi dở %d chuyện"
+		% [an.history.size(), an.pending_here.size()])
+	assert(an.history.is_empty(), "Còn đứng ở ô thì chưa được chép vào nhật ký")
+	assert(an.pending_here.size() >= 2, "Phải ghi dở cả công trình lẫn người cùng ô")
+
+	# Bước đi một ô ở lượt sau: giờ chuyện ở trường mới được chốt lại, và nó
+	# phải mang ngày của cái hôm nó xảy ra chứ không phải ngày rời đi.
+	var noted_day := Game.world.date_text()
+	Game.begin_next_round()
+	var day := Game.world.date_text()
+	print("  lịch nhảy từ %s sang %s" % [noted_day, day])
+	assert(day != noted_day, "Lượt mới phải sang ngày khác")
+	var step := school + Vector2i(1, 0)
+	if not Game.board.in_bounds(step):
+		step = school + Vector2i(-1, 0)
+	Game.execute_round({"p1": TurnIntent.move_along([step]).to_dict()})
+
+	var kinds := {}
+	for entry: Dictionary in an.history:
+		kinds[entry["kind"]] = true
+		print("  %s · %s (%d, %d) — %s" % [entry["time"], entry["date"],
+			(entry["coord"] as Vector2i).x, (entry["coord"] as Vector2i).y, entry["text"]])
+	assert(kinds.has(Game.LOG_MOVE), "Lộ trình của lượt phải được ghi lại")
+	assert(kinds.has(Game.LOG_PLACE), "Công trình đã ghé phải được ghi lại")
+	assert(kinds.has(Game.LOG_MEET), "Chạm mặt người khác phải được ghi lại")
+	for entry: Dictionary in an.history:
+		if entry["kind"] == Game.LOG_MOVE:
+			assert((entry["coord"] as Vector2i) == step, "Dòng lộ trình phải ghi nơi vừa tới")
+			assert(entry["date"] == day, "Dòng lộ trình phải mang ngày của lượt vừa đi")
+		else:
+			assert((entry["coord"] as Vector2i) == school, "Chuyện ở trường phải ghi toạ độ trường")
+			assert(entry["date"] == noted_day,
+				"Chuyện ở một ô phải mang ngày nó xảy ra, không phải ngày rời đi")
+
+	print("\n=== NHẬT KÝ: GIỜ RIÊNG THÌ KHÁC NHAU, GIỜ CHUNG THÌ KHỚP ===")
+	# Bình vẫn đứng ở trường nên chuyện chạm mặt của anh ta còn ghi dở, đem so
+	# thẳng với dòng đã chép của An.
+	var mine := ""
+	for entry: Dictionary in an.history:
+		if entry["kind"] == Game.LOG_MEET:
+			mine = entry["time"]
+	var theirs := ""
+	for note: Dictionary in binh.pending_here:
+		if note["kind"] == Game.LOG_MEET:
+			theirs = note["time"]
+	print("  chạm mặt nhau: An ghi %s, Bình ghi %s" % [mine, theirs])
+	assert(not mine.is_empty() and mine == theirs, "Việc có hai người phải cùng một giờ")
+
+	var walk_time := ""
+	for entry: Dictionary in an.history:
+		if entry["kind"] == Game.LOG_MOVE:
+			walk_time = entry["time"]
+	print("  giờ đi đường của An: %s (khác giờ chạm mặt)" % walk_time)
+	assert(walk_time != mine, "Hai việc khác nhau trong cùng lượt không được trùng giờ")
 
 
 func _teleport(player_id: String, to: Vector2i) -> void:

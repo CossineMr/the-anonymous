@@ -34,6 +34,12 @@
       "title": "Thông báo mở lớp an toàn thông tin",
       "text": "Một màn hình điện tử trước cổng giới thiệu khóa học An toàn thông tin và Nhận diện nội dung giả mạo dành cho mọi công dân. Chương trình hướng dẫn cách kiểm chứng thông tin, nhận biết lừa đảo trực tuyến, sử dụng AI có trách nhiệm và bảo vệ dữ liệu cá nhân. Người quan tâm được phép vào khu tư vấn của trường để đăng ký hoặc tìm hiểu thêm.",
       "enter": "course_notice"
+    },
+    {
+      "id": "nguoi_cu_tro_ve",
+      "title": "Người cũ trở về",
+      "text": "Bạn vừa tới cổng thì nghe tiếng gọi từ phía chòi bảo vệ. Bác bảo vệ già đẩy cửa bước ra, nheo mắt nhìn một lúc rồi bật cười: bác nhận ra bạn ngay. Bác kéo bạn vào chòi, rót hai chén trà nóng, hỏi dạo này đi những đâu, ngoài kia có gì mới.\n\nCâu chuyện chưa dứt thì tiếng bước chân đã rộn lên ngoài hành lang. Vài thầy cô nghe tin, bỏ dở cả tập hồ sơ đang chấm để chạy ra chào. Người hỏi thăm sức khoẻ, người trách yêu sao đi lâu thế mà chẳng ghé. Có cô giáo trẻ khoe lớp năm nay đã biết tự kiểm chứng thông tin trước khi chia sẻ, đúng như cách bạn từng dạy các em.\n\nChuông vào tiết vang lên, mọi người tản đi. Bác bảo vệ dặn với theo: lần sau nhớ ghé sớm hơn, trà lúc nào cũng có sẵn.",
+      "needs": "retired"
     }
   ],
 
@@ -41,7 +47,7 @@
     "title": "📢 THÔNG BÁO TUYỂN DỤNG GIÁO VIÊN",
     "notice": "Trường đang tuyển giáo viên cho nhiều bộ môn. Ứng viên cần có bằng cấp chuyên môn theo quy định, thành thạo sử dụng nền tảng giảng dạy số và có khả năng phối hợp với trợ giảng AI trong quá trình giảng dạy. Ưu tiên ứng viên có kỹ năng hướng dẫn học sinh sử dụng công nghệ an toàn, có tinh thần đổi mới và yêu thích môi trường giáo dục hiện đại. Vui lòng đến Văn phòng Tuyển dụng để được tư vấn và nộp hồ sơ.",
     "gossip": "Bạn tiến lại gần nhóm người đang đứng trước bảng thông báo. Một người vừa hoàn thành phần tư vấn mỉm cười chia sẻ: \"Mình hỏi nhân viên tuyển dụng rồi, đợt này trường đang cần khá nhiều giáo viên nên cơ hội cũng tốt lắm. Nghe nói trung bình cứ khoảng 10 người ứng tuyển thì sẽ có khoảng 6 người được nhận, miễn là đáp ứng đủ yêu cầu và hoàn thành các vòng đánh giá. Nếu bạn đã chuẩn bị nghiêm túc thì cũng đáng để thử sức.\"",
-    "confirm": "Nếu đăng kí tuyển dụng thành công, bạn sẽ KHÔNG THỂ DI CHUYỂN đến ô khác trong 5 lượt. Vẫn tiếp tục chứ?",
+    "confirm": "Nộp hồ sơ là nhận luôn công việc nếu trúng tuyển. Trúng tuyển rồi thì trong 5 lượt tới bạn phải ở lại trường và KHÔNG THỂ DI CHUYỂN sang ô khác: mỗi lượt là một buổi đứng lớp, và cách bạn xử lý tình huống trong giờ dạy sẽ quyết định uy tín nghề nghiệp của mình. Trượt thì bạn vẫn thong dong như cũ. Bạn muốn nộp hồ sơ chứ?",
     "lock_turns": 5,
     "step_chance": 0.9,
     "hired": "Hội đồng tuyển dụng thông báo bạn đã trúng tuyển. Bạn ký hợp đồng, nhận tài khoản trên nền tảng giảng dạy số của trường và được xếp lớp ngay trong tuần này.",
@@ -208,12 +214,14 @@
     "credit_start": 3,
     "credit_warning": 1,
     "credit_promotion": 6,
-    "promotion_chance": 0.3,
+    "promotion_chance": 0.5,
+    "tenure_turns": 10,
     "promotion_reputation": 15,
     "fired_reputation": 40,
     "promotion_offer": "Cuối buổi họp chuyên môn, hiệu trưởng nán lại nói chuyện riêng với bạn. Nhà trường đang chuẩn bị mở rộng khối lớp số và cần thêm một giáo viên đứng ra dẫn dắt tổ bộ môn: soạn khung bài giảng dùng chung, hướng dẫn đồng nghiệp phối hợp với trợ giảng AI và chịu trách nhiệm trước hội đồng về chất lượng giờ dạy. Hồ sơ của bạn đang nằm trong nhóm được cân nhắc, nhưng ghế thì chỉ có một và vài người khác cũng đã nộp đơn. Nếu muốn thử, bạn phải đăng ký ngay trong hôm nay.",
     "promoted": "Hội đồng công bố kết quả: bạn được bổ nhiệm làm giáo viên chủ chốt của tổ bộ môn. Mức lương được điều chỉnh lên 120 $ mỗi lượt, và từ nay tên bạn xuất hiện trong danh sách những người đứng lớp mà cả thành phố đều biết mặt.",
     "promotion_failed": "Hội đồng cảm ơn bạn đã ứng cử, nhưng lần này vị trí được trao cho một đồng nghiệp khác. Bạn vẫn đứng lớp như cũ và có thể thử lại vào đợt sau.",
+    "farewell": "Buổi lên lớp cuối cùng khép lại bằng tiếng chuông quen thuộc mà bấy lâu nay bạn đã nghe thành thói quen.\n\nNgày nộp hồ sơ vào đây, bạn có một lý do rất riêng mà chẳng nói với ai: bạn chỉ muốn được đứng giữa sân trường thêm một lần nữa, để xem không khí học đường thời nay khác gì với những năm tháng của mình. Bạn đến như một người đi tìm lại ký ức, không hề định ở lâu.\n\nVậy mà mười lượt đã trôi qua, và chính bạn cũng bất ngờ. Những tiết học phải cân nhắc từng lời, những đứa trẻ ngước lên hỏi cách phân biệt thật giả giữa một rừng thông tin — hoá ra bạn đã kịp để lại vài điều tử tế cho ngôi trường này.\n\nNhưng con đường bạn muốn đi vẫn còn dài. Ngoài cổng kia là cả một đất nước đang sống trong chính cái tương lai mà ngày xưa bạn chỉ dám tưởng tượng, và bạn muốn biết người ta sống trong đó ra sao. Sân trường níu chân bạn thêm một nhịp, hàng cây cũ nghiêng bóng như muốn giữ lại.\n\nBạn khoác túi lên vai, quay đầu nhìn thêm một lần nữa, rồi tự hẹn với lòng: một ngày nào đó, nhất định sẽ trở lại thăm trường.",
     "fired": "Nhà trường mời bạn lên phòng hội đồng và thông báo chấm dứt hợp đồng. Những sự việc trong các giờ dạy vừa qua đã được ghi nhận đầy đủ, phụ huynh cũng đã gửi ý kiến. Hồ sơ của bạn bị đánh dấu trong hệ thống tuyển dụng ngành giáo dục, nghĩa là bạn sẽ không bao giờ quay lại nghề giáo viên được nữa.",
     "cases": [
       {

@@ -47,6 +47,10 @@ var job_level: int = 0
 ## không phải kẻ chưa từng đi làm, mà là một người cũ của nghề đó.
 var former_job: String = ""
 
+## Đã gắn bó với công việc hiện tại bao nhiêu lượt. Mỗi nghề có một nhiệm kỳ,
+## đi hết nhiệm kỳ là tới lúc khép lại chặng đường đó.
+var job_turns: int = 0
+
 ## Lương mỗi lượt của công việc hiện tại.
 var salary: int = 0
 
@@ -83,8 +87,21 @@ var money: int = 0
 ## Điểm uy tín công dân, đo mức ảnh hưởng của người này với xã hội.
 var reputation: int = START_REPUTATION
 
-## Túi đồ. Mỗi vật phẩm: { "id": String, "name": String, "count": int }
+## Túi đồ. Mỗi vật phẩm: { "id": String, "name": String, "count": int }, hàng
+## mua qua điện thoại mang thêm "hunger"/"thirst" là tác dụng lúc đem ra dùng.
 var inventory: Array[Dictionary] = []
+
+## Nhật ký hoạt động, mới nhất nằm đầu. Mỗi dòng:
+## { "date": String, "time": String, "coord": Vector2i, "kind": String,
+##   "text": String, "shared": bool }
+##
+## Nhật ký dựng ở Giai đoạn Thực thi từ những con số bốc theo hạt giống ván nên
+## máy nào cũng ghi ra đúng một cuốn như nhau.
+var history: Array[Dictionary] = []
+
+## Những điều đã gặp ở ô đang đứng nhưng chưa vào nhật ký. Chuyện ở một ô chỉ
+## được chốt lại khi người chơi đã rời khỏi đó.
+var pending_here: Array[Dictionary] = []
 
 var phone: Phone
 
@@ -292,3 +309,71 @@ func add_item(item_id: String, name_: String, count: int = 1) -> void:
 			item["count"] += count
 			return
 	inventory.append({"id": item_id, "name": name_, "count": count})
+
+
+## Bỏ vào túi một món vừa mua. Món mang theo luôn cả tác dụng của nó, để lúc
+## đem ra dùng không phải dò lại bảng giá — đồ đã nằm trong túi thì cái bụng
+## của người chơi mới là chỗ quyết định, không phải thực đơn ngoài hàng.
+func store_goods(goods: Dictionary) -> void:
+	for item: Dictionary in inventory:
+		if item["id"] == goods.get("id", ""):
+			item["count"] += 1
+			return
+	var entry := goods.duplicate()
+	entry["count"] = 1
+	inventory.append(entry)
+
+
+func find_item(item_id: String) -> Dictionary:
+	for item: Dictionary in inventory:
+		if item["id"] == item_id:
+			return item
+	return {}
+
+
+## Lấy một món ra khỏi túi. Trả về chính món đó, hoặc rỗng nếu túi không có.
+func take_item(item_id: String) -> Dictionary:
+	for i in inventory.size():
+		var item: Dictionary = inventory[i]
+		if item["id"] != item_id:
+			continue
+		item["count"] -= 1
+		if item["count"] <= 0:
+			inventory.remove_at(i)
+		return item
+	return {}
+
+
+func item_count() -> int:
+	var total := 0
+	for item: Dictionary in inventory:
+		total += int(item.get("count", 0))
+	return total
+
+
+# --- Nhật ký hoạt động -----------------------------------------------------
+
+## Ghi thêm một dòng vào nhật ký. Dòng mới nhất nằm đầu danh sách.
+func remember(entry: Dictionary) -> void:
+	history.push_front(entry)
+
+
+## Ghi nhận một điều gặp phải ở ô đang đứng. Nó chưa vào nhật ký ngay: chừng
+## nào người chơi còn ở đây thì chuyện vẫn đang diễn ra, phải rời khỏi ô rồi nó
+## mới thành một mẩu ký ức có đầu có cuối.
+##
+## Đứng lì ở một ô mấy lượt thì cũng chỉ ghi một lần cho mỗi chuyện: ngày giờ
+## giữ nguyên của lần đầu gặp, vì đó mới là lúc chuyện xảy ra.
+func note_here(note: Dictionary) -> void:
+	for existing: Dictionary in pending_here:
+		if existing.get("text", "") == note.get("text", ""):
+			return
+	pending_here.append(note)
+
+
+## Dọn hết những điều đang ghi dở ở ô vừa rời khỏi và trả chúng về cho bên gọi
+## đưa vào nhật ký.
+func flush_here() -> Array[Dictionary]:
+	var notes := pending_here.duplicate()
+	pending_here.clear()
+	return notes

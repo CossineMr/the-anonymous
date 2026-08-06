@@ -155,6 +155,26 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			# Vòng cung hở ở đỉnh, chừa chỗ cho nét dọc ở giữa.
 			_arc(canvas, box, Vector2(0.5, 0.56), 0.28, -PI * 0.30, PI * 1.30, color, t)
 			_line(canvas, box, Vector2(0.5, 0.16), Vector2(0.5, 0.48), color, t)
+		"phone":
+			_box(canvas, box, Vector2(0.31, 0.1), Vector2(0.69, 0.9), color, t)
+			_line(canvas, box, Vector2(0.44, 0.19), Vector2(0.56, 0.19), color, t * 0.7)
+			_dot(canvas, box, Vector2(0.5, 0.81), 0.042, color)
+		"chat":
+			_box(canvas, box, Vector2(0.14, 0.18), Vector2(0.86, 0.66), color, t)
+			_fill(canvas, box, [Vector2(0.28, 0.64), Vector2(0.46, 0.64), Vector2(0.28, 0.86)], color)
+			_dot(canvas, box, Vector2(0.34, 0.42), 0.045, color)
+			_dot(canvas, box, Vector2(0.5, 0.42), 0.045, color)
+			_dot(canvas, box, Vector2(0.66, 0.42), 0.045, color)
+		"pacman":
+			# Quạt tròn chừa một góc làm miệng, mở về bên phải.
+			var jaw: Array = [Vector2(0.5, 0.5)]
+			for i in 17:
+				var turn := lerpf(0.42, TAU - 0.42, float(i) / 16.0)
+				jaw.append(Vector2(0.5, 0.5) + Vector2(cos(turn), sin(turn)) * 0.38)
+			_fill(canvas, box, jaw, color)
+		"back":
+			_poly(canvas, box, [Vector2(0.62, 0.24), Vector2(0.38, 0.5), Vector2(0.62, 0.76)],
+				color, t)
 		"medal":
 			# Hai dải ruy băng buông xuống một mặt huy chương tròn.
 			_line(canvas, box, Vector2(0.34, 0.12), Vector2(0.45, 0.44), color, t)

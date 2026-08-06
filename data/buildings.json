@@ -271,7 +271,7 @@
           "description": "Nộp hồ sơ ứng tuyển giáo viên tại văn phòng tuyển dụng.",
           "jobs": ["citizen"],
           "requires_flags": [],
-          "forbids_flags": ["teacher_banned"],
+          "forbids_flags": ["teacher_banned", "teacher_retired"],
           "requires_statuses": []
         },
         {

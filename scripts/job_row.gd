@@ -81,8 +81,11 @@ func _job_tooltip() -> String:
 			% [Player.SUBSIDY, Player.SUBSIDY_EVERY]
 		lines += "\n" + tr("Tới ô Trường học để tìm một công việc.")
 		if not player.former_job.is_empty():
-			lines += "\n\n" + tr("Bạn từng là %s nhưng đã bị cho thôi việc, và không bao giờ quay lại nghề đó được nữa.") \
-				% tr(Catalog.shared().job_name(player.former_job))
+			var was := tr(Catalog.shared().job_name(player.former_job))
+			if player.has_flag(SchoolEvent.BANNED_FLAG):
+				lines += "\n\n" + tr("Bạn từng là %s nhưng đã bị cho thôi việc, và không bao giờ quay lại nghề đó được nữa.") % was
+			else:
+				lines += "\n\n" + tr("Bạn từng là %s và đã đi trọn nhiệm kỳ của mình. Nơi cũ vẫn mở cửa đón bạn ghé thăm, nhưng chặng đường ấy thì đã khép lại.") % was
 		return lines
 
 	var text := tr("%s — mỗi lượt bạn nhận %d $ tiền lương.") \

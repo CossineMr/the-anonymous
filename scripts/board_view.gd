@@ -7,13 +7,6 @@ extends Control
 ## công trình hay khung cảnh ở đó. Quân cờ cũng chỉ hiện người đang đứng cùng
 ## ô với người xem; vị trí những người khác là thông tin không được để lộ.
 
-## Con trỏ rê sang một ô khác: xem trước thông tin của ô đó, không đụng tới
-## đường đi đang chọn.
-signal tile_hovered(coord: Vector2i)
-
-## Con trỏ rời khỏi bản đồ nên thôi xem trước.
-signal hover_ended()
-
 ## Bấm một cái để ghim thông tin của ô đó lại.
 signal tile_clicked(coord: Vector2i)
 
@@ -61,7 +54,7 @@ const ICON_MIN_CELL := 14.0
 ## Ô trống không có biểu tượng nào cả. Thay vào đó là mấy đốm sáng li ti nổi
 ## lên rồi vụt tắt, đủ để biết ô đã được mở ra mà vẫn nói rằng ở đó chẳng có gì.
 const SPARKLE_COLOR := Color("#cdd6e8")
-const SPARKLE_COUNT := 3
+const SPARKLE_COUNT := 4
 
 ## Một đốm sáng đi hết một vòng sáng - tắt trong chừng này giây.
 const SPARKLE_PERIOD := 2.8
@@ -72,9 +65,6 @@ const SPARKLE_SHARPNESS := 7.0
 const SPARKLE_RADIUS := 0.045
 const SPARKLE_ALPHA := 0.85
 
-## Đốm sáng nằm trong khoảng này của ô, chừa lề để không dính vào lưới.
-const SPARKLE_INSET := 0.2
-
 ## Dưới cỡ này thì đốm sáng bé hơn một điểm ảnh, thà bỏ đi.
 const SPARKLE_MIN_CELL := 10.0
 
@@ -82,6 +72,11 @@ const SPARKLE_MIN_CELL := 10.0
 ## vẫn giữ nguyên bí mật cho tới khi nhân vật thật sự đặt chân tới.
 const PATH_GLOW := Color("#f0c674")
 const PATH_GLOW_FILL := Color(0.94, 0.78, 0.45, 0.16)
+
+## Đoạn đường quân cờ đã đi qua trong hoạt ảnh: vẫn còn đó để thấy mình đã đi
+## những đâu, nhưng nhạt hẳn so với đoạn còn phải đi.
+const PATH_WALKED := Color(0.94, 0.78, 0.45, 0.3)
+const PATH_WALKED_FILL := Color(0.94, 0.78, 0.45, 0.06)
 
 ## Mũi tên nối các ô trên đường đi, tính theo cạnh ô. Hai đầu thụt vào để mũi
 ## tên không dính vào nhau thành một vệt dài mất luôn hình mũi tên.
@@ -92,10 +87,42 @@ const ARROW_WIDTH := 2.0
 ## Dưới cỡ này thì mũi tên bé hơn nét vẽ của chính nó, thà bỏ đi.
 const ARROW_MIN_CELL := 16.0
 
+## Nhãn nhỏ bám ở cuối lộ trình, dùng để báo tiền xe trong lúc người chơi còn
+## đang vẽ. Giá phải nằm ngay cạnh nét vẽ chứ không phải ở bảng bên, có vậy mới
+## vừa vẽ vừa liệu được tiền.
+const NOTE_BG := Color(0.05, 0.06, 0.08, 0.9)
+const NOTE_PAD := 6.0
+const NOTE_GAP := 6.0
+
+## Xe của dịch vụ tài xế online chở quân cờ đi. Xe chiếm gần trọn ô và đầu xe
+## quay theo hướng đang đi.
+const CAR_SCALE := 0.94
+
+## Chỗ ngồi của quân cờ trên xe: đúng ô biển hiệu ở đuôi xe, tính theo bề ngang
+## và chiều dài của thân xe.
+const CAR_SEAT := Vector2(0.5, 0.79)
+
+## Quân cờ thu nhỏ lại cho vừa ô biển hiệu, tính theo bề ngang thân xe.
+const CAR_SEAT_RADIUS := 0.19
+
+## Dưới cỡ này thì cả chiếc xe lẫn quân cờ trên xe đều thành một vệt nhoè, thà
+## vẽ quân cờ như đi bộ.
+const CAR_MIN_CELL := 22.0
+
 var board: Board
 var viewer: Player
 var selected: Vector2i = Vector2i(-1, -1)
 var path_preview: Array[Vector2i] = []
+
+## Số ô nhiều nhất được nối vào đường đi, -1 là không giới hạn. Chuyến xe dùng
+## nó làm chỗ dừng bút: hết tiền là không vẽ thêm được ô nào nữa.
+var max_steps: int = -1
+
+## Nhãn bám ở ô cuối lộ trình, ví dụ tiền xe. Rỗng thì không vẽ.
+var route_note: String = ""
+
+## Quân cờ đang được xe chở đi chứ không phải tự đi bộ.
+var riding: bool = false
 
 var _hovered: Vector2i = Vector2i(-1, -1)
 var _cell: float = 0.0
@@ -147,10 +174,12 @@ func show_path(path: Array) -> void:
 	queue_redraw()
 
 
-## Cho quân cờ người xem đi từng ô một để thấy được nước đi của mình.
-func play_walk(from: Vector2i, path: Array) -> void:
+## Cho quân cờ người xem đi từng ô một để thấy được nước đi của mình. Gọi xe thì
+## quân cờ ngồi trên xe, còn lại thì tự đi bộ.
+func play_walk(from: Vector2i, path: Array, by_car: bool = false) -> void:
 	if path.is_empty():
 		return
+	riding = by_car
 	_walk = [from]
 	for step: Vector2i in path:
 		_walk.append(step)
@@ -213,8 +242,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Rê chuột chỉ để xem, bấm đúp hoặc kéo chuột mới đổi đường đi. Tách bạch như
-## vậy thì xem lại bản đồ không còn vô tình chọn nhầm ô để đi.
+## Rê chuột chỉ đánh dấu con trỏ đang ở ô nào, bấm mới xem được ô đó, bấm đúp
+## hoặc kéo chuột mới đổi đường đi. Tách bạch như vậy thì đưa chuột ngang qua bản
+## đồ không còn vô tình đổi nơi đang xem hay chọn nhầm ô để đi.
 func _gui_input(event: InputEvent) -> void:
 	if board == null:
 		return
@@ -224,10 +254,6 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		_hovered = at
 		queue_redraw()
-		if board.in_bounds(at):
-			tile_hovered.emit(at)
-		else:
-			hover_ended.emit()
 		if _dragging:
 			_drag_to(at)
 	elif event is InputEventMouseButton:
@@ -311,7 +337,12 @@ func _extend_drag_to(target: Vector2i) -> bool:
 	var from: Vector2i = _drag_path[-1] if not _drag_path.is_empty() else viewer.coord
 	var filled: Array[Vector2i] = []
 	var step := from
+	var room := max_steps - _drag_path.size() if max_steps >= 0 else -1
 	while step != target:
+		# Kéo quá tay khỏi mức cho phép thì thôi cả nét, chứ không nối tới đâu
+		# hay tới đó: đường đi phải là đúng thứ người chơi vẽ ra.
+		if room >= 0 and filled.size() >= room:
+			return false
 		if step.x != target.x:
 			step.x += signi(target.x - step.x)
 		else:
@@ -329,15 +360,22 @@ func _on_mouse_exited() -> void:
 	_hovered = Vector2i(-1, -1)
 	_finish_drag()
 	queue_redraw()
-	hover_ended.emit()
 
 
-## Ô này có nối thêm được vào đường đi đang chọn không. Số ô đi mỗi lượt không
-## giới hạn nên chỉ còn phải xét ô có liền kề và chưa đi qua hay chưa.
+## Đường đi đã chạm mức tối đa cho phép chưa.
+func is_full() -> bool:
+	return max_steps >= 0 and path_preview.size() >= max_steps
+
+
+## Ô này có nối thêm được vào đường đi đang chọn không. Đi bộ thì bao nhiêu ô
+## cũng được nên chỉ còn xét ô có liền kề và chưa đi qua hay chưa; chuyến xe thì
+## còn phải xét ví có kham nổi thêm một ô nữa không.
 func _can_step_onto(coord: Vector2i) -> bool:
 	if viewer == null:
 		return false
 	if path_preview.has(coord):
+		return false
+	if is_full():
 		return false
 	var last: Vector2i = path_preview[-1] if not path_preview.is_empty() else viewer.coord
 	return board.is_adjacent(last, coord)
@@ -414,12 +452,7 @@ func _draw() -> void:
 
 	_sparkling = sparkling
 
-	# Ô đã chọn để đi tới: chỉ phát sáng, không hé lộ có gì bên trong.
-	for step: Vector2i in path_preview:
-		var rect := _rect_of(step).grow(-1.0)
-		draw_rect(rect, PATH_GLOW_FILL)
-		draw_rect(rect, PATH_GLOW, false, 2.0)
-	_draw_path_arrows()
+	_draw_route()
 
 	_draw_tokens(font, here)
 
@@ -430,6 +463,64 @@ func _draw() -> void:
 	if board.in_bounds(_hovered) and _hovered != here:
 		draw_rect(_rect_of(_hovered),
 			HOVER_LINE if _can_step_onto(_hovered) else HOVER_WEAK, false, 1.0)
+
+
+## Lộ trình của lượt. Lúc đang chọn thì đó là đường người chơi vẽ ra; lúc chạy
+## hoạt ảnh thì là chính nước đi đang được thực thi, vẽ trọn cả đường từ nơi xuất
+## phát tới nơi sẽ tới để biết quân cờ còn đi những đâu nữa.
+func _draw_route() -> void:
+	if _walking:
+		_draw_walk_route()
+		return
+	# Ô đã chọn để đi tới: chỉ phát sáng, không hé lộ có gì bên trong.
+	for step: Vector2i in path_preview:
+		_draw_step(step, PATH_GLOW, PATH_GLOW_FILL)
+	_draw_path_arrows()
+	_draw_route_note()
+
+
+## Lộ trình trong lúc quân cờ đang bước: đoạn đã đi qua nhạt dần lại phía sau,
+## đoạn còn lại vẫn sáng như lúc mới chọn. Ô mới đi tới đổi màu ngay khi quân cờ
+## rời khỏi nó, nên nhìn bản đồ là biết đang ở khúc nào của đường.
+func _draw_walk_route() -> void:
+	for i in range(1, _walk.size()):
+		var walked := i <= _walk_index
+		_draw_step(_walk[i], PATH_WALKED if walked else PATH_GLOW,
+			PATH_WALKED_FILL if walked else PATH_GLOW_FILL)
+	if _cell < ARROW_MIN_CELL:
+		return
+	for i in range(1, _walk.size()):
+		_draw_arrow(_rect_of(_walk[i - 1]).get_center(), _rect_of(_walk[i]).get_center(),
+			PATH_WALKED if i <= _walk_index else PATH_GLOW)
+
+
+## Nhãn tiền xe, dán ngay trên ô cuối lộ trình. Nhãn bị ghì lại trong lòng bản
+## đồ để vẽ tới sát mép cũng không có chữ nào rơi ra ngoài.
+func _draw_route_note() -> void:
+	if route_note.is_empty() or path_preview.is_empty() or _cell < ARROW_MIN_CELL:
+		return
+	var font := get_theme_default_font()
+	var text_size := int(clampf(_cell * 0.3, 9.0, 14.0))
+	var text_width := font.get_string_size(route_note, HORIZONTAL_ALIGNMENT_LEFT,
+		-1, text_size).x
+	var anchor := _rect_of(path_preview[-1])
+	var span := Vector2(text_width + NOTE_PAD * 2.0, float(text_size) + NOTE_PAD)
+	var map := _cell * float(board.size)
+	var pill := Rect2(Vector2(
+		clampf(anchor.get_center().x - span.x * 0.5, _origin.x, _origin.x + map - span.x),
+		clampf(anchor.position.y - span.y - NOTE_GAP, _origin.y, _origin.y + map - span.y)),
+		span)
+	draw_rect(pill, NOTE_BG)
+	draw_rect(pill, PATH_GLOW, false, 1.0)
+	draw_string(font, Vector2(pill.position.x + NOTE_PAD,
+		pill.position.y + span.y - NOTE_PAD * 0.75), route_note,
+		HORIZONTAL_ALIGNMENT_LEFT, text_width, text_size, PATH_GLOW)
+
+
+func _draw_step(coord: Vector2i, line: Color, fill: Color) -> void:
+	var rect := _rect_of(coord).grow(-1.0)
+	draw_rect(rect, fill)
+	draw_rect(rect, line, false, 2.0)
 
 
 ## Đường đi vẽ thành chuỗi mũi tên nối tâm ô này sang tâm ô kia, tính từ ô người
@@ -446,7 +537,7 @@ func _draw_path_arrows() -> void:
 		from = to
 
 
-func _draw_arrow(from: Vector2, to: Vector2) -> void:
+func _draw_arrow(from: Vector2, to: Vector2, color: Color = PATH_GLOW) -> void:
 	var direction := (to - from).normalized()
 	if direction == Vector2.ZERO:
 		return
@@ -455,8 +546,8 @@ func _draw_arrow(from: Vector2, to: Vector2) -> void:
 	var tip := to - direction * (_cell * ARROW_INSET)
 	var base := tip - direction * head
 	var side := Vector2(-direction.y, direction.x) * head * 0.55
-	draw_line(start, base, PATH_GLOW, ARROW_WIDTH, true)
-	draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), PATH_GLOW)
+	draw_line(start, base, color, ARROW_WIDTH, true)
+	draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), color)
 
 
 ## Biểu tượng đại diện cho ô — khung cảnh hoặc công trình — vẽ vuông và nằm
@@ -470,31 +561,35 @@ func _draw_tile_icon(icon: Texture2D, rect: Rect2, dim: float) -> void:
 
 ## Những đốm sáng li ti của một ô trống.
 ##
-## Vị trí và nhịp sáng của mỗi đốm bốc từ chính toạ độ ô nên không ô nào lấp
-## lánh giống ô nào, mà ô nào cũng giữ nguyên nhịp của nó suốt ván — không cần
-## lưu trạng thái gì, vẽ lại lúc nào cũng ra đúng như vậy.
+## Mỗi đốm loé lên một cái rồi tắt hẳn, và lần loé sau nó đã dời sang chỗ khác:
+## chỗ nào trong ô cũng có thể sáng, chỉ chừa đúng bán kính của đốm để nó không
+## tràn ra ngoài lưới. Vị trí và nhịp bốc từ toạ độ ô cùng số thứ tự lần loé nên
+## không ô nào lấp lánh giống ô nào, mà cũng chẳng phải lưu trạng thái gì —
+## khung hình nào vẽ lại cũng ra đúng như vậy.
 func _draw_sparkles(rect: Rect2, coord: Vector2i, dim: float) -> void:
 	if _cell < SPARKLE_MIN_CELL:
 		return
-	var span := 1.0 - SPARKLE_INSET * 2.0
+	var margin := _cell * SPARKLE_RADIUS
+	var span := _cell - margin * 2.0
 	for i in SPARKLE_COUNT:
-		# Nhịp sáng: gần như tắt suốt chu kỳ, chỉ loé lên một cái ở giữa.
-		var beat := fposmod(_sparkle_time / SPARKLE_PERIOD + _scatter(coord, i * 3 + 2), 1.0)
-		var glow := pow(sin(beat * PI), SPARKLE_SHARPNESS)
+		# Nhịp sáng: gần như tắt suốt chu kỳ, chỉ loé lên một cái ở giữa. Phần
+		# nguyên của nhịp là số lần đã loé, dùng luôn để bốc chỗ cho lần này.
+		var phase := _sparkle_time / SPARKLE_PERIOD + _scatter(coord, i, 0)
+		var glow := pow(sin((phase - floorf(phase)) * PI), SPARKLE_SHARPNESS)
 		if glow < 0.02:
 			continue
-		var center := rect.position + Vector2(
-			SPARKLE_INSET + _scatter(coord, i * 3) * span,
-			SPARKLE_INSET + _scatter(coord, i * 3 + 1) * span) * _cell
+		var flash := floori(phase) * 2
+		var center := rect.position + Vector2(margin, margin) + Vector2(
+			_scatter(coord, i, flash + 1), _scatter(coord, i, flash + 2)) * span
 		draw_circle(center, _cell * SPARKLE_RADIUS * (0.55 + 0.45 * glow),
 			Color(SPARKLE_COLOR, glow * SPARKLE_ALPHA * dim))
 
 
-## Một con số 0..1 cố định cho từng ô và từng đốm, dùng thay bộ sinh ngẫu nhiên:
-## rẻ, không cần giữ trạng thái, mà mỗi ô vẫn ra một bộ số riêng.
-func _scatter(coord: Vector2i, index: int) -> float:
+## Một con số 0..1 cố định cho từng ô, từng đốm và từng lần loé, dùng thay bộ
+## sinh ngẫu nhiên: rẻ, không cần giữ trạng thái, mà vẫn ra một bộ số riêng.
+func _scatter(coord: Vector2i, index: int, flash: int) -> float:
 	var mixed := sin(float(coord.x) * 12.9898 + float(coord.y) * 78.233
-		+ float(index) * 37.719) * 43758.5453
+		+ float(index) * 37.719 + float(flash) * 19.271) * 43758.5453
 	return mixed - floorf(mixed)
 
 
@@ -517,6 +612,12 @@ func _draw_tokens(font: Font, here: Vector2i) -> void:
 	var cell_rect := Rect2(_origin + _walk_pos * _cell, Vector2(_cell, _cell)) if _walking \
 		else _rect_of(here)
 
+	# Gọi xe thì quân cờ không tự bước mà ngồi trên xe, nên cả cái xe lẫn người
+	# ngồi trong đó được vẽ thay cho quân cờ thường.
+	if _walking and riding and _cell >= CAR_MIN_CELL:
+		_draw_car(font, cell_rect.get_center())
+		return
+
 	for i in stack.size():
 		var player: Player = stack[i]
 		var center := cell_rect.get_center()
@@ -531,6 +632,38 @@ func _draw_tokens(font: Font, here: Vector2i) -> void:
 		if initial_size >= 8:
 			var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 			_draw_centered(font, box, player.initial(), initial_size, LABEL_DIM)
+
+
+## Chiếc xe của dịch vụ tài xế online, đầu xe quay theo hướng đang chạy, chở
+## quân cờ người xem ở đúng ô biển hiệu trên nóc xe.
+##
+## Thân xe thì xoay, còn quân cờ ngồi trên xe thì không: chữ cái trên quân cờ mà
+## xoay theo xe thì có lúc lộn ngược, đọc không ra.
+func _draw_car(font: Font, center: Vector2) -> void:
+	var height := _cell * CAR_SCALE
+	var width := height * Sticker.aspect(Sticker.RIDE_CAR)
+	var angle := _car_angle()
+	Sticker.draw_turned(self, Sticker.RIDE_CAR, center, Vector2(width, height), angle)
+
+	var seat := center + Vector2(
+		(CAR_SEAT.x - 0.5) * width, (CAR_SEAT.y - 0.5) * height).rotated(angle)
+	var radius := width * CAR_SEAT_RADIUS
+	draw_circle(seat, radius, viewer.color)
+	draw_arc(seat, radius, 0.0, TAU, 20, LABEL_DIM, 1.5)
+	var initial_size := int(clampf(radius * 1.1, 8.0, 16.0))
+	if initial_size >= 8:
+		_draw_centered(font, Rect2(seat - Vector2(radius, radius), Vector2(radius, radius) * 2.0),
+			viewer.initial(), initial_size, LABEL_DIM)
+
+
+## Hướng đầu xe: theo đúng đoạn đường đang chạy. Ảnh chiếc xe vẽ sẵn đầu quay
+## lên trên nên phải cộng thêm một phần tư vòng.
+func _car_angle() -> float:
+	var next := mini(_walk_index + 1, _walk.size() - 1)
+	var step := Vector2(_walk[next] - _walk[_walk_index])
+	if step == Vector2.ZERO:
+		return 0.0
+	return step.angle() + PI * 0.5
 
 
 func _draw_centered(font: Font, rect: Rect2, text: String, font_size: int, color: Color) -> void:
