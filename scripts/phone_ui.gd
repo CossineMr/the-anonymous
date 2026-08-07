@@ -17,6 +17,10 @@ signal ride_requested()
 ## Người chơi vừa đặt một món trong ứng dụng đồ ăn.
 signal ordered(item_id: String)
 
+## Người chơi vừa trả lời một bức thư trong hộp thư INBOX: nhận việc, từ chối
+## hoặc lấy thưởng.
+signal mail_answered(letter_id: String, act: String)
+
 ## Máy vừa bung ra hoặc vừa gập lại. Hàng vật dụng nghe hai tín hiệu này để tô
 ## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
 signal opened()
@@ -25,6 +29,11 @@ signal closed()
 ## Tiền đã hứa cho những việc chưa tới Giai đoạn Thực thi (đơn hàng trong lượt,
 ## chuyến xe đang vẽ). Bàn đấu cập nhật, ứng dụng nào tiêu tiền thì trừ sẵn.
 var pending_cost: int = 0
+
+## Những bức thư đã trả lời trong lượt nhưng chưa tới Giai đoạn Thực thi:
+## letter_id -> cách trả lời. Bàn đấu cập nhật, hộp thư đọc để thôi mời trả lời
+## lần nữa.
+var pending_mail: Dictionary = {}
 
 ## Kích thước máy. Chiều cao vừa đủ để cả cột vật dụng ở góc dưới bên trái vẫn
 ## còn chỗ đứng phía dưới máy — cột đó cao bao nhiêu thì PocketBar báo sang
@@ -45,6 +54,15 @@ const OPEN_SECONDS := 0.18
 ## Cỡ ban đầu khi bung ra, để thấy rõ là nó lớn lên từ chỗ biểu tượng.
 const OPEN_FROM := 0.35
 
+## Thu phóng cả chiếc máy. Màn hình to nhỏ khác nhau, mà chữ trong máy thì nhỏ
+## sẵn — ai thấy khó đọc thì phóng lên, ai thấy máy che mất bàn ô thì thu lại.
+##
+## Máy lớn lên từ góc dưới bên trái, đúng cái góc nó vốn nằm, nên phóng to cách
+## mấy cũng không đè lên hàng vật dụng bên dưới.
+const ZOOM_MIN := 0.7
+const ZOOM_MAX := 1.7
+const ZOOM_STEP := 0.15
+
 const DIM := Color(0.02, 0.02, 0.03, 0.45)
 const SHELL := Color("#0b0d12")
 const SHELL_LINE := Color("#333744")
@@ -60,8 +78,11 @@ const HOMEBAR_HEIGHT := 30.0
 ## Màn hình chính: mỗi ứng dụng một ô vuông bo góc kèm tên bên dưới. Ứng dụng
 ## nào có hình vẽ tay riêng thì ghi đường dẫn vào "art" và nền ô để màu nhạt cho
 ## hình nổi lên.
+## Ứng dụng có hộp thư: tên của nó trên màn hình chính mang thêm số thư đang chờ.
+const APP_SOCIAL := "social"
+
 const APPS: Array[Dictionary] = [
-	{"id": "social", "label": "FLOW", "glyph": "chat", "color": Color("#5b9dd9")},
+	{"id": APP_SOCIAL, "label": "FLOW", "glyph": "chat", "color": Color("#5b9dd9")},
 	{"id": "food", "label": "NgonGo", "glyph": "meal", "color": Color("#d97757")},
 	{"id": "ride", "label": "ViVu", "art": "res://art/UTILITIES/GREEN_SM.png",
 		"color": Color("#dff3ef")},
@@ -85,6 +106,9 @@ var _open_tween: Tween
 ## Trang đang mở: HOME hoặc id của một ứng dụng.
 var _page: String = HOME
 
+## Cỡ máy người chơi đã chỉnh. Giữ nguyên suốt ván, gập vào mở ra vẫn đúng cỡ ấy.
+var _zoom: float = 1.0
+
 ## Máy đang mở hay đã gập, không kể nhịp hoạt ảnh còn chạy dở.
 var _open: bool = false
 
@@ -98,6 +122,10 @@ var _moved: bool = false
 ## Các trang đã dựng, giữ lại để quay ra quay vào không mất trạng thái đang dở
 ## — nhất là ván Ăn Chấm đang chơi.
 var _pages: Dictionary = {}
+
+## Biểu tượng FLOW trên màn hình chính. Giữ lại để gắn chấm báo thư lên nó — thư
+## nằm im trong máy, không có gì nhắc thì người chơi chẳng bao giờ mở ra.
+var _social_icon: PhoneAppIcon
 
 
 func setup(player_: Player) -> void:
@@ -123,14 +151,31 @@ func _exit_tree() -> void:
 
 func refresh() -> void:
 	_status.queue_redraw()
+	_refresh_badge()
 	var page: Control = _pages.get(_page, null)
 	if page == null:
 		return
 	# Ứng dụng nào tiêu tiền thì phải biết phần tiền đã hứa cho lượt này.
 	if page is PhoneFood:
 		(page as PhoneFood).pending_cost = pending_cost
+	if page is PhoneSocial:
+		(page as PhoneSocial).pending = pending_mail
 	if page.has_method("refresh"):
 		page.call("refresh")
+
+
+## Số việc đang chờ trong máy: thư chưa đọc, chưa trả lời, hoặc việc đã xong mà
+## chưa đi lấy thưởng.
+func waiting_count() -> int:
+	return Inbox.attention_count(player) if player != null else 0
+
+
+## Gắn chấm báo lên biểu tượng FLOW ở màn hình chính. Chấm nằm ngay trên biểu
+## tượng chứ không viết thêm vào tên ứng dụng: tên là tên, còn cái đang chờ mình
+## thì phải là một dấu hiệu nhìn phát thấy ngay.
+func _refresh_badge() -> void:
+	if is_instance_valid(_social_icon):
+		_social_icon.waiting = waiting_count()
 
 
 ## Máy còn nằm trên tay hay đã gập lại. Hỏi cái cờ riêng chứ không hỏi khung
@@ -174,6 +219,10 @@ func _process(_delta: float) -> void:
 
 
 ## Bấm Esc là gập máy lại, khỏi phải rê chuột xuống nút.
+##
+## Giữ Ctrl rồi lăn chuột trên máy thì thu phóng. Phải giữ Ctrl vì trong máy có
+## những danh sách dài — lăn chuột trơn là để cuộn chúng, cướp mất thao tác ấy
+## thì đọc bảng tin không nổi.
 func _input(event: InputEvent) -> void:
 	if not _open:
 		return
@@ -181,6 +230,44 @@ func _input(event: InputEvent) -> void:
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
 		accept_event()
 		close()
+		return
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if not button.pressed or not button.ctrl_pressed:
+			return
+		if not _frame_holds(button.global_position):
+			return
+		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			accept_event()
+			zoom_by(ZOOM_STEP)
+		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			accept_event()
+			zoom_by(-ZOOM_STEP)
+
+
+## Điểm này có nằm trên chiếc máy không. Khung máy có thu phóng nên phải đổi toạ
+## độ về hệ của chính nó rồi mới đo, chứ khung chữ nhật ngoài đời đã khác.
+func _frame_holds(global_point: Vector2) -> bool:
+	if not _frame.visible:
+		return false
+	var local := _frame.get_global_transform().affine_inverse() * global_point
+	return Rect2(Vector2.ZERO, _frame.size).has_point(local)
+
+
+## Phóng to hay thu nhỏ máy thêm một nấc.
+func zoom_by(delta: float) -> void:
+	var wanted := clampf(_zoom + delta, ZOOM_MIN, ZOOM_MAX)
+	if is_equal_approx(wanted, _zoom):
+		return
+	_zoom = wanted
+	_apply_zoom()
+
+
+## Áp cỡ máy hiện tại lên khung. Máy lớn lên từ góc dưới bên trái nên đáy máy
+## nằm yên một chỗ, không bao giờ thụt xuống dưới hàng vật dụng.
+func _apply_zoom() -> void:
+	_frame.pivot_offset = Vector2(0.0, _frame.size.y)
+	_frame.scale = Vector2(_zoom, _zoom)
 
 
 # --- Cầm máy lên mà dời chỗ ------------------------------------------------
@@ -208,8 +295,10 @@ func _on_grip_input(event: InputEvent) -> void:
 ## được: kéo máy ra hẳn ngoài mép rồi thì không còn gì để kéo nó về nữa.
 func _move_frame_to(where: Vector2) -> void:
 	var room := size - Vector2(KEEP_VISIBLE, KEEP_VISIBLE)
+	# Máy đang phóng to thì bề ngang thật của nó cũng lớn theo, phải tính đúng bề
+	# ngang ấy mới biết kéo tới đâu là còn nhìn thấy máy.
 	var placed := Vector2(
-		clampf(where.x, KEEP_VISIBLE - _frame.size.x, room.x),
+		clampf(where.x, KEEP_VISIBLE - _frame.size.x * _zoom, room.x),
 		clampf(where.y, 0.0, room.y))
 	_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_frame.offset_left = placed.x
@@ -294,6 +383,26 @@ func _build_header(column: VBoxContainer) -> void:
 	_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_header.add_child(_header_label)
 
+	# Hai nấc thu phóng nằm ngay trên máy. Giữ Ctrl rồi lăn chuột cũng ra kết quả
+	# ấy, nhưng thao tác giấu trong phím tắt thì chẳng ai biết mà dùng.
+	_header.add_child(_zoom_button("−", "Thu nhỏ chiếc máy. Giữ Ctrl rồi lăn chuột cũng được.",
+		-ZOOM_STEP))
+	_header.add_child(_zoom_button("+", "Phóng to chiếc máy. Giữ Ctrl rồi lăn chuột cũng được.",
+		ZOOM_STEP))
+
+
+func _zoom_button(label: String, tip: String, delta: float) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.flat = true
+	button.tooltip_text = tip
+	button.custom_minimum_size = Vector2(HEADER_HEIGHT, HEADER_HEIGHT)
+	button.add_theme_color_override("font_color", MUTED)
+	button.add_theme_color_override("font_hover_color", ACCENT)
+	button.add_theme_font_size_override("font_size", 16)
+	button.pressed.connect(func() -> void: zoom_by(delta))
+	return button
+
 
 func _build_home_bar(column: VBoxContainer) -> void:
 	var bar := Button.new()
@@ -345,14 +454,15 @@ func open() -> void:
 	_frame.visible = true
 	opened.emit()
 	refresh()
-	# Máy lớn dần lên từ đúng góc dưới bên trái, tức là từ chỗ biểu tượng.
+	# Máy lớn dần lên từ đúng góc dưới bên trái, tức là từ chỗ biểu tượng, và
+	# dừng lại ở đúng cỡ người chơi đã chỉnh cho nó.
 	_frame.pivot_offset = Vector2(0.0, _frame.size.y)
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
-	_frame.scale = Vector2(OPEN_FROM, OPEN_FROM)
+	_frame.scale = Vector2(OPEN_FROM, OPEN_FROM) * _zoom
 	_frame.modulate.a = 0.0
 	_open_tween = create_tween().set_parallel(true)
-	_open_tween.tween_property(_frame, "scale", Vector2.ONE, OPEN_SECONDS) \
+	_open_tween.tween_property(_frame, "scale", Vector2(_zoom, _zoom), OPEN_SECONDS) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_open_tween.tween_property(_frame, "modulate:a", 1.0, OPEN_SECONDS)
 
@@ -366,8 +476,8 @@ func close() -> void:
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
 	_open_tween = create_tween().set_parallel(true)
-	_open_tween.tween_property(_frame, "scale", Vector2(OPEN_FROM, OPEN_FROM), OPEN_SECONDS) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_open_tween.tween_property(_frame, "scale", Vector2(OPEN_FROM, OPEN_FROM) * _zoom,
+		OPEN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_open_tween.tween_property(_frame, "modulate:a", 0.0, OPEN_SECONDS)
 	_open_tween.chain().tween_callback(func() -> void: _frame.visible = false)
 
@@ -402,7 +512,10 @@ func _page_node(page_id: String) -> Control:
 	var page: Control
 	match page_id:
 		"social":
-			page = PhoneSocial.new()
+			var social := PhoneSocial.new()
+			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
+				mail_answered.emit(letter_id, act))
+			page = social
 		"food":
 			var food := PhoneFood.new()
 			food.ordered.connect(func(id: String) -> void: ordered.emit(id))
@@ -448,6 +561,8 @@ func _build_home_page() -> Control:
 		var id: String = app["id"]
 		icon.pressed.connect(func() -> void: _show_page(id))
 		slot.add_child(icon)
+		if id == APP_SOCIAL:
+			_social_icon = icon
 
 		var label := Label.new()
 		label.text = app["label"]
@@ -458,4 +573,5 @@ func _build_home_page() -> Control:
 
 		grid.add_child(slot)
 
+	_refresh_badge()
 	return wrap

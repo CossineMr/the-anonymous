@@ -196,8 +196,14 @@ const EN := {
 	"Dùng": "Use",
 	"Túi đang rỗng. Đặt đồ ăn thức uống trong điện thoại, hàng mua xong sẽ nằm ở đây.":
 		"The bag is empty. Order food and drinks on your phone and they will show up here.",
-	"Đồ trong túi dùng được bất cứ lúc nào, dùng xong có tác dụng ngay ở cuối lượt.":
-		"Anything in the bag can be used at any time; it takes effect at the end of the turn.",
+	"Đồ trong túi dùng được bất cứ lúc nào trong lượt, và có tác dụng ngay khi dùng.":
+		"Anything in the bag can be used at any point in the turn, and takes effect right away.",
+
+	# Thu phóng chiếc máy
+	"Thu nhỏ chiếc máy. Giữ Ctrl rồi lăn chuột cũng được.":
+		"Shrink the phone. Ctrl + mouse wheel does the same.",
+	"Phóng to chiếc máy. Giữ Ctrl rồi lăn chuột cũng được.":
+		"Enlarge the phone. Ctrl + mouse wheel does the same.",
 
 	# FLOW và việc đăng bài
 	"Giữ chuột ở đây rồi kéo để dời cả chiếc máy.":

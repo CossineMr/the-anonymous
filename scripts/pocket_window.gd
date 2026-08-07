@@ -94,7 +94,7 @@ func show_bag() -> void:
 		return
 
 	_column.add_child(_note(tr(
-		"Đồ trong túi dùng được bất cứ lúc nào, dùng xong có tác dụng ngay ở cuối lượt.")))
+		"Đồ trong túi dùng được bất cứ lúc nào trong lượt, và có tác dụng ngay khi dùng.")))
 	for item: Dictionary in player.inventory:
 		_column.add_child(_bag_row(item))
 	_finish()

@@ -58,7 +58,16 @@ const PICK_POST_ANON_WHERE := "post_anon_where"
 @onready var _pocket: PocketBar = %Pocket
 
 var _viewer: Player
+
+## Lời nhắc ở cuối bảng thông tin. Nó luôn nói về lượt đang chơi: bấm nhầm, đặt
+## hàng, vừa nhận lương... nên mở lượt mới là xoá đi, chứ tin của lượt trước còn
+## nằm đó thì người chơi tưởng vừa có chuyện xảy ra lần nữa.
 var _notice: String = ""
+
+## Lời báo kết quả mà Giai đoạn Thực thi vừa để lại. Đây là thứ duy nhất được
+## bước sang lượt sau: nó kể chuyện lượt vừa rồi khép lại thế nào, mà lúc hiện
+## ra thì hoạt ảnh còn đang chạy, chưa kịp đọc đã sang lượt mới.
+var _carried_notice: String = ""
 
 ## Trang sự kiện đang mở, chuỗi rỗng nếu cửa sổ đang đóng.
 var _event_page: String = ""
@@ -132,6 +141,7 @@ func _ready() -> void:
 	_event.chose.connect(_on_event_choice)
 	_phone.ride_requested.connect(_on_ride_requested)
 	_phone.ordered.connect(_on_ordered)
+	_phone.mail_answered.connect(_on_mail_answered)
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
 	_pocket.post_entry.connect(_on_post_log)
@@ -282,15 +292,31 @@ func _on_ordered(item_id: String) -> void:
 	_refresh()
 
 
-## Lấy một món trong túi ra dùng: cũng là một việc của lượt, tác dụng tới ở
-## Giai đoạn Thực thi.
+## Lấy một món trong túi ra dùng. Đây là việc duy nhất không phải chờ tới cuối
+## lượt: ăn là no ngay, uống là đỡ khát ngay, và hai thanh ở bảng bên tụt dần
+## xuống cho thấy điều đó.
 func _on_use_item(item_id: String) -> void:
-	var item := _viewer.find_item(item_id)
-	if item.is_empty():
+	var result := Lobby.use_item(item_id)
+	_notice = result["text"] if result["ok"] else result["reason"]
+	_refresh()
+
+
+## Trả lời một bức thư trong hộp thư INBOX. Nhận việc hay lấy thưởng cũng là một
+## việc của lượt: bấm xong chưa có gì đổi, tới Giai đoạn Thực thi thư mới thật sự
+## được trả lời.
+func _on_mail_answered(letter_id: String, act: String) -> void:
+	var letter := Inbox.find(_viewer, letter_id)
+	if letter.is_empty():
 		return
-	if not _queue_order(Game.ORDER_USE, item_id):
+	if not _queue_order_entry({"kind": Game.ORDER_MAIL, "id": letter_id, "act": act}):
 		return
-	_notice = "Cuối lượt bạn sẽ dùng %s." % item.get("name", "")
+	match act:
+		Inbox.ACT_ACCEPT:
+			_notice = "Cuối lượt bạn sẽ trả lời %s: nhận việc." % letter.get("from", "")
+		Inbox.ACT_DECLINE:
+			_notice = "Cuối lượt bạn sẽ từ chối thư của %s." % letter.get("from", "")
+		_:
+			_notice = "Cuối lượt bạn sẽ nhận thưởng của %s." % letter.get("from", "")
 	_refresh()
 
 
@@ -419,6 +445,15 @@ func _goods_cost() -> int:
 ## Tiền đã hứa cho lượt này: đơn hàng đã đặt cộng với chuyến xe đang vẽ dở.
 func _pending_cost() -> int:
 	return _goods_cost() + (Game.ride_fare(_path.size()) if _ride else 0)
+
+
+## Những bức thư đã trả lời trong lượt này nhưng chưa tới Giai đoạn Thực thi.
+func _pending_mail() -> Dictionary:
+	var waiting := {}
+	for entry: Dictionary in _orders:
+		if entry.get("kind", "") == Game.ORDER_MAIL:
+			waiting[entry.get("id", "")] = entry.get("act", "")
+	return waiting
 
 
 # --- Gọi xe ---------------------------------------------------------------
@@ -587,7 +622,7 @@ func _show_event_result(result: Dictionary) -> void:
 
 		Game.ACT_CLASS:
 			# Buổi học đã đọc trong lượt rồi, giờ chỉ cần biết được bao nhiêu điểm.
-			_notice = result.get("text", "")
+			_add_notice(result.get("text", ""))
 
 
 func _open_result(title: String, body: String, typing: bool, label: String = "Đóng") -> void:
@@ -628,6 +663,10 @@ func _on_intent_recorded(_player_id: String) -> void:
 func _on_round_executed(results: Array) -> void:
 	# Kết quả của người khác là thông tin về vị trí của họ nên không hiển thị;
 	# nước đi của chính mình thì cho chạy hoạt ảnh trên bản đồ.
+	#
+	# Lời nhắc của lượt vừa khép lại thì hết chuyện: từ đây chỗ đó chỉ dành cho
+	# những gì Giai đoạn Thực thi vừa xử lý xong.
+	_notice = ""
 	_path.clear()
 	_board_view.show_path([])
 	_board_view.route_note = ""
@@ -637,7 +676,11 @@ func _on_round_executed(results: Array) -> void:
 		if result.get("player", "") != _viewer.id:
 			continue
 		if not result.get("ok", false):
-			_notice = result.get("text", "")
+			_add_notice(result.get("text", ""))
+		elif result.get("kind", "") == "mail":
+			# Thư nằm trong điện thoại, không tự mở ra, nên chuyện của hộp thư phải
+			# được nhắc lại ở bảng thông tin.
+			_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "school":
 			_show_event_result(result)
 		elif result.get("kind", "") == "move":
@@ -646,6 +689,7 @@ func _on_round_executed(results: Array) -> void:
 			_pin(result["from"])
 			_board_view.play_walk(result["from"], result["path"],
 				result.get("by_car", false))
+	_carried_notice = _notice
 	_refresh()
 
 
@@ -657,12 +701,21 @@ func _on_round_started(round_number: int) -> void:
 	_set_path([])
 	_pin(_viewer.coord)
 	_event_dismissed = false
+	# Lượt mới thì bảng thông tin sạch lời nhắc, chỉ giữ lại lời báo kết quả của
+	# Giai đoạn Thực thi vừa rồi. Tin của lượt trước không được ở lại: đọc "bạn
+	# vừa nhận trợ cấp" ở lượt 8 thì tưởng lượt nào cũng có tiền.
+	_notice = _carried_notice
+	_carried_notice = ""
 	# Kỳ trợ cấp thì báo một câu, nếu không người chơi chỉ thấy con số tự nhảy.
 	# Người đã có việc thì sống bằng lương chứ không còn nhận trợ cấp nữa.
+	var earned := ""
 	if Game.is_subsidy_round(round_number) and not _viewer.has_job():
-		_notice = "Bạn vừa nhận %d $ tiền trợ cấp nhà nước." % Player.SUBSIDY
+		earned = "Bạn vừa nhận %d $ tiền trợ cấp nhà nước." % Player.SUBSIDY
 	elif _viewer.has_job():
-		_notice = "Bạn vừa nhận %d $ tiền lương." % SchoolEvent.wage(_viewer)
+		earned = "Bạn vừa nhận %d $ tiền lương." % SchoolEvent.wage(_viewer)
+	_add_notice(earned)
+	# Thư nằm im trong điện thoại, không tự mở ra, nên phải nhắc một câu.
+	_add_notice(Inbox.arrival_notice(int(Game.mail_arrivals.get(_viewer.id, 0))))
 	# Quyết định thôi việc, ngày cuối ở trường... chờ sẵn ở đầu lượt.
 	var notice: Dictionary = Game.round_notices.get(_viewer.id, {})
 	if not notice.is_empty():
@@ -685,6 +738,7 @@ func _refresh() -> void:
 	# Điện thoại chỉ đọc lại ở đây chứ không theo bảng thông tin: nội dung trong
 	# máy đổi theo lượt, không đổi theo việc đang xem ô nào.
 	_phone.pending_cost = _pending_cost()
+	_phone.pending_mail = _pending_mail()
 	_phone.refresh()
 	_pocket.refresh()
 
@@ -831,7 +885,9 @@ func _show_here(view: Dictionary) -> void:
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color]" % tr("Nhiệm vụ tại đây:"))
 		for quest: Dictionary in quests:
-			lines.append("• %s" % quest.get("title", quest.get("id", "")))
+			# Việc nhận qua hộp thư mang tên bức thư, và người nhờ việc mới là thứ
+			# người chơi nhớ chứ không phải mã nhiệm vụ.
+			lines.append("• %s — %s" % [quest.get("subject", ""), quest.get("from", "")])
 
 	if _school_offer():
 		lines.append("")
@@ -851,6 +907,15 @@ func _show_unknown() -> void:
 	lines.append("[color=#8a8d94]%s[/color]" % tr("Vùng chưa khám phá"))
 	lines.append(tr("Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì."))
 	_render(lines)
+
+
+## Ghép thêm một câu vào lời nhắc của lượt. Nhiều chuyện cùng xảy ra ở đầu một
+## lượt — vừa có lương vừa có thư — nên chúng xếp chồng lên nhau chứ không cái
+## nào đè mất cái nào.
+func _add_notice(text: String) -> void:
+	if text.is_empty():
+		return
+	_notice = text if _notice.is_empty() else "%s\n%s" % [_notice, text]
 
 
 ## Lời nhắc của lượt luôn nằm cuối bảng, dù đang tả ô nào.

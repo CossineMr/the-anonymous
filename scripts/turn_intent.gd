@@ -18,13 +18,17 @@ var kind: Kind = Kind.WAIT
 ## liền kề ô trước nó.
 var path: Array[Vector2i] = []
 
-## Những việc làm trong điện thoại đã đặt trong lượt này: mua hàng, lấy đồ
-## trong túi ra dùng. Mỗi việc: { "kind": "buy"/"use", "id": String }.
+## Những việc làm trong điện thoại đã đặt trong lượt này: đặt hàng, đăng bài lên
+## BUBBLE, trả lời thư trong hộp thư. Mỗi việc: { "kind": "buy"/"post"/"mail",
+## "id": String, ... }.
 ##
 ## Chúng đi kèm quyết định của lượt chứ không chiếm chỗ của nó — vừa đi đường
 ## vừa bấm điện thoại đặt đồ ăn là chuyện thường. Nhưng chúng vẫn chỉ thành sự
 ## thật ở Giai đoạn Thực thi như mọi thứ khác, nên máy nào cũng ghi nhận giống
 ## nhau.
+##
+## Lấy đồ trong túi ra dùng thì không đi lối này: nó ăn thua ngay lúc bấm, xem
+## `GameState.consume_item()`.
 var orders: Array[Dictionary] = []
 
 var action_id: String = ""

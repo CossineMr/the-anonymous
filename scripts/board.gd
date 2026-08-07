@@ -4,6 +4,12 @@ extends RefCounted
 ## Bản đồ ô vuông của thành phố. Bản đồ được dựng một lần khi bắt đầu ván:
 ## công trình đặt ngẫu nhiên nhưng cố định suốt ván, mỗi ô một công trình.
 ##
+## Bản đồ không có biên: mép trái nối thẳng sang mép phải, mép trên nối thẳng
+## xuống mép dưới. Bước ra khỏi một cạnh là sang ngay ô đối diện của cùng hàng
+## hoặc cùng cột, nên thành phố là một không gian liền mạch, đi mãi không cụt
+## đường. Toạ độ vẫn luôn nằm trong 0..size-1 — `wrap()` là chỗ duy nhất cuộn
+## chúng lại, và mọi phép đo khoảng cách đều đi vòng qua mép nếu vòng đó ngắn hơn.
+##
 ## Mọi thứ ngẫu nhiên đều lấy từ hạt giống truyền vào, nên cùng hạt giống thì
 ## mọi máy dựng ra bản đồ giống hệt nhau.
 
@@ -56,8 +62,41 @@ static func custom(board_size: int, board_seed: int = 0, catalog: Catalog = null
 	return board
 
 
+## Toạ độ này có phải một ô thật trên bàn ô không.
+##
+## Bản đồ nối vòng nên đi hướng nào cũng tới được một ô, nhưng toạ độ thì luôn
+## được giữ ở dạng chuẩn 0..size-1: số nằm ngoài khoảng đó là số hỏng, không
+## phải một nơi chốn.
 func in_bounds(coord: Vector2i) -> bool:
 	return coord.x >= 0 and coord.y >= 0 and coord.x < size and coord.y < size
+
+
+## Cuộn một toạ độ về dạng chuẩn. Bước khỏi mép phải thì quay lại mép trái của
+## cùng hàng, bước khỏi mép trên thì xuống mép dưới của cùng cột.
+##
+## Tên là `wrapped` chứ không phải `wrap`: GDScript đã có sẵn hàm toàn cục
+## `wrap()`, mà hàm toàn cục thì luôn thắng khi gọi trống tên trong chính lớp này.
+func wrapped(coord: Vector2i) -> Vector2i:
+	return Vector2i(posmod(coord.x, size), posmod(coord.y, size))
+
+
+## Đường ngắn nhất từ `a` tới `b` theo từng trục, có tính cả lối đi vòng qua mép.
+## Ví dụ trên bản đồ 15 ô, từ cột 14 sang cột 0 là +1 chứ không phải -14.
+func delta(a: Vector2i, b: Vector2i) -> Vector2i:
+	return Vector2i(_axis_delta(a.x, b.x), _axis_delta(a.y, b.y))
+
+
+func _axis_delta(from: int, to: int) -> int:
+	var straight := to - from
+	# Đi vòng qua mép bao giờ cũng là quãng còn lại của một vòng tròn size ô.
+	var around := straight - signi(straight) * size
+	return straight if absi(straight) <= absi(around) else around
+
+
+## Khoảng cách giữa hai ô, đo bằng số ô của trục xa nhất.
+func span(a: Vector2i, b: Vector2i) -> int:
+	var gap := delta(a, b).abs()
+	return maxi(gap.x, gap.y)
 
 
 func tile_at(coord: Vector2i) -> Tile:
@@ -74,19 +113,24 @@ func building_ids() -> Array:
 	return _building_coords.keys()
 
 
-## Hai ô có kề nhau theo bốn hướng không.
+## Hai ô có kề nhau theo bốn hướng không. Ô ngoài cùng bên phải kề ngay ô ngoài
+## cùng bên trái của chính hàng đó, và cặp trên - dưới cũng vậy.
 func is_adjacent(a: Vector2i, b: Vector2i) -> bool:
-	var delta := (a - b).abs()
-	return delta.x + delta.y == 1
+	var gap := delta(a, b).abs()
+	return gap.x + gap.y == 1
 
 
-## Các hướng đi được từ một ô, dạng { hướng: { name, coord } }.
+## Ô liền kề theo một hướng. Bản đồ nối vòng nên hướng nào cũng có ô để tới.
+func step_from(coord: Vector2i, direction: String) -> Vector2i:
+	return wrapped(coord + DIRECTIONS.get(direction, Vector2i.ZERO))
+
+
+## Các hướng đi được từ một ô, dạng { hướng: { name, coord } }. Không cạnh nào
+## chặn đường nên từ ô nào cũng đủ cả bốn hướng.
 func exits_from(coord: Vector2i) -> Dictionary:
 	var result := {}
 	for key: String in DIRECTIONS:
-		var target: Vector2i = coord + DIRECTIONS[key]
-		if in_bounds(target):
-			result[key] = {"name": DIRECTION_NAMES[key], "coord": target}
+		result[key] = {"name": DIRECTION_NAMES[key], "coord": step_from(coord, key)}
 	return result
 
 
@@ -208,9 +252,10 @@ func _random_placements(rng: RandomNumberGenerator) -> Dictionary:
 	return by_coord
 
 
+## Khoảng cách đo vòng qua mép: bản đồ không có biên nên ô ở cột đầu và ô ở cột
+## cuối là hàng xóm của nhau, đặt hai công trình vào đó là chúng dính nhau.
 func _is_clear_of_buildings(coord: Vector2i, by_coord: Dictionary, spacing: int) -> bool:
 	for other: Vector2i in by_coord:
-		var delta := (other - coord).abs()
-		if maxi(delta.x, delta.y) < spacing:
+		if span(other, coord) < spacing:
 			return false
 	return true

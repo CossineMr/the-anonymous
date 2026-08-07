@@ -31,6 +31,9 @@ const PROCESS_STEP_SECONDS := 1.8
 ## Việc bốc nội dung của sự kiện trường học, dùng làm hạt giống cho event_rng.
 const SCHOOL_PURPOSE := "truong"
 
+## Việc bốc thư gửi tới hộp thư INBOX của một người.
+const MAIL_PURPOSE := "thu"
+
 ## Giá một chuyến xe của dịch vụ tài xế online: cứ thêm một ô vào lộ trình là
 ## cộng thêm chừng này tiền, không có giá mở cửa. Tính thẳng như vậy thì người
 ## chơi nhìn lộ trình đang vẽ là nhẩm ra tiền, không phải đoán.
@@ -41,9 +44,12 @@ const RIDE_FARE_PER_TILE := 12
 const ACT_CLASS := "school_class"
 
 ## Những việc làm được qua điện thoại trong một lượt.
+##
+## Lấy đồ trong túi ra dùng thì không nằm ở đây: miếng ăn ngụm nước có tác dụng
+## ngay lúc đưa lên miệng, xem `consume_item()`.
 const ORDER_BUY := "buy"
-const ORDER_USE := "use"
 const ORDER_POST := "post"
+const ORDER_MAIL := "mail"   ## trả lời một bức thư trong hộp thư INBOX
 
 ## Hai kiểu bài người chơi đăng lên mục BUBBLE.
 const POST_TILE := "tile"   ## vị trí và những gì thấy được ở một ô
@@ -125,6 +131,11 @@ var feed: Array[Dictionary] = []
 ## mở lượt.
 var round_notices: Dictionary = {}
 
+## Lượt này hộp thư của ai nhận được mấy bức: player_id -> số thư. Giao diện đọc
+## để nhắc một câu, vì thư nằm trong điện thoại chứ không tự hiện ra. Dọn sạch
+## mỗi khi mở lượt.
+var mail_arrivals: Dictionary = {}
+
 
 func _ready() -> void:
 	catalog = Catalog.shared()
@@ -178,6 +189,9 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 
 	# Lượt 1 cũng là một kỳ trợ cấp, nên ai cũng vào ván với tiền sẵn trong túi.
 	pay_subsidy()
+	# Mở máy ra ở lượt đầu là đã có lời chào của FLOW nằm sẵn trong hộp thư.
+	round_notices.clear()
+	_deliver_mail()
 
 	game_started.emit(board)
 	round_started.emit(round_number)
@@ -230,7 +244,8 @@ func world_snapshot() -> Dictionary:
 			"reputation": p.reputation,
 			"statuses": p.statuses.duplicate(),
 			"inventory": p.inventory.size(),
-			"quests": p.quests.size(),
+			"quests": p.quests().size(),
+			"mail": p.mail.size(),
 			"discovered": p.discovered.size(),
 		}
 
@@ -296,10 +311,11 @@ func observe(player_id: String) -> Dictionary:
 			"color": other.color,
 		})
 
+	# Thành phố nối vòng nên không cạnh nào là đường cụt: từ ô nào cũng đi được
+	# đủ bốn hướng, đứng ở mép thì bước tiếp là sang mép bên kia.
 	var exits: Array[Dictionary] = []
 	for key: String in Board.DIRECTIONS:
-		if board.in_bounds(actor.coord + Board.DIRECTIONS[key]):
-			exits.append({"id": key, "name": Board.DIRECTION_NAMES[key]})
+		exits.append({"id": key, "name": Board.DIRECTION_NAMES[key]})
 
 	return {
 		"round": round_number,
@@ -319,8 +335,10 @@ func observe(player_id: String) -> Dictionary:
 			"reputation_max": Player.REPUTATION_MAX,
 			"statuses": actor.statuses,
 			"inventory": actor.inventory,
-			"quests": actor.quests,
+			"quests": actor.quests(),
 			"messages": actor.phone.messages.size(),
+			# Số thư đang chờ đọc, chờ trả lời hoặc chờ lấy thưởng.
+			"mail_waiting": Inbox.attention_count(actor),
 			# Nghề nghiệp và công việc đang làm — chỉ mình người chơi thấy.
 			"job": actor.job,
 			"job_name": catalog.job_name(actor.job) if actor.has_job() else "",
@@ -345,16 +363,22 @@ func observe(player_id: String) -> Dictionary:
 	}
 
 
-## Nhiệm vụ có thể nhận hoặc tiếp tục tại ô đang đứng. Chưa có nguồn sinh
-## nhiệm vụ nào ở giai đoạn này nên danh sách còn rỗng.
+## Nhiệm vụ đang nhận mà việc phải làm nằm đúng ở ô này. Nhiệm vụ nhận qua hộp
+## thư INBOX phần lớn không gắn với một chỗ nào cả — chỉ những lá thư nhờ tới tận
+## một công trình mới hiện lên ở đây, và chỉ khi người chơi đang đứng tại đó.
 func quests_available_at(player_id: String) -> Array:
 	var actor := player(player_id)
 	if actor == null:
 		return []
-	var here := actor.coord
+	var tile := board.tile_at(actor.coord)
+	if tile == null:
+		return []
 	var result: Array = []
-	for quest: Dictionary in actor.quests:
-		if quest.get("coord", here) == here:
+	for quest: Dictionary in actor.quests():
+		var goal: Dictionary = quest.get("goal", {})
+		if goal.get("kind", "") != Inbox.GOAL_VISIT:
+			continue
+		if goal.get("target", "") in tile.buildings:
 			result.append(quest)
 	return result
 
@@ -387,20 +411,15 @@ func busy_reason(actor: Player) -> String:
 		% actor.busy_left
 
 
-## Soát những việc đã bấm trong điện thoại của một lượt: tiền hàng cộng với
-## tiền xe có vượt ví không, và món đem ra dùng có thật nằm trong túi không.
-##
-## Túi đồ được đếm nhẩm theo đúng thứ tự đã bấm, nên mua một món rồi dùng ngay
-## món đó trong cùng lượt là hợp lệ, còn dùng hai lần một món chỉ có một thì
-## không.
+## Soát những việc đã bấm trong điện thoại của một lượt: tiền hàng cộng với tiền
+## xe có vượt ví không, bài sắp đăng có kể về nơi mình đã thấy không, và thư có
+## đang chờ đúng câu trả lời ấy không.
 func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 	if intent.orders.is_empty():
 		return {"ok": true, "reason": ""}
 
 	var spend := 0
-	var stock := {}
-	for item: Dictionary in actor.inventory:
-		stock[item["id"]] = int(item.get("count", 0))
+	var answered := {}
 
 	for entry: Dictionary in intent.orders:
 		var id: String = entry.get("id", "")
@@ -410,15 +429,19 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				if goods.is_empty():
 					return {"ok": false, "reason": "Ứng dụng không còn món hàng này."}
 				spend += int(goods["price"])
-				stock[id] = int(stock.get(id, 0)) + 1
-			ORDER_USE:
-				if int(stock.get(id, 0)) <= 0:
-					return {"ok": false, "reason": "Trong túi không còn món này để dùng."}
-				stock[id] = int(stock[id]) - 1
 			ORDER_POST:
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
 					return post_check
+			ORDER_MAIL:
+				# Mỗi bức thư chỉ trả lời một lần trong một lượt: bấm nhận rồi lại
+				# bấm từ chối thì hai câu trả lời chọi nhau.
+				if answered.has(id):
+					return {"ok": false, "reason": "Bức thư này bạn đã trả lời trong lượt rồi."}
+				answered[id] = true
+				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
+				if not mail_check["ok"]:
+					return mail_check
 			_:
 				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
 
@@ -530,8 +553,11 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			var previous := actor.coord
 			var seen := {actor.coord: true}
 			for step: Vector2i in intent.path:
+				# Bản đồ nối vòng nên không có ô nào "ngoài thành phố" để đi tới,
+				# nhưng toạ độ vẫn phải là toạ độ thật: lộ trình gửi qua mạng luôn
+				# ở dạng chuẩn, số nằm ngoài bảng là dữ liệu hỏng.
 				if not board.in_bounds(step):
-					return {"ok": false, "reason": "Có ô nằm ngoài thành phố."}
+					return {"ok": false, "reason": "Lộ trình có toạ độ không tồn tại."}
 				if not board.is_adjacent(previous, step):
 					return {"ok": false, "reason": "Đường đi phải gồm các ô liền kề nhau."}
 				if seen.has(step):
@@ -733,6 +759,13 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in player_order:
 		_note_surroundings(id)
 
+	# Người thuê việc trong hộp thư cũng chỉ biết lượt đã khép lại thế nào, nên
+	# tiến độ nhiệm vụ tính sau cùng, từ chính những kết quả vừa ghi ra.
+	var quest_news: Array = []
+	for id: String in player_order:
+		quest_news.append_array(_advance_quests(id, results))
+	results.append_array(quest_news)
+
 	round_executed.emit(results)
 	return results
 
@@ -789,6 +822,7 @@ func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 		"kind": "phone",
 		"ok": true,
 		"order": ORDER_POST,
+		"anon": anonymous,
 		"text": "Bài của bạn đã lên BUBBLE.",
 	}
 
@@ -876,27 +910,157 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			})
 		elif entry.get("kind", "") == ORDER_POST:
 			done.append(_publish(player_id, entry, i))
-		else:
-			var item := actor.take_item(id)
-			if item.is_empty():
-				continue
-			actor.relieve_hunger(int(item.get("hunger", 0)))
-			actor.relieve_thirst(int(item.get("thirst", 0)))
-			actor.remember({
-				"date": today,
-				"time": personal_stamp(player_id, "dung:%d" % i),
-				"coord": actor.coord,
-				"kind": LOG_BAG,
-				"text": "Lấy %s trong túi ra dùng" % item.get("name", ""),
-			})
-			done.append({
-				"player": player_id,
-				"kind": "phone",
-				"ok": true,
-				"order": ORDER_USE,
-				"text": "Bạn vừa dùng %s." % item.get("name", ""),
-			})
+		elif entry.get("kind", "") == ORDER_MAIL:
+			done.append(_reply_mail(player_id, entry))
 	return done
+
+
+## Trả lời một bức thư trong hộp thư INBOX. Nhận việc, từ chối hay lấy thưởng
+## đều đi qua đây, vì cả ba đều đổi trạng thái nhân vật nên phải xảy ra ở Giai
+## đoạn Thực thi như mọi thứ khác.
+func _reply_mail(player_id: String, entry: Dictionary) -> Dictionary:
+	var actor: Player = players[player_id]
+	var letter_id: String = entry.get("id", "")
+	var act: String = entry.get("act", "")
+	var check := Inbox.check(actor, letter_id, act)
+	if not check["ok"]:
+		return {
+			"player": player_id,
+			"kind": "mail",
+			"ok": false,
+			"text": check["reason"],
+		}
+	var text := Inbox.answer(actor, letter_id, act, round_number)
+	return {
+		"player": player_id,
+		"kind": "mail",
+		"ok": true,
+		"order": ORDER_MAIL,
+		"text": text,
+	}
+
+
+## Ghi những gì vừa xảy ra trong lượt vào các nhiệm vụ đang nhận, rồi chốt xem
+## nhiệm vụ nào vừa đủ điều kiện.
+##
+## Gọi sau khi cả bàn đã dời quân xong, nên "có mặt tại công trình" tính theo
+## chỗ người chơi đứng lúc lượt khép lại. Mọi máy chạy hàm này với cùng một bộ
+## kết quả nên hộp thư của ai cũng giống nhau.
+func _advance_quests(player_id: String, results: Array) -> Array:
+	var actor: Player = players[player_id]
+	if Inbox.active_quests(actor).is_empty():
+		return []
+
+	for result: Dictionary in results:
+		if result.get("player", "") != player_id or not result.get("ok", false):
+			continue
+		match result.get("kind", ""):
+			"move":
+				Inbox.record(actor, Inbox.GOAL_WALK, (result.get("path", []) as Array).size())
+			"phone":
+				if result.get("order", "") == ORDER_BUY:
+					Inbox.record(actor, Inbox.GOAL_BUY)
+				elif result.get("order", "") == ORDER_POST:
+					Inbox.record(actor, Inbox.GOAL_POST, 1,
+						Inbox.TAG_ANON if result.get("anon", false) else "")
+
+	var tile := board.tile_at(actor.coord)
+	if tile != null:
+		for building_id: String in tile.buildings:
+			Inbox.record(actor, Inbox.GOAL_VISIT, 1, building_id)
+
+	var done: Array = []
+	for letter: Dictionary in Inbox.settle(actor):
+		done.append({
+			"player": player_id,
+			"kind": "mail",
+			"ok": true,
+			"text": "Xong việc %s nhờ. Mở FLOW để nhận thưởng." % letter.get("from", ""),
+		})
+	return done
+
+
+## Gửi thư của lượt mới tới hộp thư của từng người, và khép lại những bức đã quá
+## hạn. Thư bốc theo hạt giống ván nên máy nào cũng dựng ra đúng bấy nhiêu bức.
+func _deliver_mail() -> void:
+	mail_arrivals.clear()
+	for id: String in player_order:
+		var actor: Player = players[id]
+		for letter: Dictionary in Inbox.expire(actor, round_number):
+			# Lời báo của nghề nghiệp quan trọng hơn, có rồi thì nhường chỗ cho nó.
+			if round_notices.has(id):
+				continue
+			round_notices[id] = {
+				"title": "Hết hạn: %s" % letter.get("subject", ""),
+				"text": "%s vừa khép lại bức thư gửi cho bạn.\n\n%s" % [
+					letter.get("from", ""), letter.get("reply", "")],
+				"label": "Đóng",
+			}
+		var arrived := Inbox.deliver(actor, round_number,
+			event_rng(MAIL_PURPOSE, id), board)
+		for letter: Dictionary in arrived:
+			letter["date"] = world.date_text()
+			letter["time"] = personal_stamp(id, "%s:%s" % [MAIL_PURPOSE, letter.get("id", "")])
+			actor.receive_letter(letter)
+		if not arrived.is_empty():
+			mail_arrivals[id] = arrived.size()
+		Inbox.trim(actor)
+
+
+## Lấy một món trong túi ra dùng. Đây là việc duy nhất trong ván có tác dụng
+## ngay tại chỗ chứ không chờ Giai đoạn Thực thi.
+##
+## Sở dĩ nó được đứng ngoài luật chung vì miếng ăn ngụm nước không đụng tới ai
+## khác: nó chỉ hạ đói khát của chính người ăn, không tranh giành gì với người
+## chơi khác nên bấm sớm hay muộn cũng không đem lại lợi thế nào. Bù lại, việc
+## này phải được gửi thẳng tới mọi máy ngay khi xảy ra (`Lobby.use_item`) chứ
+## không đi ké quyết định của lượt như đơn hàng hay bài đăng.
+##
+## Chỉ dùng được trong lúc còn suy nghĩ. Giai đoạn Thực thi đang chạy thì thôi:
+## lúc ấy đói khát còn đang bị chính nước đi của lượt cộng trừ, chen ngang vào
+## là mỗi máy ra một con số khác nhau.
+func consume_item(player_id: String, item_id: String) -> Dictionary:
+	var actor := player(player_id)
+	if actor == null:
+		return {"ok": false, "reason": "Không có người chơi %s." % player_id}
+	if phase != Phase.PLANNING:
+		return {"ok": false, "reason": "Lượt đang được thực thi, chờ xong đã."}
+	var stock := actor.find_item(item_id)
+	if stock.is_empty():
+		return {"ok": false, "reason": "Trong túi không còn món này để dùng."}
+
+	# Giờ giấc bốc theo món và theo số món còn lại, nên dùng liền mấy phần trong
+	# cùng một lượt thì mỗi lần một giờ, mà máy nào cũng chép ra đúng bấy nhiêu.
+	var stamp := personal_stamp(player_id, "dung:%s:%d" % [item_id, int(stock.get("count", 1))])
+	var item := actor.take_item(item_id)
+	var hunger := int(item.get("hunger", 0))
+	var thirst := int(item.get("thirst", 0))
+	# Ăn trước uống sau, đúng thứ tự cũ: thanh đói không hạ xuống dưới mức khát
+	# đang có, nên phần ăn vượt quá mức ấy coi như bỏ phí.
+	actor.relieve_hunger(hunger)
+	actor.relieve_thirst(thirst)
+	actor.remember({
+		"date": world.date_text(),
+		"time": stamp,
+		"coord": actor.coord,
+		"kind": LOG_BAG,
+		"text": "Lấy %s trong túi ra dùng" % item.get("name", ""),
+	})
+
+	var eased: PackedStringArray = []
+	if hunger > 0:
+		eased.append("đói −%d" % hunger)
+	if thirst > 0:
+		eased.append("khát −%d" % thirst)
+	return {
+		"ok": true,
+		"reason": "",
+		"name": item.get("name", ""),
+		"hunger": hunger,
+		"thirst": thirst,
+		"text": "Bạn vừa dùng %s%s." % [item.get("name", ""),
+			"" if eased.is_empty() else " (%s)" % " · ".join(eased)],
+	}
 
 
 ## Mở lượt suy nghĩ tiếp theo. Gọi sau khi hoạt ảnh của Giai đoạn Thực thi đã
@@ -917,6 +1081,7 @@ func begin_next_round() -> void:
 	if is_subsidy_round(round_number):
 		pay_subsidy()
 	pay_wages()
+	_deliver_mail()
 	for id: String in player_order:
 		players[id].phone.drain()
 	intents.clear()

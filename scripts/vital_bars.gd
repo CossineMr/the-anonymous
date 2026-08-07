@@ -10,6 +10,11 @@ extends Control
 ## Trên thanh đói, phần nằm dưới mức khát hiện tại được vẽ mờ đi: đó là sàn mà
 ## ăn uống không hạ xuống dưới được chừng nào chưa uống nước. Đây là thông tin
 ## của riêng người chơi cục bộ, thanh của người khác không hiện ở đâu cả.
+##
+## Số liệu đổi thì thanh không nhảy cái rụp mà trôi dần tới mức mới, con số bên
+## phải cũng đếm theo. Ăn một suất cơm là thấy thanh đói tụt xuống ngay trước
+## mắt — không có nhịp ấy thì miếng ăn chỉ là một con số vừa đổi lúc nào không
+## hay.
 
 const HUNGER_COLOR := Color("#e0a34f")
 const THIRST_COLOR := Color("#5bc0eb")
@@ -37,19 +42,64 @@ const SEGMENTS := 10
 const ROW_HEIGHT := 16.0
 const ROW_GAP := 6.0
 
+## Thanh trôi từ mức cũ tới mức mới trong đúng chừng này giây, dù chênh nhau ít
+## hay nhiều. Đủ chậm để mắt bắt được, đủ nhanh để không phải ngồi chờ.
+const EASE_SECONDS := 0.45
+
+## Độ cong của nhịp trôi: thanh lao đi ngay khi vừa ăn rồi ghìm lại lúc sắp tới
+## mức mới, thay vì chạy đều đều như một cái đồng hồ.
+const EASE_CURVE := 3.0
+
 var player: Player
+
+## Mức đang vẽ trên màn hình. Nó đuổi theo số liệu thật của nhân vật chứ không
+## phải lúc nào cũng bằng, và chính khoảng đuổi ấy là hoạt ảnh.
+var _shown_hunger: float = 0.0
+var _shown_thirst: float = 0.0
+
+## Mức lúc nhịp trôi này bắt đầu, và nó đã chạy được bao lâu.
+var _from_hunger: float = 0.0
+var _from_thirst: float = 0.0
+var _elapsed: float = 0.0
 
 
 func setup(player_: Player) -> void:
 	player = player_
 	custom_minimum_size = Vector2(0.0, ROW_HEIGHT * 2.0 + ROW_GAP)
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	# Vào ván là hai thanh đã đúng mức của nhân vật, không trôi từ đâu tới.
+	_shown_hunger = float(player_.hunger) if player_ != null else 0.0
+	_shown_thirst = float(player_.thirst) if player_ != null else 0.0
 	refresh()
 
 
 ## Đọc lại số liệu từ nhân vật. Gọi sau mỗi lần thế giới đổi.
+##
+## Số liệu có đổi thì mở một nhịp trôi mới, đi từ đúng chỗ thanh đang nằm — đổi
+## mức giữa chừng một nhịp cũ cũng không làm thanh giật về đâu cả.
 func refresh() -> void:
 	_refresh_tooltip()
+	if player != null and (not is_equal_approx(_shown_hunger, float(player.hunger))
+			or not is_equal_approx(_shown_thirst, float(player.thirst))):
+		_from_hunger = _shown_hunger
+		_from_thirst = _shown_thirst
+		_elapsed = 0.0
+		set_process(true)
+	queue_redraw()
+
+
+## Kéo mức đang vẽ về phía mức thật, xong đúng sau EASE_SECONDS giây rồi thôi.
+func _process(delta: float) -> void:
+	if player == null:
+		set_process(false)
+		return
+	_elapsed += delta
+	var t := clampf(_elapsed / EASE_SECONDS, 0.0, 1.0)
+	var eased := 1.0 - pow(1.0 - t, EASE_CURVE)
+	_shown_hunger = lerpf(_from_hunger, float(player.hunger), eased)
+	_shown_thirst = lerpf(_from_thirst, float(player.thirst), eased)
+	if t >= 1.0:
+		set_process(false)
 	queue_redraw()
 
 
@@ -67,16 +117,19 @@ func _refresh_tooltip() -> void:
 func _draw() -> void:
 	if player == null:
 		return
-	_draw_row(0.0, "meal", tr("Đói"), player.hunger, player.hunger_floor(), HUNGER_COLOR)
-	_draw_row(ROW_HEIGHT + ROW_GAP, "drop", tr("Khát"), player.thirst, 0, THIRST_COLOR)
+	# Sàn của thanh đói chính là mức khát, nên nó trôi theo cùng một nhịp: uống
+	# nước thì thấy phần mờ lùi xuống trước, phần ăn được mới nới ra theo sau.
+	_draw_row(0.0, "meal", tr("Đói"), _shown_hunger, _shown_thirst, HUNGER_COLOR)
+	_draw_row(ROW_HEIGHT + ROW_GAP, "drop", tr("Khát"), _shown_thirst, 0.0, THIRST_COLOR)
 
 
 ## Một hàng: biểu tượng, nhãn, thanh ô vuông, rồi số. `floor_value` là phần
 ## đầu thanh không hạ xuống được, vẽ mờ để phân biệt với phần hạ được.
-func _draw_row(y: float, icon: String, label: String, value: int, floor_value: int,
+func _draw_row(y: float, icon: String, label: String, value: float, floor_value: float,
 		color: Color) -> void:
 	var font := get_theme_default_font()
-	var critical := value >= Player.VITAL_MAX
+	var shown := roundi(value)
+	var critical := shown >= Player.VITAL_MAX
 	var label_color := CRITICAL_COLOR if critical else LABEL_COLOR
 
 	var icon_top := y + (ROW_HEIGHT - ICON_SIZE) * 0.5
@@ -97,11 +150,11 @@ func _draw_row(y: float, icon: String, label: String, value: int, floor_value: i
 		var low := float(i) * per_cell
 		draw_rect(cell, EMPTY_COLOR)
 		# Phần sàn trước, rồi phần hạ được vẽ tiếp ngay sau nó.
-		_fill_span(cell, low, per_cell, 0.0, float(floor_value), FLOOR_COLOR)
-		_fill_span(cell, low, per_cell, float(floor_value), float(value), color)
+		_fill_span(cell, low, per_cell, 0.0, floor_value, FLOOR_COLOR)
+		_fill_span(cell, low, per_cell, floor_value, value, color)
 
 	draw_string(font, Vector2(size.x - VALUE_WIDTH, baseline),
-		"%d/%d" % [value, Player.VITAL_MAX],
+		"%d/%d" % [shown, Player.VITAL_MAX],
 		HORIZONTAL_ALIGNMENT_RIGHT, VALUE_WIDTH, FONT_SIZE, label_color)
 
 

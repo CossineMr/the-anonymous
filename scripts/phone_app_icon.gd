@@ -18,6 +18,15 @@ const INK := Color("#14161b")
 @export var art: String = ""
 @export var tint: Color = Color.WHITE
 
+## Số việc đang chờ trong ứng dụng này, vẽ thành chấm báo ở góc biểu tượng. 0 là
+## không có gì mới, không vẽ gì cả.
+var waiting: int = 0:
+	set(value):
+		if waiting == value:
+			return
+		waiting = value
+		queue_redraw()
+
 
 func _init() -> void:
 	custom_minimum_size = Vector2(SIDE, SIDE)
@@ -44,3 +53,5 @@ func _draw() -> void:
 		Glyph.draw_glyph(self, glyph, Rect2(Vector2.ZERO, size).grow(-size.y * 0.26), INK)
 	else:
 		Sticker.draw_on(self, art, Rect2(Vector2.ZERO, size).grow(-size.y * 0.14))
+	# Chấm báo vẽ sau cùng để nó nằm trên hình của ứng dụng.
+	Badge.draw_on(self, Rect2(Vector2.ZERO, size), waiting, get_theme_default_font())

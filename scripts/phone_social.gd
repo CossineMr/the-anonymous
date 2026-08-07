@@ -3,15 +3,24 @@ extends VBoxContainer
 
 ## Ứng dụng FLOW, hai mục tách bạch:
 ##
-##   NEWS   — tin của thành phố: tin hệ thống và tin do tòa soạn phát hành.
-##            Ai mở máy ra cũng thấy đúng bấy nhiêu tin như nhau.
+##   INBOX  — hộp thư riêng của người chơi: thông báo của hệ thống, thư thuê việc
+##            và thư cốt truyện. Chỉ mình chủ máy đọc được.
 ##   BUBBLE — bài do chính người chơi trong ván đăng lên, mới nhất nằm trên.
 ##
-## Bài đã xác minh được đánh dấu rõ, bài chưa xác minh thì không. Đây đúng là
-## thứ người chơi phải tự phân biệt, nên giao diện chỉ nêu sự thật về tài khoản
-## chứ không phán bài nào thật bài nào giả.
+## Nhiệm vụ trong trò chơi này không nằm trong một bảng "Nhiệm vụ" nào cả: nó tới
+## dưới dạng thư của một người hay một tổ chức nào đó trong thành phố, và nhận
+## việc là trả lời thư. Vì vậy mục INBOX vừa là hộp thư vừa là chỗ theo dõi tiến
+## độ những việc đang làm dở.
+##
+## Bài đăng ở BUBBLE thì đã xác minh được đánh dấu rõ, chưa xác minh thì không.
+## Đây đúng là thứ người chơi phải tự phân biệt, nên giao diện chỉ nêu sự thật về
+## tài khoản chứ không phán bài nào thật bài nào giả.
 
-const NEWS := "news"
+## Người chơi trả lời một bức thư: nhận việc, từ chối hoặc lấy thưởng. Bàn đấu
+## nhận lấy và ghi nó vào quyết định của lượt.
+signal mail_answered(letter_id: String, act: String)
+
+const INBOX := "inbox"
 const BUBBLE := "bubble"
 
 const CARD := Color("#181c24")
@@ -24,10 +33,24 @@ const ANON := Color("#c48fd9")
 const PLACE := Color("#e0b877")
 const LIKES := Color("#9aa0aa")
 
+## Thư chưa đọc và việc đã xong chờ lấy thưởng thì phải đập vào mắt ngay; thư đã
+## khép lại thì lùi hẳn về sau.
+const UNREAD := Color("#f0c674")
+const READY := Color("#9fd39f")
+const DEADLINE := Color("#d99a9a")
+
 var player: Player
 
 ## Mục đang mở.
-var tab: String = NEWS
+var tab: String = INBOX
+
+## Bức thư đang đọc, chuỗi rỗng khi đang xem cả hộp thư.
+var open_id: String = ""
+
+## Những bức thư đã trả lời trong lượt này nhưng chưa tới Giai đoạn Thực thi:
+## letter_id -> cách trả lời. Câu trả lời chỉ thành sự thật ở cuối lượt, nên
+## trong lúc chờ thì thư không nhận thêm câu trả lời nào nữa.
+var pending: Dictionary = {}
 
 
 func setup(player_: Player) -> void:
@@ -45,9 +68,15 @@ func _build() -> void:
 		child.queue_free()
 	add_theme_constant_override("separation", 8)
 
+	# Đang đọc dở một bức thư thì cả màn hình dành cho nó, không còn hàng mục.
+	if tab == INBOX and not open_id.is_empty():
+		_build_letter()
+		return
+
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	tabs.add_child(_tab(NEWS, "NEWS"))
+	var waiting := Inbox.attention_count(player) if player != null else 0
+	tabs.add_child(_tab(INBOX, "INBOX" if waiting <= 0 else "INBOX · %d" % waiting))
 	tabs.add_child(_tab(BUBBLE, "BUBBLE"))
 	add_child(tabs)
 
@@ -55,9 +84,8 @@ func _build() -> void:
 	add_child(parts[0])
 	var column: VBoxContainer = parts[1]
 
-	if tab == NEWS:
-		for post: Dictionary in PhoneData.flow().get("news", []):
-			column.add_child(_news_card(post))
+	if tab == INBOX:
+		_build_mail_list(column)
 		return
 
 	var feed: Array = Game.feed
@@ -83,6 +111,7 @@ func _tab(id: String, label: String) -> Button:
 	button.add_theme_color_override("font_color", TEXT if tab == id else MUTED)
 	button.pressed.connect(func() -> void:
 		tab = id
+		open_id = ""
 		# Bấm xong là cả trang dựng lại, nên dựng ở khung hình sau để cái nút
 		# không tự xoá mình ngay giữa lúc đang xử lý cú bấm.
 		call_deferred("_build")
@@ -90,8 +119,21 @@ func _tab(id: String, label: String) -> Button:
 	return button
 
 
-## Tin của thành phố: có tên tài khoản, có dấu xác minh, có lượt thích.
-func _news_card(post: Dictionary) -> PanelContainer:
+# --- Hộp thư ---------------------------------------------------------------
+
+func _build_mail_list(column: VBoxContainer) -> void:
+	if player == null or player.mail.is_empty():
+		column.add_child(PhoneData.line(tr("Hộp thư trống. Thư gửi riêng cho bạn — "
+			+ "thông báo của ứng dụng, lời nhờ việc của người lạ — sẽ tới đây."),
+			MUTED, 11, true))
+		return
+	for letter: Dictionary in player.mail:
+		column.add_child(_mail_card(letter))
+
+
+## Một bức thư trong danh sách: ai gửi, tiêu đề, và một dòng cho biết nó đang
+## chờ mình làm gì.
+func _mail_card(letter: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
 
@@ -101,21 +143,211 @@ func _news_card(post: Dictionary) -> PanelContainer:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	head.add_child(PhoneData.line(post.get("author", ""), TEXT, 12))
-	if post.get("verified", false):
-		head.add_child(PhoneData.line(tr("· đã xác minh"), VERIFIED, 10))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
-	head.add_child(PhoneData.line(post.get("time", ""), MUTED, 10))
+	# Thư chưa đọc thì tên người gửi sáng lên — mở hộp thư ra là thấy ngay hôm
+	# nay ai vừa viết cho mình.
+	var unread: bool = not letter.get("read", false)
+	var sender := PhoneData.line(letter.get("from", ""), UNREAD if unread else TEXT, 12)
+	sender.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sender)
+	head.add_child(PhoneData.line(letter.get("time", ""), MUTED, 10))
 	column.add_child(head)
 
-	column.add_child(PhoneData.line(post.get("handle", ""), MUTED, 10))
-	column.add_child(PhoneData.line(post.get("body", ""), TEXT, 12, true))
-	column.add_child(PhoneData.line(
-		tr("%d lượt thích") % int(post.get("likes", 0)), LIKES, 10))
+	column.add_child(PhoneData.line(letter.get("subject", ""),
+		MUTED if Inbox.is_closed(letter) else TEXT, 12, true))
+
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	var marks := HBoxContainer.new()
+	marks.add_theme_constant_override("separation", 6)
+	marks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	marks.add_child(PhoneData.line(_kind_text(letter), MUTED, 10))
+	var state := Inbox.state_text(letter)
+	if not state.is_empty():
+		marks.add_child(PhoneData.line("· %s" % state, _state_color(letter), 10))
+	var progress := Inbox.progress_text(letter)
+	if not progress.is_empty() and letter.get("state", "") == Inbox.STATE_ACCEPTED:
+		marks.add_child(PhoneData.line(progress, MUTED, 10))
+	foot.add_child(marks)
+
+	var id: String = letter.get("id", "")
+	var open := Button.new()
+	open.text = tr("Đọc")
+	open.add_theme_font_size_override("font_size", 11)
+	open.pressed.connect(func() -> void:
+		open_id = id
+		call_deferred("_build")
+	)
+	foot.add_child(open)
+	column.add_child(foot)
 	return card
 
+
+func _kind_text(letter: Dictionary) -> String:
+	match letter.get("kind", ""):
+		Inbox.KIND_QUEST:
+			return tr("Thư nhờ việc")
+		Inbox.KIND_STORY:
+			return tr("Thư riêng")
+	return tr("Thông báo")
+
+
+func _state_color(letter: Dictionary) -> Color:
+	match letter.get("state", ""):
+		Inbox.STATE_DONE:
+			return READY
+		Inbox.STATE_EXPIRED:
+			return DEADLINE
+		Inbox.STATE_NEW:
+			return UNREAD
+	return MUTED
+
+
+# --- Đọc một bức thư -------------------------------------------------------
+
+func _build_letter() -> void:
+	var letter := Inbox.find(player, open_id) if player != null else {}
+	if letter.is_empty():
+		open_id = ""
+		_build()
+		return
+	# Mở ra là coi như đã đọc. Đây là chuyện của riêng máy này nên không phải chờ
+	# tới Giai đoạn Thực thi: nó không đổi luật gì của ván.
+	letter["read"] = true
+
+	var back := Button.new()
+	back.text = tr("‹ Hộp thư")
+	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	back.flat = true
+	back.add_theme_font_size_override("font_size", 12)
+	back.add_theme_color_override("font_color", MUTED)
+	back.pressed.connect(func() -> void:
+		open_id = ""
+		call_deferred("_build")
+	)
+	add_child(back)
+
+	var parts := PhoneData.scroll_column(6)
+	add_child(parts[0])
+	var column: VBoxContainer = parts[1]
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var sender := PhoneData.line(letter.get("from", ""), TEXT, 13)
+	sender.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sender)
+	head.add_child(PhoneData.line("%s · %s" % [
+		letter.get("time", ""), letter.get("date", "")], MUTED, 10))
+	column.add_child(head)
+
+	column.add_child(PhoneData.line(letter.get("subject", ""), UNREAD, 13, true))
+	column.add_child(PhoneData.line(letter.get("body", ""), TEXT, 12, true))
+
+	if letter.get("kind", "") == Inbox.KIND_QUEST:
+		column.add_child(_quest_panel(letter))
+
+	var reply: String = letter.get("reply", "")
+	if not reply.is_empty():
+		var answer := PanelContainer.new()
+		answer.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
+		var replied := VBoxContainer.new()
+		replied.add_theme_constant_override("separation", 3)
+		replied.add_child(PhoneData.line(tr("Trả lời của %s") % letter.get("from", ""),
+			MUTED, 10))
+		replied.add_child(PhoneData.line(reply, TEXT, 12, true))
+		answer.add_child(replied)
+		column.add_child(answer)
+
+	for button: Button in _letter_buttons(letter):
+		column.add_child(button)
+
+
+## Khung điều kiện, phần thưởng và thời hạn của một lá thư nhờ việc.
+func _quest_panel(letter: Dictionary) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	panel.add_child(column)
+
+	column.add_child(PhoneData.line(tr("Điều kiện hoàn thành"), MUTED, 10))
+	var goal := HBoxContainer.new()
+	goal.add_theme_constant_override("separation", 6)
+	var goal_line := PhoneData.line(Inbox.goal_text(letter), TEXT, 12, true)
+	goal_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal.add_child(goal_line)
+	var progress := Inbox.progress_text(letter)
+	if not progress.is_empty():
+		goal.add_child(PhoneData.line(progress,
+			READY if letter.get("state", "") == Inbox.STATE_DONE else MUTED, 12))
+	column.add_child(goal)
+
+	var reward := Inbox.reward_text(letter)
+	if not reward.is_empty():
+		column.add_child(PhoneData.line(tr("Phần thưởng"), MUTED, 10))
+		column.add_child(PhoneData.line(reward, PLACE, 12))
+
+	column.add_child(PhoneData.line(Inbox.deadline_text(letter, Game.round_number),
+		DEADLINE if letter.get("state", "") == Inbox.STATE_EXPIRED else MUTED, 10))
+	return panel
+
+
+## Những nút trả lời của một bức thư, theo đúng chỗ nó đang đứng trong đời nó.
+func _letter_buttons(letter: Dictionary) -> Array[Button]:
+	var buttons: Array[Button] = []
+	var id: String = letter.get("id", "")
+
+	# Đã bấm trong lượt này rồi thì thôi, chờ cuối lượt. Bỏ luôn cả lượt thì câu
+	# trả lời cũng bỏ theo.
+	if pending.has(id):
+		var act: String = pending[id]
+		var waiting := Button.new()
+		waiting.text = _pending_text(act)
+		waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		waiting.disabled = true
+		buttons.append(waiting)
+		return buttons
+
+	match letter.get("state", ""):
+		Inbox.STATE_NEW:
+			if letter.get("kind", "") == Inbox.KIND_QUEST:
+				buttons.append(_answer_button(tr("Nhận nhiệm vụ"), id, Inbox.ACT_ACCEPT))
+				buttons.append(_answer_button(tr("Từ chối"), id, Inbox.ACT_DECLINE))
+			elif letter.get("kind", "") == Inbox.KIND_STORY:
+				buttons.append(_answer_button(
+					letter.get("accept_label", tr("Đồng ý")), id, Inbox.ACT_ACCEPT))
+				buttons.append(_answer_button(
+					letter.get("decline_label", tr("Bỏ qua")), id, Inbox.ACT_DECLINE))
+			elif not (letter.get("reward", {}) as Dictionary).is_empty():
+				buttons.append(_answer_button(
+					tr("Nhận quà · %s") % Inbox.reward_text(letter), id, Inbox.ACT_CLAIM))
+
+		Inbox.STATE_DONE:
+			buttons.append(_answer_button(
+				tr("Nhận thưởng · %s") % Inbox.reward_text(letter), id, Inbox.ACT_CLAIM))
+
+	return buttons
+
+
+func _pending_text(act: String) -> String:
+	match act:
+		Inbox.ACT_ACCEPT:
+			return tr("Đã nhận, gửi đi cuối lượt")
+		Inbox.ACT_DECLINE:
+			return tr("Đã từ chối, gửi đi cuối lượt")
+	return tr("Đang chờ nhận thưởng cuối lượt")
+
+
+func _answer_button(label: String, letter_id: String, act: String) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Trả lời xong là cả trang dựng lại, nên tín hiệu bắn ở khung hình sau, không
+	# thì cái nút tự xoá mình giữa lúc đang bấm.
+	button.pressed.connect(func() -> void: mail_answered.emit.call_deferred(letter_id, act))
+	return button
+
+
+# --- BUBBLE ----------------------------------------------------------------
 
 ## Bài của người chơi: tên người đăng (hoặc dấu ẩn danh), giờ ngày, chỗ được
 ## nhắc tới nếu người đăng chịu kèm, rồi tới nội dung.

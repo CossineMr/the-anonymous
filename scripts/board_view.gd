@@ -226,6 +226,10 @@ func is_revealed(coord: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+	# Nhả chuột ở ngoài cửa sổ trò chơi thì bàn ô không nhận được tin ấy. Không có
+	# chốt chặn này, nét vẽ sẽ còn bám theo con trỏ mãi sau khi người chơi đã buông.
+	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_finish_drag()
 	if _sparkling:
 		_sparkle_time += delta
 		queue_redraw()
@@ -241,8 +245,23 @@ func _process(delta: float) -> void:
 		_walk_pos = Vector2(_walk[-1])
 		walk_stepped.emit(_walk[-1])
 	else:
-		_walk_pos = Vector2(_walk[_walk_index]).lerp(Vector2(_walk[_walk_index + 1]), _walk_t)
+		_walk_pos = _step_position(_walk[_walk_index], _walk[_walk_index + 1], _walk_t)
 	queue_redraw()
+
+
+## Chỗ đứng của quân cờ khi đã đi được `t` phần của một bước.
+##
+## Bước thường thì trượt thẳng từ ô này sang ô kia. Bước xuyên biên thì không có
+## đường nào nối hai ô ấy trên màn hình — quân cờ đi nốt nửa ô ra tới mép bản đồ,
+## rồi hiện lại ở mép bên kia và đi tiếp nửa ô còn lại vào ô đích.
+func _step_position(from: Vector2i, to: Vector2i, t: float) -> Vector2:
+	var leap := board.delta(from, to)
+	if from + leap == to:
+		return Vector2(from).lerp(Vector2(to), t)
+	var edge := Vector2(leap) * 0.5
+	if t < 0.5:
+		return Vector2(from) + edge * (t * 2.0)
+	return Vector2(to) - edge * (2.0 - t * 2.0)
 
 
 ## Rê chuột chỉ đánh dấu con trỏ đang ở ô nào, bấm mới xem được ô đó, bấm đúp
@@ -252,13 +271,27 @@ func _gui_input(event: InputEvent) -> void:
 	if board == null:
 		return
 	if event is InputEventMouseMotion:
+		# Đang vẽ mà tay đưa ra khỏi mép bàn ô thì nét vẽ sang ngay mép bên kia:
+		# bản đồ đã nối vòng thì cây bút cũng phải nối vòng theo. Chỉ cần lệch khỏi
+		# lưới một điểm ảnh là đủ, và giữ chuột rồi thì kéo ra ngoài hẳn khung bản
+		# đồ vẫn còn vẽ được — con trỏ ở đâu không quan trọng bằng ô nó chỉ tới.
+		#
+		# Lúc không vẽ thì thôi: rê chuột vào khoảng trống quanh lưới mà vẫn tô
+		# sáng một ô nào đó ở tận bên kia bản đồ thì chỉ tổ rối mắt.
 		var at := _coord_at(event.position)
+		if _dragging:
+			at = board.wrapped(at)
 		if at == _hovered:
 			return
 		_hovered = at
 		queue_redraw()
-		if _dragging:
-			_drag_to(at)
+		if not _dragging:
+			return
+		# Dời con trỏ chỉ khi nét vẽ đã thật sự theo kịp tay. Có lúc nó không theo
+		# được — kéo ngược lại để huỷ mà đoạn bù phải giẫm lên ô đã vẽ chẳng hạn —
+		# và khi ấy mà vẫn dời thì tay một nơi bút một nẻo, cả nét vẽ hỏng theo.
+		if _drag_to(at):
+			_warp_across(event.position)
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
@@ -287,6 +320,34 @@ func _gui_input(event: InputEvent) -> void:
 				tile_clicked.emit(at)
 				if is_revealed(at):
 					tile_reported.emit(at)
+
+
+## Tay đưa quá mép lưới thì dời luôn con trỏ sang mép đối diện, đúng chỗ tương
+## ứng của bản đồ nối vòng — vẽ ra khỏi cạnh phải thì con trỏ hiện lại ở cạnh
+## trái, cùng hàng, cùng chỗ trong ô.
+##
+## Nhờ vậy tay và nét vẽ không bao giờ rời nhau: kéo mãi về một hướng là đi vòng
+## quanh thành phố, không phải nhấc tay đem về đầu bên kia màn hình. Chỗ dời tới
+## vẫn thuộc đúng ô mà nét vẽ vừa đi tới, nên cú dịch chuyển này không tự sinh
+## thêm nước vẽ nào.
+func _warp_across(local_position: Vector2) -> void:
+	var mirrored := _mirrored_position(local_position)
+	if mirrored == local_position:
+		return
+	Input.warp_mouse(get_global_transform_with_canvas() * mirrored)
+
+
+## Chỗ tương ứng của một điểm trên bản đồ nối vòng: điểm nằm trong lưới thì giữ
+## nguyên, điểm đã vượt ra ngoài thì lùi lại đúng số vòng bản đồ đã vượt, giữ
+## nguyên chỗ lẻ trong ô.
+func _mirrored_position(local_position: Vector2) -> Vector2:
+	var span := _cell * float(board.size)
+	if span <= 0.0:
+		return local_position
+	var inside := local_position - _origin
+	return local_position + Vector2(
+		-span * floorf(inside.x / span),
+		-span * floorf(inside.y / span))
 
 
 ## Nét vẽ chỉ bắt đầu được từ ô đang đứng hoặc từ một ô đã nằm trong đường đi —
@@ -318,54 +379,76 @@ func _finish_drag() -> void:
 
 ## Kéo tới một ô mới: nối thêm nếu ô đó đi tiếp được, cắt bớt nếu kéo ngược lại
 ## ô đã vẽ qua. Mỗi lần đường đổi thì báo ngay để bản xem trước chạy theo tay.
-func _drag_to(at: Vector2i) -> void:
+##
+## Trả về nét vẽ có theo được tay tới ô đó không. Sai chỗ này thì "không có gì
+## để đổi" bị lẫn với "không đi tới đó được", mà hai chuyện ấy khác hẳn nhau:
+## chuyện đầu là đường đã đúng rồi, chuyện sau là bút phải đứng lại.
+func _drag_to(at: Vector2i) -> bool:
 	if not board.in_bounds(at):
-		return
-	if at == viewer.coord:
-		if _drag_path.is_empty():
-			return
-		_drag_path.clear()
-	else:
-		var index := _drag_path.find(at)
-		if index >= 0:
-			if index == _drag_path.size() - 1:
-				return
-			_drag_path = _drag_path.slice(0, index + 1)
-		elif not _extend_drag_to(at):
-			return
+		return false
+	# Thử trên một bản sao rồi mới chốt: nét vẽ đi được hết quãng thì mới đổi,
+	# chứ không đổi dở dang rồi bỏ đó.
+	var wanted := _drag_path.duplicate()
+	if not _follow_to(wanted, at):
+		return false
+	if wanted == _drag_path:
+		return true
+	_drag_path = wanted
 	_drag_changed = true
 	path_drawn.emit(_drag_path.duplicate(), false)
-
-
-## Kéo nhanh thì có khung hình nhảy qua vài ô một lúc. Bù lại bằng một đường
-## gấp khúc (đi ngang trước rồi đi dọc) để nét vẽ vẫn liền mạch. Nếu đường bù
-## phải giẫm lên ô đã đi thì thôi, chờ tay người chơi kéo lại cho rõ ý.
-func _extend_drag_to(target: Vector2i) -> bool:
-	var from: Vector2i = _drag_path[-1] if not _drag_path.is_empty() else viewer.coord
-	var filled: Array[Vector2i] = []
-	var step := from
-	var room := max_steps - _drag_path.size() if max_steps >= 0 else -1
-	while step != target:
-		# Kéo quá tay khỏi mức cho phép thì thôi cả nét, chứ không nối tới đâu
-		# hay tới đó: đường đi phải là đúng thứ người chơi vẽ ra.
-		if room >= 0 and filled.size() >= room:
-			return false
-		if step.x != target.x:
-			step.x += signi(target.x - step.x)
-		else:
-			step.y += signi(target.y - step.y)
-		if step == viewer.coord or _drag_path.has(step) or filled.has(step):
-			return false
-		filled.append(step)
-	if filled.is_empty():
-		return false
-	_drag_path.append_array(filled)
 	return true
 
 
+## Đưa nét vẽ đi theo tay tới ô `target`, mỗi lần một ô theo đường ngắn nhất —
+## kể cả đường vòng qua mép bản đồ.
+##
+## Kéo nhanh thì một khung hình nhảy qua mấy ô, nên phải bù lại từng ô cho nét
+## liền mạch. Mỗi ô bù vào được xử theo đúng nghĩa của nó:
+##
+##   ô mình đang đứng — bỏ hết, vẽ lại từ đầu;
+##   ô đã nằm trong nét — tay đang lùi lại trên chính nét cũ, cắt về tới đó;
+##   ô mới — nối thêm.
+##
+## Nhờ vế thứ hai mà kéo ngược lại để huỷ mới chạy đúng: trước đây cả cú kéo bị
+## từ chối chỉ vì đoạn bù giẫm lên ô đã vẽ, mà kéo lùi thì ô nào chẳng đã vẽ.
+##
+## Trả về false khi không đi hết được — chỉ còn đúng một lý do: chuyến xe đã hết
+## tiền cho ô tiếp theo.
+func _follow_to(path: Array[Vector2i], target: Vector2i) -> bool:
+	var step: Vector2i = path[-1] if not path.is_empty() else viewer.coord
+	# Đi mãi cũng phải tới: mỗi bước rút ngắn quãng còn lại đúng một ô. Chốt chặn
+	# này chỉ để một trạng thái hỏng nào đó không treo cả trò chơi.
+	for guard in board.size * 2 + 2:
+		if step == target:
+			return true
+		var to_go := board.delta(step, target)
+		if to_go.x != 0:
+			step = board.wrapped(step + Vector2i(signi(to_go.x), 0))
+		else:
+			step = board.wrapped(step + Vector2i(0, signi(to_go.y)))
+
+		if step == viewer.coord:
+			path.clear()
+			continue
+		var index := path.find(step)
+		if index >= 0:
+			path.resize(index + 1)
+			continue
+		# Kéo quá tay khỏi mức cho phép thì thôi cả nét, chứ không nối tới đâu
+		# hay tới đó: đường đi phải là đúng thứ người chơi vẽ ra.
+		if max_steps >= 0 and path.size() >= max_steps:
+			return false
+		path.append(step)
+	return false
+
+
+## Con trỏ rời khỏi khung bản đồ. Còn giữ chuột thì nét vẽ vẫn đang chạy — kéo
+## quá mép để vòng sang bên kia là một nước vẽ thật, không phải lỡ tay — nên chỉ
+## bỏ dấu con trỏ chứ không chốt nét. Nhả chuột mới là hết nét.
 func _on_mouse_exited() -> void:
 	_hovered = Vector2i(-1, -1)
-	_finish_drag()
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_finish_drag()
 	queue_redraw()
 
 
@@ -497,8 +580,7 @@ func _draw_walk_route() -> void:
 	if _cell < ARROW_MIN_CELL:
 		return
 	for i in range(1, _walk.size()):
-		_draw_arrow(_rect_of(_walk[i - 1]).get_center(), _rect_of(_walk[i]).get_center(),
-			PATH_WALKED if i <= _walk_index else PATH_GLOW)
+		_draw_link(_walk[i - 1], _walk[i], PATH_WALKED if i <= _walk_index else PATH_GLOW)
 
 
 ## Nhãn tiền xe, dán ngay trên ô cuối lộ trình. Nhãn bị ghì lại trong lòng bản
@@ -537,20 +619,42 @@ func _draw_step(coord: Vector2i, line: Color, fill: Color) -> void:
 func _draw_path_arrows() -> void:
 	if viewer == null or _cell < ARROW_MIN_CELL:
 		return
-	var from := _rect_of(viewer.coord).get_center()
+	var from := viewer.coord
 	for step: Vector2i in path_preview:
-		var to := _rect_of(step).get_center()
-		_draw_arrow(from, to)
-		from = to
+		_draw_link(from, step)
+		from = step
 
 
-func _draw_arrow(from: Vector2, to: Vector2, color: Color = PATH_GLOW) -> void:
+## Nét nối hai ô liền kề trên đường đi.
+##
+## Hai ô nằm hai bên một cạnh bản đồ thì trên màn hình chúng ở tận hai đầu, kẻ
+## thẳng một nét từ đầu này sang đầu kia là được một vệt cắt ngang cả thành phố.
+## Bước như vậy vẽ thành hai nửa: một nét chạy ra khỏi mép, và một mũi tên đi vào
+## từ mép đối diện.
+func _draw_link(from: Vector2i, to: Vector2i, color: Color = PATH_GLOW) -> void:
+	var leap := board.delta(from, to)
+	var start := _rect_of(from).get_center()
+	var finish := _rect_of(to).get_center()
+	if from + leap == to:
+		_draw_arrow(start, finish, color)
+		return
+	var out := Vector2(leap) * (_cell * 0.5)
+	draw_line(start + out.normalized() * (_cell * ARROW_INSET), start + out,
+		color, ARROW_WIDTH, true)
+	_draw_arrow(finish - out, finish, color, 0.0)
+
+
+## Mũi tên nối hai điểm. `inset` là phần thụt vào ở mỗi đầu, tính theo cạnh ô —
+## nét nối hai ô cạnh nhau thì thụt vào cho khỏi dính nhau, còn nửa mũi tên của
+## bước xuyên biên vốn đã ngắn nên không thụt gì cả.
+func _draw_arrow(from: Vector2, to: Vector2, color: Color = PATH_GLOW,
+		inset: float = ARROW_INSET) -> void:
 	var direction := (to - from).normalized()
 	if direction == Vector2.ZERO:
 		return
 	var head := _cell * ARROW_HEAD
-	var start := from + direction * (_cell * ARROW_INSET)
-	var tip := to - direction * (_cell * ARROW_INSET)
+	var start := from + direction * (_cell * inset)
+	var tip := to - direction * (_cell * inset)
 	var base := tip - direction * head
 	var side := Vector2(-direction.y, direction.x) * head * 0.55
 	draw_line(start, base, color, ARROW_WIDTH, true)
@@ -667,7 +771,9 @@ func _draw_car(font: Font, center: Vector2) -> void:
 ## lên trên nên phải cộng thêm một phần tư vòng.
 func _car_angle() -> float:
 	var next := mini(_walk_index + 1, _walk.size() - 1)
-	var step := Vector2(_walk[next] - _walk[_walk_index])
+	# Đoạn xuyên biên phải lấy hướng đi vòng, không thì đầu xe quay ngược lại và
+	# chạy giật lùi suốt cả bước.
+	var step := Vector2(board.delta(_walk[_walk_index], _walk[next]))
 	if step == Vector2.ZERO:
 		return 0.0
 	return step.angle() + PI * 0.5

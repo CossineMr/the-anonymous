@@ -97,14 +97,14 @@ func _ready() -> void:
 		% [owner_of.size(), Game.catalog.building_order.size()])
 
 	print("\n=== BƯỚC 5: HÀNH ĐỘNG KHÔNG HỢP LỆ BỊ TỪ CHỐI ===")
-	# Đẩy An ra góc để có hướng chắc chắn ra ngoài bản đồ.
+	# Đẩy An về góc trên bên trái để đứng sát hai cạnh bản đồ.
 	Game.board.tile_at(an.coord).remove_occupant("p1")
 	an.coord = Vector2i(0, 0)
 	Game.board.tile_at(an.coord).add_occupant("p1")
 
 	var bad_move := Game.validate("p1", TurnIntent.move_along([Vector2i(0, -1)]))
-	print("  đi ra ngoài bản đồ -> %s | %s" % [bad_move["ok"], bad_move["reason"]])
-	assert(not bad_move["ok"])
+	print("  lộ trình mang toạ độ không có thật -> %s | %s" % [bad_move["ok"], bad_move["reason"]])
+	assert(not bad_move["ok"], "Toạ độ phải luôn ở dạng chuẩn, cuộn rồi mới gửi đi")
 
 	var jump := Game.validate("p1", TurnIntent.move_along([Vector2i(3, 3)]))
 	print("  nhảy tới ô không liền kề -> %s | %s" % [jump["ok"], jump["reason"]])
@@ -311,11 +311,14 @@ func _ready() -> void:
 	print("  máy B: %s" % [second])
 	assert(first == second, "Cùng hạt giống và cùng quyết định phải ra cùng kết quả")
 
+	_check_wrap()
+	_check_draw()
 	_check_school()
 	_check_ride()
 	_check_bag()
 	_check_history()
 	_check_feed()
+	_check_inbox()
 
 	print("\n=== HẾT GIỜ SUY NGHĨ THÌ TỰ CHỐT LƯỢT ===")
 	Game.start_game([{"id": "1", "name": "Một"}, {"id": "2", "name": "Hai"}], 999)
@@ -336,6 +339,174 @@ func _ready() -> void:
 
 	print("\nTẤT CẢ KIỂM TRA ĐỀU ĐẠT.")
 	get_tree().quit()
+
+
+## Bản đồ nối vòng: bước khỏi một cạnh là sang ngay cạnh đối diện.
+func _check_wrap() -> void:
+	print("\n=== BẢN ĐỒ NỐI VÒNG: KHÔNG CẠNH NÀO LÀ ĐƯỜNG CỤT ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260811, 15)
+	var board := Game.board
+	var last := board.size - 1
+
+	# Bốn cặp ô hai bên bốn cạnh phải là hàng xóm của nhau.
+	assert(board.is_adjacent(Vector2i(last, 3), Vector2i(0, 3)),
+		"Ô ngoài cùng bên phải phải kề ô ngoài cùng bên trái của cùng hàng")
+	assert(board.is_adjacent(Vector2i(0, 3), Vector2i(last, 3)))
+	assert(board.is_adjacent(Vector2i(5, 0), Vector2i(5, last)),
+		"Ô trên cùng phải kề ô dưới cùng của cùng cột")
+	assert(board.is_adjacent(Vector2i(5, last), Vector2i(5, 0)))
+	assert(not board.is_adjacent(Vector2i(0, 0), Vector2i(last, last)),
+		"Hai ô chéo góc thì không kề nhau")
+
+	print("  từ (%d, 3) đi Đông -> %s; từ (0, 3) đi Tây -> %s" % [last,
+		board.step_from(Vector2i(last, 3), "dong"), board.step_from(Vector2i(0, 3), "tay")])
+	assert(board.step_from(Vector2i(last, 3), "dong") == Vector2i(0, 3))
+	assert(board.step_from(Vector2i(0, 3), "tay") == Vector2i(last, 3))
+	assert(board.step_from(Vector2i(5, 0), "bac") == Vector2i(5, last))
+	assert(board.step_from(Vector2i(5, last), "nam") == Vector2i(5, 0))
+	assert(board.exits_from(Vector2i(0, 0)).size() == 4,
+		"Đứng ở góc bản đồ vẫn phải đi được đủ bốn hướng")
+	assert(Game.observe("p1")["exits"].size() == 4)
+
+	print("\n=== BẢN ĐỒ NỐI VÒNG: ĐI XUYÊN CẠNH LÀ MỘT NƯỚC ĐI THẬT ===")
+	_teleport("p1", Vector2i(last, 6))
+	var across := TurnIntent.move_along([Vector2i(0, 6), Vector2i(1, 6)])
+	var check := Game.validate("p1", across)
+	print("  từ (%d, 6) đi sang (0, 6) rồi (1, 6) -> %s" % [last, check["ok"]])
+	assert(check["ok"], "Bước qua mép phải sang mép trái phải là nước đi hợp lệ")
+	Game.execute_round({"p1": across.to_dict()})
+	var an: Player = Game.players["p1"]
+	print("  đi xong An đứng ở %s" % an.coord)
+	assert(an.coord == Vector2i(1, 6), "Đi vòng qua mép rồi thì phải tới đúng ô bên kia")
+
+	print("\n=== BẢN ĐỒ NỐI VÒNG: ĐO ĐƯỜNG THÌ ĐO CẢ LỐI ĐI VÒNG ===")
+	# Đường ngắn nhất từ cột cuối sang cột đầu là một bước, không phải cả bản đồ.
+	print("  (%d, 0) -> (0, 0): lệch %s, xa %d ô" % [last,
+		board.delta(Vector2i(last, 0), Vector2i(0, 0)),
+		board.span(Vector2i(last, 0), Vector2i(0, 0))])
+	assert(board.delta(Vector2i(last, 0), Vector2i(0, 0)) == Vector2i(1, 0))
+	assert(board.span(Vector2i(last, 0), Vector2i(0, 0)) == 1)
+	assert(board.span(Vector2i(0, 0), Vector2i(last, last)) == 1)
+	assert(board.wrapped(Vector2i(-1, board.size)) == Vector2i(last, 0))
+
+	# Công trình cũng phải giãn ra theo lối đo mới: hai cái nằm hai bên một cạnh
+	# là dính nhau, dù toạ độ của chúng ở tận hai đầu bảng.
+	var spots: Array[Vector2i] = []
+	for building_id: String in board.building_ids():
+		spots.append(board.coord_of_building(building_id))
+	var closest := board.size
+	for i in spots.size():
+		for j in range(i + 1, spots.size()):
+			closest = mini(closest, board.span(spots[i], spots[j]))
+	print("  %d công trình, hai cái gần nhau nhất cách %d ô" % [spots.size(), closest])
+	assert(closest >= 2, "Không công trình nào được dính vào công trình khác qua mép")
+
+
+## Vẽ lộ trình bằng chuột trên bàn ô đã nối vòng.
+##
+## Bàn ô dựng ngay trong bài kiểm tra rồi bơm thẳng sự kiện chuột vào: chuyện cần
+## soát nằm ở chỗ nét vẽ đi theo tay thế nào, không phải ở chỗ ai gọi hàm nào.
+func _check_draw() -> void:
+	print("\n=== VẼ LỘ TRÌNH: KÉO QUÁ MÉP THÌ NÉT VẼ VÒNG SANG BÊN KIA ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260813, 15)
+	_teleport("p1", Vector2i(6, 1))
+
+	var view := BoardView.new()
+	add_child(view)
+	view.setup(Game.board, Game.players["p1"])
+	view.size = Vector2(600.0, 600.0)
+	# Khổ ô vốn tính lúc vẽ, mà bàn ô trong bài kiểm tra này không được vẽ ra.
+	view._recompute_layout()
+	# Hàm ẩn danh bắt biến theo giá trị, nên phải sửa ngay trên mảng đã bắt chứ
+	# không gán lại — gán lại thì chỉ đổi bản sao nằm trong hàm.
+	var drawn: Array = []
+	view.path_drawn.connect(func(path: Array, _done: bool) -> void: drawn.assign(path))
+
+	# Đặt bút ở ô đang đứng rồi kéo thẳng lên, mỗi lần một ô, vượt qua mép trên.
+	_mouse(view, Vector2(6.5, 1.5), true)
+	_mouse(view, Vector2(6.5, 0.5))
+	_mouse(view, Vector2(6.5, -0.5))
+	_mouse(view, Vector2(6.5, -1.5))
+	print("  kéo lên qua mép trên -> %s" % [drawn])
+	assert(drawn == [Vector2i(6, 0), Vector2i(6, 14), Vector2i(6, 13)],
+		"Kéo lên khỏi mép trên phải nối tiếp ở mép dưới của cùng cột: %s" % [drawn])
+	assert(view._hovered == Vector2i(6, 13),
+		"Con trỏ ngoài lưới phải chỉ vào ô bên kia mép, không phải một ô không có thật")
+	_mouse(view, Vector2(6.5, -1.5), false, false)
+
+	# Kéo ngang qua mép trái, rồi kéo ngược lại để cắt bớt.
+	_teleport("p1", Vector2i(1, 5))
+	view.show_path([])
+	_mouse(view, Vector2(1.5, 5.5), true)
+	_mouse(view, Vector2(0.5, 5.5))
+	_mouse(view, Vector2(-0.5, 5.5))
+	print("  kéo sang qua mép trái -> %s" % [drawn])
+	assert(drawn == [Vector2i(0, 5), Vector2i(14, 5)])
+	_mouse(view, Vector2(0.5, 5.5))
+	print("  kéo ngược lại         -> %s" % [drawn])
+	assert(drawn == [Vector2i(0, 5)], "Kéo ngược lại ô đã vẽ thì cắt bớt như thường")
+	_mouse(view, Vector2(0.5, 5.5), false, false)
+
+	# Kéo ngược lại để huỷ, tay chệch mất một hàng: đoạn bù phải giẫm lên ô đã
+	# vẽ. Nét vẽ phải hiểu đó là tay đang lùi lại trên chính nét cũ, chứ không
+	# phải bí đường mà đứng im.
+	_teleport("p1", Vector2i(2, 5))
+	view.show_path([])
+	_mouse(view, Vector2(2.5, 5.5), true)
+	_mouse(view, Vector2(1.5, 5.5))
+	_mouse(view, Vector2(0.5, 5.5))
+	_mouse(view, Vector2(-0.5, 5.5))
+	assert(drawn == [Vector2i(1, 5), Vector2i(0, 5), Vector2i(14, 5)],
+		"Vẽ sang mép trái phải nối tiếp ở mép phải: %s" % [drawn])
+	# Con trỏ giờ nằm ở mép phải; tay đẩy tiếp sang phải hai ô và chệch lên một hàng.
+	_mouse(view, Vector2(16.5, 4.5))
+	print("  kéo lùi lại, chệch một hàng -> %s" % [drawn])
+	assert(drawn == [Vector2i(1, 5), Vector2i(1, 4)],
+		"Kéo lùi phải cắt nét về tới chỗ tay đang ở, rồi nối tiếp: %s" % [drawn])
+	_mouse(view, Vector2(16.5, 4.5), false, false)
+
+	# Rời khung bản đồ lúc không giữ chuột thì nét chốt lại ngay.
+	view._on_mouse_exited()
+	assert(not view._dragging)
+
+	print("\n=== VẼ LỘ TRÌNH: CON TRỎ ĐƯỢC DỜI SANG MÉP ĐỐI DIỆN ===")
+	# Chỗ con trỏ được dời tới phải là đúng ô mà nét vẽ vừa đi tới, và giữ nguyên
+	# chỗ lẻ trong ô — có vậy tay mới đi tiếp được mà nét không giật.
+	for outside: Vector2 in [Vector2(15.25, 6.5), Vector2(-0.25, 6.5),
+			Vector2(6.5, -0.75), Vector2(6.5, 16.5), Vector2(-1.5, 15.5)]:
+		var from: Vector2 = view._origin + outside * view._cell
+		var to: Vector2 = view._mirrored_position(from)
+		var landed: Vector2i = view._coord_at(to)
+		print("  con trỏ ở ô %s -> dời về ô %s" % [outside, landed])
+		assert(landed == Game.board.wrapped(view._coord_at(from)),
+			"Dời con trỏ phải rơi đúng ô bên kia mép, không phải ô nào khác")
+		assert(Game.board.in_bounds(landed), "Chỗ dời tới phải nằm trong lưới")
+		# Chỗ lẻ trong ô giữ nguyên thì con trỏ không nhích một cái khi vòng qua.
+		var offset: Vector2 = (to - view._origin) / view._cell
+		assert(is_equal_approx(offset.x - floorf(offset.x), outside.x - floorf(outside.x))
+			and is_equal_approx(offset.y - floorf(offset.y), outside.y - floorf(outside.y)),
+			"Chỗ đứng trong ô phải giữ nguyên khi con trỏ vòng qua mép")
+	# Con trỏ còn trong lưới thì không đụng vào: chỉ vượt mép mới dời.
+	var inside := view._origin + Vector2(3.5, 3.5) * view._cell
+	assert(view._mirrored_position(inside) == inside, "Chưa ra khỏi lưới thì đừng dời con trỏ")
+
+	view.queue_free()
+
+
+## Bơm một sự kiện chuột vào bàn ô, toạ độ tính theo ô chứ không theo điểm ảnh.
+func _mouse(view: BoardView, cell: Vector2, press: bool = false,
+		pressed: bool = true) -> void:
+	var at: Vector2 = view._origin + cell * view._cell
+	if press or not pressed:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		click.position = at
+		view._gui_input(click)
+		return
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	view._gui_input(motion)
 
 
 ## Ô trường học: từ khách vãng lai tới giáo viên, rồi mất việc.
@@ -685,15 +856,16 @@ func _check_bag() -> void:
 	assert(an.item_count() == 1, "Hàng mua xong phải nằm trong túi")
 	assert(an.thirst == 60, "Chưa dùng thì chưa được hạ khát")
 
-	# Lấy ra dùng: cũng phải qua một lượt nữa.
+	print("\n=== TÚI ĐỒ: DÙNG LÀ CÓ TÁC DỤNG NGAY, KHÔNG CHỜ HẾT LƯỢT ===")
+	# Lấy ra dùng: khác mọi thứ khác trong lượt, cái này ăn thua ngay tại chỗ.
 	Game.phase = Game.Phase.PLANNING
-	var use := TurnIntent.wait_turn()
-	use.order(Game.ORDER_USE, drink)
-	assert(Game.validate("p1", use)["ok"])
-	Game.execute_round({"p1": use.to_dict()})
-	print("  dùng xong: khát %d, trong túi %d món" % [an.thirst, an.item_count()])
-	assert(an.thirst == 60 - int(goods["thirst"]), "Dùng xong phải hạ khát đúng mức")
+	var sip := Game.consume_item("p1", drink)
+	print("  %s" % sip["text"])
+	print("  ngay sau khi bấm: khát %d, trong túi %d món" % [an.thirst, an.item_count()])
+	assert(sip["ok"])
+	assert(an.thirst == 60 - int(goods["thirst"]), "Dùng xong phải hạ khát ngay")
 	assert(an.item_count() == 0, "Dùng xong phải hết món trong túi")
+	assert(an.history[0]["kind"] == Game.LOG_BAG, "Dùng đồ phải được chép vào nhật ký ngay")
 
 	print("\n=== TÚI ĐỒ: KHÔNG ĐẶT QUÁ VÍ, KHÔNG DÙNG ĐỒ KHÔNG CÓ ===")
 	Game.phase = Game.Phase.PLANNING
@@ -705,19 +877,49 @@ func _check_bag() -> void:
 	print("  ví %d $, đặt 2 phần -> %s | %s" % [an.money, over["ok"], over["reason"]])
 	assert(not over["ok"])
 
-	var ghost := TurnIntent.wait_turn()
-	ghost.order(Game.ORDER_USE, PhoneData.goods_id(0))
-	var missing := Game.validate("p1", ghost)
+	var missing := Game.consume_item("p1", PhoneData.goods_id(0))
 	print("  dùng món không có trong túi -> %s | %s" % [missing["ok"], missing["reason"]])
 	assert(not missing["ok"])
 
-	# Mua rồi dùng ngay trong cùng một lượt thì hợp lệ: túi được đếm nhẩm theo
-	# đúng thứ tự đã bấm.
-	var both := TurnIntent.wait_turn()
-	both.order(Game.ORDER_BUY, drink)
-	both.order(Game.ORDER_USE, drink)
-	print("  mua rồi dùng ngay trong một lượt -> %s" % Game.validate("p1", both)["ok"])
-	assert(Game.validate("p1", both)["ok"])
+	# Hàng đặt trong lượt phải chờ cuối lượt mới vào túi, nên chưa dùng ngay được.
+	var later := TurnIntent.wait_turn()
+	later.order(Game.ORDER_BUY, drink)
+	assert(Game.validate("p1", later)["ok"])
+	var too_soon := Game.consume_item("p1", drink)
+	print("  vừa đặt hàng, dùng luôn -> %s | %s" % [too_soon["ok"], too_soon["reason"]])
+	assert(not too_soon["ok"], "Hàng chưa về túi thì chưa dùng được")
+
+	# Đang thực thi thì thôi: lúc ấy đói khát còn đang bị nước đi cộng trừ.
+	Game.execute_round({"p1": later.to_dict()})
+	var mid := Game.consume_item("p1", drink)
+	print("  đòi dùng giữa Giai đoạn Thực thi -> %s | %s" % [mid["ok"], mid["reason"]])
+	assert(not mid["ok"])
+	assert(an.item_count() == 1, "Bị từ chối thì món vẫn phải còn nguyên trong túi")
+
+	print("\n=== THANH ĐÓI KHÁT: TỤT DẦN CHỨ KHÔNG NHẢY CÁI RỤP ===")
+	an.set_thirst(0)
+	an.set_hunger(80)
+	var bars := VitalBars.new()
+	add_child(bars)
+	bars.setup(an)
+	assert(is_equal_approx(bars._shown_hunger, 80.0),
+		"Vừa dựng thì thanh đã đúng mức của nhân vật, không trôi từ số 0 lên")
+
+	# Ăn một suất: số liệu đổi ngay, còn thanh thì mới bắt đầu chạy theo.
+	an.set_hunger(30)
+	bars.refresh()
+	assert(is_equal_approx(bars._shown_hunger, 80.0), "Thanh không được nhảy ngay tới mức mới")
+	bars._process(0.1)
+	print("  đói 80 -> 30: sau 0,1 giây thanh mới ở %.1f" % bars._shown_hunger)
+	assert(bars._shown_hunger < 80.0 and bars._shown_hunger > 30.0,
+		"Thanh phải đang trên đường tụt xuống")
+	for i in 40:
+		bars._process(0.05)
+	print("  trôi xong: thanh ở %.1f, đúng mức thật %d" % [bars._shown_hunger, an.hunger])
+	assert(is_equal_approx(bars._shown_hunger, float(an.hunger)),
+		"Trôi xong phải dừng đúng mức thật, không lệch một li")
+	assert(not bars.is_processing(), "Tới nơi rồi thì thôi chạy mỗi khung hình")
+	bars.queue_free()
 
 
 ## Nhật ký hoạt động: ghi lộ trình, chốt chuyện ở một ô khi đã rời đi, và giờ
@@ -857,6 +1059,134 @@ func _check_feed() -> void:
 	print("  máy A: %d bài, máy B: %d bài, giờ bài mới nhất %s / %s"
 		% [first.size(), Game.feed.size(), first[0]["time"], Game.feed[0]["time"]])
 	assert(first == Game.feed, "Hai máy phải dựng ra đúng cùng một bảng tin")
+
+
+## Hộp thư INBOX: thư tới, nhận việc, làm xong rồi lấy thưởng.
+func _check_inbox() -> void:
+	print("\n=== INBOX: LƯỢT ĐẦU ĐÃ CÓ LỜI CHÀO CỦA FLOW ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260810, 15)
+	var an: Player = Game.players["p1"]
+	print("  hộp thư có %d thư: %s" % [an.mail.size(), an.mail[0]["subject"]])
+	assert(an.mail.size() == 1, "Lượt đầu chỉ có đúng lời chào của ứng dụng")
+	assert(an.mail[0]["kind"] == Inbox.KIND_SYSTEM, "Lời chào là thông báo hệ thống")
+	assert(Inbox.attention_count(an) == 1, "Thư chưa đọc phải được đếm là đang chờ")
+
+	print("\n=== INBOX: THƯ NHỜ VIỆC LÀ MỘT NHIỆM VỤ ===")
+	# Đẩy tới khi có người thuê việc tìm tới. Thư bốc ngẫu nhiên và cố ý thưa, nên
+	# phải chạy một quãng; cùng hạt giống thì lượt nào có thư vẫn luôn là lượt ấy.
+	var quest := {}
+	for i in 40:
+		Game.phase = Game.Phase.PLANNING
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+		Game.begin_next_round()
+		for letter: Dictionary in an.mail:
+			if letter["kind"] == Inbox.KIND_QUEST and letter["state"] == Inbox.STATE_NEW:
+				quest = letter
+				break
+		if not quest.is_empty():
+			break
+	assert(not quest.is_empty(), "Chơi tới lượt %d mà chưa ai thuê việc" % Game.round_number)
+	assert(Game.round_number >= Inbox.FIRST_QUEST_ROUND,
+		"Người thuê việc không được tìm tới trước lượt %d" % Inbox.FIRST_QUEST_ROUND)
+	print("  lượt %d, %s viết: %s" % [Game.round_number, quest["from"], quest["subject"]])
+	print("  điều kiện: %s · thưởng %s · %s" % [Inbox.goal_text(quest),
+		Inbox.reward_text(quest), Inbox.deadline_text(quest, Game.round_number)])
+	assert(not Inbox.goal_text(quest).is_empty(), "Nhiệm vụ nào cũng phải nói rõ điều kiện")
+	assert(not Inbox.reward_text(quest).is_empty(), "Nhiệm vụ nào cũng phải có phần thưởng")
+
+	print("\n=== INBOX: NHẬN VIỆC CŨNG PHẢI CHỜ TỚI CUỐI LƯỢT ===")
+	var accept := TurnIntent.wait_turn()
+	accept.orders.append({"kind": Game.ORDER_MAIL, "id": quest["id"], "act": Inbox.ACT_ACCEPT})
+	assert(Game.validate("p1", accept)["ok"])
+	assert(quest["state"] == Inbox.STATE_NEW, "Bấm nhận đã đổi trạng thái thư ngay")
+	# Trả lời hai lần trong một lượt thì hai câu chọi nhau, không nhận.
+	var twice := TurnIntent.wait_turn()
+	twice.orders.append({"kind": Game.ORDER_MAIL, "id": quest["id"], "act": Inbox.ACT_ACCEPT})
+	twice.orders.append({"kind": Game.ORDER_MAIL, "id": quest["id"], "act": Inbox.ACT_DECLINE})
+	var clash := Game.validate("p1", twice)
+	print("  vừa nhận vừa từ chối một bức -> %s | %s" % [clash["ok"], clash["reason"]])
+	assert(not clash["ok"])
+
+	Game.execute_round({"p1": accept.to_dict()})
+	print("  sau lượt: %s · %s" % [quest["state"], Inbox.deadline_text(quest, Game.round_number)])
+	assert(quest["state"] == Inbox.STATE_ACCEPTED, "Cuối lượt thư mới thật sự được trả lời")
+	assert(Inbox.active_quests(an).size() == 1, "Việc đã nhận phải nằm trong danh sách đang làm")
+
+	print("\n=== INBOX: LÀM XONG MỚI CÓ THƯỞNG, VÀ PHẢI TỰ ĐI NHẬN ===")
+	# Ép cho việc xong ngay, dù đó là việc gì: điều kiện của từng kiểu nhiệm vụ đã
+	# được luật riêng của nó lo, ở đây chỉ soát khâu trả công.
+	quest["progress"] = Inbox.target(quest)
+	Game.phase = Game.Phase.PLANNING
+	var early := TurnIntent.wait_turn()
+	early.orders.append({"kind": Game.ORDER_MAIL, "id": quest["id"], "act": Inbox.ACT_CLAIM})
+	var refused := Game.validate("p1", early)
+	print("  đòi thưởng khi thư còn ghi đang làm -> %s | %s" % [refused["ok"], refused["reason"]])
+	assert(not refused["ok"], "Chưa chốt xong thì chưa có gì để nhận")
+
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	print("  cuối lượt thư chuyển sang: %s" % quest["state"])
+	assert(quest["state"] == Inbox.STATE_DONE, "Đủ điều kiện thì Giai đoạn Thực thi phải chốt lại")
+
+	var purse := an.money
+	var respect := an.reputation
+	Game.phase = Game.Phase.PLANNING
+	var claim := TurnIntent.wait_turn()
+	claim.orders.append({"kind": Game.ORDER_MAIL, "id": quest["id"], "act": Inbox.ACT_CLAIM})
+	assert(Game.validate("p1", claim)["ok"])
+	assert(an.money == purse, "Bấm nhận thưởng đã trả tiền ngay")
+	Game.execute_round({"p1": claim.to_dict()})
+	print("  ví %d -> %d $, uy tín %d -> %d" % [purse, an.money, respect, an.reputation])
+	assert(quest["state"] == Inbox.STATE_CLAIMED)
+	assert(an.money == purse + int((quest["reward"] as Dictionary).get("money", 0)),
+		"Tiền công phải vào ví đúng bằng phần thưởng đã hứa")
+	assert(an.reputation == respect + int((quest["reward"] as Dictionary).get("reputation", 0)))
+	assert(Game.validate("p1", claim)["ok"] == false, "Không lấy thưởng được lần thứ hai")
+
+	print("\n=== INBOX: HAI MÁY NHẬN ĐÚNG NHỮNG BỨC THƯ NHƯ NHAU ===")
+	# Thư bốc theo hạt giống ván nên không có gì phải gửi qua mạng: chạy lại ván
+	# ấy từ đầu và so từng bức.
+	var played := Game.round_number
+	var first: Array = []
+	for letter: Dictionary in an.mail:
+		first.append("%s/%s" % [letter["id"], letter["state"]])
+	Game.start_game([{"id": "p1", "name": "An"}], 20260810, 15)
+	for i in played:
+		Game.phase = Game.Phase.PLANNING
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+		Game.begin_next_round()
+	var second: Array = []
+	for letter: Dictionary in (Game.players["p1"] as Player).mail:
+		second.append(letter["id"])
+	print("  máy A: %s" % [first])
+	print("  máy B: %s" % [second])
+	for id: String in second:
+		assert(first.has("%s/%s" % [id, Inbox.STATE_NEW])
+			or first.has("%s/%s" % [id, Inbox.STATE_CLAIMED]),
+			"Máy B nhận được bức thư %s mà máy A không có" % id)
+
+	print("\n=== INBOX: THƯ PHẢI TỚI THƯA, VÀ THEO TIẾN TRÌNH CHƠI ===")
+	# Chơi liền một quãng dài mà không đụng vào hộp thư: đếm xem người chơi bị
+	# gọi bao nhiêu lần, và có bao giờ hai bức dồn vào cùng một lượt không.
+	var span := 40
+	Game.start_game([{"id": "p1", "name": "An"}], 20260812, 15)
+	var quiet: Player = Game.players["p1"]
+	for i in span:
+		Game.phase = Game.Phase.PLANNING
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+		Game.begin_next_round()
+	var when: Array = []
+	var jobs := 0
+	for letter: Dictionary in quiet.mail:
+		when.push_front(int(letter["round"]))
+		if letter["kind"] == Inbox.KIND_QUEST:
+			jobs += 1
+	print("  %d lượt nhận %d thư (%d lá nhờ việc), ở các lượt %s"
+		% [span, quiet.mail.size(), jobs, when])
+	assert(quiet.mail.size() <= span / 4,
+		"Hộp thư ồn quá: %d bức trong %d lượt" % [quiet.mail.size(), span])
+	assert(quiet.mail.size() >= 3, "Hộp thư im quá, cả ván không có gì để đọc")
+	for i in range(1, when.size()):
+		assert(int(when[i]) > int(when[i - 1]), "Hai bức thư không được rơi vào cùng một lượt")
 
 
 func _teleport(player_id: String, to: Vector2i) -> void:

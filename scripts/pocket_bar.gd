@@ -50,7 +50,16 @@ func setup(player_: Player, phone_: PhoneUI) -> void:
 	_sync()
 
 
+## Số việc trong máy đang chờ người chơi. Hỏi thẳng chiếc máy chứ không tự đếm:
+## trong máy có gì đang chờ là chuyện của máy, hàng vật dụng chỉ vẽ lại con số ấy
+## ra ngoài vỏ.
+func _waiting() -> int:
+	return phone.waiting_count() if phone != null else 0
+
+
 func refresh() -> void:
+	# Có thư mới hay vừa đọc xong một bức thì cái chấm trên vỏ máy phải đổi theo.
+	_phone_button.queue_redraw()
 	# Cửa sổ đang mở thì dựng lại cho khớp trạng thái mới của lượt.
 	match _window.view:
 		PocketWindow.VIEW_BAG:
@@ -86,6 +95,12 @@ func _ready() -> void:
 	_phone_button = ArtButton.make(Sticker.PHONE, Sticker.PHONE_TOUCH, ICON_HEIGHT,
 		"Mở điện thoại. Bấm lần nữa hoặc bấm Esc để gập lại.")
 	_phone_button.pressed.connect(_toggle_phone)
+	# Chấm báo tin mới vẽ đè lên tấm ảnh chiếc máy: máy gập lại nằm ở góc màn
+	# hình, nhìn cái chấm là biết có gì đang chờ mà không phải mở ra xem.
+	_phone_button.draw.connect(func() -> void:
+		Badge.draw_on(_phone_button, Rect2(Vector2.ZERO, _phone_button.size),
+			_waiting(), get_theme_default_font())
+	)
 
 	_stack([_history, _bag, _phone_button])
 

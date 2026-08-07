@@ -1,0 +1,189 @@
+{
+  "system": [
+    {
+      "id": "sys_welcome",
+      "round": 1,
+      "from": "Đội ngũ FLOW",
+      "subject": "Bản cập nhật 3.2: hộp thư INBOX",
+      "body": "Từ bản này, mọi thư gửi riêng cho bạn đều nằm ở mục INBOX. Mục BUBBLE vẫn giữ nguyên: đó là chỗ người trong thành phố đăng công khai cho tất cả cùng đọc.\n\nMột lưu ý: FLOW không kiểm duyệt thư của người gửi bên thứ ba và cũng không xác minh danh tính của họ. Ai gửi gì tới hộp thư của bạn là chuyện của họ; nhận lời hay không là chuyện của bạn."
+    },
+    {
+      "id": "sys_maintenance",
+      "round": 9,
+      "from": "Đội ngũ FLOW",
+      "subject": "Bảo trì máy chủ định kỳ",
+      "body": "Hệ thống thư sẽ được bảo trì trong vài ngày tới. Thư gửi tới bạn trong thời gian này vẫn được giữ lại, nhưng có thể tới chậm hơn thường lệ.\n\nNếu bạn nhận được thư đòi hỏi trả lời gấp trong lúc bảo trì, hãy xem lại địa chỉ người gửi trước khi làm bất cứ điều gì."
+    },
+    {
+      "id": "sys_gift",
+      "round": 16,
+      "from": "Đội ngũ FLOW",
+      "subject": "Quà cho người dùng thường xuyên",
+      "body": "Cảm ơn bạn đã mở FLOW đều đặn suốt những ngày qua. Đây là một khoản nhỏ gửi tặng bạn, nhận ngay trong thư này.",
+      "reward": {"money": 60}
+    },
+    {
+      "id": "sys_event",
+      "round": 24,
+      "from": "Ban Truyền thông Thành phố",
+      "subject": "Tuần lễ Kiểm chứng Thông tin",
+      "body": "Thành phố mở Tuần lễ Kiểm chứng Thông tin. Trong tuần này, mọi bài đăng có dẫn nguồn rõ ràng đều được ưu tiên hiển thị, còn tin chưa kiểm chứng sẽ bị hạ xuống cuối bảng.\n\nTòa soạn Báo chí và Trung tâm An toàn Mạng mở cửa cho người dân tới hỏi trực tiếp."
+    },
+    {
+      "id": "sys_scam",
+      "round": 32,
+      "from": "Trung tâm An toàn Mạng",
+      "subject": "Cảnh báo: thư giả danh cơ quan nhà nước",
+      "body": "Gần đây xuất hiện nhiều thư tự xưng là cơ quan nhà nước, hứa trả một khoản tiền lớn cho những việc rất nhỏ. Cơ quan nhà nước không bao giờ thuê người dân làm việc qua hộp thư cá nhân.\n\nNếu một bức thư trả công cao bất thường cho một việc dễ bất thường, hãy đọc lại nó thêm một lần nữa."
+    }
+  ],
+
+  "quests": [
+    {
+      "id": "q_newsroom",
+      "from": "V.",
+      "subject": "Một việc nhỏ ở tòa soạn",
+      "body": "Tôi cần biết Tòa soạn Báo chí hôm nay có còn treo bản tin gốc của vụ đoạn video tối qua hay không.\n\nBạn không phải hỏi ai, không phải chụp gì. Chỉ cần tới tận nơi và đứng đó một lúc. Tôi sẽ biết khi bạn tới.\n\n— V.",
+      "min_round": 8,
+      "needs": "cos_contacted",
+      "goal": {"kind": "visit", "target": "newsroom"},
+      "reward": {"money": 150, "reputation": 2},
+      "deadline": 4
+    },
+    {
+      "id": "q_safety",
+      "from": "Người gửi ẩn danh",
+      "subject": "Trung tâm ấy còn mở cửa chứ?",
+      "body": "Có người nói Trung tâm An toàn Mạng đã đóng cửa từ tuần trước. Có người lại vừa đi qua đó hôm kia và thấy đèn vẫn sáng.\n\nTôi trả tiền cho một câu trả lời của người đã đứng trước cửa, không phải của người nghe kể lại.",
+      "min_round": 3,
+      "goal": {"kind": "visit", "target": "cyber_safety_center"},
+      "reward": {"money": 130, "reputation": 1},
+      "deadline": 4
+    },
+    {
+      "id": "q_police",
+      "from": "Một người quen cũ",
+      "subject": "Đứng trước đồn một lát",
+      "body": "Bạn không quen tôi, nhưng tôi biết bạn đi lại nhiều trong thành phố này.\n\nHãy tới Đồn Cảnh sát và ở đó cho hết một ngày. Không cần vào trong, không cần khai gì. Tôi chỉ muốn biết chiều nay ngoài cổng đồn có đông người không.",
+      "min_round": 10,
+      "goal": {"kind": "visit", "target": "police_station"},
+      "reward": {"money": 140},
+      "deadline": 5
+    },
+    {
+      "id": "q_hospital",
+      "from": "Người nhà bệnh nhân",
+      "subject": "Nhờ bạn ghé bệnh viện",
+      "body": "Tôi ở xa, không về kịp. Người nhà tôi đang nằm ở Bệnh viện thành phố.\n\nTôi không nhờ bạn thăm nom gì cả — chỉ cần bạn tới đó, rồi tôi yên tâm rằng đường tới bệnh viện vẫn đi được. Mấy hôm nay tin tức nói nhiều thứ trái ngược nhau quá.",
+      "min_round": 6,
+      "goal": {"kind": "visit", "target": "hospital"},
+      "reward": {"money": 120, "reputation": 2},
+      "deadline": 5
+    },
+    {
+      "id": "q_walk",
+      "from": "Bên thuê giấu tên",
+      "subject": "Đi cho tôi một vòng",
+      "body": "Việc lần này đơn giản đến mức bạn sẽ nghi ngờ: hãy đi bộ hoặc đi xe qua tám ô phố, ô nào cũng được, đi đường nào cũng được.\n\nChúng tôi cần biết một người bình thường mất bao lâu để đi hết ngần ấy quãng đường trong thành phố lúc này. Số liệu ấy có giá của nó.",
+      "min_round": 3,
+      "goal": {"kind": "walk", "count": 8},
+      "reward": {"money": 110},
+      "deadline": 3
+    },
+    {
+      "id": "q_post_anon",
+      "from": "Nhóm không tên",
+      "subject": "Một câu chuyện cần được kể",
+      "body": "Có những chuyện chỉ đi xa được khi không ai biết ai kể.\n\nHãy đăng một bài lên BUBBLE dưới tên Người ẩn danh — nội dung tuỳ bạn, kể về một nơi bạn đã đi qua cũng được. Bài ký tên thật thì không tính, và chúng tôi sẽ biết.",
+      "min_round": 7,
+      "goal": {"kind": "post", "count": 1, "anon": true},
+      "reward": {"money": 160, "reputation": 1},
+      "deadline": 4
+    },
+    {
+      "id": "q_post_two",
+      "from": "Người đọc thầm lặng",
+      "subject": "Hai bài, nội dung gì cũng được",
+      "body": "Tôi theo dõi BUBBLE mỗi ngày và đang đếm xem còn bao nhiêu người thật sự viết gì đó ở đây.\n\nHãy đăng hai bài lên BUBBLE. Ký tên hay ẩn danh đều được, dài ngắn không quan trọng.",
+      "min_round": 5,
+      "goal": {"kind": "post", "count": 2},
+      "reward": {"money": 130},
+      "deadline": 5
+    },
+    {
+      "id": "q_buy",
+      "from": "Người trực đêm",
+      "subject": "Hai suất ăn cho ca đêm",
+      "body": "Tôi trực suốt đêm nay và không rời chỗ được. Bạn đặt giúp tôi hai suất qua NgonGo, món gì cũng được, tiền bạn ứng trước.\n\nTôi trả lại đủ và trả thêm phần công, ngay khi hai đơn kia được nhận.",
+      "min_round": 4,
+      "goal": {"kind": "buy", "count": 2},
+      "reward": {"money": 170},
+      "deadline": 3
+    },
+    {
+      "id": "q_money",
+      "from": "Người kiểm tra hồ sơ",
+      "subject": "Chỉ cần bạn đủ khả năng",
+      "body": "Chúng tôi đang lập một danh sách những người có thể tự lo cho mình trong thành phố này.\n\nKhông có việc gì phải làm cả. Chỉ cần trong ví bạn có đủ 400 $ vào lúc chúng tôi xem lại, tên bạn sẽ được ghi vào danh sách ấy — kèm một khoản cảm ơn.",
+      "min_round": 12,
+      "goal": {"kind": "money", "count": 400},
+      "reward": {"money": 100, "reputation": 3},
+      "deadline": 0
+    },
+    {
+      "id": "q_job",
+      "from": "Tổ chức chưa tiện xưng tên",
+      "subject": "Chúng tôi cần người có chỗ đứng",
+      "body": "Một người thất nghiệp nói gì cũng chỉ là lời của một người thất nghiệp. Một người có nghề nói cùng câu ấy thì khác hẳn.\n\nHãy đi xin cho mình một công việc — bất kỳ việc gì trong thành phố này. Ngày bạn có việc, khoản này là của bạn, và chúng tôi sẽ liên lạc lại.",
+      "min_round": 10,
+      "needs": "cos_contacted",
+      "goal": {"kind": "job"},
+      "reward": {"money": 300, "reputation": 3},
+      "deadline": 0
+    }
+  ],
+
+  "story": [
+    {
+      "id": "s_watching",
+      "round": 6,
+      "from": "Người quan sát",
+      "subject": "Chúng tôi đã nhìn bạn khá lâu rồi",
+      "body": "Bạn không biết chúng tôi, nhưng chúng tôi biết bạn đi những đâu, dừng lại ở đâu và viết gì trên BUBBLE.\n\nĐừng vội sợ. Trong thành phố này ai cũng bị nhìn, chỉ khác là phần lớn không được báo trước như bạn.\n\nChúng tôi chưa nhờ bạn việc gì. Thư này chỉ để hỏi một câu: bạn có muốn biết chúng tôi là ai không?",
+      "flag": "cos_contacted",
+      "accept_label": "Tôi muốn biết",
+      "decline_label": "Đừng liên lạc nữa",
+      "accept_text": "Đã ghi nhận. Từ giờ bạn sẽ nhận được thư của chúng tôi thường xuyên hơn — và sẽ dần hiểu vì sao chúng tôi phải viết theo kiểu này.",
+      "decline_text": "Cũng được. Chúng tôi tôn trọng điều đó, và sẽ không viết thêm gì nữa.\n\nDù vậy, bạn nên biết rằng thôi đọc thư không có nghĩa là thôi bị đọc.",
+      "reward": {"reputation": 2}
+    },
+    {
+      "id": "s_invite",
+      "round": 15,
+      "needs": "cos_contacted",
+      "from": "Một tổ chức không tên",
+      "subject": "Lời mời",
+      "body": "Chúng tôi đã theo dõi cách bạn xoay xở trong thành phố này đủ lâu để kết luận: bạn thuộc số ít người còn tự kiểm tra trước khi tin.\n\nChúng tôi không bán gì, không đứng tên ở đâu và không nhận trách nhiệm cho bất cứ chuyện gì xảy ra trên mạng. Nhưng chúng tôi cần những người như bạn.\n\nNhận lời, và bạn sẽ được biết những việc mà tin tức chính thức chưa bao giờ đăng.",
+      "flag": "cos_ally",
+      "accept_label": "Nhận lời",
+      "decline_label": "Từ chối",
+      "accept_text": "Vậy là xong phần khó nhất. Từ nay thư của chúng tôi sẽ không còn giấu giếm như trước, và những việc chúng tôi nhờ bạn cũng vậy.",
+      "decline_text": "Chúng tôi đã lường trước câu trả lời này và không trách bạn.\n\nCửa vẫn để ngỏ. Người ta thường đổi ý sau khi thấy đủ nhiều.",
+      "reward": {"money": 250, "reputation": 3}
+    },
+    {
+      "id": "s_quiet",
+      "round": 25,
+      "needs": "cos_ally",
+      "from": "Một tổ chức không tên",
+      "subject": "Im lặng cũng là một dạng trả lời",
+      "body": "Trong vài ngày tới, bạn sẽ đọc được những chuyện về chúng tôi trên BUBBLE. Phần lớn sai, một phần đúng, và chúng tôi sẽ không đính chính bất cứ điều gì.\n\nViệc của bạn lúc này chỉ là đừng nói gì cả. Người biết giữ im lặng đúng lúc thì đáng tin hơn người nói đúng mọi lúc.",
+      "flag": "cos_silent",
+      "accept_label": "Tôi sẽ im lặng",
+      "decline_label": "Tôi sẽ nói ra",
+      "accept_text": "Tốt. Khoản này để bạn không phải lo chuyện tiền nong trong lúc chờ mọi thứ lắng xuống.",
+      "decline_text": "Bạn có quyền của bạn. Chúng tôi sẽ không ngăn, cũng sẽ không đỡ cho bạn khi người ta hỏi bạn lấy tin ở đâu.",
+      "reward": {"money": 200}
+    }
+  ]
+}

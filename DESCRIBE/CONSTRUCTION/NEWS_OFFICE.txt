@@ -20,45 +20,389 @@ Tình huống 4 - Góc trưng bày bài báo nổi bật
 Dọc theo hành lang là khu vực trưng bày những bài báo từng tạo ảnh hưởng lớn trong nhiều năm qua. Mỗi bài đều được đặt trong khung kính, bên cạnh là dòng thời gian tóm tắt quá trình điều tra, số lượng nguồn tin đã được kiểm chứng và các loại bằng chứng được sử dụng để xác minh sự việc. Một vài màn hình cảm ứng cho phép khách tham quan xem lại hình ảnh hiện trường, tài liệu đã công bố và những thay đổi tích cực sau khi bài báo được đăng tải. Có những vụ việc chỉ mất vài ngày để làm sáng tỏ, nhưng cũng có vụ kéo dài hàng tháng vì phải liên tục thu thập và đối chiếu thêm thông tin trước khi công bố với công chúng.
 [Rời đi]
 
-Tình huống 5 - Thông báo tuyển cộng tác viên
-Ở cuối hành lang, cạnh bảng thông báo nội bộ của tòa soạn, bạn chú ý đến một tờ áp phích lớn với dòng chữ "Tuyển Cộng tác viên Báo chí". Nội dung giới thiệu rằng tòa soạn đang tìm những người thường xuyên di chuyển trong thành phố, có khả năng quan sát tốt và sẵn sàng hỗ trợ thu thập thông tin tại hiện trường. Công việc chủ yếu là ghi nhận sự việc, chụp ảnh, phỏng vấn nhân chứng và gửi tư liệu về cho tòa soạn để các phóng viên tiếp tục xác minh. Ngay bên cạnh là quầy đăng ký, nơi một biên tập viên đang hướng dẫn cho vài người đến tìm hiểu về yêu cầu công việc, quy trình tuyển chọn và những nguyên tắc nghề nghiệp mà mọi cộng tác viên đều phải tuân thủ.
+Tình huống 5 - Thông báo tuyển nhà truyền thông
+THÔNG BÁO TUYỂN DỤNG – NHÀ TRUYỀN THÔNG
+Tòa soạn hiện đang tuyển người làm việc ở vị trí Nhà truyền thông. Công việc chủ yếu liên quan đến việc theo dõi và xử lý thông tin đang được chia sẻ trong cộng đồng.
+Người làm nghề Nhà truyền thông sẽ được trang bị kỹ năng Người thạo tin, cho phép nhận biết một bài đăng trên Bubble là tin thật hay tin giả. Khi phát hiện thông tin sai lệch, Nhà truyền thông có quyền sử dụng chức năng Dislike để phản đối bài đăng đó. Tuy nhiên, mọi quyết định đều do người làm nghề tự chịu trách nhiệm.
+Đây là công việc có ảnh hưởng đến cộng đồng, nhưng cũng đi kèm trách nhiệm cao. Nghề nghiệp Nhà truyền thông sẽ được công khai để những người chơi khác biết.
+
+Nếu bạn muốn tham gia công việc và thử sức với việc kiểm chứng thông tin, hãy đăng ký tuyển dụng tại tòa soạn.
 [Đăng kí tuyển dụng]	[Trao đổi với những người xung quanh]	[Rời đi]
+///////////////////
 
-/////////////
-LỚP CỬA SỔ 2 và 3
------------------------
-Tình huống 5 - Thông báo tuyển cộng tác viên
->>>>>>>>>NHẤN [Đăng kí tuyển dụng]
-hiện ra cửa sổ xác nhận thông tin (tương tự như bên SCHOOL) nếu [Đăng kí tuyển dụng] thành công, người chơi chấp nhận mất 2 lượt để THỬ VIỆC
+Dưới đây là bản **tổng hợp hoàn chỉnh để đưa thẳng vào chatbot game**. Tôi giữ đúng các cơ chế bạn đã xác định: **Bubble chỉ là nơi người chơi đăng bài; Nhà truyền thông không tiếp nhận bài từ tòa soạn; kỹ năng Người thạo tin dùng để nhận biết thật/giả; quyền Dislike là quyền nghề nghiệp; nghề của Nhà truyền thông được công khai; và COS có thể can thiệp vào tài khoản công dân.**
 
-Lượt 1 - Thử việc
+# NGHỀ: NHÀ TRUYỀN THÔNG
 
-Ngày đầu thử việc
+## 1. Thông tin cơ bản
 
-Bạn được một biên tập viên hướng dẫn tham quan các bộ phận trong tòa soạn và giới thiệu quy trình làm việc. Từ quầy tiếp nhận thông tin, phòng biên tập cho đến kho lưu trữ, mỗi nơi đều đảm nhận một công đoạn khác nhau trước khi một bài báo được xuất bản. Bạn được nhắc rằng nhiệm vụ của cộng tác viên không phải là đưa ra kết luận, mà là ghi nhận sự việc một cách khách quan, thu thập đầy đủ hình ảnh, lời kể và các bằng chứng liên quan. Mọi thông tin đều phải được kiểm chứng từ nhiều nguồn trước khi chuyển đến phóng viên và biên tập viên xử lý. Trước khi kết thúc ngày đầu, bạn nhận một cuốn sổ tay nghiệp vụ để chuẩn bị cho những nhiệm vụ sắp tới.
+**Tên nghề:** Nhà truyền thông
+**Tên tiếng Anh:** Communicator
+**Nơi làm việc:** Tòa soạn báo chí
+**Kỹ năng nghề nghiệp:** Người thạo tin
 
-Bạn còn 1 lượt thử việc.
+Nhà truyền thông là một nghề chuyên về **nhận biết, đánh giá và phản ứng trước thông tin đang xuất hiện trong cộng đồng**.
 
-Lượt 2 - Thử việc
+Khác với người chơi bình thường, Nhà truyền thông có khả năng đặc biệt khi sử dụng Bubble. Người chơi làm nghề Nhà truyền thông có thể nhận biết được một bài đăng trên Bubble là **tin thật hay tin giả**, đồng thời có quyền sử dụng nút **Dislike** để thể hiện sự phản đối đối với những bài đăng được xác định là tin giả.
 
-Hoàn tất thử việc
+Nghề này không cho người chơi quyền đăng bài đặc biệt. **Tất cả người chơi đều có thể đăng bài lên Bubble**, bất kể nghề nghiệp.
 
-Trong ngày tiếp theo, bạn được quan sát các phóng viên xử lý một số vụ việc đang điều tra. Có người đối chiếu lời kể của nhiều nhân chứng, có người kiểm tra thời gian và địa điểm trong ảnh, cũng có người trực tiếp gọi điện xác minh thông tin từ các cơ quan liên quan. Bạn nhận ra rằng một bài báo đáng tin cậy được xây dựng từ rất nhiều bước kiểm chứng, chứ không chỉ dựa vào một nguồn tin duy nhất. Sau khi hoàn thành chương trình thử việc, biên tập viên đánh giá bạn đã nắm được những nguyên tắc cơ bản của tòa soạn và chính thức đồng ý để bạn tham gia hỗ trợ các nhiệm vụ thực địa với vai trò Cộng tác viên Báo chí.
+---
 
-lượt 3
-Bạn đã mở khóa nghề: Cộng tác viên Báo chí.(thêm hiệu ứng chúc mừng trong màn hình game)
-NHIỆM VỤ CỘNG TÁC VIÊN
-Thời gian thử việc đã kết thúc. Từ bây giờ, bạn chính thức được giao các nhiệm vụ đầu tiên với vai trò cộng tác viên của tòa soạn. Bạn sẽ có nhiệm vụ: tác nghiệp hiện trường hoặc biên tập tại tòa soạn. Hãy thu thập thông tin cẩn thận, phân biệt giữa quan sát, lời kể và tin đồn, sau đó sắp xếp hoặc hoàn thiện bản tin một cách chính xác. 
-Hoàn thành tốt và bạn sẽ nhận được thưởng.
+# 2. Bubble và vai trò của Nhà truyền thông
 
-////////Chú thích thông tin
-Hoàn thành nhiệm vụ để nhận 80$, khi thực hiện nhiệm vụ người chơi MỚI CÓ QUYỀN di chuyển ra khỏi ô NEWS_OFFICE, nếu được giao nhiệm vụ đi điều tra, người chơi sẽ bị giới hạn số lượt là 2, quá 2 lượt mà chưa hoàn thành nhiệm vụ thì người chơi sẽ bị trừ 1 điểm, đúng hạn cộng 1 điểm, nếu còn 1 điểm uy tín nghề nghiệp người chơi sẽ bị đuổi khỏi tòa soạn báo và không bao giờ
-[Tiếp tục]
-NHẤN [Tiếp tục] sẽ hiện ra lớp cửa sổ 4
+**Bubble** là mạng xã hội của thành phố.
 
-/////////////
-LỚP CỬA SỔ 4
-Cửa sổ của ô NEWS_OFFICE sẽ hiện ra dòng ghi nhiệm vụ dành cho người chơi 
+Người chơi có thể:
+
+* Đăng bài.
+* Đọc bài đăng của người khác.
+* Theo dõi những thông tin đang được lan truyền trong cộng đồng.
+
+Bubble **không phải là hệ thống truyền tin trực tiếp cho tòa soạn**.
+
+Tòa soạn không tự động nhận được các bài đăng trên Bubble.
+
+Nhà truyền thông cũng không có nhiệm vụ đi thu thập các bài đăng để đưa về tòa soạn.
+
+Thay vào đó, điểm đặc biệt của nghề nằm ở **khả năng tương tác với thông tin ngay trên Bubble**.
+
+---
+
+# 3. Kỹ năng: NGƯỜI THẠO TIN
+
+**Người thạo tin** là kỹ năng đặc biệt chỉ được sử dụng khi người chơi đang làm nghề **Nhà truyền thông**.
+
+Khi Nhà truyền thông bấm vào một bài đăng trên Bubble, hệ thống sẽ cho người chơi biết ngay:
+
+> **Bài đăng này là TIN THẬT**
+
+hoặc:
+
+> **Bài đăng này là TIN GIẢ**
+
+Người chơi bình thường **không nhìn thấy thông tin này**.
+
+Họ chỉ nhìn thấy nội dung bài đăng giống như một người dùng Bubble thông thường.
+
+### Nguyên tắc:
+
+**Người chơi bình thường:**
+
+> Đọc bài đăng → không biết chắc thật hay giả.
+
+**Nhà truyền thông:**
+
+> Bấm vào bài đăng → Người thạo tin xác định bài đăng là thật hay giả.
+
+Kỹ năng này không tự động khiến Nhà truyền thông phải hành động.
+
+Nó chỉ **cung cấp thông tin cho người chơi**, còn quyết định tiếp theo hoàn toàn thuộc về người chơi.
+
+---
+
+# 4. Quyền DISLIKE của Nhà truyền thông
+
+Khi Nhà truyền thông kiểm tra một bài đăng và hệ thống xác định:
+
+> **TIN GIẢ**
+
+thì nút **Dislike** của bài đăng đó sẽ được kích hoạt/sáng lên theo cơ chế nghề nghiệp.
+
+Nhà truyền thông có thể bấm hoặc không bấm.
+
+### Nếu không bấm:
+
+Không xảy ra hành động nghề nghiệp nào.
+
+Người chơi có thể tiếp tục hành trình.
+
+### Nếu bấm Dislike:
+
+Hệ thống xác định đây là một **hành động nghề nghiệp của Nhà truyền thông**.
+
+Uy tín của người đăng bài sẽ bị ảnh hưởng mạnh hơn so với một người chơi bình thường.
+
+---
+
+# 5. Mức ảnh hưởng của Dislike
+
+Dislike của người chơi bình thường và Dislike của Nhà truyền thông có trọng lượng khác nhau.
+
+### Người chơi bình thường
+
+Dislike chỉ gây ảnh hưởng uy tín thông thường đối với người đăng.
+
+### Nhà truyền thông
+
+Dislike có **trọng lượng lớn hơn**.
+
+Lý do:
+
+> Nhà truyền thông là người có kỹ năng Người thạo tin và được cộng đồng biết là người có chuyên môn về thông tin.
+
+Vì vậy, khi một Nhà truyền thông Dislike bài đăng của ai đó, hành động này có sức ảnh hưởng lớn hơn đối với **uy tín của người đăng bài**.
+
+Có thể triển khai theo hệ số điểm mà game quy định, ví dụ:
+
+> Dislike thông thường: -1 Uy tín
+> Dislike của Nhà truyền thông: -3 Uy tín
+
+Con số cụ thể có thể điều chỉnh trong quá trình cân bằng game.
+
+---
+
+# 6. Danh tính nghề nghiệp của Nhà truyền thông
+
+Đây là một đặc điểm quan trọng của nghề.
+
+### Người chơi bình thường
+
+Không thể biết nghề nghiệp hiện tại của những người chơi khác.
+
+Ví dụ:
+
+> Người chơi A nhìn thấy người chơi B trên Bubble.
+
+A không biết B đang thất nghiệp, làm công nhân, làm Nhà truyền thông hay làm nghề khác.
+
+### Nhà truyền thông
+
+Khi một người chơi đang làm nghề Nhà truyền thông, **nghề nghiệp Nhà truyền thông của họ được công khai với tất cả những người chơi khác**.
+
+Tức là:
+
+> Mọi người đều biết người chơi B hiện đang là Nhà truyền thông.
+
+Điều này tạo ra sự đánh đổi:
+
+**Nhà truyền thông có quyền lực thông tin lớn hơn**
+nhưng
+**danh tính nghề nghiệp của họ cũng bị công khai.**
+
+---
+
+# 7. Khi Nhà truyền thông Dislike bài đăng
+
+Khi Nhà truyền thông B nhấn Dislike vào bài đăng của người chơi A, người chơi A sẽ nhận được thông báo.
+
+Ví dụ:
+
+> **Thông báo Bubble**
+> Nhà truyền thông **[Tên B]** đã nhấn Dislike vào Bọt nổi của bạn.
+
+Người đăng không chỉ biết rằng bài đăng của mình bị Dislike.
+
+Họ còn biết:
+
+> **Người nhấn Dislike là một Nhà truyền thông.**
+
+Điều này khiến hành động của Nhà truyền thông có tính công khai và có thể dẫn tới phản ứng từ người đăng.
+
+---
+
+# 8. Trường hợp Nhà truyền thông Dislike sai
+
+Đây là một trong những tình huống quan trọng nhất của nghề.
+
+Ví dụ:
+
+Người chơi A đăng một bài:
+
+> “Cầu Trà hôm nay vẫn hoạt động bình thường.”
+
+Bài đăng này thực tế là:
+
+> **TIN THẬT.**
+
+Nhà truyền thông B kiểm tra bài đăng.
+
+Nhưng vì tài khoản công dân của B đã bị **COS can thiệp**, kỹ năng Người thạo tin của B có thể cung cấp thông tin sai lệch.
+
+B nhận được kết quả:
+
+> **TIN GIẢ**
+
+B quyết định tin vào kết quả đó và nhấn:
+
+> **DISLIKE**
+
+A nhận được thông báo:
+
+> **Nhà truyền thông B đã nhấn Dislike vào Bọt nổi của bạn.**
+
+A có thể cho rằng Nhà truyền thông đã đánh giá sai thông tin và có quyền thực hiện **tố cáo**.
+
+---
+
+# 9. Hệ thống tố cáo
+
+Người chơi có bài đăng bị Nhà truyền thông Dislike có quyền **tố cáo** hành động đó.
+
+Ví dụ:
+
+> **A:** “Bài đăng của tôi là thông tin đúng. Tôi cho rằng Nhà truyền thông đã đánh giá sai.”
+
+A chọn:
+
+> **TỐ CÁO NHÀ TRUYỀN THÔNG**
+
+Khi đó vụ việc có thể được chuyển đến hệ thống:
+
+## KIỂM TRA TÀI KHOẢN CÔNG DÂN
+
+Hệ thống này kiểm tra tình trạng tài khoản công dân của Nhà truyền thông.
+
+Mục đích là xác định:
+
+> Nhà truyền thông cố tình sử dụng sai quyền nghề nghiệp?
+
+hay:
+
+> Nhà truyền thông bị **COS can thiệp** khiến khả năng nhận biết thông tin bị sai lệch?
+
+---
+
+# 10. COS và tài khoản công dân
+
+**COS** là thế lực/hệ thống đặc biệt trong thế giới game.
+
+COS có khả năng **can thiệp vào tài khoản công dân** của người chơi.
+
+Nếu tài khoản công dân của Nhà truyền thông bị COS can thiệp, khả năng nhận biết thông tin của kỹ năng **Người thạo tin** có thể bị ảnh hưởng.
+
+Do đó, một Nhà truyền thông có thể rơi vào tình huống:
+
+> **Bài đăng thật → Người thạo tin báo giả → Nhà truyền thông Dislike → Người đăng tố cáo → Kiểm tra tài khoản → phát hiện dấu hiệu COS.**
+
+Đây là một trong những cách để cơ chế nghề nghiệp kết nối trực tiếp với tuyến nội dung **COS** của game.
+
+---
+
+# 11. Rủi ro của nghề Nhà truyền thông
+
+Nhà truyền thông không phải một nghề chỉ có lợi ích.
+
+Nghề này có **quyền lực cao nhưng cũng có trách nhiệm cao**.
+
+### Lợi ích
+
+* Biết bài đăng trên Bubble là thật hay giả.
+* Có quyền Dislike những bài đăng được xác định là tin giả.
+* Dislike có ảnh hưởng uy tín lớn hơn.
+* Có vai trò đặc biệt trong hệ thống thông tin của thành phố.
+
+### Rủi ro
+
+* Nghề nghiệp bị công khai.
+* Người khác biết ai đang là Nhà truyền thông.
+* Mọi hành động Dislike của Nhà truyền thông đều có thể bị chú ý.
+* Người bị Dislike có quyền tố cáo.
+* Nếu tài khoản công dân bị COS can thiệp, kết quả của Người thạo tin có thể bị sai.
+* Việc sử dụng quyền Dislike sai có thể dẫn tới hậu quả nghiêm trọng.
+
+---
+
+# 12. Điều quan trọng: Nhà truyền thông không tự động Dislike
+
+Đây nên là **nguyên tắc cốt lõi của nghề**.
+
+Khi Người thạo tin xác định:
+
+> **TIN GIẢ**
+
+game **không tự động nhấn Dislike**.
+
+Hệ thống chỉ mở quyền:
+
+> **[DISLIKE]**
+
+Sau đó người chơi tự quyết định:
+
+> “Tôi có muốn sử dụng quyền nghề nghiệp của mình hay không?”
+
+Điều này tạo ra sự lựa chọn và trách nhiệm.
+
+Nhà truyền thông có thể:
+
+**Phát hiện tin giả → không làm gì**
+
+hoặc:
+
+**Phát hiện tin giả → Dislike → tác động đến uy tín người đăng.**
+
+---
+
+# 13. Triết lý thiết kế của nghề
+
+Nhà truyền thông không phải là:
+
+> “Người có quyền quyết định mọi thông tin đúng hay sai.”
+
+Mà là:
+
+> **“Người được trao khả năng nhận biết thông tin và quyền lên tiếng trước thông tin sai lệch.”**
+
+Người chơi vẫn phải **tự chịu trách nhiệm cho quyết định của mình**.
+
+Đây là điểm làm nghề này khác với một chức năng hệ thống đơn thuần.
+
+---
+
+# 14. Tóm tắt cơ chế gameplay
+
+```text
+NGƯỜI CHƠI BÌNH THƯỜNG
+        ↓
+Đăng Bọt nổi trên Bubble
+        ↓
+Người khác đọc bài đăng
+        ↓
+Không biết chắc thật / giả
+```
+
+Trong khi đó:
+
+```text
+NHÀ TRUYỀN THÔNG
+        ↓
+Bấm vào Bọt nổi
+        ↓
+KỸ NĂNG: NGƯỜI THẠO TIN
+        ↓
+┌───────────────────┐
+│    TIN THẬT       │
+│    hoặc           │
+│    TIN GIẢ        │
+└───────────────────┘
+        ↓
+Nếu TIN GIẢ
+        ↓
+Nút DISLIKE được kích hoạt
+        ↓
+Nhà truyền thông tự quyết định
+        ↓
+      DISLIKE?
+        ↓
+Có
+        ↓
+Uy tín người đăng bị trừ nhiều hơn
+        ↓
+Người đăng biết người Dislike
+là NHÀ TRUYỀN THÔNG
+        ↓
+Có thể TỐ CÁO
+        ↓
+KIỂM TRA TÀI KHOẢN CÔNG DÂN
+        ↓
+Kiểm tra khả năng COS can thiệp
+```
+
+## Bản mô tả ngắn để chatbot dùng làm luật nghề
+
+> **Nhà truyền thông (Communicator)** là nghề chuyên về thông tin trong tòa soạn báo chí. Người chơi làm nghề này sở hữu kỹ năng **Người thạo tin**. Khi bấm vào một Bọt nổi trên Bubble, Nhà truyền thông biết ngay bài đăng đó là tin thật hay tin giả. Nếu là tin giả, nút Dislike sẽ được kích hoạt và Nhà truyền thông có quyền tự quyết định có nhấn hay không. Dislike của Nhà truyền thông làm giảm Uy tín của người đăng nhiều hơn Dislike thông thường. Nghề Nhà truyền thông được công khai với tất cả người chơi, vì vậy mọi người đều biết ai đang làm nghề này. Khi Nhà truyền thông Dislike một bài đăng, người đăng sẽ nhận thông báo cho biết một Nhà truyền thông đã nhấn Dislike bài đăng của họ. Người đăng có quyền tố cáo nếu cho rằng Nhà truyền thông đã đánh giá sai. Khi có tố cáo, hệ thống Kiểm tra tài khoản công dân có thể được sử dụng để kiểm tra tình trạng tài khoản, trong đó có khả năng phát hiện sự can thiệp của **COS**. Nếu tài khoản Nhà truyền thông bị COS can thiệp, kết quả mà kỹ năng Người thạo tin cung cấp có thể bị sai lệch. Nhà truyền thông không bị bắt buộc phải Dislike khi phát hiện tin giả; kỹ năng chỉ cung cấp thông tin, còn quyết định sử dụng quyền Dislike hoàn toàn thuộc về người chơi.
+
+
 
 
 

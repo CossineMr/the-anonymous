@@ -105,8 +105,13 @@ var pending_here: Array[Dictionary] = []
 
 var phone: Phone
 
-## Nhiệm vụ đang nhận. Mỗi nhiệm vụ: { "id": String, "title": String, ... }
-var quests: Array[Dictionary] = []
+## Hộp thư INBOX của ứng dụng FLOW, mới nhất nằm đầu. Mỗi bức thư do
+## `Inbox._open()` dựng ra; nhiệm vụ của người chơi cũng nằm ở đây chứ không có
+## danh sách riêng — nhận việc trong trò chơi này là đọc thư rồi trả lời.
+##
+## Thư bốc ở Giai đoạn Thực thi từ hạt giống ván nên máy nào cũng dựng ra đúng
+## bấy nhiêu bức, không phải gửi gì qua mạng.
+var mail: Array[Dictionary] = []
 
 ## Trạng thái nhân vật đang mang, ví dụ "mệt mỏi". Bệnh viện xử lý nhóm này.
 var statuses: Array[String] = []
@@ -301,6 +306,19 @@ func mark_seen(list_key: String, id: String) -> void:
 	var list: Array = seen[list_key]
 	if not list.has(id):
 		list.append(id)
+
+
+# --- Hộp thư ---------------------------------------------------------------
+
+## Nhận một bức thư vào hộp. Thư mới nhất nằm đầu như mọi danh sách khác trong
+## điện thoại.
+func receive_letter(letter: Dictionary) -> void:
+	mail.push_front(letter)
+
+
+## Nhiệm vụ đang nhận, rút ra từ hộp thư.
+func quests() -> Array[Dictionary]:
+	return Inbox.active_quests(self)
 
 
 func add_item(item_id: String, name_: String, count: int = 1) -> void:

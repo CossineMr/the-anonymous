@@ -217,6 +217,24 @@ func set_draft(intent: TurnIntent) -> void:
 		_submit_draft.rpc_id(1, intent.to_dict())
 
 
+## Lấy một món trong túi ra dùng. Khác với mọi thứ khác trong lượt, việc này có
+## tác dụng ngay: nó chỉ hạ đói khát của chính người dùng nên không ai bị thiệt
+## vì người khác bấm nhanh hơn.
+##
+## Vì không đi ké quyết định của lượt, nó phải tự đi tới các máy khác ngay lúc
+## xảy ra, để bản sao nhân vật ở mọi máy cùng no cùng đỡ khát một lúc.
+##
+## Trả về kết quả áp dụng trên máy mình: { ok, reason, name, hunger, thirst, text }.
+func use_item(item_id: String) -> Dictionary:
+	var id := local_player_id()
+	var result := Game.consume_item(id, item_id)
+	if not result["ok"]:
+		return result
+	if is_online():
+		_use_item.rpc(id, item_id)
+	return result
+
+
 ## Gửi một câu thoại dựng sẵn. Không làm thay đổi trạng thái thế giới nên vẫn
 ## dùng được khi đã chốt lượt và đang chờ người khác.
 func say(line_id: String) -> void:
@@ -355,6 +373,14 @@ func _submit_draft(data: Dictionary) -> void:
 	if not is_host:
 		return
 	Game.record_draft(str(multiplayer.get_remote_sender_id()), TurnIntent.from_dict(data))
+
+
+## Có người vừa lấy đồ trong túi ra dùng. Mỗi máy tự áp dụng vào bản sao nhân
+## vật của mình; món đã dùng rồi thì `consume_item` tự từ chối, nên tin tới hai
+## lần cũng không ăn thành hai phần.
+@rpc("any_peer", "call_remote", "reliable")
+func _use_item(player_id: String, item_id: String) -> void:
+	Game.consume_item(player_id, item_id)
 
 
 ## Câu thoại dựng sẵn.
