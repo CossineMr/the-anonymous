@@ -312,7 +312,8 @@ func _ready() -> void:
 	assert(first == second, "Cùng hạt giống và cùng quyết định phải ra cùng kết quả")
 
 	_check_wrap()
-	_check_draw()
+	await _check_draw()
+	await _check_phone()
 	_check_school()
 	_check_ride()
 	_check_bag()
@@ -339,6 +340,65 @@ func _ready() -> void:
 
 	print("\nTẤT CẢ KIỂM TRA ĐỀU ĐẠT.")
 	get_tree().quit()
+
+
+## Chiếc điện thoại: thu phóng và kéo thả không bao giờ được đẩy máy ra ngoài
+## màn hình. Đầu máy trôi ra là mất luôn thanh kéo, nút quay lại và hai nút thu
+## phóng — mất chúng thì không còn cách nào đưa máy về.
+func _check_phone() -> void:
+	print("\n=== ĐIỆN THOẠI: PHÓNG CỠ NÀO CŨNG PHẢI NẰM TRỌN TRONG MÀN HÌNH ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260815, 15)
+	# Khổ đúng bằng khung nhìn của ván.
+	var screen := Control.new()
+	add_child(screen)
+	screen.size = Vector2(1600.0, 900.0)
+	var phone := PhoneUI.new()
+	screen.add_child(phone)
+	phone.setup(Game.players["p1"])
+	# Hàng vật dụng cao chừng này, PocketBar báo sang lúc vào ván.
+	phone.set_bottom_clearance(320.0)
+	phone.open()
+	await get_tree().process_frame
+
+	var ceiling := phone._max_zoom()
+	print("  màn hình %s, máy %s: cỡ lớn nhất %.2f" % [screen.size, PhoneUI.PHONE_SIZE, ceiling])
+	assert(ceiling > 1.0, "Phải phóng to được, không thì thu phóng để làm gì")
+	assert(ceiling * PhoneUI.PHONE_SIZE.y <= screen.size.y + 0.01,
+		"Cỡ lớn nhất mà cao hơn màn hình thì đầu máy trôi ra ngoài")
+
+	for i in 10:
+		phone.zoom_by(PhoneUI.ZOOM_STEP)
+		await get_tree().process_frame
+		assert(_phone_fits(phone, screen),
+			"Cỡ %.2f đã đẩy máy ra ngoài màn hình" % phone._zoom)
+	print("  phóng hết nấc: cỡ %.2f, máy nằm ở %s" % [phone._zoom, _phone_rect(phone)])
+	assert(is_equal_approx(phone._zoom, ceiling), "Phóng hết nấc phải dừng ở cỡ lớn nhất")
+
+	# Kéo máy ra hẳn ngoài mép trên bên phải: nó phải bị ghì lại trong màn hình.
+	phone._place_visual(Vector2(1400.0, -200.0))
+	await get_tree().process_frame
+	print("  kéo ra ngoài mép trên bên phải -> máy nằm ở %s" % _phone_rect(phone))
+	assert(_phone_fits(phone, screen), "Kéo ra ngoài mép mà máy vẫn ở ngoài")
+
+	# Bấm đúp thanh đầu máy: về đúng góc cũ, cỡ cũ.
+	phone.reset_placement()
+	await get_tree().process_frame
+	print("  đưa máy về góc -> cỡ %.2f, máy nằm ở %s" % [phone._zoom, _phone_rect(phone)])
+	assert(is_equal_approx(phone._zoom, 1.0) and _phone_fits(phone, screen))
+	assert(is_equal_approx(_phone_rect(phone).end.y, screen.size.y - 320.0),
+		"Về góc thì đuôi máy phải nằm ngay trên hàng vật dụng")
+	screen.queue_free()
+
+
+## Khung máy nhìn thấy được trên màn hình.
+func _phone_rect(phone: PhoneUI) -> Rect2:
+	return Rect2(phone._visual_top_left(), PhoneUI.PHONE_SIZE * phone._zoom)
+
+
+func _phone_fits(phone: PhoneUI, screen: Control) -> bool:
+	var box := _phone_rect(phone)
+	return box.position.x >= -0.01 and box.position.y >= -0.01 \
+		and box.end.x <= screen.size.x + 0.01 and box.end.y <= screen.size.y + 0.01
 
 
 ## Bản đồ nối vòng: bước khỏi một cạnh là sang ngay cạnh đối diện.
@@ -469,26 +529,64 @@ func _check_draw() -> void:
 	view._on_mouse_exited()
 	assert(not view._dragging)
 
-	print("\n=== VẼ LỘ TRÌNH: CON TRỎ ĐƯỢC DỜI SANG MÉP ĐỐI DIỆN ===")
-	# Chỗ con trỏ được dời tới phải là đúng ô mà nét vẽ vừa đi tới, và giữ nguyên
-	# chỗ lẻ trong ô — có vậy tay mới đi tiếp được mà nét không giật.
-	for outside: Vector2 in [Vector2(15.25, 6.5), Vector2(-0.25, 6.5),
-			Vector2(6.5, -0.75), Vector2(6.5, 16.5), Vector2(-1.5, 15.5)]:
+	print("\n=== VẼ LỘ TRÌNH: CON TRỎ ĐƯỢC DỜI VÀO GIỮA Ô BÊN KIA MÉP ===")
+	# Con trỏ phải rơi vào đúng ô mà nét vẽ vừa nối tiếp, và rơi vào GIỮA ô đó —
+	# rơi sát mép thì nhích tay một li là vọt ngược trở lại.
+	for outside: Vector2 in [Vector2(15.03, 6.4), Vector2(-0.03, 6.4),
+			Vector2(6.4, -0.02), Vector2(6.4, 15.9), Vector2(-1.5, 15.5)]:
 		var from: Vector2 = view._origin + outside * view._cell
 		var to: Vector2 = view._mirrored_position(from)
 		var landed: Vector2i = view._coord_at(to)
-		print("  con trỏ ở ô %s -> dời về ô %s" % [outside, landed])
+		var offset: Vector2 = (to - view._origin) / view._cell
+		print("  con trỏ ở ô %s -> dời về giữa ô %s" % [outside, landed])
 		assert(landed == Game.board.wrapped(view._coord_at(from)),
 			"Dời con trỏ phải rơi đúng ô bên kia mép, không phải ô nào khác")
 		assert(Game.board.in_bounds(landed), "Chỗ dời tới phải nằm trong lưới")
-		# Chỗ lẻ trong ô giữ nguyên thì con trỏ không nhích một cái khi vòng qua.
-		var offset: Vector2 = (to - view._origin) / view._cell
-		assert(is_equal_approx(offset.x - floorf(offset.x), outside.x - floorf(outside.x))
-			and is_equal_approx(offset.y - floorf(offset.y), outside.y - floorf(outside.y)),
-			"Chỗ đứng trong ô phải giữ nguyên khi con trỏ vòng qua mép")
+		# Trục nào vòng qua mép thì vào giữa ô; trục kia giữ nguyên chỗ tay đặt.
+		if outside.x < 0.0 or outside.x >= float(Game.board.size):
+			assert(is_equal_approx(offset.x, float(landed.x) + 0.5),
+				"Trục vòng qua mép phải rơi vào giữa ô: %.2f" % offset.x)
+		else:
+			assert(is_equal_approx(offset.x, outside.x), "Trục không vòng thì giữ nguyên")
+		if outside.y < 0.0 or outside.y >= float(Game.board.size):
+			assert(is_equal_approx(offset.y, float(landed.y) + 0.5),
+				"Trục vòng qua mép phải rơi vào giữa ô: %.2f" % offset.y)
+		else:
+			assert(is_equal_approx(offset.y, outside.y), "Trục không vòng thì giữ nguyên")
 	# Con trỏ còn trong lưới thì không đụng vào: chỉ vượt mép mới dời.
 	var inside := view._origin + Vector2(3.5, 3.5) * view._cell
 	assert(view._mirrored_position(inside) == inside, "Chưa ra khỏi lưới thì đừng dời con trỏ")
+	# Vừa chớm ra khỏi mép nửa điểm ảnh là đã dời, không phải kéo hẳn ra xa.
+	var nudge := view._origin + Vector2(-0.5, view._cell * 6.4)
+	assert(view._mirrored_position(nudge) != nudge, "Chạm mép là dời ngay, không chờ")
+
+	print("\n=== DỜI CON TRỎ: TÍNH THEO ĐIỂM ẢNH THẬT CỦA CỬA SỔ ===")
+	# Ván chạy cửa sổ phóng to với khung nhìn gốc co giãn ra cho vừa màn hình.
+	# Sự kiện chuột đi vào đã được Godot quy về hệ khung nhìn, nhưng lệnh dời con
+	# trỏ đi ra thì nhận điểm ảnh thật của cửa sổ — thiếu phép đổi giữa hai hệ là
+	# con trỏ rơi lệch đúng bằng tỉ lệ co giãn.
+	var root := get_tree().root
+	var was_mode := root.content_scale_mode
+	var was_factor := root.content_scale_factor
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.content_scale_factor = 2.0
+	await get_tree().process_frame
+
+	var probe := view._origin + Vector2(3.5, 3.5) * view._cell
+	var in_canvas: Vector2 = view.get_global_transform_with_canvas() * probe
+	var in_window: Vector2 = view._to_window(probe)
+	var stretch := get_viewport().get_final_transform().get_scale()
+	print("  màn hình co giãn %.1f lần: điểm khung nhìn %s -> điểm ảnh cửa sổ %s"
+		% [stretch.x, in_canvas, in_window])
+	assert(not is_equal_approx(stretch.x, 1.0), "Bài kiểm tra chưa dựng được tỉ lệ co giãn nào")
+	assert(not in_window.is_equal_approx(in_canvas),
+		"Đang co giãn mà điểm ảnh cửa sổ vẫn bằng điểm khung nhìn: thiếu phép đổi")
+	assert(in_window.is_equal_approx(in_canvas * stretch.x),
+		"Điểm ảnh cửa sổ phải bằng điểm khung nhìn nhân đúng tỉ lệ co giãn")
+
+	root.content_scale_factor = was_factor
+	root.content_scale_mode = was_mode
+	await get_tree().process_frame
 
 	view.queue_free()
 

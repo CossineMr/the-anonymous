@@ -44,9 +44,10 @@ const EDGE_MARGIN := 16.0
 ## Khoảng chừa sẵn ở đáy trước khi PocketBar báo con số thật.
 const DEFAULT_CLEARANCE := 320.0
 
-## Kéo máy ra tới mép thì vẫn phải chừa lại chừng này điểm ảnh còn nhìn thấy,
-## nếu không thì máy lọt hẳn ra ngoài và không còn chỗ nào để cầm nó về.
-const KEEP_VISIBLE := 80.0
+## Cả chiếc máy luôn phải nằm trọn trong màn hình — kéo đi đâu, phóng to cỡ nào
+## cũng vậy. Hở ra một mẩu ngoài mép là mẩu ấy đúng vào chỗ hiểm: thanh kéo, nút
+## quay lại và hai nút thu phóng đều nằm trên đầu máy, mất chúng là mất luôn
+## đường đưa máy về.
 
 ## Máy phóng ra rồi thu lại trong chừng này giây.
 const OPEN_SECONDS := 0.18
@@ -57,10 +58,10 @@ const OPEN_FROM := 0.35
 ## Thu phóng cả chiếc máy. Màn hình to nhỏ khác nhau, mà chữ trong máy thì nhỏ
 ## sẵn — ai thấy khó đọc thì phóng lên, ai thấy máy che mất bàn ô thì thu lại.
 ##
-## Máy lớn lên từ góc dưới bên trái, đúng cái góc nó vốn nằm, nên phóng to cách
-## mấy cũng không đè lên hàng vật dụng bên dưới.
+## ZOOM_MAX chỉ là mức trần tuyệt đối; cỡ lớn nhất thật sự còn phải vừa màn hình,
+## xem `_max_zoom()`.
 const ZOOM_MIN := 0.7
-const ZOOM_MAX := 1.7
+const ZOOM_MAX := 2.0
 const ZOOM_STEP := 0.15
 
 const DIM := Color(0.02, 0.02, 0.03, 0.45)
@@ -74,6 +75,11 @@ const ACCENT := Color("#f0c674")
 const STATUS_HEIGHT := 24.0
 const HEADER_HEIGHT := 30.0
 const HOMEBAR_HEIGHT := 30.0
+
+## Chú thích của cả vùng cầm máy: thanh trạng thái và hàng tên ứng dụng đều nhận
+## đủ ba thao tác này.
+const GRIP_HINT := "Kéo để dời cả chiếc máy. Lăn chuột để thu phóng, " \
+	+ "bấm đúp để đưa máy về góc."
 
 ## Màn hình chính: mỗi ứng dụng một ô vuông bo góc kèm tên bên dưới. Ứng dụng
 ## nào có hình vẽ tay riêng thì ghi đường dẫn vào "art" và nền ô để màu nhạt cho
@@ -118,6 +124,10 @@ var _grab_offset: Vector2 = Vector2.ZERO
 
 ## Máy đã bị dời khỏi chỗ mặc định chưa. Dời rồi thì thôi ghim vào góc nữa.
 var _moved: bool = false
+
+## Khoảng chừa ở đáy cho hàng vật dụng. Giữ lại để lúc đưa máy về góc còn biết
+## đặt nó ngay trên chỗ nào.
+var _clearance: float = DEFAULT_CLEARANCE
 
 ## Các trang đã dựng, giữ lại để quay ra quay vào không mất trạng thái đang dở
 ## — nhất là ván Ăn Chấm đang chơi.
@@ -188,18 +198,73 @@ func is_open() -> bool:
 ## Chừa sẵn chừng này khoảng trống ở đáy màn hình cho hàng vật dụng. Máy bung ra
 ## phải nằm hẳn phía trên chúng, không đè lên cái túi hay cuốn nhật ký.
 func set_bottom_clearance(pixels: float) -> void:
+	_clearance = pixels
 	# Người chơi đã tự dời máy đi rồi thì tôn trọng chỗ họ đặt.
 	if _moved:
 		return
-	_frame.offset_bottom = -pixels
+	_dock()
+
+
+## Đưa máy về đúng chỗ mặc định: góc dưới bên trái, ngay trên hàng vật dụng.
+func _dock() -> void:
+	_frame.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_frame.offset_left = EDGE_MARGIN
+	_frame.offset_right = EDGE_MARGIN + PHONE_SIZE.x
+	_frame.offset_bottom = -_clearance
 	_frame.offset_top = _frame.offset_bottom - PHONE_SIZE.y
+	_keep_on_screen()
+
+
+## Đưa máy về cả chỗ cũ lẫn cỡ cũ. Đây là lối thoát cho ai lỡ tay kéo máy đi đâu
+## mất hoặc phóng to quá tay: bấm đúp lên thanh đầu máy là mọi thứ về như cũ.
+func reset_placement() -> void:
+	_zoom = 1.0
+	_apply_zoom()
+	_moved = false
+	_dock()
+
+
+## Góc trên bên trái NHÌN THẤY của máy, tính trong hệ toạ độ của lớp này.
+##
+## Máy nở ra từ góc dưới bên trái nên lúc phóng to, cái đầu máy nằm cao hơn hẳn
+## khung chưa phóng — mọi phép ghì máy trong màn hình đều phải đo theo chỗ nhìn
+## thấy này chứ không phải theo khung.
+func _visual_top_left() -> Vector2:
+	return _frame.position + Vector2(0.0, PHONE_SIZE.y * (1.0 - _zoom))
+
+
+## Ghì máy lại cho nó nằm trọn trong màn hình, giữ nguyên kiểu neo đang có.
+func _keep_on_screen() -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	var span := PHONE_SIZE * _zoom
+	var corner := _visual_top_left()
+	var shift := Vector2(
+		clampf(corner.x, 0.0, maxf(size.x - span.x, 0.0)),
+		clampf(corner.y, 0.0, maxf(size.y - span.y, 0.0))) - corner
+	if shift == Vector2.ZERO:
+		return
+	_frame.offset_left += shift.x
+	_frame.offset_right += shift.x
+	_frame.offset_top += shift.y
+	_frame.offset_bottom += shift.y
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Cả lề chứ không riêng điểm neo: lớp này phải phủ trọn màn hình thì mọi phép
+	# ghì chiếc máy trong màn hình mới đo đúng khổ.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Lúc máy gập lại thì lớp phủ này không được ăn chuột, nếu không cả bàn ô
 	# phía dưới sẽ không bấm được nữa.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Cửa sổ đổi khổ thì máy phải theo: chưa dời thì bám lại vào góc, dời rồi thì
+	# ít nhất cũng đừng để nó nằm ngoài màn hình mới.
+	resized.connect(func() -> void:
+		if _moved:
+			_keep_on_screen()
+		else:
+			_dock()
+	)
 
 	_dim = ColorRect.new()
 	_dim.color = DIM
@@ -254,25 +319,37 @@ func _frame_holds(global_point: Vector2) -> bool:
 	return Rect2(Vector2.ZERO, _frame.size).has_point(local)
 
 
-## Phóng to hay thu nhỏ máy thêm một nấc.
+## Phóng to hay thu nhỏ máy thêm một nấc, rồi ghì lại cho máy vẫn nằm trọn trong
+## màn hình — phóng to mà cái đầu máy trôi ra ngoài thì hết cả đường thu lại.
 func zoom_by(delta: float) -> void:
-	var wanted := clampf(_zoom + delta, ZOOM_MIN, ZOOM_MAX)
+	var wanted := clampf(_zoom + delta, ZOOM_MIN, _max_zoom())
 	if is_equal_approx(wanted, _zoom):
 		return
 	_zoom = wanted
 	_apply_zoom()
+	_keep_on_screen()
 
 
-## Áp cỡ máy hiện tại lên khung. Máy lớn lên từ góc dưới bên trái nên đáy máy
-## nằm yên một chỗ, không bao giờ thụt xuống dưới hàng vật dụng.
+## Cỡ lớn nhất mà chiếc máy còn nằm vừa màn hình. Khổ máy 330x540 mà khung nhìn
+## của ván cao 900, nên chiều cao mới là chỗ chặn, không phải mức trần.
+func _max_zoom() -> float:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return ZOOM_MAX
+	return clampf(minf(size.x / PHONE_SIZE.x, size.y / PHONE_SIZE.y), ZOOM_MIN, ZOOM_MAX)
+
+
+## Áp cỡ máy hiện tại lên khung. Máy lớn lên từ góc dưới bên trái nên đáy máy nằm
+## yên một chỗ: phóng to là nở lên trên và sang phải, đúng hướng còn chỗ trống.
 func _apply_zoom() -> void:
-	_frame.pivot_offset = Vector2(0.0, _frame.size.y)
+	_frame.pivot_offset = Vector2(0.0, PHONE_SIZE.y)
 	_frame.scale = Vector2(_zoom, _zoom)
 
 
 # --- Cầm máy lên mà dời chỗ ------------------------------------------------
 
-## Kéo thanh trạng thái thì cả chiếc máy đi theo tay.
+## Cầm vào thanh đầu máy — thanh trạng thái hoặc hàng tên ứng dụng — rồi kéo thì
+## cả chiếc máy đi theo tay. Lăn chuột ở đó là thu phóng, bấm đúp là đưa máy về
+## chỗ cũ.
 ##
 ## Máy vốn được ghim vào góc dưới bên trái bằng lề; kéo lần đầu là đổi sang toạ
 ## độ tự do, và từ đó nó nằm yên ở chỗ người chơi đặt cho tới hết ván — gập vào
@@ -280,31 +357,49 @@ func _apply_zoom() -> void:
 func _on_grip_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
+		if not button.pressed and button.button_index != MOUSE_BUTTON_LEFT:
+			return
+		# Lăn chuột ngay trên đầu máy là thu phóng, khỏi phải giữ Ctrl: chỗ này
+		# không có gì để cuộn nên không cướp thao tác của ai.
+		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			accept_event()
+			zoom_by(ZOOM_STEP)
+			return
+		if button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			accept_event()
+			zoom_by(-ZOOM_STEP)
+			return
 		if button.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if button.pressed and button.double_click:
+			accept_event()
+			reset_placement()
 			return
 		_dragging = button.pressed
 		if _dragging:
-			_grab_offset = _frame.global_position - button.global_position
+			# Đo từ góc nhìn thấy được, không phải từ khung: máy đang phóng to thì
+			# hai chỗ ấy cách nhau cả trăm điểm ảnh, lấy nhầm là máy nhảy một cái
+			# ngay khi vừa cầm vào.
+			_grab_offset = _visual_top_left() - get_local_mouse_position()
 		accept_event()
 	elif event is InputEventMouseMotion and _dragging:
-		_move_frame_to((event as InputEventMouseMotion).global_position + _grab_offset)
+		_place_visual(get_local_mouse_position() + _grab_offset)
 		accept_event()
 
 
-## Đặt máy vào một chỗ trên màn hình, nhưng luôn chừa lại một mẩu nhìn thấy
-## được: kéo máy ra hẳn ngoài mép rồi thì không còn gì để kéo nó về nữa.
-func _move_frame_to(where: Vector2) -> void:
-	var room := size - Vector2(KEEP_VISIBLE, KEEP_VISIBLE)
-	# Máy đang phóng to thì bề ngang thật của nó cũng lớn theo, phải tính đúng bề
-	# ngang ấy mới biết kéo tới đâu là còn nhìn thấy máy.
+## Đặt góc trên bên trái nhìn thấy của máy vào một chỗ, sau khi đã ghì lại cho cả
+## chiếc máy nằm trọn trong màn hình.
+func _place_visual(corner: Vector2) -> void:
+	var span := PHONE_SIZE * _zoom
 	var placed := Vector2(
-		clampf(where.x, KEEP_VISIBLE - _frame.size.x * _zoom, room.x),
-		clampf(where.y, 0.0, room.y))
+		clampf(corner.x, 0.0, maxf(size.x - span.x, 0.0)),
+		clampf(corner.y, 0.0, maxf(size.y - span.y, 0.0)))
 	_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_frame.offset_left = placed.x
-	_frame.offset_top = placed.y
-	_frame.offset_right = placed.x + PHONE_SIZE.x
-	_frame.offset_bottom = placed.y + PHONE_SIZE.y
+	# Khung nằm thấp hơn chỗ nhìn thấy đúng bằng phần máy nở lên trên.
+	_frame.offset_top = placed.y + PHONE_SIZE.y * (_zoom - 1.0)
+	_frame.offset_right = _frame.offset_left + PHONE_SIZE.x
+	_frame.offset_bottom = _frame.offset_top + PHONE_SIZE.y
 	_moved = true
 
 
@@ -313,13 +408,9 @@ func _move_frame_to(where: Vector2) -> void:
 func _build_frame() -> void:
 	_frame = PanelContainer.new()
 	_frame.add_theme_stylebox_override("panel", _shell_style())
-	_frame.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_frame.offset_left = EDGE_MARGIN
-	_frame.offset_right = EDGE_MARGIN + PHONE_SIZE.x
-	_frame.offset_bottom = -DEFAULT_CLEARANCE
-	_frame.offset_top = _frame.offset_bottom - PHONE_SIZE.y
 	_frame.visible = false
 	add_child(_frame)
+	_dock()
 
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -340,7 +431,7 @@ func _build_frame() -> void:
 	# máy đi theo tay.
 	_status.mouse_filter = Control.MOUSE_FILTER_STOP
 	_status.gui_input.connect(_on_grip_input)
-	_status.tooltip_text = "Giữ chuột ở đây rồi kéo để dời cả chiếc máy."
+	_status.tooltip_text = GRIP_HINT
 	column.add_child(_status)
 
 	_build_header(column)
@@ -361,6 +452,11 @@ func _build_header(column: VBoxContainer) -> void:
 	_header = HBoxContainer.new()
 	_header.custom_minimum_size = Vector2(0.0, HEADER_HEIGHT)
 	(_header as HBoxContainer).add_theme_constant_override("separation", 4)
+	# Hàng này cũng là chỗ cầm máy. Một mình thanh trạng thái chỉ cao 24 điểm ảnh,
+	# thu nhỏ máy lại còn mỏng hơn nữa — nhắm trúng nó đã khó, kéo còn khó hơn.
+	_header.mouse_filter = Control.MOUSE_FILTER_STOP
+	_header.gui_input.connect(_on_grip_input)
+	_header.tooltip_text = GRIP_HINT
 	column.add_child(_header)
 
 	_back = Button.new()
@@ -456,7 +552,8 @@ func open() -> void:
 	refresh()
 	# Máy lớn dần lên từ đúng góc dưới bên trái, tức là từ chỗ biểu tượng, và
 	# dừng lại ở đúng cỡ người chơi đã chỉnh cho nó.
-	_frame.pivot_offset = Vector2(0.0, _frame.size.y)
+	_apply_zoom()
+	_keep_on_screen()
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
 	_frame.scale = Vector2(OPEN_FROM, OPEN_FROM) * _zoom

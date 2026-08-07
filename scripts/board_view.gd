@@ -322,9 +322,8 @@ func _gui_input(event: InputEvent) -> void:
 					tile_reported.emit(at)
 
 
-## Tay đưa quá mép lưới thì dời luôn con trỏ sang mép đối diện, đúng chỗ tương
-## ứng của bản đồ nối vòng — vẽ ra khỏi cạnh phải thì con trỏ hiện lại ở cạnh
-## trái, cùng hàng, cùng chỗ trong ô.
+## Tay vừa chạm mép lưới là dời luôn con trỏ sang mép đối diện, vào đúng ô mà nét
+## vẽ vừa nối tiếp ở bên kia bản đồ.
 ##
 ## Nhờ vậy tay và nét vẽ không bao giờ rời nhau: kéo mãi về một hướng là đi vòng
 ## quanh thành phố, không phải nhấc tay đem về đầu bên kia màn hình. Chỗ dời tới
@@ -334,20 +333,50 @@ func _warp_across(local_position: Vector2) -> void:
 	var mirrored := _mirrored_position(local_position)
 	if mirrored == local_position:
 		return
-	Input.warp_mouse(get_global_transform_with_canvas() * mirrored)
+	Input.warp_mouse(_to_window(mirrored))
 
 
-## Chỗ tương ứng của một điểm trên bản đồ nối vòng: điểm nằm trong lưới thì giữ
-## nguyên, điểm đã vượt ra ngoài thì lùi lại đúng số vòng bản đồ đã vượt, giữ
-## nguyên chỗ lẻ trong ô.
+## Đổi một chỗ trên bàn ô sang toạ độ mà `Input.warp_mouse` hiểu: điểm ảnh thật
+## của cửa sổ, tính từ góc trên bên trái.
+##
+## Hai phép đổi chứ không phải một. Cái thứ nhất đưa chỗ ấy từ hệ toạ độ của bàn
+## ô ra hệ của khung nhìn. Cái thứ hai mới là chỗ dễ quên: dự án chạy cửa sổ
+## phóng to với khung nhìn gốc 1600x900 co giãn ra cho vừa màn hình, nên một điểm
+## trong khung nhìn KHÔNG nằm ở đúng điểm ảnh ấy trên cửa sổ. Sự kiện chuột đi
+## vào thì Godot đã tự quy về hệ khung nhìn, còn lệnh dời con trỏ đi ra thì không
+## ai quy hộ — thiếu phép đổi này là con trỏ rơi lệch đúng bằng tỉ lệ co giãn,
+## màn hình càng lớn hơn 1600x900 thì rơi càng xa về phía góc trên bên trái.
+func _to_window(local_position: Vector2) -> Vector2:
+	return get_viewport().get_final_transform() \
+		* (get_global_transform_with_canvas() * local_position)
+
+
+## Chỗ tương ứng của một điểm trên bản đồ nối vòng. Điểm còn trong lưới thì giữ
+## nguyên; trục nào đã vượt ra ngoài thì con trỏ được đặt vào ĐÚNG GIỮA ô bên kia
+## của trục ấy, còn trục kia giữ nguyên chỗ tay đang đặt.
+##
+## Đặt vào giữa ô chứ không giữ nguyên chỗ lẻ trong ô, vì giữ nguyên thì con trỏ
+## rơi sát rạt cái mép vừa đi qua: nhích tay một li là vọt ngược trở lại, mà nhìn
+## cũng không ra là mình đang đứng ở ô nào. Vào giữa ô thì thấy rõ mình vừa hiện
+## ra ở đâu, và còn nguyên nửa ô đường trước khi chạm mép lần nữa.
 func _mirrored_position(local_position: Vector2) -> Vector2:
 	var span := _cell * float(board.size)
 	if span <= 0.0:
 		return local_position
 	var inside := local_position - _origin
-	return local_position + Vector2(
-		-span * floorf(inside.x / span),
-		-span * floorf(inside.y / span))
+	var mirrored := local_position
+	if inside.x < 0.0 or inside.x >= span:
+		mirrored.x = _center_of_column(inside.x, _origin.x)
+	if inside.y < 0.0 or inside.y >= span:
+		mirrored.y = _center_of_column(inside.y, _origin.y)
+	return mirrored
+
+
+## Tâm của ô mà toạ độ `offset` rơi vào sau khi đã cuộn về trong bản đồ, tính
+## theo một trục.
+func _center_of_column(offset: float, origin: float) -> float:
+	var index := posmod(floori(offset / _cell), board.size)
+	return origin + (float(index) + 0.5) * _cell
 
 
 ## Nét vẽ chỉ bắt đầu được từ ô đang đứng hoặc từ một ô đã nằm trong đường đi —

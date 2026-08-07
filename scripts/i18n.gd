@@ -206,8 +206,8 @@ const EN := {
 		"Enlarge the phone. Ctrl + mouse wheel does the same.",
 
 	# FLOW và việc đăng bài
-	"Giữ chuột ở đây rồi kéo để dời cả chiếc máy.":
-		"Hold here and drag to move the whole phone.",
+	"Kéo để dời cả chiếc máy. Lăn chuột để thu phóng, bấm đúp để đưa máy về góc.":
+		"Drag to move the whole phone. Scroll to resize it, double-click to send it back to its corner.",
 	"Chưa ai đăng gì lên BUBBLE. Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký hoạt động rồi đăng lại một chuyện mình đã trải qua.":
 		"Nobody has posted to BUBBLE yet. Right-click a tile on the board to tell people about that place, or open your activity log and share something you went through.",
 	"Đăng lên BUBBLE": "Post to BUBBLE",
