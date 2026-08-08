@@ -108,9 +108,9 @@ func _refresh_tooltip() -> void:
 		return
 	tooltip_text = "%s\n\n%s" % [
 		tr("Đói %d/%d — không hạ xuống dưới mức khát hiện tại (%d) được.")
-			% [player.hunger, Player.VITAL_MAX, player.hunger_floor()],
+			% [player.hunger, player.vital_limit, player.hunger_floor()],
 		tr("Khát %d/%d — hạ mức khát thì thanh đói mới hạ theo được.")
-			% [player.thirst, Player.VITAL_MAX],
+			% [player.thirst, player.vital_limit],
 	]
 
 
@@ -129,7 +129,7 @@ func _draw_row(y: float, icon: String, label: String, value: float, floor_value:
 		color: Color) -> void:
 	var font := get_theme_default_font()
 	var shown := roundi(value)
-	var critical := shown >= Player.VITAL_MAX
+	var critical := shown >= player.vital_limit
 	var label_color := CRITICAL_COLOR if critical else LABEL_COLOR
 
 	var icon_top := y + (ROW_HEIGHT - ICON_SIZE) * 0.5
@@ -144,7 +144,7 @@ func _draw_row(y: float, icon: String, label: String, value: float, floor_value:
 	var bar_width := maxf(size.x - VALUE_WIDTH - bar_x, 20.0)
 	var bar_top := y + (ROW_HEIGHT - BAR_HEIGHT) * 0.5
 	var step := (bar_width + SEGMENT_GAP) / float(SEGMENTS)
-	var per_cell := float(Player.VITAL_MAX) / float(SEGMENTS)
+	var per_cell := float(player.vital_limit) / float(SEGMENTS)
 	for i in SEGMENTS:
 		var cell := Rect2(bar_x + float(i) * step, bar_top, step - SEGMENT_GAP, BAR_HEIGHT)
 		var low := float(i) * per_cell
@@ -154,7 +154,7 @@ func _draw_row(y: float, icon: String, label: String, value: float, floor_value:
 		_fill_span(cell, low, per_cell, floor_value, value, color)
 
 	draw_string(font, Vector2(size.x - VALUE_WIDTH, baseline),
-		"%d/%d" % [shown, Player.VITAL_MAX],
+		"%d/%d" % [shown, player.vital_limit],
 		HORIZONTAL_ALIGNMENT_RIGHT, VALUE_WIDTH, FONT_SIZE, label_color)
 
 

@@ -1,0 +1,371 @@
+Dưới đây là 5 tình huống được viết lại theo cùng một phong cách, mỗi tình huống khoảng **150 chữ**, phù hợp để đưa trực tiếp vào nội dung game. Trong đó, tình huống tuyển dụng là **điểm đến cuối**, còn bốn tình huống còn lại có thể được hệ thống loại dần sau mỗi lần người chơi gặp.
+
+### 1. Đơn hàng đầu tiên trong ngày
+
+Bạn bước vào quán đúng lúc một tiếng báo đơn vang lên từ chiếc máy đặt cạnh quầy. Trên màn hình hiện lên một đơn hàng mới từ Ngon Go. Một nhân viên nhanh chóng kiểm tra món khách đặt, lấy nguyên liệu từ tủ bảo quản rồi bắt đầu chuẩn bị. Trong lúc chờ món ăn hoàn thành, bạn để ý thấy mọi thứ trong quán đều được sắp xếp rất gọn gàng: nguyên liệu được chia theo từng loại, đơn hàng được đánh dấu rõ ràng và món ăn sau khi nấu xong lập tức được đóng gói để giao đi. Chẳng ai có thời gian ngồi nghỉ. Chỉ vài phút sau, người giao hàng đến nhận món và rời khỏi quán. Bạn đứng bên ngoài quan sát, nhận ra để phục vụ một đơn ăn tưởng chừng đơn giản cũng cần khá nhiều công việc phía sau.
+
+---
+
+### 2. Một ngày bận rộn trong căn bếp
+
+Vừa bước vào quán, bạn đã nghe thấy tiếng dao thớt, tiếng bếp và tiếng thông báo đơn hàng liên tục vang lên. Hôm nay quán có vẻ đông khách hơn thường lệ. Một người đang kiểm tra các đơn hàng trên Ngon Go, người khác lấy nguyên liệu từ tủ lạnh, còn phía trong bếp, những món ăn lần lượt được cho vào bếp để chế biến. Mỗi người đều có công việc riêng và phải phối hợp với nhau thật nhanh. Có lúc một nhân viên lấy nhầm nguyên liệu khiến cả nhóm phải dừng lại kiểm tra lại đơn hàng. Sau khi món ăn hoàn thành, họ còn phải kiểm tra lần cuối trước khi đóng gói và giao cho khách. Bạn chợt nhận ra công việc ở đây đòi hỏi sự cẩn thận không kém gì tốc độ. Một căn bếp nhỏ nhưng lại vận hành giống như một cỗ máy.
+
+---
+
+### 3. Rắc rối với một đơn hàng
+
+Đang đứng gần quầy, bạn bất ngờ chứng kiến một vị khách quay lại sau khi vừa nhận món. Người khách mở điện thoại và cho nhân viên xem đơn hàng của mình. Có điều gì đó không khớp giữa thông tin trên ứng dụng Ngon Go và menu mà quán đang niêm yết. Nhân viên lập tức kiểm tra lại tên món, giá tiền, thời điểm đặt hàng và số tiền khách đã thanh toán. Mọi người trong quán bắt đầu trao đổi với nhau để tìm ra nguyên nhân. Sau một lúc, họ mới xác nhận được đơn hàng có vấn đề và tìm cách giải quyết với khách. Bạn nhận ra rằng công việc ở quán không chỉ xoay quanh chuyện nấu ăn. Chỉ một sai lệch nhỏ trong đơn hàng cũng có thể khiến cả quán phải mất thời gian kiểm tra. Có vẻ người làm việc ở đây phải luôn chú ý đến từng chi tiết.
+
+---
+
+### 4. Quán đang thay đổi menu
+
+Hôm nay quán không quá đông khách nên bạn có thời gian quan sát kỹ hơn. Một nhân viên đang ngồi trước máy tính để cập nhật menu trên Ngon Go. Một số món được giữ nguyên, vài món khác được thay đổi giá và có những món tạm thời được gỡ khỏi danh sách vì nguyên liệu không còn đủ. Sau đó, nhân viên kiểm tra lại từng món để chắc chắn rằng tên món, nguyên liệu và giá bán đều chính xác trước khi công khai menu mới. Chủ quán còn nhắc rằng menu phải được điều chỉnh thường xuyên để phù hợp với lượng nguyên liệu và nhu cầu của khách trong ngày. Nhìn công việc tưởng chừng đơn giản nhưng lại cần rất nhiều sự cẩn thận, bạn bắt đầu hiểu rằng một quán ăn trực tuyến không chỉ cần người biết nấu món ngon mà còn cần người biết quản lý từng đơn hàng và thông tin trên hệ thống.
+
+---
+
+### 5. Quán cần thêm người
+
+Bạn vừa bước đến quán thì nghe thấy chủ quán đang trao đổi với một nhân viên về số lượng đơn hàng ngày càng tăng. Những ngày gần đây, khách đặt món trên Ngon Go nhiều hơn khiến công việc trong bếp trở nên quá tải. Một người phải vừa kiểm tra đơn, vừa lấy nguyên liệu, trong khi người khác phải liên tục chuẩn bị và đóng gói món ăn. Chủ quán nhìn ra phía cửa rồi thở dài: “Cứ thế này thì vài người trong quán không thể làm xuể.” Ngay sau đó, một tờ thông báo tuyển dụng được dán lên bảng trước quầy. **QUÁN ĐANG TUYỂN NHÂN VIÊN.** Công việc gồm kiểm tra đơn hàng, thay đổi menu, chọn nguyên liệu, hỗ trợ chế biến và chuẩn bị món để giao cho khách. Có vẻ đây chính là cơ hội mà bạn đang tìm kiếm. **[Tìm hiểu công việc]**
+
+### TÌM HIỂU CÔNG VIỆC
+
+Quán hiện đang tuyển nhân viên phụ trách các đơn hàng trên **Ngon Go**. Công việc bắt đầu từ việc kiểm tra và điều chỉnh menu mỗi ngày sao cho phù hợp với lượng nguyên liệu và yêu cầu của quán. Khi có khách đặt món, bạn cần kiểm tra món ăn, đối chiếu số tiền khách đã thanh toán với giá trên menu, sau đó chọn đúng nguyên liệu và đưa vào bếp để chế biến.
+
+Khi món ăn hoàn thành, bạn sẽ kiểm tra lại thành phẩm, đóng đơn và thực hiện giao hàng cho khách. Trong quá trình làm việc, bạn cũng có thể gặp những đơn hàng có thông tin hoặc số tiền bất thường. Khi đó, bạn phải tự mình kiểm tra và quyết định cách xử lý. 
+Việc chấp nhận đăng kí đồng nghĩa với việc bạn đồng ý sẽ không thể di chuyển trong 10 lượt (2 lượt thử việc và 8 lượt làm việc tại quán)
+
+**Bạn có muốn đăng ký làm việc tại quán không?**
+
+**[ĐĂNG KÝ]**  **[ĐỂ SAU]**
+//////////
+Được. Tôi đề xuất nghề **Nhân viên quán ăn** có một giai đoạn **học việc ngắn 2 lượt**, vừa giúp người chơi làm quen với cơ chế, vừa không khiến việc nhận nghề bị cảm giác như “được nghề ngay lập tức”.
+
+### 1. Cửa sổ đăng ký thành công
+
+### ĐĂNG KÝ THÀNH CÔNG!
+
+Quán đã tiếp nhận đăng ký của bạn. Từ hôm nay, bạn sẽ bắt đầu làm việc tại quán với vị trí **Nhân viên quán ăn**.
+
+Trước khi được tự mình xử lý đơn hàng, bạn cần trải qua **2 lượt học việc** để làm quen với cách quán vận hành. Trong thời gian này, bạn sẽ được hướng dẫn cách kiểm tra menu, nhận đơn hàng, chọn nguyên liệu và sử dụng bếp.
+
+Hãy chú ý đến từng bước. Những sai sót trong quá trình chuẩn bị món hoặc xử lý đơn hàng đều có thể ảnh hưởng đến khách hàng và hoạt động của quán.
+
+**[BẮT ĐẦU HỌC VIỆC]**
+
+### 2. Lượt học việc thứ nhất — Làm quen với đơn hàng
+
+### LƯỢT HỌC VIỆC 1
+
+**Kiểm tra đơn và chuẩn bị nguyên liệu**
+
+Hôm nay, bạn được nhân viên trong quán hướng dẫn cách xử lý một đơn hàng trên Ngon Go. Trước tiên, hãy đọc kỹ món khách đặt và kiểm tra số lượng. Sau đó, đối chiếu giá món trên menu với số tiền khách đã thanh toán.
+
+Nếu mọi thông tin đều chính xác, bạn có thể bắt đầu chuẩn bị món. Hãy chọn đúng những nguyên liệu cần thiết theo đơn hàng rồi đưa chúng vào bếp. Khi món ăn được chế biến xong, kiểm tra lại thành phẩm trước khi chuyển sang bước giao hàng.
+
+Đây chỉ là đơn hàng đầu tiên, nhưng người hướng dẫn nhắc bạn rằng: **đừng vội làm nhanh mà quên kiểm tra.**
+
+**Nhiệm vụ:**
+☐ Kiểm tra đơn hàng
+☐ Đối chiếu số tiền
+☐ Chọn đúng nguyên liệu
+☐ Đưa nguyên liệu vào bếp
+
+**[BẮT ĐẦU]**
+
+### 3. Lượt học việc thứ hai — Hoàn thành một đơn hàng
+
+### LƯỢT HỌC VIỆC 2
+
+**Hoàn thành và giao đơn hàng**
+
+Bạn đã quen với cách kiểm tra đơn và chọn nguyên liệu. Lần này, người hướng dẫn để bạn tự xử lý gần như toàn bộ một đơn hàng.
+
+Một khách hàng vừa đặt món trên Ngon Go. Bạn cần kiểm tra thông tin đơn, xác nhận số tiền khách đã thanh toán có đúng với giá menu hay không, sau đó lấy đúng nguyên liệu và đưa vào bếp.
+
+Khi món ăn hoàn thành, hãy kiểm tra lại trước khi đóng đơn. Nếu mọi thứ đều chính xác, bạn có thể bấm **Giao hàng** để hoàn tất đơn hàng.
+
+Người hướng dẫn đứng bên cạnh nhưng không can thiệp. Đây là lần cuối bạn được làm việc dưới sự giám sát trước khi chính thức tự xử lý các đơn hàng của quán.
+
+**Nhiệm vụ:**
+☐ Kiểm tra đơn
+☐ Kiểm tra thanh toán
+☐ Chuẩn bị món
+☐ Kiểm tra thành phẩm
+☐ Giao hàng
+
+**[HOÀN THÀNH HỌC VIỆC]**
+
+Sau khi hoàn thành lượt thứ hai, tôi nghĩ nên hiện một cửa sổ rất ngắn:
+
+> **🎉 HỌC VIỆC HOÀN TẤT!**
+> Bạn đã nắm được quy trình cơ bản của quán. Từ lượt tiếp theo, bạn có thể tự mình xử lý các đơn hàng trên Ngon Go.
+
+**Nhân viên quán ăn** chính thức được kích hoạt.
+
+Điểm quan trọng là từ đây mới bắt đầu xuất hiện **các đơn hàng có tiền thanh toán bất thường và dấu hiệu COS**, thay vì đưa cơ chế COS vào ngay trong 2 lượt học việc. Điều này giúp người chơi trước tiên hiểu **“công việc bình thường phải làm thế nào”**, rồi mới nhận ra khi hệ thống bắt đầu có những thứ không bình thường.
+
+//////////////
+Được. Với cơ chế hiện tại, tôi đề xuất **công việc Nhân viên quán ăn** được chia thành các nhiệm vụ độc lập. Mỗi lượt, hệ thống có thể giao một hoặc nhiều nhiệm vụ tùy tình hình quán. Các nhiệm vụ này tạo thành một quy trình hoàn chỉnh từ **quản lý menu → tiếp nhận đơn → kiểm tra thanh toán → chuẩn bị → chế biến → giao hàng → hoàn tất đơn**.
+
+Dưới đây là bộ nhiệm vụ đầy đủ, viết theo dạng **mô tả mà người chơi sẽ đọc trong cửa sổ “Làm việc trong quán ăn”**.
+
+---
+
+## 🍜 CÔNG VIỆC: NHÂN VIÊN QUÁN ĂN
+
+1. Cập nhật menu cho lượt tiếp theo
+
+Nhiệm vụ: Chuẩn bị menu cho lượt tiếp theo
+Quán cần chuẩn bị thực đơn cho ngày làm việc tiếp theo. Hãy tìm đúng những món ăn mà quán yêu cầu trong danh sách món ăn, kéo chúng vào khu vực menu và đặt mức giá tương ứng. Sau khi kiểm tra lại toàn bộ thông tin, hãy đăng menu lên Ngon Go.
+
+Menu bạn vừa đăng sẽ chưa được khách hàng nhìn thấy ngay. Trong lượt hiện tại, khách hàng vẫn tiếp tục nhìn thấy menu của lượt trước. Menu mới chỉ được công khai và sử dụng để đặt món kể từ lượt tiếp theo.
+
+Thao tác:
+Chọn món → Kéo thả vào menu → Đặt giá → Kiểm tra → Đăng menu
+
+Cơ chế thời gian sẽ là:
+
+Lượt hiện tại
+
+Khách hàng nhìn thấy:
+
+MENU LƯỢT HIỆN TẠI
+Phở bò — 35$
+Bún chả — 30$
+
+Nhân viên quán ăn thực hiện nhiệm vụ:
+
+Chuẩn bị menu lượt tiếp theo
+
+Người chơi thay đổi thành:
+
+Cơm tấm sườn bì — 40$
+Phở bò — 35$
+Bánh mì thịt — 25$
+
+→ Bấm Đăng menu.
+
+Khách hàng vẫn nhìn thấy menu cũ trong lượt hiện tại.
+
+Sang lượt tiếp theo
+
+Hệ thống chuyển menu:
+
+MENU MỚI ĐÃ ĐƯỢC CÔNG KHAI
+
+Khách hàng lúc này mới nhìn thấy:
+
+Cơm tấm sườn bì — 40$
+Phở bò — 35$
+Bánh mì thịt — 25$
+
+Và từ thời điểm này, các đơn hàng mới của khách phải dựa trên menu mới.---
+
+### 2. Tiếp nhận đơn hàng
+
+> **Nhiệm vụ: Tiếp nhận đơn hàng mới**
+> Một khách hàng vừa đặt món trên Ngon Go. Hãy kiểm tra tên món, số lượng và thông tin đơn hàng trước khi bắt đầu chuẩn bị. Đơn hàng chỉ có thể được xử lý sau khi bạn xác nhận rằng thông tin khách đặt phù hợp với menu đang được quán công khai.
+
+**Thao tác:** Mở đơn → Kiểm tra món → Kiểm tra số lượng → Xác nhận đơn.
+
+---
+
+### 3. Kiểm tra tiền khách đã thanh toán
+
+> **Nhiệm vụ: Kiểm tra thanh toán**
+> Khách hàng đã thanh toán ngay khi đặt món. Hãy đối chiếu số tiền khách đã trả với giá của món ăn trên menu hiện tại. Nếu số tiền chính xác, bạn có thể tiếp tục xử lý đơn hàng. Nếu phát hiện chênh lệch, hãy kiểm tra lại thông tin trước khi quyết định có báo lỗi thanh toán cho khách hay không.
+
+**Thao tác:** Xem giá menu → Xem tiền khách trả → Đối chiếu → Xác nhận hoặc báo lỗi.
+
+---
+
+### 4. Chuẩn bị nguyên liệu
+
+> **Nhiệm vụ: Chuẩn bị nguyên liệu**
+> Đơn hàng đã được xác nhận. Hãy mở Cẩm nang nấu ăn để kiểm tra công thức của món khách đã đặt, sau đó tìm và chọn đúng những nguyên liệu cần thiết trong kho. Mỗi món có công thức riêng và một số nguyên liệu có thể dễ bị nhầm lẫn. Hãy kiểm tra thật kỹ trước khi đưa nguyên liệu vào bếp.
+
+**Thao tác:** Mở cẩm nang → Xem công thức → Chọn nguyên liệu → Đưa vào bếp.
+
+---
+
+### 5. Chế biến món ăn
+
+> **Nhiệm vụ: Chế biến món ăn**
+> Các nguyên liệu đã được chuẩn bị đầy đủ. Hãy đưa chúng vào bếp để bắt đầu chế biến. Khi quá trình hoàn tất, món ăn sẽ xuất hiện dưới dạng thành phẩm. Nếu nguyên liệu được chọn đúng theo công thức, món ăn sẽ được hoàn thành đúng yêu cầu của đơn hàng.
+
+**Thao tác:** Đưa nguyên liệu vào bếp → Chờ chế biến → Nhận thành phẩm.
+
+---
+
+### 6. Kiểm tra thành phẩm
+
+> **Nhiệm vụ: Kiểm tra món trước khi giao**
+> Món ăn đã hoàn thành. Trước khi gửi cho khách, hãy kiểm tra lại thành phẩm để chắc chắn món ăn đúng với đơn hàng. Đối chiếu tên món và số lượng một lần cuối. Chỉ khi món ăn đạt yêu cầu, bạn mới có thể chuyển sang bước giao hàng.
+
+**Thao tác:** Kiểm tra món → Kiểm tra số lượng → Xác nhận thành phẩm.
+
+---
+
+### 7. Gửi món cho khách
+
+> **Nhiệm vụ: Gửi đơn hàng**
+> Món ăn đã được chuẩn bị xong và sẵn sàng giao. Hãy kiểm tra lại thông tin người nhận rồi bấm gửi món cho khách. Sau khi gửi thành công, đơn hàng sẽ được chuyển sang trạng thái đang giao và bạn không thể thay đổi món ăn hoặc thông tin của đơn nữa.
+
+**Thao tác:** Kiểm tra người nhận → Gửi món → Hoàn tất giao hàng.
+
+---
+
+### 8. Theo dõi đơn hàng đang giao
+
+> **Nhiệm vụ: Theo dõi đơn hàng**
+> Đơn hàng đã được gửi khỏi quán. Bạn chưa cần thực hiện thêm thao tác nào cho đến khi hệ thống thông báo kết quả giao hàng. Hãy theo dõi trạng thái đơn để biết khách đã nhận được món hay đơn hàng gặp vấn đề trong quá trình giao.
+
+**Thao tác:** Theo dõi trạng thái → Chờ thông báo.
+
+---
+
+### 9. Xác nhận khách đã nhận món
+
+> **Nhiệm vụ: Hoàn tất đơn hàng**
+> Khách hàng đã nhận được món ăn. Hãy kiểm tra thông báo xác nhận để hoàn tất đơn hàng. Sau khi đơn được hoàn tất, doanh thu của đơn sẽ được ghi nhận cho quán và đơn hàng không thể tiếp tục chỉnh sửa.
+
+**Thao tác:** Xem thông báo → Xác nhận hoàn tất.
+
+---
+
+### 10. Xử lý đơn hàng chưa hoàn thành
+
+Đây là nhiệm vụ đặc biệt dành cho **đơn hàng được đặt ở cuối lượt**.
+
+> **Nhiệm vụ: Hoàn thành đơn hàng đang chờ**
+> Một khách hàng đã đặt món trước khi lượt ra quyết định kết thúc, nhưng đơn hàng vẫn chưa được hoàn thành. Vì bạn đang làm việc tại quán ăn, bạn được phép tiếp tục xử lý đơn hàng này trong thời gian thực thi. Hãy hoàn thành các bước còn lại và gửi món cho khách. Khách hàng sẽ nhận được đơn vào lượt ra quyết định tiếp theo.
+
+**Thao tác:** Mở đơn đang chờ → Tiếp tục công việc → Hoàn thành → Gửi khách.
+
+---
+
+## 🔄 Như vậy, toàn bộ nghề có một vòng lặp chính
+
+**Cập nhật menu**
+↓
+**Khách đặt món**
+↓
+**Tiếp nhận đơn**
+↓
+**Kiểm tra tiền**
+↓
+**Chọn nguyên liệu**
+↓
+**Đưa vào bếp**
+↓
+**Nhận thành phẩm**
+↓
+**Kiểm tra món**
+↓
+**Gửi khách**
+↓
+**Khách nhận món**
+↓
+**Hoàn tất đơn**
+
+Trong đó, **không phải lượt nào người chơi cũng phải làm tất cả các nhiệm vụ**. Hệ thống sẽ căn cứ vào tình trạng quán để giao nhiệm vụ.
+
+Ví dụ một lượt có thể chỉ có:
+
+> **NHIỆM VỤ HÔM NAY**
+> ☑ Cập nhật menu
+> ☐ Xử lý 1 đơn hàng
+> ☐ Kiểm tra thanh toán
+
+Còn một lượt khác, nếu menu đã được cập nhật từ trước nhưng có khách đặt món:
+
+> **NHIỆM VỤ HÔM NAY**
+> ☑ Tiếp nhận đơn hàng
+> ☑ Kiểm tra thanh toán
+> ☐ Chuẩn bị nguyên liệu
+> ☐ Chế biến món ăn
+> ☐ Gửi món cho khách
+
+Và nếu đơn xuất hiện sát cuối lượt, nó sẽ được chuyển thành **“Đơn hàng đang chờ”**, cho phép riêng Nhân viên quán ăn tiếp tục làm việc trong **lượt thực thi của máy**. Đây nên là đặc quyền cốt lõi của nghề, vì nó khiến nghề này thực sự khác biệt với các nghề khác trong game.
+
+////////////////////////
+
+Được. Tôi sẽ tách cơ chế này thành **danh sách món ăn nền gồm 25 món**, sau đó hệ thống dùng danh sách này để bốc ngẫu nhiên các món cho nhiệm vụ cập nhật menu.
+
+## Danh sách 25 món ăn Việt Nam
+
+1. **Cơm tấm sườn bì**
+2. **Phở bò**
+3. **Phở gà**
+4. **Bánh mì thịt**
+5. **Bún chả**
+6. **Bún bò Huế**
+7. **Bún thịt nướng**
+8. **Bánh cuốn**
+9. **Bánh xèo**
+10. **Cao lầu**
+11. **Mì Quảng**
+12. **Hủ tiếu Nam Vang**
+13. **Cơm gà Hội An**
+14. **Cơm chiên**
+15. **Bún riêu**
+16. **Bún mắm**
+17. **Bánh canh cua**
+18. **Chả giò**
+19. **Gỏi cuốn**
+20. **Nem nướng**
+21. **Bánh khọt**
+22. **Bánh bèo**
+23. **Bánh nậm**
+24. **Xôi xéo**
+25. **Cháo lòng**
+
+### Cơ chế cập nhật menu
+
+**Khi người chơi vừa nhận nghề Nhân viên quán ăn:**
+
+Do lượt trước người chơi chưa có nghề và chưa thể chuẩn bị menu, hệ thống sẽ **tự động chọn ngẫu nhiên 5 món từ danh sách 25 món** và thiết lập thành menu ban đầu của quán.
+
+Ví dụ:
+
+> **MENU BAN ĐẦU**
+>
+> * Phở bò — 35 xu
+> * Bánh mì thịt — 25 xu
+> * Bún chả — 30 xu
+> * Cơm tấm sườn bì — 40 xu
+> * Gỏi cuốn — 20 xu
+
+Menu này được sử dụng trong lượt đầu tiên người chơi làm việc.
+
+### Sau đó: cứ mỗi 2 lượt cập nhật menu một lần
+
+Đến lượt được giao nhiệm vụ cập nhật menu, hệ thống sẽ **bốc ngẫu nhiên 5 món khác từ danh sách 25 món** và đưa vào phần **Nhiệm vụ hôm nay**.
+
+Ví dụ:
+
+> ### CẬP NHẬT MENU CHO LƯỢT TIẾP THEO
+>
+> Hãy cập nhật menu với 5 món sau:
+>
+> 🍜 Bún bò Huế
+> 🍳 Bánh xèo
+> 🍚 Cơm gà Hội An
+> 🥣 Bánh canh cua
+> 🥟 Bánh bèo
+
+Người chơi phải mở **Danh sách món ăn**, tìm đúng 5 món này rồi **kéo thả từng món vào Menu**.
+
+Sau khi đưa đủ 5 món vào menu, người chơi đặt giá theo yêu cầu và bấm:
+
+> **[ĐĂNG MENU]**
+
+Menu mới **không thay thế menu hiện tại ngay lập tức**. Nó được lưu làm **menu của lượt tiếp theo**.
+
+Như vậy vòng lặp sẽ là:
+
+**Menu hiện tại** → **2 lượt sử dụng menu** → **Nhiệm vụ cập nhật** → **bốc 5 món mới** → **người chơi kéo thả** → **đăng menu** → **lượt sau menu mới có hiệu lực**.
+
+Cơ chế này cũng giúp danh sách 25 món trở thành một **“bể món ăn”** để hệ thống liên tục tạo nhiệm vụ mới mà không cần viết thủ công từng nhiệm vụ.
+

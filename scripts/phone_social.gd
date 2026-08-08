@@ -20,6 +20,9 @@ extends VBoxContainer
 ## nhận lấy và ghi nó vào quyết định của lượt.
 signal mail_answered(letter_id: String, act: String)
 
+## Người chơi phản đối một bài trên BUBBLE.
+signal disliked(post_id: String)
+
 const INBOX := "inbox"
 const BUBBLE := "bubble"
 
@@ -38,6 +41,10 @@ const LIKES := Color("#9aa0aa")
 const UNREAD := Color("#f0c674")
 const READY := Color("#9fd39f")
 const DEADLINE := Color("#d99a9a")
+
+## Lời phán của kĩ năng Người thạo tin.
+const REAL := Color("#9fd39f")
+const FAKE := Color("#e0574f")
 
 var player: Player
 
@@ -379,4 +386,51 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 			"" if place.is_empty() else " · %s" % place], PLACE, 10))
 
 	column.add_child(PhoneData.line(post.get("text", ""), TEXT, 12, true))
+
+	# Người thạo tin nhìn ra bài nào thật bài nào giả; người thường mở BUBBLE ra
+	# chỉ đọc được đúng nội dung bài, không biết chắc điều gì.
+	var fake: bool = post.get("fake", false)
+	if player != null and player.has_passive(Player.INFORMED):
+		column.add_child(PhoneData.line(
+			tr("Người thạo tin: %s") % (tr("TIN GIẢ") if fake else tr("TIN THẬT")),
+			FAKE if fake else REAL, 11))
+
+	column.add_child(_bubble_foot(post))
 	return card
+
+
+## Hàng cuối của một bài: số lượt phản đối và nút phản đối của chính mình.
+##
+## Nút này ai cũng có. Khác nhau ở sức nặng: phản đối của nhà truyền thông lấy đi
+## nhiều uy tín hơn và người bị phản đối biết rõ nghề của người bấm.
+func _bubble_foot(post: Dictionary) -> HBoxContainer:
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+
+	var marks := HBoxContainer.new()
+	marks.add_theme_constant_override("separation", 6)
+	marks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var against: Array = post.get("dislikes", [])
+	if not against.is_empty():
+		marks.add_child(PhoneData.line(tr("%d lượt phản đối") % against.size(), FAKE, 10))
+	if post.get("flagged_by_communicator", false):
+		marks.add_child(PhoneData.line(tr("· có nhà truyền thông phản đối"), MUTED, 10))
+	foot.add_child(marks)
+
+	var id: String = post.get("id", "")
+	if player == null or id.is_empty():
+		return foot
+	# Bài của chính mình thì không có gì để phản đối, và đã bấm rồi thì thôi.
+	if post.get("author_id", "") == player.id or against.has(player.id):
+		return foot
+
+	var button := Button.new()
+	button.add_theme_font_size_override("font_size", 11)
+	if pending.has(id):
+		button.text = tr("Đã phản đối, gửi đi cuối lượt")
+		button.disabled = true
+	else:
+		button.text = tr("Phản đối")
+		button.pressed.connect(func() -> void: disliked.emit.call_deferred(id))
+	foot.add_child(button)
+	return foot

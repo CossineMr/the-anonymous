@@ -17,7 +17,7 @@ signal round_executed(results: Array)
 
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
 ## bằng thời gian hoạt ảnh cần, nên con số này quyết định lượt nhanh hay chậm.
-## Số ô đi mỗi lượt không giới hạn, nên đường đi càng dài lượt càng lâu.
+## Đi bộ chỉ vài ô nên nhanh; chuyến xe dài thì lượt lâu hơn hẳn.
 const MOVE_STEP_SECONDS := 0.7
 
 ## Khoảng lặng ngắn sau khi hoạt ảnh chạy xong, trước khi mở lượt mới.
@@ -30,6 +30,15 @@ const PROCESS_STEP_SECONDS := 1.8
 
 ## Việc bốc nội dung của sự kiện trường học, dùng làm hạt giống cho event_rng.
 const SCHOOL_PURPOSE := "truong"
+
+## Việc bốc nội dung của sự kiện tòa soạn.
+const NEWSROOM_PURPOSE := "toasoan"
+
+## Việc bốc nội dung của sự kiện trung tâm thể thao.
+const SPORTS_PURPOSE := "theethao"
+
+## Việc bốc nội dung của sự kiện quán ăn, gồm cả ca làm của nhân viên quán.
+const RESTAURANT_PURPOSE := "quanan"
 
 ## Việc bốc thư gửi tới hộp thư INBOX của một người.
 const MAIL_PURPOSE := "thu"
@@ -49,7 +58,14 @@ const ACT_CLASS := "school_class"
 ## ngay lúc đưa lên miệng, xem `consume_item()`.
 const ORDER_BUY := "buy"
 const ORDER_POST := "post"
-const ORDER_MAIL := "mail"   ## trả lời một bức thư trong hộp thư INBOX
+const ORDER_MAIL := "mail"         ## trả lời một bức thư trong hộp thư INBOX
+const ORDER_DISLIKE := "dislike"   ## phản đối một bài trên BUBBLE
+
+## Một lượt phản đối lấy đi bấy nhiêu uy tín của người đăng. Nhà truyền thông thì
+## nặng hơn hẳn: cả bàn biết họ là ai và biết họ có nghề nhìn ra tin thật tin giả,
+## nên tiếng nói của họ có sức nặng khác.
+const DISLIKE_WEIGHT := 1
+const DISLIKE_WEIGHT_COMMUNICATOR := 3
 
 ## Hai kiểu bài người chơi đăng lên mục BUBBLE.
 const POST_TILE := "tile"   ## vị trí và những gì thấy được ở một ô
@@ -126,6 +142,10 @@ var execution_seconds: float = 0.0
 ## bảng như nhau mà không cần gửi gì qua mạng.
 var feed: Array[Dictionary] = []
 
+## Số bài đã từng lên bảng tin, dùng để đánh mã cho từng bài. Đếm chứ không dựng
+## mã từ tên người đăng, để bài ẩn danh không lộ chủ nhân qua chính cái mã của nó.
+var _feed_serial: int = 0
+
 ## Lời báo dành riêng cho từng người ở đầu lượt mới, ví dụ quyết định thôi việc
 ## hay ngày cuối ở trường: player_id -> { title, text, label }. Dọn sạch mỗi khi
 ## mở lượt.
@@ -165,6 +185,7 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	drafts.clear()
 	confirmed.clear()
 	feed.clear()
+	_feed_serial = 0
 	execution_seconds = 0.0
 	round_number = 1
 	phase = Phase.PLANNING
@@ -304,11 +325,13 @@ func observe(player_id: String) -> Dictionary:
 		if other_id == player_id:
 			continue
 		var other: Player = players[other_id]
-		# Nghề nghiệp chưa được công bố ở giai đoạn này nên không nêu ra đây.
+		# Nghề nghiệp là chuyện riêng của mỗi người, trừ đúng một ngoại lệ: nhà
+		# truyền thông thì cả bàn đều biết. Đó là cái giá của quyền lên tiếng.
 		people_here.append({
 			"id": other.id,
 			"name": other.display_name,
 			"color": other.color,
+			"job_name": catalog.job_name(other.job) if NewsroomEvent.is_public_job(other) else "",
 		})
 
 	# Thành phố nối vòng nên không cạnh nào là đường cụt: từ ô nào cũng đi được
@@ -329,7 +352,7 @@ func observe(player_id: String) -> Dictionary:
 			"thirst": actor.thirst,
 			# Thanh đói không hạ xuống dưới mốc này chừng nào chưa uống nước.
 			"hunger_floor": actor.hunger_floor(),
-			"vital_max": Player.VITAL_MAX,
+			"vital_max": actor.vital_limit,
 			"money": actor.money,
 			"reputation": actor.reputation,
 			"reputation_max": Player.REPUTATION_MAX,
@@ -407,6 +430,12 @@ func busy_reason(actor: Player) -> String:
 	if actor.busy_kind == Player.BUSY_COURSE:
 		return "Đang theo khóa học: bị khoá di chuyển, còn %d lượt nữa mới rời lớp được." \
 			% actor.busy_left
+	if actor.busy_kind == Player.BUSY_TRAINING:
+		return "Đang rèn luyện tại sân vận động: bị khoá di chuyển, còn %d lượt nữa. " \
+			% actor.busy_left + "Bù lại, những lượt này bạn không đói khát thêm."
+	if RestaurantEvent.is_staff(actor):
+		return "Đang làm việc tại quán ăn: bị khoá di chuyển, còn %d lượt nữa mới hết hợp đồng." \
+			% actor.busy_left
 	return "Đang trong ca dạy: bị khoá di chuyển, còn %d lượt nữa mới rời trường được." \
 		% actor.busy_left
 
@@ -442,6 +471,13 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
 				if not mail_check["ok"]:
 					return mail_check
+			ORDER_DISLIKE:
+				if answered.has(id):
+					return {"ok": false, "reason": "Bài này bạn đã phản đối trong lượt rồi."}
+				answered[id] = true
+				var post_check := _check_dislike(actor, id)
+				if not post_check["ok"]:
+					return post_check
 			_:
 				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
 
@@ -473,6 +509,75 @@ func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
 		_:
 			return {"ok": false, "reason": "Kiểu bài đăng không hợp lệ."}
 	return {"ok": true, "reason": ""}
+
+
+## Một bài trên bảng tin theo mã của nó, rỗng nếu không có.
+func find_post(post_id: String) -> Dictionary:
+	for post: Dictionary in feed:
+		if post.get("id", "") == post_id:
+			return post
+	return {}
+
+
+## Soát một lượt phản đối: bài phải có thật, không phải bài của chính mình, và
+## mỗi người chỉ phản đối một bài đúng một lần.
+func _check_dislike(actor: Player, post_id: String) -> Dictionary:
+	var post := find_post(post_id)
+	if post.is_empty():
+		return {"ok": false, "reason": "Bài này không còn trên bảng tin."}
+	if post.get("author_id", "") == actor.id:
+		return {"ok": false, "reason": "Bài của chính bạn thì phản đối làm gì."}
+	if (post.get("dislikes", []) as Array).has(actor.id):
+		return {"ok": false, "reason": "Bạn đã phản đối bài này rồi."}
+	return {"ok": true, "reason": ""}
+
+
+## Uy tín mà một lượt phản đối của người này lấy đi.
+func dislike_weight(actor: Player) -> int:
+	return DISLIKE_WEIGHT_COMMUNICATOR if NewsroomEvent.is_communicator(actor) \
+		else DISLIKE_WEIGHT
+
+
+## Ghi một lượt phản đối lên bảng tin.
+##
+## Bài ký tên thì người đăng mất uy tín và nhận được lời báo — họ biết ai vừa
+## phản đối mình, và nếu người ấy là nhà truyền thông thì biết cả nghề của người
+## ta. Bài ẩn danh thì phản đối vẫn được ghi nhận nhưng không rơi vào ai: không ai
+## biết tác giả là ai, kể cả hệ thống bảng tin.
+func _apply_dislike(player_id: String, post_id: String) -> Array:
+	var actor: Player = players[player_id]
+	var post := find_post(post_id)
+	if post.is_empty():
+		return []
+	(post["dislikes"] as Array).append(player_id)
+	var professional := NewsroomEvent.is_communicator(actor)
+	if professional:
+		post["flagged_by_communicator"] = true
+
+	var done: Array = [{
+		"player": player_id,
+		"kind": "bubble",
+		"ok": true,
+		"order": ORDER_DISLIKE,
+		"text": "Bạn đã phản đối một bài trên BUBBLE.",
+	}]
+
+	var author_id: String = post.get("author_id", "")
+	if author_id.is_empty() or not players.has(author_id):
+		return done
+
+	var author: Player = players[author_id]
+	var weight := dislike_weight(actor)
+	author.change_reputation(-weight)
+	done.append({
+		"player": author_id,
+		"kind": "bubble",
+		"ok": true,
+		"text": "%s %s đã phản đối bài của bạn trên BUBBLE (−%d uy tín)." % [
+			catalog.job_name(actor.job) if professional else "Người chơi",
+			actor.display_name, weight],
+	})
+	return done
 
 
 ## Tiền của một chuyến xe dài `tiles` ô.
@@ -548,8 +653,13 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			if intent.path.is_empty():
 				return {"ok": false, "reason": "Bạn chưa vẽ lộ trình cho chuyến xe."
 					if intent.kind == TurnIntent.Kind.RIDE else "Bạn chưa chọn ô nào để đi tới."}
-			# Đường đi dài bao nhiêu ô cũng được, miễn là liền mạch và không
-			# quay lại ô đã qua trong cùng lượt.
+			# Đôi chân có giới hạn của nó: quá số ô ấy thì phải gọi xe mà trả tiền.
+			# Chuyến xe thì đi bao xa cũng được, ví tiền mới là chỗ chặn.
+			if intent.kind == TurnIntent.Kind.MOVE and intent.path.size() > actor.walk_limit():
+				return {"ok": false, "reason":
+					"Đi bộ mỗi lượt được nhiều nhất %d ô. Muốn đi xa hơn thì gọi xe trong ViVu."
+					% actor.walk_limit()}
+			# Đường đi phải liền mạch và không quay lại ô đã qua trong cùng lượt.
 			var previous := actor.coord
 			var seen := {actor.coord: true}
 			for step: Vector2i in intent.path:
@@ -576,7 +686,8 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 
 		TurnIntent.Kind.ACTION:
 			# Đang bận thì chỉ còn giải quyết được đúng việc mình đang làm.
-			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH:
+			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH \
+					and intent.action_id != RestaurantEvent.ACT_SHIFT:
 				return {"ok": false, "reason": busy_reason(actor)}
 			var tile := board.tile_at(actor.coord)
 			if tile == null or not tile.is_building():
@@ -720,11 +831,12 @@ func execute_round(all_intents: Dictionary) -> Array:
 		if players[id].is_busy():
 			results.append(_apply_busy_turn(id, intent))
 		elif intent.kind == TurnIntent.Kind.ACTION:
-			var done := _apply_action(id, intent.action_id, intent.choice)
+			var done := _apply_action(id, intent.action_id, intent.choice, intent.picks)
 			results.append(done)
 			# Hoạt ảnh quy trình tuyển dụng phải chạy hết trong Giai đoạn Thực
 			# thi, nên giai đoạn này không được kết thúc trước nó.
-			if done.get("action", "") == SchoolEvent.ACT_APPLY:
+			if done.get("action", "") == SchoolEvent.ACT_APPLY \
+					or done.get("action", "") == NewsroomEvent.ACT_APPLY:
 				execution_seconds = maxf(execution_seconds,
 					PROCESS_STEP_SECONDS * float((done.get("steps", []) as Array).size())
 					+ EXECUTION_TAIL_SECONDS)
@@ -779,9 +891,21 @@ func execute_round(all_intents: Dictionary) -> Array:
 func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 	var actor: Player = players[player_id]
 	var anonymous: bool = entry.get("anon", false)
+	_feed_serial += 1
 	var post := {
+		# Mã bài đếm theo thứ tự lên bảng chứ không dựng từ tên người đăng: mã mà
+		# mang tên tác giả thì bài ẩn danh nào cũng đọc ra được chủ nhân.
+		"id": "bot%d" % _feed_serial,
 		"author": ANONYMOUS_NAME if anonymous else actor.display_name,
+		# Bài ký tên thì còn biết đường tìm về người đăng khi có ai phản đối; bài
+		# ẩn danh thì không, và đó chính là chỗ trú của người ẩn danh.
+		"author_id": "" if anonymous else player_id,
 		"anonymous": anonymous,
+		# Bài do người chơi viết đều kể lại nơi mình đã đi qua hoặc chuyện mình đã
+		# trải, nên đến giờ chưa bài nào là tin giả. Chỗ này để dành cho nguồn tin
+		# giả của giai đoạn sau.
+		"fake": false,
+		"dislikes": [],
 		"date": world.date_text(),
 		"time": shared_stamp("bai:%d:%s" % [index, player_id], player_order),
 		"coord": null,
@@ -912,6 +1036,8 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			done.append(_publish(player_id, entry, i))
 		elif entry.get("kind", "") == ORDER_MAIL:
 			done.append(_reply_mail(player_id, entry))
+		elif entry.get("kind", "") == ORDER_DISLIKE:
+			done.append_array(_apply_dislike(player_id, id))
 	return done
 
 
@@ -1132,7 +1258,8 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 		actor.spend(fare)
 	else:
 		# Mỗi ô đi bộ ngốn một khoản đói khát bốc riêng, cộng vào cả hai thanh.
-		cost = Player.walk_cost(path.size(), _walk_rng(player_id))
+		# Cái giá của riêng người này: ai rèn được sải chân dài thì đi rẻ hơn hẳn.
+		cost = actor.travel_cost(path.size(), _walk_rng(player_id))
 		actor.add_travel_cost(cost)
 
 	# Đã bước khỏi ô cũ thì mọi chuyện gặp ở đó mới thành chuyện đã qua, giờ mới
@@ -1179,6 +1306,18 @@ func _walk_rng(player_id: String) -> RandomNumberGenerator:
 ## duy nhất của người chơi là cách cư xử trong tình huống gặp phải.
 func _apply_busy_turn(player_id: String, intent: TurnIntent) -> Dictionary:
 	var actor: Player = players[player_id]
+	# Lượt bị khoá tại sân vận động thuộc về trung tâm thể thao, không dính gì tới
+	# trường học nên tách ra trước.
+	if actor.busy_kind == Player.BUSY_TRAINING:
+		return _sports_result(player_id, SportsEvent.ACT_SESSION,
+			SportsEvent.resolve_session(actor, event_rng(SPORTS_PURPOSE, player_id)))
+	# Lượt bị khoá tại quán ăn cũng là BUSY_WORK như ca dạy, nên phải nhìn vào nghề
+	# mới biết ca này thuộc về đâu.
+	if RestaurantEvent.is_staff(actor):
+		var shift_picks: Array = intent.picks \
+			if intent.kind == TurnIntent.Kind.ACTION \
+				and intent.action_id == RestaurantEvent.ACT_SHIFT else []
+		return _apply_restaurant_action(player_id, RestaurantEvent.ACT_SHIFT, shift_picks)
 	var rng := event_rng(SCHOOL_PURPOSE, player_id)
 	if actor.busy_kind == Player.BUSY_COURSE:
 		return _school_result(player_id, ACT_CLASS, SchoolEvent.resolve_class_turn(actor, rng))
@@ -1191,7 +1330,8 @@ func _apply_busy_turn(player_id: String, intent: TurnIntent) -> Dictionary:
 
 ## Kiểm tra lại điều kiện ngay lúc thực thi: trạng thái có thể đã đổi kể từ
 ## lúc người chơi chốt quyết định.
-func _apply_action(player_id: String, action_id: String, choice: int = -1) -> Dictionary:
+func _apply_action(player_id: String, action_id: String, choice: int = -1,
+		picks: Array = []) -> Dictionary:
 	var actor: Player = players[player_id]
 	var recheck := check_legality(player_id, TurnIntent.interact(action_id, choice))
 	if not recheck["ok"]:
@@ -1212,6 +1352,12 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1) -> Di
 	})
 	if tile.building_id() == SchoolEvent.BUILDING_ID:
 		return _apply_school_action(player_id, action_id, choice)
+	if tile.building_id() == NewsroomEvent.BUILDING_ID:
+		return _apply_newsroom_action(player_id, action_id)
+	if tile.building_id() == SportsEvent.BUILDING_ID:
+		return _apply_sports_action(player_id, action_id)
+	if tile.building_id() == RestaurantEvent.BUILDING_ID:
+		return _apply_restaurant_action(player_id, action_id, picks)
 	return {
 		"player": player_id,
 		"kind": "action",
@@ -1241,6 +1387,92 @@ func _apply_school_action(player_id: String, action_id: String, choice: int) -> 
 		SchoolEvent.ACT_PROMOTE:
 			outcome = SchoolEvent.resolve_promotion(actor, rng)
 	return _school_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn trong cửa sổ sự kiện của tòa soạn.
+##
+## Ô này chỉ có hai lối kết thúc lượt: rời đi, hoặc nộp hồ sơ. Trúng tuyển thì
+## người chơi đi khỏi đây với một cái nghề chứ không bị giữ lại lượt nào — việc
+## của nhà truyền thông nằm trên BUBBLE.
+func _apply_newsroom_action(player_id: String, action_id: String) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(NEWSROOM_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		NewsroomEvent.ACT_LEAVE:
+			outcome = NewsroomEvent.resolve_leave(actor, rng)
+		NewsroomEvent.ACT_APPLY:
+			outcome = NewsroomEvent.resolve_apply(actor, rng)
+	# Dùng chung dạng kết quả với trường học: giao diện đã biết vẽ quy trình
+	# tuyển dụng nhiều bước từ dạng này rồi.
+	return _school_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn trong cửa sổ sự kiện của trung tâm thể thao.
+func _apply_sports_action(player_id: String, action_id: String) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(SPORTS_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		SportsEvent.ACT_LEAVE:
+			outcome = SportsEvent.resolve_leave(actor, rng)
+		SportsEvent.ACT_JOIN_COURSE:
+			outcome = SportsEvent.resolve_join(actor, SportsEvent.COURSE, rng)
+		SportsEvent.ACT_JOIN_FESTIVAL:
+			outcome = SportsEvent.resolve_join(actor, SportsEvent.FESTIVAL, rng)
+	return _sports_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn trong cửa sổ sự kiện của quán ăn.
+##
+## Cả một ca làm đi trong đúng một quyết định: `picks` là những gì người chơi đã
+## bấm ở từng bước của ca, và chúng chỉ được chấm ở đây chứ không ăn thua gì vào
+## lúc bấm.
+func _apply_restaurant_action(player_id: String, action_id: String,
+		picks: Array) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(RESTAURANT_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		RestaurantEvent.ACT_LEAVE:
+			outcome = RestaurantEvent.resolve_leave(actor, rng)
+		RestaurantEvent.ACT_APPLY:
+			outcome = RestaurantEvent.resolve_apply(actor, rng)
+		RestaurantEvent.ACT_SHIFT:
+			outcome = RestaurantEvent.resolve_shift(actor, rng, picks)
+	return _restaurant_result(player_id, action_id, outcome)
+
+
+## Gói kết quả của một sự kiện quán ăn về đúng một dạng cho giao diện đọc.
+func _restaurant_result(player_id: String, action_id: String,
+		outcome: Dictionary) -> Dictionary:
+	return {
+		"player": player_id,
+		"kind": "eatery",
+		"ok": true,
+		"action": action_id,
+		"success": outcome.get("ok", true),
+		"title": outcome.get("title", ""),
+		"text": outcome.get("text", ""),
+		"done": outcome.get("done", false),
+		"fired": outcome.get("fired", false),
+		"training_done": outcome.get("training_done", false),
+		"career": outcome.get("career", players[player_id].career),
+	}
+
+
+## Gói kết quả của một sự kiện thể thao về đúng một dạng cho giao diện đọc.
+func _sports_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
+	return {
+		"player": player_id,
+		"kind": "sports",
+		"ok": true,
+		"action": action_id,
+		"success": outcome.get("ok", true),
+		"done": outcome.get("done", false),
+		"title": outcome.get("title", ""),
+		"text": outcome.get("text", ""),
+	}
 
 
 ## Gói kết quả của một sự kiện trường học về đúng một dạng cho giao diện đọc.

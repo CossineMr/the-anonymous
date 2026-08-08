@@ -1,0 +1,43 @@
+{
+  "_note": "Cẩm nang nguyên liệu nấu ăn. Tệp này còn để trống, chờ nội dung của bạn. Chừng nào 'recipes' còn rỗng thì bước Chuẩn bị nguyên liệu trong ca làm tự bỏ qua: người hướng dẫn lấy sẵn nguyên liệu ra khay. Điền vào là bước ấy tự bật lên, không phải sửa mã nào cả.",
+
+  "_format": {
+    "ingredients": "id nguyên liệu -> { name: tên hiện trên kệ kho }",
+    "recipes": "id món (khớp với 'dishes' trong data/restaurant.json) -> mảng id nguyên liệu, xếp theo thứ tự lấy ra khỏi kho"
+  },
+
+  "_example": {
+    "ingredients": {"banh_pho": {"name": "Bánh phở"}, "thit_bo": {"name": "Thịt bò"}},
+    "recipes": {"pho_bo": ["banh_pho", "thit_bo"]}
+  },
+
+  "ingredients": {},
+
+  "recipes": {
+    "com_tam": [],
+    "pho_bo": [],
+    "pho_ga": [],
+    "banh_mi": [],
+    "bun_cha": [],
+    "bun_bo_hue": [],
+    "bun_thit_nuong": [],
+    "banh_cuon": [],
+    "banh_xeo": [],
+    "cao_lau": [],
+    "mi_quang": [],
+    "hu_tieu": [],
+    "com_ga_hoi_an": [],
+    "com_chien": [],
+    "bun_rieu": [],
+    "bun_mam": [],
+    "banh_canh_cua": [],
+    "cha_gio": [],
+    "goi_cuon": [],
+    "nem_nuong": [],
+    "banh_khot": [],
+    "banh_beo": [],
+    "banh_can": [],
+    "xoi_ga": [],
+    "chao_long": []
+  }
+}

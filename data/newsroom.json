@@ -1,0 +1,78 @@
+{
+  "intro": "Cửa kính của tòa soạn mở ra một sảnh sáng đèn, bên trong người ra vào không ngớt. Bạn dừng lại trước cửa, còn vào hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "tiep_nhan_tin",
+      "title": "Khu vực tiếp nhận tin",
+      "text": "Bạn bước vào sảnh của tòa soạn và nhìn thấy một quầy tiếp nhận thông tin dành cho người dân. Trên ghế chờ có vài người đang cầm theo tập tài liệu, ảnh in, USB và điện thoại để cung cấp tư liệu về những sự việc họ cho là đáng chú ý. Một nhân viên lễ tân lần lượt tiếp nhận từng hồ sơ, hỏi lại thời gian, địa điểm và nguồn gốc của các bằng chứng rồi ghi chép cẩn thận trước khi chuyển sang bộ phận phụ trách. Không khí diễn ra khá trật tự, không ai vội vàng kết luận điều gì. Trên tường treo một tấm bảng ghi quy trình xử lý thông tin với nhiều bước như tiếp nhận, kiểm chứng, xác minh và biên tập trước khi có thể xuất bản thành bài báo."
+    },
+    {
+      "id": "phong_bien_tap",
+      "title": "Phòng biên tập",
+      "text": "Qua lớp cửa kính trong suốt, bạn nhìn thấy một căn phòng rộng với nhiều dãy bàn làm việc đặt sát nhau. Mỗi biên tập viên đều đang tập trung trước màn hình máy tính, liên tục chỉnh sửa bản thảo, đối chiếu hình ảnh và kiểm tra nguồn dẫn của từng thông tin. Một bài viết được chuyển qua lại giữa nhiều người để rà soát trước khi xuất bản. Thỉnh thoảng có người đứng dậy trao đổi với đồng nghiệp về một chi tiết chưa thống nhất rồi lại quay về tiếp tục làm việc. Trên bảng điện tử cuối phòng hiện danh sách các bài báo đang ở trạng thái \"Chờ xác minh\", \"Đang bổ sung bằng chứng\" và \"Sẵn sàng xuất bản\", cho thấy mỗi bài viết đều phải trải qua nhiều bước kiểm tra trước khi đến tay độc giả."
+    },
+    {
+      "id": "hop_giao_ban",
+      "title": "Buổi họp giao ban",
+      "text": "Đi ngang qua một phòng họp mở, bạn bắt gặp buổi giao ban đầu ngày của các phóng viên. Trên màn hình lớn là danh sách nhiều vụ việc đang được theo dõi, kèm theo tiến độ xác minh của từng nhóm. Mỗi người lần lượt báo cáo những gì mình đã thu thập được, từ lời kể của nhân chứng, hình ảnh hiện trường cho đến các tài liệu liên quan. Tổng biên tập chăm chú lắng nghe rồi yêu cầu bổ sung thêm bằng chứng ở những điểm còn chưa rõ, đồng thời nhắc mọi người không được đưa ra kết luận khi thông tin vẫn còn thiếu hoặc mâu thuẫn. Cuộc họp diễn ra ngắn gọn nhưng cho thấy mọi quyết định đăng tải đều phải dựa trên quá trình kiểm chứng kỹ lưỡng."
+    },
+    {
+      "id": "goc_trung_bay",
+      "title": "Góc trưng bày bài báo nổi bật",
+      "text": "Dọc theo hành lang là khu vực trưng bày những bài báo từng tạo ảnh hưởng lớn trong nhiều năm qua. Mỗi bài đều được đặt trong khung kính, bên cạnh là dòng thời gian tóm tắt quá trình điều tra, số lượng nguồn tin đã được kiểm chứng và các loại bằng chứng được sử dụng để xác minh sự việc. Một vài màn hình cảm ứng cho phép khách tham quan xem lại hình ảnh hiện trường, tài liệu đã công bố và những thay đổi tích cực sau khi bài báo được đăng tải. Có những vụ việc chỉ mất vài ngày để làm sáng tỏ, nhưng cũng có vụ kéo dài hàng tháng vì phải liên tục thu thập và đối chiếu thêm thông tin trước khi công bố với công chúng."
+    },
+    {
+      "id": "tuyen_dung",
+      "title": "THÔNG BÁO TUYỂN DỤNG – NHÀ TRUYỀN THÔNG",
+      "text": "Tòa soạn hiện đang tuyển người làm việc ở vị trí Nhà truyền thông. Công việc chủ yếu liên quan đến việc theo dõi và xử lý thông tin đang được chia sẻ trong cộng đồng.\n\nNgười làm nghề Nhà truyền thông sẽ được trang bị kỹ năng Người thạo tin, cho phép nhận biết một bài đăng trên Bubble là tin thật hay tin giả. Khi phát hiện thông tin sai lệch, Nhà truyền thông có quyền sử dụng chức năng Dislike để phản đối bài đăng đó. Tuy nhiên, mọi quyết định đều do người làm nghề tự chịu trách nhiệm.\n\nĐây là công việc có ảnh hưởng đến cộng đồng, nhưng cũng đi kèm trách nhiệm cao. Nghề nghiệp Nhà truyền thông sẽ được công khai để những người chơi khác biết.\n\nNếu bạn muốn tham gia công việc và thử sức với việc kiểm chứng thông tin, hãy đăng ký tuyển dụng tại tòa soạn.",
+      "recruit": true,
+      "needs": "recruit"
+    }
+  ],
+
+  "recruit": {
+    "gossip": "Bạn nán lại bên quầy tiếp nhận, bắt chuyện với vài người cũng đang chờ tới lượt. Một chị vừa nộp hồ sơ xong kể: \"Vòng chuyên môn họ không hỏi mình biết bao nhiêu, họ hỏi mình làm gì khi chưa chắc. Ai vội kết luận là trượt.\"\n\nMột anh đứng cạnh góp thêm, giọng hạ xuống: \"Mà nghề này lộ mặt đấy. Ai cũng biết anh là nhà truyền thông. Anh bấm phản đối bài của ai thì người ta biết ngay là anh bấm. Nghĩ kỹ đi.\"",
+    "confirm": "Nộp hồ sơ là nhận luôn công việc nếu trúng tuyển. Trúng tuyển rồi thì nghề Nhà truyền thông của bạn được CÔNG KHAI với cả bàn, và bạn mang kĩ năng Người thạo tin: mở BUBBLE ra là biết bài nào thật bài nào giả, và phản đối được bài giả. Bạn cũng thôi nhận trợ cấp thất nghiệp kể từ đây. Trượt thì bạn vẫn thong dong như cũ. Bạn muốn nộp hồ sơ chứ?",
+    "hired": "Tổng biên tập ký vào hồ sơ của bạn, bắt tay một cái rồi trao thẻ tác nghiệp. Tài khoản Bubble của bạn được gắn dấu Nhà truyền thông ngay trong chiều nay — từ giờ ai mở bảng tin cũng biết bạn là ai.",
+    "step_chance": 0.9,
+    "steps": [
+      {
+        "name": "Tiếp nhận hồ sơ",
+        "failures": [
+          "Hồ sơ thiếu phần kê khai nguồn tin từng tiếp xúc, chưa đủ điều kiện tiếp nhận.",
+          "Thông tin cá nhân chưa khớp với tài khoản công dân nên hồ sơ bị giữ lại.",
+          "Đợt tuyển đã đủ chỉ tiêu, tòa soạn hẹn bạn quay lại đợt sau."
+        ]
+      },
+      {
+        "name": "Phỏng vấn về trách nhiệm nghề nghiệp",
+        "failures": [
+          "Bạn nói sẽ phản đối ngay mọi bài nghi là giả. Hội đồng lắc đầu: nghi chưa phải là biết.",
+          "Bạn không đồng ý với việc nghề nghiệp bị công khai với tất cả mọi người.",
+          "Bạn hỏi kỹ về quyền phản đối rồi tự rút hồ sơ, thấy trách nhiệm nặng hơn mình tưởng."
+        ]
+      },
+      {
+        "name": "Kiểm tra khả năng đối chiếu nguồn",
+        "failures": [
+          "Bài kiểm tra đưa ra hai nguồn mâu thuẫn; bạn chọn một nguồn mà không nêu được lý do.",
+          "Bạn kết luận đúng nhưng không chỉ ra được mình dựa vào đâu.",
+          "Hết thời gian mà bạn vẫn chưa xác minh xong mẩu tin đầu tiên."
+        ]
+      },
+      {
+        "name": "Kiểm tra tài khoản công dân",
+        "failures": [
+          "Tài khoản công dân của bạn có dấu hiệu bất thường chưa giải trình được.",
+          "Hệ thống ghi nhận tài khoản của bạn từng bị can thiệp, hồ sơ phải dừng lại để rà soát."
+        ]
+      }
+    ]
+  },
+
+  "work": {
+    "salary": 90,
+    "public_note": "Nghề của bạn được công khai với cả bàn."
+  }
+}

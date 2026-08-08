@@ -79,9 +79,11 @@ func _job_tooltip() -> String:
 	if not _has_job():
 		var lines := tr("Bạn chưa có việc làm — nhà nước trợ cấp %d $ mỗi %d lượt.") \
 			% [Player.SUBSIDY, Player.SUBSIDY_EVERY]
-		lines += "\n" + tr("Tới ô Trường học để tìm một công việc.")
+		lines += "\n" + tr("Tới ô Trường học, Tòa soạn hay Quán ăn để tìm một công việc.")
 		if not player.former_job.is_empty():
 			var was := tr(Catalog.shared().job_name(player.former_job))
+			if player.former_job == RestaurantEvent.JOB:
+				return lines + "\n\n" + tr("Bạn từng là %s. Hợp đồng ở quán đã khép lại, và quán không nhận lại người cũ.") % was
 			if player.has_flag(SchoolEvent.BANNED_FLAG):
 				lines += "\n\n" + tr("Bạn từng là %s nhưng đã bị cho thôi việc, và không bao giờ quay lại nghề đó được nữa.") % was
 			else:
@@ -103,6 +105,13 @@ func _job_tooltip() -> String:
 func _career_tooltip() -> String:
 	var text := tr("Uy tín nghề nghiệp: %d/%d — cách bạn cư xử trong những tình huống ở nơi làm việc.") \
 		% [player.career, SchoolEvent.career_max()]
+	# Quán ăn chấm cả một ca chứ không chấm từng tình huống, và nghề này không có
+	# bậc nào để thăng, nên luật của nó phải nói riêng.
+	if player.job == RestaurantEvent.JOB:
+		text += "\n\n" + tr("Mỗi ca làm ở quán: đúng hết mọi bước cộng 1 điểm, sai vài bước thì giữ nguyên, sai nhiều trừ 1 điểm.")
+		text += "\n" + tr("Hết điểm: bạn bị cho thôi việc ngay trong ca, mất %d điểm uy tín công dân và quán không nhận lại.") \
+			% int(RestaurantEvent.work().get("fired_reputation", 15))
+		return text
 	text += "\n\n" + tr("Cư xử đúng cộng 1 điểm, hơi đúng thì giữ nguyên, cư xử sai trừ 1 điểm.")
 	text += "\n" + tr("Còn %d điểm: lương bị cắt xuống %d $ mỗi lượt.") \
 		% [SchoolEvent.career_warning(), SchoolEvent.warning_wage()]

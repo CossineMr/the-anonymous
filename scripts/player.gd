@@ -3,13 +3,22 @@ extends RefCounted
 
 ## Hồ sơ một người tham gia, tạo ngay khi nhân vật được sinh ra trên bản đồ.
 
-## Mức tối đa của thanh đói và thanh khát.
+## Mức tối đa của thanh đói và thanh khát lúc mới vào ván. Rèn luyện ở trung tâm
+## thể thao thì nới ra được, nên con số thật của từng người nằm ở `vital_limit`.
 const VITAL_MAX := 100
 
 ## Cái giá của mỗi ô đi bộ, bốc lại cho từng ô trên lộ trình. Đi bộ chừng bảy
 ## tám ô là hết sạch một thanh, nên đường dài phải tính trước chuyện ăn uống.
 const WALK_COST_MIN := 10
 const WALK_COST_MAX := 15
+
+## Đôi chân đi được nhiều nhất bấy nhiêu ô trong một lượt. Muốn đi xa hơn thì
+## phải gọi xe trong ứng dụng ViVu và trả tiền cho từng ô — đó là chỗ đồng tiền
+## đổi lấy quãng đường trong ván này.
+const WALK_LIMIT := 2
+
+## Rèn xong khóa thể lực thì đi được thêm một ô nữa mỗi lượt.
+const LONG_STRIDE_LIMIT := 3
 
 ## Tiền trợ cấp nhà nước: nhận ngay lượt đầu rồi cứ năm lượt một lần, tức là ở
 ## các lượt 1, 6, 11...
@@ -29,9 +38,23 @@ const NO_JOB := "citizen"
 ## là đáng tin. Nhận được khi lên giáo viên mức 2.
 const RESPECTABLE := "respectable"
 
+## Kĩ năng bị động NGƯỜI THẠO TIN: nhìn ra bài nào trên BUBBLE là tin thật, bài
+## nào là tin giả. Nhận được khi trúng tuyển nhà truyền thông của tòa soạn.
+const INFORMED := "informed"
+
+## Kĩ năng bị động SẢI CHÂN DÀI: mỗi lượt đi bộ được 3 ô thay vì 2. Bốc được ở
+## cuối khóa rèn luyện thể lực.
+const LONG_STRIDE := "long_stride"
+
+## Người mang SẢI CHÂN DÀI đi bộ tốn bao nhiêu phần so với người thường. Đi 3 ô
+## với hệ số này tốn xấp xỉ đúng bằng đi 2 ô hồi chưa rèn — đi xa thêm một ô mà
+## không mệt thêm, chứ không phải được thêm một ô miễn phí.
+const LONG_STRIDE_COST := 2.0 / 3.0
+
 ## Đang bận việc gì trong những lượt bị giữ chân.
-const BUSY_COURSE := "course"   ## đang theo một khóa học
-const BUSY_WORK := "work"       ## đang trong ca làm của nghề
+const BUSY_COURSE := "course"       ## đang theo một khóa học
+const BUSY_WORK := "work"           ## đang trong ca làm của nghề
+const BUSY_TRAINING := "training"   ## đang theo một chương trình rèn luyện thể lực
 
 var id: String = ""
 var display_name: String = ""
@@ -65,6 +88,24 @@ var passives: Array[String] = []
 ## những lượt này người chơi không đi sang ô khác được.
 var busy_kind: String = ""
 var busy_left: int = 0
+
+## Việc đang giữ chân thuộc chương trình nào, khi một công trình có nhiều chương
+## trình cùng khoá chân người chơi — ví dụ khóa rèn luyện và ngày hội sức khỏe
+## của trung tâm thể thao.
+var busy_program: String = ""
+
+## Trạng thái riêng của công việc đang làm, do chính nghề ấy định nghĩa. Nghề nào
+## cần nhớ gì giữa các lượt thì cất vào đây: menu đang treo trên Ngon Go và đơn
+## hàng đang giao của Nhân viên quán ăn nằm ở chỗ này.
+##
+## Chỉ Giai đoạn Thực thi mới ghi vào đây, và ghi từ những con số bốc theo hạt
+## giống ván, nên máy nào cũng dựng ra đúng một trạng thái như nhau. Mất việc thì
+## dọn sạch.
+var work_state: Dictionary = {}
+
+## Mức trần thật của thanh đói và thanh khát của riêng người này. Ai cũng vào ván
+## ở VITAL_MAX; rèn luyện thể lực thì nới ra được.
+var vital_limit: int = VITAL_MAX
 
 ## Những mẩu nội dung đã trải qua, xếp theo từng danh sách: khoá -> mảng id.
 ## Nội dung đã gặp thì lần sau không bốc lại nữa.
@@ -171,6 +212,27 @@ static func walk_cost(tiles: int, rng: RandomNumberGenerator) -> int:
 	return total
 
 
+## Một lượt đi bộ của riêng người này dài nhất được mấy ô.
+func walk_limit() -> int:
+	return LONG_STRIDE_LIMIT if has_passive(LONG_STRIDE) else WALK_LIMIT
+
+
+## Cái giá đi bộ của riêng người này, sau khi đã tính kĩ năng đã rèn được. Bốc số
+## trước rồi mới nhân, để ai đi cùng quãng đường trong cùng một lượt cũng bốc ra
+## cùng một dòng ngẫu nhiên.
+func travel_cost(tiles: int, rng: RandomNumberGenerator) -> int:
+	var raw := walk_cost(tiles, rng)
+	if not has_passive(LONG_STRIDE):
+		return raw
+	return int(round(float(raw) * LONG_STRIDE_COST))
+
+
+## Nới trần hai thanh đói khát. Thanh đang đầy thì vẫn đầy, chỗ nới ra là chỗ
+## trống mới — người chơi dự trữ được nhiều hơn chứ không no lên ngay.
+func raise_vital_limit(points: int) -> void:
+	vital_limit = maxi(vital_limit + points, 1)
+
+
 ## Cái giá của việc đi lại: cùng một số điểm cộng vào cả hai thanh, vì đi bộ
 ## thì vừa mất sức vừa mất nước.
 ##
@@ -183,14 +245,14 @@ func add_travel_cost(points: int) -> void:
 
 
 func set_hunger(value: int) -> void:
-	hunger = clampi(value, hunger_floor(), VITAL_MAX)
+	hunger = clampi(value, hunger_floor(), vital_limit)
 
 
 ## Đổi mức khát cũng kéo thanh đói theo sàn mới: hạ khát thì mở đường cho đói
 ## hạ xuống, tăng khát thì đói bị đẩy lên cùng.
 func set_thirst(value: int) -> void:
-	thirst = clampi(value, 0, VITAL_MAX)
-	hunger = clampi(hunger, hunger_floor(), VITAL_MAX)
+	thirst = clampi(value, 0, vital_limit)
+	hunger = clampi(hunger, hunger_floor(), vital_limit)
 
 
 ## Ăn: chỉ hạ được tới mức khát hiện tại, phần vượt quá coi như bỏ phí.
@@ -203,11 +265,11 @@ func relieve_thirst(amount: int) -> void:
 
 
 func is_starving() -> bool:
-	return hunger >= VITAL_MAX
+	return hunger >= vital_limit
 
 
 func is_parched() -> bool:
-	return thirst >= VITAL_MAX
+	return thirst >= vital_limit
 
 
 # --- Tiền và uy tín --------------------------------------------------------

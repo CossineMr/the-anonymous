@@ -1,0 +1,87 @@
+{
+  "intro": "Cổng trung tâm thể thao mở, từ trong sân vọng ra tiếng còi và tiếng chân chạy trên đường pitch. Bạn dừng lại trước cổng, còn vào hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "ren_luyen",
+      "title": "RÈN LUYỆN THỂ LỰC",
+      "text": "Khi bước vào Trung tâm thể thao, bạn nhìn thấy thông tin đăng ký Khóa rèn luyện thể lực dành cho những người muốn cải thiện sức bền. Khóa học kéo dài một khoảng thời gian đủ để hoàn thành các buổi tập liên tiếp theo lịch của huấn luyện viên, và có kèm một khoản phí tham gia.\n\nNếu đăng ký, bạn sẽ phải ở lại Trung tâm thể thao trong suốt thời gian này để thực hiện các bài tập được hướng dẫn. Nội dung bao gồm các bài vận động cơ bản, rèn luyện sức bền và những bài tập giúp cơ thể thích nghi tốt hơn với việc di chuyển đường dài.\n\nHuấn luyện viên cho biết sau khi hoàn thành khóa học, thể lực sẽ được cải thiện rõ rệt và khả năng chịu đựng khi di chuyển cũng tốt hơn trước. Bạn cân nhắc khoản phí và khoảng thời gian phải tạm dừng hành trình trước khi quyết định.",
+      "offer": "course"
+    },
+    {
+      "id": "ngay_hoi",
+      "title": "NGÀY HỘI SỨC KHỎE",
+      "text": "Trung tâm thể thao gần đây mới thông báo sẽ tổ chức một Ngày hội sức khỏe trong khoảng vài ngày nữa dành cho người dân trong khu vực. Ngay từ bây giờ, bạn có thể đăng ký tham gia và chuẩn bị trước cho sự kiện này. Nhiều hoạt động sẽ được bố trí trong sân như đi bộ, vận động nhẹ, hướng dẫn khởi động và các bài tập đơn giản nhằm giúp người tham gia làm quen với việc rèn luyện thể chất.\n\nBạn có thể đăng ký mà không cần tham gia khóa học hay đóng phí. Sau khi đăng ký, bạn chờ đến ngày diễn ra sự kiện và tham gia các hoạt động trong thời gian quy định.\n\nHoàn thành chương trình, cơ thể được rèn luyện nhẹ nhàng, giúp cải thiện khả năng duy trì năng lượng trong hành trình: giới hạn Đói và giới hạn Khát được tăng nhẹ. Đây là lựa chọn phù hợp cho những ai muốn chuẩn bị thể lực từ từ mà không cần đầu tư chi phí vào các khóa huấn luyện chuyên sâu.",
+      "offer": "festival"
+    },
+    {
+      "id": "bao_tri",
+      "title": "SÂN TẬP BẢO TRÌ",
+      "text": "Bạn đến Trung tâm thể thao như thường lệ nhưng nhận thấy hôm nay khu vực tập luyện khá vắng. Một tấm biển được đặt ngay trước lối vào thông báo: \"Khu vực đang bảo trì – tạm ngừng sử dụng\". Một số thiết bị tập luyện đang được tháo ra để sửa chữa, trong khi nhân viên đang kiểm tra lại nền sân và hệ thống chiếu sáng. Bạn hỏi thời gian mở cửa trở lại thì được thông báo rằng công việc dự kiến sẽ hoàn thành trong thời gian ngắn.\n\nVì khu vực chính không thể sử dụng, bạn không thể tham gia các bài tập như bình thường. Tuy nhiên, phía bên ngoài vẫn còn một khoảng sân trống nên bạn có thể đi bộ vài vòng nếu muốn. Sau khi kiểm tra tình hình, bạn không nhận được nâng cấp thể lực lần này và tiếp tục hành trình."
+    },
+    {
+      "id": "giai_dua",
+      "title": "GIẢI ĐUA PHONG TRÀO",
+      "text": "Khi đến Trung tâm thể thao, bạn thấy một giải đua phong trào đang diễn ra. Các đội đã tập trung đầy đủ tại khu vực xuất phát và cuộc đua chuẩn bị bước vào phần thi chính. Bạn muốn đăng ký tham gia nhưng khi hỏi ban tổ chức thì mới biết thời hạn đăng ký đã gần kết thúc và danh sách các đội đã được chốt từ trước. Vì đến quá sát giờ thi đấu, bạn không thể tham gia giải đua lần này.\n\nThay vì rời đi ngay, bạn quyết định ở lại xem cuộc thi và cổ vũ cho các đội đang thi đấu. Trên sân, các vận động viên lần lượt vượt qua từng chặng trong tiếng cổ vũ của mọi người xung quanh. Bạn hơi tiếc nuối vì không được tham gia cùng nhưng vẫn tận hưởng được không khí của một hoạt động thể thao cộng đồng. Khi cuộc đua kết thúc, bạn tiếp tục hành trình."
+    }
+  ],
+
+  "course": {
+    "fee": 120,
+    "lock_turns": 4,
+    "confirm": "Đăng kí thành công thì trong 4 lượt tới bạn phải ở lại trung tâm và KHÔNG THỂ DI CHUYỂN sang ô khác. Bù lại, suốt khóa tập bạn không tăng thanh đói và thanh khát. Phí tham gia là %d $, trừ ngay khi ghi danh. Bạn muốn đăng kí chứ?",
+    "enrolled": "Bạn đóng phí, nhận một bộ đồ tập và được xếp vào nhóm của huấn luyện viên. Buổi đầu bắt đầu ngay chiều nay.",
+    "sessions": [
+      {
+        "id": "buoi_1",
+        "title": "LƯỢT 1 — LÀM QUEN VỚI THỂ LỰC",
+        "text": "Buổi đầu tiên bắt đầu bằng những bài tập cơ bản để cơ thể làm quen với việc vận động liên tục. Huấn luyện viên hướng dẫn bạn khởi động, kéo giãn cơ và thực hiện các bài vận động nhẹ trước khi bắt đầu chạy bộ. Bạn được hướng dẫn cách giữ nhịp thở đều, duy trì tốc độ vừa phải và không tiêu hao quá nhiều sức ngay từ đầu. Bài học hôm nay tập trung vào việc nhận biết giới hạn của cơ thể và học cách phân phối sức trong quá trình vận động. Huấn luyện viên giải thích rằng muốn di chuyển được quãng đường dài, điều quan trọng không phải là chạy thật nhanh mà là duy trì được thể lực ổn định trong thời gian lâu nhất có thể."
+      },
+      {
+        "id": "buoi_2",
+        "title": "LƯỢT 2 — DUY TRÌ SỨC BỀN",
+        "text": "Trong buổi thứ hai, cường độ tập luyện được nâng lên. Bạn thực hiện các bài đi bộ nhanh, chạy nhẹ và vận động sức bền trong thời gian dài hơn. Huấn luyện viên hướng dẫn cách duy trì một tốc độ ổn định, điều chỉnh bước chạy khi bắt đầu mệt và nghỉ đúng lúc để cơ thể không bị quá sức. Bạn cũng được nhắc chú ý đến việc bổ sung nước và năng lượng trong quá trình vận động. Các bài tập được thực hiện liên tục nhằm giúp cơ thể dần thích nghi với việc di chuyển trong thời gian dài. Sau buổi tập, bạn nhận thấy mình có thể vận động lâu hơn mà không nhanh chóng mất sức như trước."
+      },
+      {
+        "id": "buoi_3",
+        "title": "LƯỢT 3 — HOÀN THIỆN THỂ LỰC",
+        "text": "Buổi cuối cùng là bài tập tổng hợp, kết hợp những kỹ năng đã học trong hai buổi trước. Bạn thực hiện một quãng vận động dài, tự điều chỉnh tốc độ, nhịp thở và sức lực của mình. Huấn luyện viên theo dõi quá trình tập luyện và hướng dẫn cách duy trì thể lực đến cuối bài mà không bị xuống sức quá nhanh. Sau khi hoàn thành, bạn được hướng dẫn cách tiếp tục duy trì thói quen vận động trong những ngày tiếp theo. Ba lượt tập luyện giúp cơ thể thích nghi tốt hơn với việc di chuyển liên tục và sử dụng năng lượng hiệu quả hơn. Khóa rèn luyện thể lực hoàn tất, và bạn nhận được kết quả cải thiện thể lực theo chương trình của Trung tâm thể thao."
+      }
+    ],
+    "closing_title": "LƯỢT 4 — HOÀN THÀNH KHÓA RÈN LUYỆN THỂ LỰC",
+    "closing": "Sau một thời gian ngắn tập luyện, khóa rèn luyện thể lực chính thức hoàn thành. Huấn luyện viên kiểm tra lại kết quả và thông báo rằng bạn đã thích nghi tốt hơn với việc vận động đường dài. Tùy vào kết quả rèn luyện, bạn nhận ngẫu nhiên một trong hai cải thiện về thể lực.",
+    "rewards": [
+      {
+        "id": "vital",
+        "text": "Giới hạn của thanh Đói và Khát được tăng lên, cho phép bạn dự trữ nhiều năng lượng và nước hơn trước khi tiếp tục hành trình: cả hai thanh cùng nới thêm %d điểm.",
+        "vital_bonus": 20
+      },
+      {
+        "id": "stride",
+        "text": "Khả năng di chuyển được cải thiện, từ tối đa 2 ô lên 3 ô trong một lần đi bộ. Lượng Đói và Khát tiêu hao cũng được điều chỉnh tương ứng: đi 3 ô bây giờ tốn xấp xỉ bằng đi 2 ô hồi trước, nên bạn đi xa hơn mà không mệt thêm.",
+        "stride": true
+      }
+    ]
+  },
+
+  "festival": {
+    "lock_turns": 2,
+    "vital_bonus": 8,
+    "confirm": "Đăng kí thành công thì trong 2 lượt tới bạn ở lại sân vận động và KHÔNG THỂ DI CHUYỂN sang ô khác. Bù lại, suốt ngày hội bạn không tăng thanh đói và thanh khát. Ngày hội không thu phí. Bạn muốn đăng kí chứ?",
+    "enrolled": "Bạn ghi tên vào danh sách, nhận một chiếc áo số và được xếp vào nhóm khởi động ngoài sân.",
+    "sessions": [
+      {
+        "id": "hoi_1",
+        "title": "NGÀY HỘI — BUỔI SÁNG",
+        "text": "Sân vận động mở cửa từ sớm. Bạn đi bộ hết một vòng đường pitch cùng nhóm của mình, rồi tập theo bài khởi động mà huấn luyện viên hướng dẫn trên bục giữa sân. Không ai chạy đua với ai, mọi người vừa tập vừa nói chuyện. Một bác lớn tuổi đi cạnh bạn kể bác đã đi bộ ở sân này mười mấy năm, ngày nào cũng đúng một vòng."
+      },
+      {
+        "id": "hoi_2",
+        "title": "NGÀY HỘI — BUỔI CHIỀU",
+        "text": "Buổi chiều là các trò vận động nhẹ theo nhóm. Bạn tham gia phần kéo co, rồi thử bài giữ thăng bằng trên cầu gỗ thấp mà lũ trẻ trong khu đang xếp hàng chờ tới lượt. Cuối buổi, ban tổ chức phát nước và một tờ hướng dẫn giữ thói quen vận động tại nhà. Bạn về với cảm giác người nhẹ hẳn."
+      }
+    ],
+    "closing_title": "NGÀY HỘI SỨC KHỎE — KẾT THÚC",
+    "closing": "Ngày hội khép lại. Bạn không tập nặng buổi nào, nhưng cả mấy ngày vận động đều đặn cũng đủ để cơ thể quen với nhịp đi lại: giới hạn Đói và Khát của bạn được nới thêm %d điểm."
+  }
+}

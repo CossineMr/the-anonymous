@@ -37,6 +37,14 @@ var action_id: String = ""
 ## Ví dụ: chọn cách cư xử nào cho tình huống đang gặp trên lớp.
 var choice: int = -1
 
+## Chuỗi lựa chọn của một hành động gồm nhiều bước nối nhau, xếp đúng thứ tự các
+## bước. Một ca làm ở quán ăn đi lối này: cả ca là MỘT quyết định của lượt, dù
+## bên trong nó người chơi bấm cả chục lần.
+##
+## Bước nào người chơi chưa tới thì không có mặt trong mảng, nên mảng ngắn hơn
+## số bước là chuyện bình thường — bước còn lại coi như bỏ trống.
+var picks: Array[int] = []
+
 
 static func wait_turn() -> TurnIntent:
 	return TurnIntent.new()
@@ -71,6 +79,14 @@ static func interact(action_id_: String, choice_: int = -1) -> TurnIntent:
 	return intent
 
 
+## Một hành động nhiều bước, mang theo cả chuỗi lựa chọn của nó.
+static func interact_steps(action_id_: String, picks_: Array) -> TurnIntent:
+	var intent := interact(action_id_)
+	for value: int in picks_:
+		intent.picks.append(value)
+	return intent
+
+
 ## Đặt thêm một việc trong điện thoại vào lượt này.
 func order(kind_: String, id: String) -> void:
 	orders.append({"kind": kind_, "id": id})
@@ -81,9 +97,12 @@ func to_dict() -> Dictionary:
 	var plain: Array = []
 	for step: Vector2i in path:
 		plain.append(step)
+	var chosen: Array = []
+	for value: int in picks:
+		chosen.append(value)
 	return {
 		"kind": int(kind), "path": plain, "action_id": action_id, "choice": choice,
-		"orders": orders.duplicate(true),
+		"picks": chosen, "orders": orders.duplicate(true),
 	}
 
 
@@ -92,6 +111,8 @@ static func from_dict(data: Dictionary) -> TurnIntent:
 	intent.kind = data.get("kind", Kind.WAIT) as Kind
 	intent.action_id = data.get("action_id", "")
 	intent.choice = int(data.get("choice", -1))
+	for value: int in data.get("picks", []):
+		intent.picks.append(value)
 	for step: Vector2i in data.get("path", []):
 		intent.path.append(step)
 	for entry: Dictionary in data.get("orders", []):

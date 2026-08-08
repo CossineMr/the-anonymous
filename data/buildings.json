@@ -2,14 +2,26 @@
   "jobs": {
     "citizen": "Người dân",
     "journalist": "Nhà báo",
+    "communicator": "Nhà truyền thông",
     "teacher": "Giáo viên",
-    "student": "Học sinh"
+    "student": "Học sinh",
+    "eatery_staff": "Nhân viên quán ăn"
   },
   "skills": {
     "respectable": {
       "name": "Người đáng kính",
       "note": "Bài bạn đăng lên mạng xã hội luôn được người khác đánh giá là đáng tin.",
       "from": "Mở ra khi bạn được thăng lên giáo viên chủ chốt của tổ bộ môn."
+    },
+    "long_stride": {
+      "name": "Sải chân dài",
+      "note": "Mỗi lượt đi bộ được 3 ô thay vì 2, và đi 3 ô chỉ tốn xấp xỉ bằng người thường đi 2 ô.",
+      "from": "Bốc được ở cuối khóa rèn luyện thể lực của trung tâm thể thao."
+    },
+    "informed": {
+      "name": "Người thạo tin",
+      "note": "Mở BUBBLE ra là biết bài nào là tin thật, bài nào là tin giả. Bài giả thì bạn phản đối được, và tiếng nói của bạn nặng hơn người thường.",
+      "from": "Mở ra khi bạn trúng tuyển nhà truyền thông của tòa soạn."
     }
   },
   "buildings": [
@@ -23,6 +35,26 @@
       "image": "res://art/CONSTRUCTION/NEWS_OFFICE.png",
       "description": "Một tòa nhà với khối vòm kính xanh mướt uốn lượn ở trung tâm. Ban ngày, vòm kính phản chiếu bầu trời tạo nên một vẻ đẹp lung linh; ban đêm, ánh đèn từ bên trong tỏa ra khiến tòa nhà trông như một ngọn hải đăng tri thức giữa lòng thành phố.",
       "actions": [
+        {
+          "id": "news_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi tòa soạn, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "news_apply",
+          "label": "Đăng kí tuyển dụng",
+          "icon": "report",
+          "description": "Nộp hồ sơ ứng tuyển nhà truyền thông tại tòa soạn.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["communicator_former"],
+          "requires_statuses": []
+        },
         {
           "id": "verify_info",
           "label": "Kiểm chứng thông tin",
@@ -57,6 +89,48 @@
           "description": "Đẩy thông tin đã được xác minh ra các kênh phát hành của tòa soạn.",
           "jobs": [],
           "requires_flags": ["has_verified_info"],
+          "requires_statuses": []
+        }
+      ]
+    },
+    {
+      "id": "sports_center",
+      "name": "Trung tâm thể thao",
+      "short": "sân vận động",
+      "abbr": "THỂ",
+      "color": "#4a9d8f",
+      "icon": "res://art/CONSTRUCTION/SPORTS_CENTER_icon.png",
+      "image": "res://art/CONSTRUCTION/SPORTS_CENTER.png",
+      "description": "Sân vận động tràn ngập ánh nắng với đường chạy điền kinh màu đỏ gạch uốn lượn rực rỡ. Khán đài kiên cố mang tông màu xanh - vàng nổi bật dưới bầu trời xanh nhạt, tạo nên một không gian thể thao thoáng đãng, sống động.",
+      "actions": [
+        {
+          "id": "sports_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi trung tâm thể thao, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "sports_course",
+          "label": "Đăng kí khóa rèn luyện thể lực",
+          "icon": "star",
+          "description": "Đóng phí và ở lại sân bốn lượt để rèn sức bền.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "sports_festival",
+          "label": "Đăng kí ngày hội sức khỏe",
+          "icon": "star",
+          "description": "Ghi tên tham gia ngày hội, ở lại sân hai lượt, không mất phí.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
           "requires_statuses": []
         }
       ]
@@ -289,6 +363,36 @@
       "image": "res://art/CONSTRUCTION/RESTAURANT.png",
       "description": "Quán ăn hiện đại với dãy bàn ghế gỗ tối giản, tường xám họa tiết, hệ thống đèn lồng hình học độc đáo và các bức tranh thực phẩm tươi ngon, tạo nên không gian ấm cúng.",
       "actions": [
+        {
+          "id": "eatery_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi quán ăn, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "eatery_apply",
+          "label": "Đăng kí làm việc",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên quán ăn, ở lại quán mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["eatery_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "eatery_shift",
+          "label": "Làm ca hôm nay",
+          "icon": "meal",
+          "description": "Xử lý menu và đơn hàng Ngon Go của ca làm hôm nay.",
+          "jobs": ["eatery_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
         {
           "id": "order_meal",
           "label": "Gọi một bữa ăn",

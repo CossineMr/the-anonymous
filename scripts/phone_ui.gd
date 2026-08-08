@@ -21,6 +21,9 @@ signal ordered(item_id: String)
 ## hoặc lấy thưởng.
 signal mail_answered(letter_id: String, act: String)
 
+## Người chơi vừa phản đối một bài trên BUBBLE.
+signal disliked(post_id: String)
+
 ## Máy vừa bung ra hoặc vừa gập lại. Hàng vật dụng nghe hai tín hiệu này để tô
 ## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
 signal opened()
@@ -612,6 +615,7 @@ func _page_node(page_id: String) -> Control:
 			var social := PhoneSocial.new()
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
+			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))
 			page = social
 		"food":
 			var food := PhoneFood.new()

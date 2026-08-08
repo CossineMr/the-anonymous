@@ -8,5 +8,5 @@ Restaurant1: Quán ăn hiện đại với dãy bàn ghế gỗ tối giản, t�
 Restaurant2: Không gian nhà hàng thức ăn nhanh hiện đại, nổi bật với tông màu đỏ, vàng và trắng. Các dãy bàn ghế xếp ngăn nắp trước quầy phục vụ có bảng thực đơn điện tử và các thiết bị chế biến tiện nghi.
 TEA_STALL: Góc quán nước vỉa hè ấm cúng với tường vàng, giàn hoa giấy rực rỡ và đèn treo lung linh. Khoảng sân lát gạch bày nhiều bàn ghế nhựa vàng mộc mạc, tạo nét hoài cổ và gần gũi.
 CAFE: Góc quán cà phê sân vườn được tô điểm bằng giàn hoa giấy đỏ rực rỡ và những chiếc đèn lồng treo cao. Không gian ngoài trời bày nhiều bàn ghế nhựa vàng mộc mạc, tạo cảm giác gần gũi và thư giãn.
-
+SPORTS_CENTER: Sân vận động tràn ngập ánh nắng với đường chạy điền kinh màu đỏ gạch uốn lượn rực rỡ. Khán đài kiên cố mang tông màu xanh - vàng nổi bật dưới bầu trời xanh nhạt, tạo nên một không gian thể thao thoáng đãng, sống động.
 
