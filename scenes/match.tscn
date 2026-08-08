@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/phone_ui.gd" id="7_phone"]
 [ext_resource type="Script" path="res://scripts/pocket_bar.gd" id="8_pocket"]
 [ext_resource type="Script" path="res://scripts/skill_row.gd" id="9_skills"]
+[ext_resource type="Script" path="res://scripts/restaurant_work.gd" id="10_eatery"]
 
 [node name="Match" type="Control"]
 layout_mode = 3
@@ -63,6 +64,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("2_boardview")
+
+[node name="Work" type="Control" parent="Margin/Split"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("10_eatery")
 
 [node name="SidePanel" type="PanelContainer" parent="Margin/Split"]
 custom_minimum_size = Vector2(360, 0)

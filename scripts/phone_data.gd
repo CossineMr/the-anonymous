@@ -43,9 +43,77 @@ static func goods_id(index: int) -> String:
 	return "%s%d" % [GOODS_PREFIX, index]
 
 
+## Đầu mã của món do quán ăn đăng lên. Món của quán không nằm trong tệp dữ liệu
+## mà do người chơi làm nhân viên quán tự dựng, nên mã của nó mang thẳng id món.
+const SHOP_PREFIX := "shop:"
+
+
+static func shop_goods_id(dish_id: String) -> String:
+	return "%s%s" % [SHOP_PREFIX, dish_id]
+
+
+## Mã món ăn của quán nằm trong một mã hàng hoá, rỗng nếu đây là hàng của mấy
+## hàng quán cố định chứ không phải của quán ăn.
+static func dish_of(goods_id: String) -> String:
+	return goods_id.trim_prefix(SHOP_PREFIX) if goods_id.begins_with(SHOP_PREFIX) else ""
+
+
+## Tên quán hiện trên Ngon Go cho những món do quán ăn đăng.
+static func shop_name() -> String:
+	return Catalog.shared().building_name(RestaurantEvent.BUILDING_ID)
+
+
+## Thực đơn đầy đủ đang hiện trong ứng dụng: menu quán ăn đăng lên trước, rồi tới
+## các hàng quán cố định của thành phố.
+##
+## Menu của quán là thứ người chơi làm nhân viên quán vừa đăng ở ca trước, nên cả
+## bàn nhìn thấy nó từ lượt sau đúng như quán hứa. Quán chưa có nhân viên thì phần
+## này rỗng và ứng dụng chỉ còn thực đơn mặc định.
+static func listing() -> Array:
+	var out: Array = []
+	for dish_id: String in Game.shop_menu():
+		var entry := RestaurantEvent.dish(dish_id)
+		if entry.is_empty():
+			continue
+		out.append({
+			"id": shop_goods_id(dish_id),
+			"name": entry.get("name", ""),
+			"shop": shop_name(),
+			"price": int(entry.get("price", 0)),
+			"hunger": int(entry.get("hunger", 0)),
+			"thirst": int(entry.get("thirst", 0)),
+			"note": "Món đang treo trên menu của quán trong lượt này.",
+		})
+	var menu: Array = food().get("menu", [])
+	for i in menu.size():
+		var dish: Dictionary = menu[i]
+		out.append({
+			"id": goods_id(i),
+			"name": dish.get("name", ""),
+			"shop": dish.get("shop", ""),
+			"price": int(dish.get("price", 0)),
+			"hunger": int(dish.get("hunger", 0)),
+			"thirst": int(dish.get("thirst", 0)),
+			"note": dish.get("note", ""),
+		})
+	return out
+
+
 ## Món hàng theo mã, dạng đã gọn lại để bỏ vào túi: chỉ còn tên, giá và tác
 ## dụng. Mã lạ thì trả về rỗng.
 static func goods(item_id: String) -> Dictionary:
+	if item_id.begins_with(SHOP_PREFIX):
+		var entry := RestaurantEvent.dish(item_id.trim_prefix(SHOP_PREFIX))
+		if entry.is_empty():
+			return {}
+		return {
+			"id": item_id,
+			"name": entry.get("name", ""),
+			"shop": shop_name(),
+			"price": int(entry.get("price", 0)),
+			"hunger": int(entry.get("hunger", 0)),
+			"thirst": int(entry.get("thirst", 0)),
+		}
 	if not item_id.begins_with(GOODS_PREFIX):
 		return {}
 	var menu: Array = food().get("menu", [])
@@ -61,6 +129,14 @@ static func goods(item_id: String) -> Dictionary:
 		"hunger": int(dish.get("hunger", 0)),
 		"thirst": int(dish.get("thirst", 0)),
 	}
+
+
+## Một dòng tác dụng của món ăn lên thanh đói hoặc thanh khát.
+##
+## Số dương là hạ thanh ấy xuống, số âm là đẩy nó lên — món mặn hạ đói nhưng lại
+## làm khát thêm, và người chơi phải đọc được điều đó trước khi đặt món.
+static func vital_note(label: String, amount: int) -> String:
+	return "%s %s%d" % [label, "−" if amount > 0 else "+", absi(amount)]
 
 
 ## Khung thẻ dùng chung cho mọi danh sách trong điện thoại.

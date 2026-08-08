@@ -91,12 +91,12 @@ func _job_tooltip() -> String:
 		return lines
 
 	var text := tr("%s — mỗi lượt bạn nhận %d $ tiền lương.") \
-		% [tr(Catalog.shared().job_name(player.job)), SchoolEvent.wage(player)]
+		% [tr(Catalog.shared().job_name(player.job)), Game.wage_of(player)]
 	text += "\n" + tr("Đã có việc thì thôi nhận trợ cấp thất nghiệp %d $ mỗi %d lượt.") \
 		% [Player.SUBSIDY, Player.SUBSIDY_EVERY]
-	if SchoolEvent.wage(player) < player.salary:
+	if Game.wage_of(player) < player.salary:
 		text += "\n\n" + tr("Uy tín nghề đang ở mức cảnh báo nên lương bị cắt từ %d $ xuống %d $.") \
-			% [player.salary, SchoolEvent.wage(player)]
+			% [player.salary, Game.wage_of(player)]
 	if player.job_level >= 2:
 		text += "\n\n" + tr("Bạn đang ở bậc chủ chốt của nghề này.")
 	return text
@@ -104,13 +104,18 @@ func _job_tooltip() -> String:
 
 func _career_tooltip() -> String:
 	var text := tr("Uy tín nghề nghiệp: %d/%d — cách bạn cư xử trong những tình huống ở nơi làm việc.") \
-		% [player.career, SchoolEvent.career_max()]
-	# Quán ăn chấm cả một ca chứ không chấm từng tình huống, và nghề này không có
-	# bậc nào để thăng, nên luật của nó phải nói riêng.
+		% [player.career, Game.career_max_of(player)]
+	# Quán ăn chấm bằng tay nghề trên bếp chứ không chấm từng tình huống, và nghề
+	# này không có bậc nào để thăng, nên luật của nó phải nói riêng.
 	if player.job == RestaurantEvent.JOB:
-		text += "\n\n" + tr("Mỗi ca làm ở quán: đúng hết mọi bước cộng 1 điểm, sai vài bước thì giữ nguyên, sai nhiều trừ 1 điểm.")
-		text += "\n" + tr("Hết điểm: bạn bị cho thôi việc ngay trong ca, mất %d điểm uy tín công dân và quán không nhận lại.") \
+		text += "\n\n" + tr("Mỗi ca làm ở quán chấm theo bốn lần canh lửa: 300–400 điểm cộng 1, 200–300 giữ nguyên, 100–200 trừ 1, dưới 100 trừ 2.")
+		text += "\n" + tr("Xử lý đơn đúng cộng 1, báo sai thanh toán nhầm hoặc cho lọt đơn lệch thì trừ 1.")
+		text += "\n" + tr("Còn %d điểm trở xuống: lương bị cắt một nửa.") \
+			% Game.career_warning_of(player)
+		text += "\n" + tr("Xuống dưới 0: bạn bị cho thôi việc ngay trong ca, mất %d điểm uy tín công dân và quán không nhận lại.") \
 			% int(RestaurantEvent.work().get("fired_reputation", 15))
+		text += "\n" + tr("Giữ đủ %d điểm tới hết hợp đồng: chủ quán mời bạn ở lại thêm %d lượt.") \
+			% [Game.career_max_of(player), RestaurantEvent.extension_turns()]
 		return text
 	text += "\n\n" + tr("Cư xử đúng cộng 1 điểm, hơi đúng thì giữ nguyên, cư xử sai trừ 1 điểm.")
 	text += "\n" + tr("Còn %d điểm: lương bị cắt xuống %d $ mỗi lượt.") \
@@ -147,9 +152,9 @@ func _draw_job_row() -> void:
 
 	if _has_job():
 		draw_string(font, Vector2(size.x - WAGE_WIDTH, baseline),
-			tr("%d $ mỗi lượt") % SchoolEvent.wage(player),
+			tr("%d $ mỗi lượt") % Game.wage_of(player),
 			HORIZONTAL_ALIGNMENT_RIGHT, WAGE_WIDTH, FONT_SIZE,
-			CRITICAL_COLOR if SchoolEvent.wage(player) < player.salary else WAGE_COLOR)
+			CRITICAL_COLOR if Game.wage_of(player) < player.salary else WAGE_COLOR)
 		return
 
 	if player.former_job.is_empty():
@@ -167,9 +172,9 @@ func _draw_job_row() -> void:
 func _draw_career_row(y: float) -> void:
 	var font := get_theme_default_font()
 	var baseline := y + ROW_HEIGHT * 0.5 + float(FONT_SIZE) * 0.36
-	var total := SchoolEvent.career_max()
+	var total := Game.career_max_of(player)
 	var color := CAREER_COLOR
-	if player.career <= SchoolEvent.career_warning():
+	if player.career <= Game.career_warning_of(player):
 		color = CRITICAL_COLOR
 	elif player.career >= total:
 		color = PEAK_COLOR
@@ -190,5 +195,5 @@ func _draw_career_row(y: float) -> void:
 		draw_rect(pip, color if i < player.career else EMPTY_COLOR)
 
 	draw_string(font, Vector2(size.x - SCORE_WIDTH, baseline),
-		"%d/%d" % [player.career, total],
+		"%d/%d" % [maxi(player.career, 0), total],
 		HORIZONTAL_ALIGNMENT_RIGHT, SCORE_WIDTH, FONT_SIZE, color)

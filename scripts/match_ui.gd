@@ -41,6 +41,7 @@ const PICK_POST_OPEN_WHERE := "post_open_where"
 const PICK_POST_ANON_WHERE := "post_anon_where"
 
 @onready var _board_view: BoardView = %BoardView
+@onready var _work: RestaurantWork = %Work
 @onready var _scenery: TextureRect = %Scenery
 @onready var _time: Label = %Time
 @onready var _self: Label = %Self
@@ -92,10 +93,6 @@ var _orders: Array[Dictionary] = []
 var _post_coord: Vector2i = Vector2i(-1, -1)
 var _post_entry: Dictionary = {}
 
-## Những bước của ca làm ở quán ăn mà người chơi đã bấm qua trong lượt này. Cả ca
-## đi thành một quyết định duy nhất nên chúng nằm lại đây cho tới lúc chốt lượt,
-## và chưa ăn thua gì chừng nào chưa tới Giai đoạn Thực thi.
-var _shift_picks: Array[int] = []
 
 ## Ô bảng thông tin đang tả, đổi khi bấm chuột. Con trỏ rê ngang qua bản đồ thì
 ## không đụng tới nó: ảnh và lời dẫn của một ô chỉ hiện khi người chơi bấm hẳn
@@ -148,15 +145,20 @@ func _ready() -> void:
 	_event.chose.connect(_on_event_choice)
 	_phone.ride_requested.connect(_on_ride_requested)
 	_phone.ordered.connect(_on_ordered)
+	_phone.claimed.connect(_on_claim)
 	_phone.mail_answered.connect(_on_mail_answered)
 	_phone.disliked.connect(_on_disliked)
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
 	_pocket.post_entry.connect(_on_post_log)
 
+	_work.shift_reported.connect(_on_shift_reported)
+	_work.changed.connect(_refresh_side)
+
 	Game.round_started.connect(_on_round_started)
 	Game.intent_recorded.connect(_on_intent_recorded)
 	Game.round_executed.connect(_on_round_executed)
+	Game.shift_resolved.connect(_on_shift_resolved)
 	Lobby.intent_rejected.connect(_on_intent_rejected)
 	Lobby.disconnected.connect(_on_leave_pressed)
 	Lobby.roster_changed.connect(_on_roster_changed)
@@ -171,6 +173,7 @@ func _exit_tree() -> void:
 	Game.round_started.disconnect(_on_round_started)
 	Game.intent_recorded.disconnect(_on_intent_recorded)
 	Game.round_executed.disconnect(_on_round_executed)
+	Game.shift_resolved.disconnect(_on_shift_resolved)
 	Lobby.intent_rejected.disconnect(_on_intent_rejected)
 	Lobby.disconnected.disconnect(_on_leave_pressed)
 	Lobby.roster_changed.disconnect(_on_roster_changed)
@@ -291,16 +294,35 @@ func _travel_intent() -> TurnIntent:
 
 # --- Điện thoại và túi đồ --------------------------------------------------
 
-## Đặt một món trong ứng dụng đồ ăn: ghi vào lượt chứ chưa trừ tiền. Hàng về
-## túi ở Giai đoạn Thực thi cùng lúc với mọi thứ khác.
-func _on_ordered(item_id: String) -> void:
-	var goods := PhoneData.goods(item_id)
-	if goods.is_empty():
+## Bấm đặt cả giỏ trong ứng dụng đồ ăn: ghi vào lượt chứ chưa trừ tiền. Tiền trừ
+## ở Giai đoạn Thực thi, còn hàng thì hai lượt nữa mới về tới túi — món của quán
+## ăn còn phải qua tay nhân viên quán trước đã.
+func _on_ordered(lines: Array) -> void:
+	var total := 0
+	var count := 0
+	for line: Dictionary in lines:
+		var goods := PhoneData.goods(line.get("id", ""))
+		if goods.is_empty():
+			continue
+		var qty := maxi(int(line.get("qty", 1)), 1)
+		if not _queue_order(Game.ORDER_BUY, line.get("id", ""), qty):
+			_refresh()
+			return
+		total += int(goods["price"]) * qty
+		count += qty
+	if count == 0:
 		return
-	if not _queue_order(Game.ORDER_BUY, item_id):
-		return
-	_notice = "Đã đặt %s (%d $). Cuối lượt hàng sẽ vào túi đồ." % [
-		goods["name"], int(goods["price"])]
+	_phone.clear_cart()
+	_notice = "Đã đặt %d món, hết %d $. Hàng về túi sau hai lượt nữa." % [count, total]
+	_refresh()
+
+
+## Báo một đơn đã nhận là quán gửi sai món. Việc này ăn thua ngay chứ không chờ
+## cuối lượt: nó chỉ động tới ví của chính mình và uy tín nghề của người đã gửi,
+## nên bấm sớm hay muộn cũng vậy — giống như lấy đồ trong túi ra dùng.
+func _on_claim(order_id: String) -> void:
+	var result := Lobby.claim_delivery(order_id)
+	_notice = result.get("text", result.get("reason", ""))
 	_refresh()
 
 
@@ -345,8 +367,8 @@ func _on_disliked(post_id: String) -> void:
 ## Xếp thêm một việc vào lượt, nhưng chỉ khi nó vẫn hợp lệ khi đứng cùng những
 ## việc đã bấm trước đó — hết tiền hay hết đồ thì báo ngay chứ không để tới lúc
 ## thực thi mới hỏng cả đơn.
-func _queue_order(kind: String, item_id: String) -> bool:
-	return _queue_order_entry({"kind": kind, "id": item_id})
+func _queue_order(kind: String, item_id: String, qty: int = 1) -> bool:
+	return _queue_order_entry({"kind": kind, "id": item_id, "qty": maxi(qty, 1)})
 
 
 func _queue_order_entry(order: Dictionary) -> bool:
@@ -460,7 +482,8 @@ func _goods_cost() -> int:
 	var total := 0
 	for entry: Dictionary in _orders:
 		if entry.get("kind", "") == Game.ORDER_BUY:
-			total += int(PhoneData.goods(entry.get("id", "")).get("price", 0))
+			total += int(PhoneData.goods(entry.get("id", "")).get("price", 0)) \
+				* maxi(int(entry.get("qty", 1)), 1)
 	return total
 
 
@@ -592,7 +615,7 @@ func _open_event(page_id: String) -> void:
 		_event.show_page(SportsEvent.page(page_id, _viewer, _sports_rng()))
 		return
 	if page_id.begins_with("eatery_"):
-		_event.show_page(RestaurantEvent.page(page_id, _viewer, _restaurant_rng(), _shift_picks))
+		_event.show_page(RestaurantEvent.page(page_id, _viewer, _restaurant_rng()))
 		return
 	_event.show_page(SchoolEvent.page(page_id, _viewer, _school_rng()))
 
@@ -764,15 +787,10 @@ func _on_sports_choice(pick: String) -> void:
 ## Phần trước cửa giống hai ô kia: lời dẫn, tình huống của lượt, rồi bảng tuyển
 ## dụng dẫn tới trang tìm hiểu công việc và bảng xác nhận.
 ##
-## Phần sau thì khác hẳn. Người đã vào làm mở cửa sổ ra là bước vào CA LÀM của
-## lượt: bảng nhiệm vụ hôm nay, rồi từng bước một nối nhau. Mỗi lần bấm chỉ ghi
-## thêm một con số vào `_shift_picks` và lật sang bước sau — chưa có gì thành sự
-## thật cả. Hết bước cuối mới tới trang hết ca, và bấm ở đó mới là chốt lượt.
+## Người đã vào làm thì không đi qua cửa sổ nào nữa: ca của họ nằm trên màn hình
+## riêng. Ở đây chỉ còn đúng một trang dành cho họ — lời mời ở lại quán thêm một
+## chặng, hiện ra sau ca cuối của hợp đồng.
 func _on_restaurant_choice(pick: String) -> void:
-	if _event_page.begins_with(RestaurantEvent.PAGE_STEP_PREFIX):
-		_advance_shift(pick)
-		return
-
 	match _event_page:
 		RestaurantEvent.PAGE_INTRO:
 			if pick == RestaurantEvent.PICK_ENTER:
@@ -801,41 +819,70 @@ func _on_restaurant_choice(pick: String) -> void:
 				# Huỷ bỏ thì quay lại đúng trang giới thiệu công việc vừa đọc.
 				_open_event(RestaurantEvent.PAGE_JOB)
 
-		RestaurantEvent.PAGE_TRAINING:
-			_open_event(RestaurantEvent.PAGE_BRIEF)
-
-		RestaurantEvent.PAGE_BRIEF:
-			_open_shift_step(0)
-
-		RestaurantEvent.PAGE_WRAP:
-			# Hết ca là hết lượt, và cả chuỗi lựa chọn đi cùng nhau thành một quyết
-			# định duy nhất.
-			_submit_event(TurnIntent.interact_steps(RestaurantEvent.ACT_SHIFT, _shift_picks))
+		RestaurantEvent.PAGE_EXTEND:
+			_close_event()
+			Lobby.send_extend(pick == RestaurantEvent.PICK_YES)
 
 		_:
 			_close_event()
 
 
-## Ghi lại lựa chọn của bước đang mở rồi lật sang bước kế tiếp.
-func _advance_shift(pick: String) -> void:
-	var index := RestaurantEvent.step_index_of(_event_page)
-	var option := RestaurantEvent.option_index_of(pick)
-	if index < 0 or option < 0:
-		_close_event()
+# --- Ca làm ở quán ăn -------------------------------------------------------
+
+## Mở màn hình làm việc của quán ăn. Nó chiếm hẳn chỗ của bàn ô: người đang trong
+## hợp đồng với quán thì cả lượt của họ diễn ra trong bếp, không có nước đi nào
+## trên bản đồ để mà nhìn.
+func _open_work() -> void:
+	if not RestaurantEvent.is_staff(_viewer) or not Game.shift_pending(_viewer.id):
 		return
-	# Quay lại một bước đã bấm rồi thì ghi đè, không nối thêm vào đuôi.
-	_shift_picks.resize(index)
-	_shift_picks.append(option)
-	_open_shift_step(index + 1)
+	_close_event()
+	_phone.close()
+	if not _work.visible:
+		_work.begin(_viewer, Game.restaurant_order_queue(_viewer.id),
+			Game.restaurant_menu_task(_viewer.id))
+	_board_view.visible = false
+	_work.visible = true
+	# Ba biểu tượng ở góc dưới bên trái đè đúng lên kệ kho nguyên liệu, nên chúng
+	# lui đi; đường vào túi, nhật ký và điện thoại chuyển sang cột bên phải.
+	_pocket.set_bar_visible(false)
+	_refresh()
 
 
-## Mở bước thứ `index` của ca. Hết bước thì sang trang hết ca.
-func _open_shift_step(index: int) -> void:
-	var steps: Array = RestaurantEvent.plan(_viewer, _restaurant_rng()).get("steps", [])
-	if index >= steps.size():
-		_open_event(RestaurantEvent.PAGE_WRAP)
+## Đóng màn hình làm việc, trả chỗ lại cho bàn ô.
+func _close_work() -> void:
+	_work.visible = false
+	_board_view.visible = true
+	_pocket.set_bar_visible(true)
+	_refresh()
+
+
+## Ca đã khép lại ở phía người chơi: gửi bản báo cáo cho cả bàn rồi chốt lượt.
+##
+## Chốt lượt ở đây chỉ có nghĩa khi còn đang suy nghĩ. Nếu ca kéo dài sang Giai
+## đoạn Thực thi thì lượt đã chốt từ trước rồi, và bản báo cáo được đem chấm ngay
+## lúc nó về tới — đó chính là chỗ nghề này thoát khỏi cái đồng hồ chung.
+func _on_shift_reported(report: Dictionary) -> void:
+	Lobby.send_shift(report)
+	if Game.phase == Game.Phase.PLANNING and not Game.has_confirmed(_viewer.id):
+		_submit(_with_orders(TurnIntent.interact(RestaurantEvent.ACT_SHIFT)))
+
+
+## Một ca vừa được chấm xong trên mọi máy. Chỉ ca của chính mình mới cần mở cửa sổ.
+func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
+	if player_id != _viewer.id:
+		_refresh()
 		return
-	_open_event(RestaurantEvent.step_page_id(index))
+	_close_work()
+	if result.get("offer", false):
+		_open_event(RestaurantEvent.PAGE_EXTEND)
+		return
+	var told: String = result.get("text", "")
+	if told.is_empty():
+		return
+	if not result.get("done", false) and not result.get("fired", false):
+		told += "\n\n[color=#8a8d94]Uy tín nghề nghiệp: %d/%d[/color]" % [
+			result.get("career", _viewer.career), RestaurantEvent.career_max()]
+	_open_result(result.get("title", "Sau ca làm"), told, false)
 
 
 ## Chốt lượt bằng một lựa chọn trong cửa sổ sự kiện: bỏ luôn đường đi đang vẽ
@@ -905,21 +952,11 @@ func _show_sports_result(result: Dictionary) -> void:
 ## mỗi cái đều là chuyện đáng mở hẳn một cửa sổ, vì đó là lúc người chơi biết
 ## mình vừa làm đúng hay sai bao nhiêu.
 func _show_restaurant_result(result: Dictionary) -> void:
-	if result.get("action", "") == RestaurantEvent.ACT_LEAVE:
-		_add_notice(result.get("text", ""))
-		return
-	if result.get("action", "") == RestaurantEvent.ACT_APPLY:
-		_open_result("Đăng kí làm việc", result.get("text", ""), true, "BẮT ĐẦU HỌC VIỆC")
-		return
-	var told: String = result.get("text", "")
-	if told.is_empty():
-		return
-	# Ca thường thì kèm luôn mức uy tín nghề đang có, vì đó là thứ quyết định mình
-	# còn giữ được việc hay không.
-	if not result.get("done", false) and not result.get("fired", false):
-		told += "\n\n[color=#8a8d94]Uy tín nghề nghiệp: %d/%d[/color]" % [
-			result.get("career", _viewer.career), SchoolEvent.career_max()]
-	_open_result(result.get("title", "Sau ca làm"), told, false)
+	match result.get("action", ""):
+		RestaurantEvent.ACT_LEAVE:
+			_add_notice(result.get("text", ""))
+		RestaurantEvent.ACT_APPLY:
+			_open_result("Đăng kí làm việc", result.get("text", ""), true, "VÀO CA ĐẦU TIÊN")
 
 
 func _open_result(title: String, body: String, typing: bool, label: String = "Đóng") -> void:
@@ -987,7 +1024,13 @@ func _on_round_executed(results: Array) -> void:
 		elif result.get("kind", "") == "sports":
 			_show_sports_result(result)
 		elif result.get("kind", "") == "eatery":
-			_show_restaurant_result(result)
+			# Ca chưa xong lúc hết giờ suy nghĩ: người chơi được làm nốt ngay trong
+			# Giai đoạn Thực thi, chỉ khác là giờ có đồng hồ 20 giây trên đầu.
+			if result.get("overtime", false):
+				_open_work()
+				_work.start_overtime()
+			else:
+				_show_restaurant_result(result)
 		elif result.get("kind", "") == "move":
 			# Ghim lại ô xuất phát rồi mới chạy hoạt ảnh: bảng thông tin đi
 			# cùng quân cờ qua từng ô chứ không tả sẵn nơi chưa tới.
@@ -1003,7 +1046,7 @@ func _on_round_started(round_number: int) -> void:
 	# đôi chân và một cái điện thoại chưa bấm gì.
 	_ride = false
 	_orders.clear()
-	_shift_picks.clear()
+	_close_work()
 	_set_path([])
 	_pin(_viewer.coord)
 	_event_dismissed = false
@@ -1018,7 +1061,7 @@ func _on_round_started(round_number: int) -> void:
 	if Game.is_subsidy_round(round_number) and not _viewer.has_job():
 		earned = "Bạn vừa nhận %d $ tiền trợ cấp nhà nước." % Player.SUBSIDY
 	elif _viewer.has_job():
-		earned = "Bạn vừa nhận %d $ tiền lương." % SchoolEvent.wage(_viewer)
+		earned = "Bạn vừa nhận %d $ tiền lương." % Game.wage_of(_viewer)
 	_add_notice(earned)
 	# Thư nằm im trong điện thoại, không tự mở ra, nên phải nhắc một câu.
 	_add_notice(Inbox.arrival_notice(int(Game.mail_arrivals.get(_viewer.id, 0))))
@@ -1027,14 +1070,28 @@ func _on_round_started(round_number: int) -> void:
 	if not notice.is_empty():
 		_open_result(notice.get("title", ""), notice.get("text", ""), false,
 			notice.get("label", "Đóng"))
+	elif RestaurantEvent.is_staff(_viewer) and not _event.is_open():
+		# Còn hợp đồng với quán thì lượt này là của căn bếp: mở thẳng màn hình làm
+		# việc thay cho bàn ô, khỏi phải bấm thêm nút nào.
+		_open_work()
 	elif _viewer.is_busy() and not _event.is_open():
-		# Đang trong buổi học, ca làm hay buổi tập thì lượt này là của việc đó,
-		# mở luôn.
+		# Đang trong buổi học hay buổi tập thì lượt này là của việc đó, mở luôn.
 		_open_event(_busy_page())
 	_refresh()
 
 
 # --- Hiển thị -------------------------------------------------------------
+
+## Vẽ lại riêng cột bên phải. Màn hình làm việc gọi tới sau mỗi thao tác trong
+## bếp — thanh uy tín nghề và ví tiền phải theo kịp, nhưng dựng lại cả bàn ô thì
+## thừa vì lúc ấy bàn ô đang bị che.
+func _refresh_side() -> void:
+	_refresh_phase()
+	_refresh_info()
+	_rebuild_actions()
+	_job.refresh()
+	_wallet.refresh()
+
 
 func _refresh() -> void:
 	_refresh_phase()
@@ -1350,6 +1407,34 @@ func _add_ride_row() -> void:
 ## thông tin đang tả đúng ô ấy. Bấm sang ô khác để xem là mất, bấm lại ô mình
 ## đứng thì có lại — chứ không để nút của nơi này còn nằm đó lúc đang đọc nơi kia.
 func _add_event_buttons() -> void:
+	# Nhân viên quán ăn không mở cửa sổ nào cả: cả ca của họ nằm trên một màn hình
+	# riêng chiếm chỗ bàn ô, và đây là cái nút bước vào đó. Nút này không theo ô
+	# đang xem như những nút khác — người trong ca thì lúc nào cũng phải quay lại
+	# bếp được, kể cả khi đang bấm xem một ô khác trên bản đồ.
+	if RestaurantEvent.is_staff(_viewer):
+		if not Game.shift_pending(_viewer.id):
+			_actions.add_child(PhoneData.line(
+				tr("Ca hôm nay đã xong. Chờ lượt sau."), Color("#8a8d94"), 12, true))
+			return
+		_actions.add_child(_text_button(
+			"Quay lại ca làm" if not _work.takes.is_empty() else "Vào ca làm hôm nay",
+			_open_work))
+		if _work.visible:
+			_actions.add_child(_text_button("Tạm rời bếp (xem bản đồ)", _close_work))
+			# Hàng biểu tượng ở góc màn hình đang phải lui, nên ba đường vào ấy
+			# chuyển hẳn sang đây.
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			for entry: Array in [
+					["Điện thoại", Callable(_pocket, "toggle_phone")],
+					["Túi đồ", Callable(_pocket, "open_bag")],
+					["Nhật ký", Callable(_pocket, "open_history")]]:
+				var button := _text_button(entry[0], entry[1])
+				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(button)
+			_actions.add_child(row)
+		return
+
 	if _pinned != _viewer.coord:
 		return
 
@@ -1398,20 +1483,12 @@ func _add_event_buttons() -> void:
 func _busy_page() -> String:
 	if _viewer.busy_kind == Player.BUSY_TRAINING:
 		return SportsEvent.PAGE_SESSION
-	if RestaurantEvent.is_staff(_viewer):
-		if _shift_picks.is_empty():
-			return RestaurantEvent.opening_page(_viewer)
-		var steps: Array = RestaurantEvent.plan(_viewer, _restaurant_rng()).get("steps", [])
-		return RestaurantEvent.step_page_id(_shift_picks.size()) \
-			if _shift_picks.size() < steps.size() else RestaurantEvent.PAGE_WRAP
 	return SchoolEvent.opening_page(_viewer)
 
 
 func _busy_label() -> String:
 	if _viewer.busy_kind == Player.BUSY_TRAINING:
 		return "Vào buổi tập hôm nay"
-	if RestaurantEvent.is_staff(_viewer):
-		return "Vào ca làm hôm nay" if _shift_picks.is_empty() else "Quay lại ca làm dở"
 	return "Vào buổi học hôm nay" if _viewer.busy_kind == Player.BUSY_COURSE \
 		else "Xem tình huống trên lớp"
 

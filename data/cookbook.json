@@ -1,43 +1,238 @@
 {
-  "_note": "Cẩm nang nguyên liệu nấu ăn. Tệp này còn để trống, chờ nội dung của bạn. Chừng nào 'recipes' còn rỗng thì bước Chuẩn bị nguyên liệu trong ca làm tự bỏ qua: người hướng dẫn lấy sẵn nguyên liệu ra khay. Điền vào là bước ấy tự bật lên, không phải sửa mã nào cả.",
+  "_note": "Cẩm nang nguyên liệu nấu ăn — chép từ DESCRIBE/Cẩm nang nguyên liệu nấu ăn.txt. Kho ở khu 1 của màn hình làm việc dựng thẳng từ 'groups', còn 'recipes' là thứ người chơi phải kéo vào bếp cho đúng.",
 
-  "_format": {
-    "ingredients": "id nguyên liệu -> { name: tên hiện trên kệ kho }",
-    "recipes": "id món (khớp với 'dishes' trong data/restaurant.json) -> mảng id nguyên liệu, xếp theo thứ tự lấy ra khỏi kho"
-  },
+  "_added": "Sáu nguyên liệu có trong công thức nhưng thiếu trong danh sách tổng hợp, tôi thêm vào để công thức không hụt: bi_heo, gio_heo, moc_nhi, cha_lua, banh_trang_me, hanh_phi.",
 
-  "_example": {
-    "ingredients": {"banh_pho": {"name": "Bánh phở"}, "thit_bo": {"name": "Thịt bò"}},
-    "recipes": {"pho_bo": ["banh_pho", "thit_bo"]}
-  },
-
-  "ingredients": {},
+  "groups": [
+    {
+      "id": "tinh_bot",
+      "name": "Tinh bột & bột",
+      "items": [
+        {"id": "gao_tam", "name": "Gạo tấm"},
+        {"id": "gao", "name": "Gạo"},
+        {"id": "gao_nep", "name": "Gạo nếp"},
+        {"id": "com_nguoi", "name": "Cơm nguội"},
+        {"id": "banh_pho", "name": "Bánh phở"},
+        {"id": "bun", "name": "Bún"},
+        {"id": "banh_mi", "name": "Bánh mì"},
+        {"id": "mi_cao_lau", "name": "Mì cao lầu"},
+        {"id": "mi_quang", "name": "Mì Quảng"},
+        {"id": "hu_tieu", "name": "Hủ tiếu"},
+        {"id": "banh_canh", "name": "Bánh canh"},
+        {"id": "banh_trang", "name": "Bánh tráng"},
+        {"id": "banh_trang_me", "name": "Bánh tráng mè"},
+        {"id": "bot_gao", "name": "Bột gạo"},
+        {"id": "bot_nang", "name": "Bột năng"},
+        {"id": "mien", "name": "Miến"},
+        {"id": "banh_mi_kho", "name": "Bánh mì khô"}
+      ]
+    },
+    {
+      "id": "thit",
+      "name": "Thịt & nội tạng",
+      "items": [
+        {"id": "thit_heo", "name": "Thịt heo"},
+        {"id": "thit_heo_xay", "name": "Thịt heo xay"},
+        {"id": "thit_ba_chi", "name": "Thịt ba chỉ"},
+        {"id": "suon_heo", "name": "Sườn heo"},
+        {"id": "bi_heo", "name": "Bì heo"},
+        {"id": "gio_heo", "name": "Giò heo"},
+        {"id": "thit_heo_quay", "name": "Thịt heo quay"},
+        {"id": "cha_lua", "name": "Chả lụa"},
+        {"id": "thit_bo", "name": "Thịt bò"},
+        {"id": "thit_ga", "name": "Thịt gà"},
+        {"id": "xuong_heo", "name": "Xương heo"},
+        {"id": "xuong_bo", "name": "Xương bò"},
+        {"id": "xuong_ga", "name": "Xương gà"},
+        {"id": "long_heo", "name": "Lòng heo"},
+        {"id": "tim_heo", "name": "Tim heo"},
+        {"id": "gan_heo", "name": "Gan heo"},
+        {"id": "da_day_heo", "name": "Dạ dày heo"},
+        {"id": "tiet_heo", "name": "Tiết heo"}
+      ]
+    },
+    {
+      "id": "hai_san",
+      "name": "Hải sản",
+      "items": [
+        {"id": "tom", "name": "Tôm"},
+        {"id": "tom_kho", "name": "Tôm khô"},
+        {"id": "cua", "name": "Cua"},
+        {"id": "cua_dong", "name": "Cua đồng"},
+        {"id": "ca", "name": "Cá"},
+        {"id": "muc", "name": "Mực"}
+      ]
+    },
+    {
+      "id": "trung",
+      "name": "Trứng & chế phẩm",
+      "items": [
+        {"id": "trung", "name": "Trứng"},
+        {"id": "trung_cut", "name": "Trứng cút"},
+        {"id": "pate", "name": "Pate"},
+        {"id": "dau_phu", "name": "Đậu phụ"},
+        {"id": "moc_nhi", "name": "Mộc nhĩ"}
+      ]
+    },
+    {
+      "id": "rau",
+      "name": "Rau củ",
+      "items": [
+        {"id": "ca_rot", "name": "Cà rốt"},
+        {"id": "du_du_xanh", "name": "Đu đủ xanh"},
+        {"id": "ca_chua", "name": "Cà chua"},
+        {"id": "ca_tim", "name": "Cà tím"},
+        {"id": "dua_leo", "name": "Dưa leo"},
+        {"id": "gia_do", "name": "Giá đỗ"},
+        {"id": "dau_ha_lan", "name": "Đậu Hà Lan"},
+        {"id": "khoai_mon", "name": "Khoai môn"},
+        {"id": "gung", "name": "Gừng"},
+        {"id": "sa", "name": "Sả"},
+        {"id": "hanh_tay", "name": "Hành tây"},
+        {"id": "hanh_tim", "name": "Hành tím"},
+        {"id": "hanh_la", "name": "Hành lá"},
+        {"id": "toi", "name": "Tỏi"},
+        {"id": "ot", "name": "Ớt"},
+        {"id": "nghe", "name": "Nghệ"},
+        {"id": "rau_ram", "name": "Rau răm"},
+        {"id": "rau_mui", "name": "Rau mùi"},
+        {"id": "rau_thom", "name": "Rau thơm"},
+        {"id": "rau_song", "name": "Rau sống"},
+        {"id": "xa_lach", "name": "Xà lách"},
+        {"id": "he", "name": "Hẹ"},
+        {"id": "chanh", "name": "Chanh"},
+        {"id": "nam", "name": "Nấm"}
+      ]
+    },
+    {
+      "id": "gia_vi",
+      "name": "Gia vị & phụ liệu",
+      "items": [
+        {"id": "nuoc_mam", "name": "Nước mắm"},
+        {"id": "nuoc_tuong", "name": "Nước tương"},
+        {"id": "mam_ruoc", "name": "Mắm ruốc"},
+        {"id": "mam_tom", "name": "Mắm tôm"},
+        {"id": "mam_ca", "name": "Mắm cá"},
+        {"id": "duong", "name": "Đường"},
+        {"id": "tieu", "name": "Tiêu"},
+        {"id": "thinh_gao", "name": "Thính gạo"},
+        {"id": "dau_phong", "name": "Đậu phộng"},
+        {"id": "nuoc_cot_dua", "name": "Nước cốt dừa"},
+        {"id": "dau_an", "name": "Dầu ăn"},
+        {"id": "hanh_phi", "name": "Hành phi"},
+        {"id": "do_chua", "name": "Đồ chua"}
+      ]
+    },
+    {
+      "id": "dac_trung",
+      "name": "Nguyên liệu đặc trưng",
+      "items": [
+        {"id": "que", "name": "Quế"},
+        {"id": "hoa_hoi", "name": "Hoa hồi"}
+      ]
+    }
+  ],
 
   "recipes": {
-    "com_tam": [],
-    "pho_bo": [],
-    "pho_ga": [],
-    "banh_mi": [],
-    "bun_cha": [],
-    "bun_bo_hue": [],
-    "bun_thit_nuong": [],
-    "banh_cuon": [],
-    "banh_xeo": [],
-    "cao_lau": [],
-    "mi_quang": [],
-    "hu_tieu": [],
-    "com_ga_hoi_an": [],
-    "com_chien": [],
-    "bun_rieu": [],
-    "bun_mam": [],
-    "banh_canh_cua": [],
-    "cha_gio": [],
-    "goi_cuon": [],
-    "nem_nuong": [],
-    "banh_khot": [],
-    "banh_beo": [],
-    "banh_can": [],
-    "xoi_ga": [],
-    "chao_long": []
+    "com_tam": {
+      "main": ["gao_tam", "suon_heo", "bi_heo", "thinh_gao"],
+      "spice": ["nuoc_mam", "duong", "toi", "ot", "hanh_la", "dau_an"]
+    },
+    "pho_bo": {
+      "main": ["banh_pho", "thit_bo", "xuong_bo"],
+      "spice": ["hanh_tay", "gung", "hanh_la", "rau_thom", "que", "hoa_hoi", "nuoc_mam"]
+    },
+    "pho_ga": {
+      "main": ["banh_pho", "thit_ga", "xuong_ga"],
+      "spice": ["hanh_tay", "gung", "hanh_la", "rau_thom", "nuoc_mam", "tieu"]
+    },
+    "banh_mi": {
+      "main": ["banh_mi", "thit_heo", "pate", "dua_leo", "do_chua"],
+      "spice": ["rau_mui", "nuoc_tuong", "ot"]
+    },
+    "bun_cha": {
+      "main": ["bun", "thit_heo_xay", "thit_ba_chi", "ca_rot", "du_du_xanh", "rau_song"],
+      "spice": ["nuoc_mam", "duong", "toi", "ot"]
+    },
+    "bun_bo_hue": {
+      "main": ["bun", "thit_bo", "gio_heo", "xuong_bo"],
+      "spice": ["sa", "mam_ruoc", "ot", "hanh_la", "rau_song", "chanh"]
+    },
+    "bun_thit_nuong": {
+      "main": ["bun", "thit_heo", "rau_song", "dua_leo", "ca_rot"],
+      "spice": ["sa", "toi", "nuoc_mam", "duong", "dau_phong"]
+    },
+    "banh_cuon": {
+      "main": ["bot_gao", "thit_heo_xay", "moc_nhi", "cha_lua", "gia_do"],
+      "spice": ["hanh_tim", "nuoc_mam", "duong", "rau_thom"]
+    },
+    "banh_xeo": {
+      "main": ["bot_gao", "tom", "thit_heo", "gia_do", "rau_song"],
+      "spice": ["hanh_la", "nuoc_cot_dua", "nghe", "nuoc_mam"]
+    },
+    "cao_lau": {
+      "main": ["mi_cao_lau", "thit_heo", "rau_song", "gia_do"],
+      "spice": ["nuoc_tuong", "toi", "hanh_la", "dau_phong"]
+    },
+    "mi_quang": {
+      "main": ["mi_quang", "tom", "thit_heo", "trung_cut", "rau_song", "banh_trang_me"],
+      "spice": ["dau_phong", "hanh_la", "nghe", "nuoc_mam"]
+    },
+    "hu_tieu": {
+      "main": ["hu_tieu", "thit_heo", "tom", "gan_heo", "trung_cut", "xuong_heo", "gia_do", "he"],
+      "spice": ["hanh_la", "toi"]
+    },
+    "com_ga_hoi_an": {
+      "main": ["gao", "thit_ga", "du_du_xanh", "ca_rot"],
+      "spice": ["hanh_tay", "nghe", "rau_ram", "hanh_la", "nuoc_mam"]
+    },
+    "com_chien": {
+      "main": ["com_nguoi", "trung", "ca_rot", "dau_ha_lan"],
+      "spice": ["hanh_la", "toi", "nuoc_tuong", "dau_an"]
+    },
+    "bun_rieu": {
+      "main": ["bun", "cua_dong", "ca_chua", "dau_phu", "trung", "thit_heo_xay", "rau_song"],
+      "spice": ["mam_tom", "hanh_la", "chanh"]
+    },
+    "bun_mam": {
+      "main": ["bun", "ca", "tom", "muc", "thit_heo_quay", "ca_tim", "rau_song"],
+      "spice": ["mam_ca", "sa", "ot"]
+    },
+    "banh_canh_cua": {
+      "main": ["banh_canh", "cua", "tom", "thit_heo", "trung_cut", "nam"],
+      "spice": ["hanh_la", "tieu", "bot_nang"]
+    },
+    "cha_gio": {
+      "main": ["banh_trang", "thit_heo_xay", "tom", "moc_nhi", "mien", "ca_rot", "khoai_mon"],
+      "spice": ["hanh_tim", "nuoc_mam"]
+    },
+    "goi_cuon": {
+      "main": ["banh_trang", "tom", "thit_heo", "bun", "xa_lach", "he", "rau_thom", "dua_leo"],
+      "spice": ["dau_phong"]
+    },
+    "nem_nuong": {
+      "main": ["thit_heo_xay", "banh_trang", "bun", "rau_song", "dua_leo", "do_chua"],
+      "spice": ["toi", "tieu", "nuoc_mam", "duong"]
+    },
+    "banh_khot": {
+      "main": ["bot_gao", "tom", "gia_do", "rau_song"],
+      "spice": ["nuoc_cot_dua", "nghe", "hanh_la", "nuoc_mam"]
+    },
+    "banh_beo": {
+      "main": ["bot_gao", "tom_kho", "banh_mi_kho"],
+      "spice": ["hanh_la", "nuoc_mam", "duong", "ot"]
+    },
+    "banh_can": {
+      "main": ["bot_gao", "trung", "tom", "do_chua", "rau_song"],
+      "spice": ["hanh_la", "nuoc_mam"]
+    },
+    "xoi_ga": {
+      "main": ["gao_nep", "thit_ga"],
+      "spice": ["hanh_phi", "hanh_la", "nuoc_mam", "tieu", "dau_phong"]
+    },
+    "chao_long": {
+      "main": ["gao", "long_heo", "tim_heo", "gan_heo", "da_day_heo", "tiet_heo", "xuong_heo"],
+      "spice": ["hanh_la", "gung", "tieu"]
+    }
   }
 }

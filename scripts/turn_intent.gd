@@ -38,11 +38,14 @@ var action_id: String = ""
 var choice: int = -1
 
 ## Chuỗi lựa chọn của một hành động gồm nhiều bước nối nhau, xếp đúng thứ tự các
-## bước. Một ca làm ở quán ăn đi lối này: cả ca là MỘT quyết định của lượt, dù
-## bên trong nó người chơi bấm cả chục lần.
+## bước — dành cho những việc mà một cú bấm không đủ để tả hết.
 ##
-## Bước nào người chơi chưa tới thì không có mặt trong mảng, nên mảng ngắn hơn
-## số bước là chuyện bình thường — bước còn lại coi như bỏ trống.
+## Bước nào người chơi chưa tới thì không có mặt trong mảng, nên mảng ngắn hơn số
+## bước là chuyện bình thường: bước còn lại coi như bỏ trống.
+##
+## Ca làm ở quán ăn KHÔNG đi lối này. Ca ở quán tràn qua cả Giai đoạn Thực thi nên
+## nó không nằm gọn trong một quyết định của lượt được; nó có đường riêng, xem
+## `Lobby.send_shift()`.
 var picks: Array[int] = []
 
 

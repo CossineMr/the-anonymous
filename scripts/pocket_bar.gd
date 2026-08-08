@@ -50,6 +50,32 @@ func setup(player_: Player, phone_: PhoneUI) -> void:
 	_sync()
 
 
+## Giấu hoặc hiện ba biểu tượng ở góc màn hình, KHÔNG đụng tới cửa sổ túi và nhật
+## ký của chúng.
+##
+## Màn hình làm việc của quán ăn chiếm trọn chỗ bàn ô, mà ba biểu tượng này thì
+## nằm đè lên góc dưới bên trái — đúng vào kệ kho nguyên liệu. Lúc ấy chúng phải
+## lui đi, còn đường vào túi, nhật ký và điện thoại thì bàn đấu mở hộ bằng nút
+## chữ ở cột bên phải.
+func set_bar_visible(shown: bool) -> void:
+	_history.visible = shown
+	_bag.visible = shown
+	_phone_button.visible = shown
+
+
+## Ba đường vào mà bàn đấu gọi hộ khi hàng biểu tượng đang phải lui đi.
+func open_bag() -> void:
+	_toggle(PocketWindow.VIEW_BAG)
+
+
+func open_history() -> void:
+	_toggle(PocketWindow.VIEW_HISTORY)
+
+
+func toggle_phone() -> void:
+	_toggle_phone()
+
+
 ## Số việc trong máy đang chờ người chơi. Hỏi thẳng chiếc máy chứ không tự đếm:
 ## trong máy có gì đang chờ là chuyện của máy, hàng vật dụng chỉ vẽ lại con số ấy
 ## ra ngoài vỏ.

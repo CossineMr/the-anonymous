@@ -14,8 +14,11 @@ extends Control
 ## trình ngay trên bàn ô.
 signal ride_requested()
 
-## Người chơi vừa đặt một món trong ứng dụng đồ ăn.
-signal ordered(item_id: String)
+## Người chơi vừa bấm đặt cả giỏ hàng trong ứng dụng đồ ăn. Mỗi dòng { id, qty }.
+signal ordered(lines: Array)
+
+## Người chơi báo một đơn đã nhận là quán gửi sai món.
+signal claimed(order_id: String)
 
 ## Người chơi vừa trả lời một bức thư trong hộp thư INBOX: nhận việc, từ chối
 ## hoặc lấy thưởng.
@@ -175,6 +178,13 @@ func refresh() -> void:
 		(page as PhoneSocial).pending = pending_mail
 	if page.has_method("refresh"):
 		page.call("refresh")
+
+
+## Dọn giỏ hàng của ứng dụng đồ ăn sau khi cả giỏ đã được ghi vào lượt.
+func clear_cart() -> void:
+	var page: Control = _pages.get("food", null)
+	if page is PhoneFood:
+		(page as PhoneFood).clear_cart()
 
 
 ## Số việc đang chờ trong máy: thư chưa đọc, chưa trả lời, hoặc việc đã xong mà
@@ -619,7 +629,8 @@ func _page_node(page_id: String) -> Control:
 			page = social
 		"food":
 			var food := PhoneFood.new()
-			food.ordered.connect(func(id: String) -> void: ordered.emit(id))
+			food.ordered.connect(func(lines: Array) -> void: ordered.emit(lines))
+			food.claimed.connect(func(order_id: String) -> void: claimed.emit(order_id))
 			page = food
 		"ride":
 			var ride := PhoneRide.new()

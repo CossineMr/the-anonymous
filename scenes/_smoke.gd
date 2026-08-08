@@ -1,4 +1,4 @@
-extends Node
+﻿extends Node
 
 ## Kiểm tra vòng lặp lượt: đọc trạng thái, kiểm tra hành động, chốt quyết định
 ## mà không đụng thế giới, rồi thực thi đồng loạt.
@@ -329,6 +329,8 @@ func _ready() -> void:
 	_check_sports()
 	_check_school()
 	_check_restaurant()
+	_check_restaurant_screen()
+	_check_food_app()
 	_check_ride()
 	_check_bag()
 	_check_history()
@@ -742,14 +744,18 @@ func _check_sports() -> void:
 	assert(not binh.is_busy(), "Không ghi danh được thì không bị khoá lượt nào")
 
 
-## Ô quán ăn: từ khách ghé thăm tới nhân viên quán, rồi mười ca làm.
+## Ô quán ăn: từ khách ghé thăm tới nhân viên quán, rồi từng ca làm trong bếp.
+##
+## Kiểm phần LUẬT của ca chứ không kiểm cái màn hình: bàn tay người chơi trên
+## thanh gia tốc thì không giả lập được, nên chỗ nào cần điểm bếp thì đưa thẳng
+## con số vào bản báo cáo, đúng như màn hình sẽ gửi lên.
 func _check_restaurant() -> void:
 	print("\n=== QUÁN ĂN: TÌNH HUỐNG LỌC DẦN TỚI BẢNG TUYỂN DỤNG ===")
 	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260820, 15)
 	var an: Player = Game.players["p1"]
 	var binh: Player = Game.players["p2"]
-	var quan := Game.board.coord_of_building(RestaurantEvent.BUILDING_ID)
-	_teleport("p1", quan)
+	_teleport("p1", Game.board.coord_of_building(RestaurantEvent.BUILDING_ID))
+	Game.shift_resolved.connect(_on_shift_for_test)
 	assert(RestaurantEvent.data().get("situations", []).size() == 5,
 		"Tài liệu thiết kế nêu đúng 5 tình huống")
 	assert(RestaurantEvent.dishes().size() == 25, "Bể món ăn phải đủ 25 món")
@@ -764,6 +770,18 @@ func _check_restaurant() -> void:
 	print("  ghé %d lần, ba lần cuối gặp: %s" % [landed.size(), landed.slice(landed.size() - 3)])
 	for id: String in landed.slice(landed.size() - 3):
 		assert(id == "tuyen_dung", "Lọc hết rồi thì phải dừng lại ở bảng tuyển dụng")
+
+	print("\n=== CẨM NANG: MỌI CÔNG THỨC CHỈ DÙNG NGUYÊN LIỆU CÓ THẬT TRÊN KỆ ===")
+	var shelf := RestaurantEvent.ingredients()
+	print("  %d nguyên liệu chia %d nhóm" % [shelf.size(), RestaurantEvent.groups().size()])
+	assert(shelf.size() >= 79, "Danh sách tổng hợp của cẩm nang có 79 nguyên liệu")
+	for entry: Dictionary in RestaurantEvent.dishes():
+		var dish_id: String = entry.get("id", "")
+		var need := RestaurantEvent.recipe(dish_id)
+		assert(not need.is_empty(), "%s chưa có công thức" % dish_id)
+		for id: String in need:
+			assert(shelf.has(id),
+				"Công thức %s gọi nguyên liệu %s không có trên kệ" % [dish_id, id])
 
 	print("\n=== QUÁN ĂN: BẢNG TUYỂN DỤNG CHỈ HIỆN VỚI NGƯỜI CÒN XIN VIỆC ĐƯỢC ===")
 	var notice := {}
@@ -786,89 +804,152 @@ func _check_restaurant() -> void:
 	assert(an.job == RestaurantEvent.JOB, "Quán thiếu người thì ghi tên là nhận")
 	assert(an.busy_left == RestaurantEvent.lock_turns(),
 		"Hợp đồng phải khoá đúng %d lượt" % RestaurantEvent.lock_turns())
-	var menu: Array = an.work_state.get(RestaurantEvent.KEY_MENU, [])
-	print("  menu ban đầu: %s" % [menu])
-	assert(menu.size() == RestaurantEvent.menu_size(),
+	assert(RestaurantEvent.menu(an).size() == RestaurantEvent.menu_size(),
 		"Quán phải tự bốc %d món làm menu ban đầu" % RestaurantEvent.menu_size())
 	assert(not Game.check_legality("p1", TurnIntent.move_along([an.coord + Vector2i(1, 0)]))["ok"],
 		"Đang trong hợp đồng thì không đi đâu được")
 
-	print("\n=== QUÁN ĂN: HAI LƯỢT ĐẦU LÀ HỌC VIỆC, ĐƠN KHÔNG BẤT THƯỜNG ===")
+	print("\n=== NGON GO: CẢ BÀN NHÌN THẤY MENU QUÁN ĐANG TREO ===")
+	var listing := PhoneData.listing()
+	var on_app: Array = []
+	for card: Dictionary in listing:
+		if String(card.get("id", "")).begins_with(PhoneData.SHOP_PREFIX):
+			on_app.append(String(card["id"]).trim_prefix(PhoneData.SHOP_PREFIX))
+	print("  Ngon Go có %d món, trong đó %d món của quán" % [listing.size(), on_app.size()])
+	assert(on_app == RestaurantEvent.menu(an), "Ngon Go phải treo đúng menu quán đang công khai")
+	var first: Dictionary = PhoneData.goods(PhoneData.shop_goods_id(on_app[0]))
+	assert(int(first["price"]) == RestaurantEvent.dish_price(on_app[0]),
+		"Giá trên Ngon Go phải đúng giá món của quán")
+
+	print("\n=== QUÁN ĂN: HAI CA THỬ VIỆC — ĐƠN SẠCH, COS CHƯA RA MẶT ===")
 	for i in RestaurantEvent.training_turns():
 		Game.begin_next_round()
-		var shift := RestaurantEvent.plan(an, Game.event_rng(Game.RESTAURANT_PURPOSE, "p1"))
-		print("  ca %d: %d việc, %d bước, đơn lệch=%s" % [
-			int(shift["shift"]), (shift["tasks"] as Array).size(),
-			(shift["steps"] as Array).size(), shift["order"]["flaw"]])
-		assert(shift["training"], "Hai ca đầu phải là học việc")
-		assert(shift["order"]["flaw"] == RestaurantEvent.FLAW_NONE,
-			"Học việc thì chưa được gặp đơn bất thường")
-		assert(not shift["pending"], "Học việc thì chưa có đơn dồn cuối lượt")
-		_work_shift("p1", true)
-	assert(not RestaurantEvent.is_training(an), "Qua hai ca là hết học việc")
+		assert(RestaurantEvent.is_training(an), "Hai ca đầu phải là thử việc")
+		var queue := Game.restaurant_order_queue("p1")
+		assert(queue.size() == 1, "Thử việc thì mỗi ca đúng một đơn cho quen tay")
+		var order: Dictionary = queue[0]
+		print("  ca %d: %s ×%d · menu %d $ · khách trả %d $ · COS=%s" % [
+			RestaurantEvent.shift_index(an), RestaurantEvent.dish_name(order["dish"]),
+			int(order["qty"]), int(order["staff_price"]), int(order["paid"]),
+			"không" if order["cos"] == RestaurantEvent.COS_NONE else order["cos"]])
+		assert(order["cos"] == RestaurantEvent.COS_NONE, "Thử việc thì chưa gặp đơn lệch")
+		assert(order["shown_dish"] == order["dish"], "Thử việc thì tên món trên đơn cũng thật")
+		assert(not RestaurantEvent.looks_off(order) and not RestaurantEvent.really_off(order))
+		assert(Game.restaurant_menu_task("p1").is_empty(), "Thử việc thì chưa phải đổi menu")
+		_serve("p1", 400)
+	assert(not RestaurantEvent.is_training(an), "Qua hai ca là hết thử việc")
 
-	print("\n=== QUÁN ĂN: MỖI BƯỚC CỦA CA PHẢI DỰNG RA ĐƯỢC MỘT TRANG CÓ LỰA CHỌN ===")
-	Game.begin_next_round()
-	var walk := RestaurantEvent.plan(an, Game.event_rng(Game.RESTAURANT_PURPOSE, "p1"))
-	var so_far: Array[int] = []
-	for i in (walk["steps"] as Array).size():
-		var page := RestaurantEvent.page(RestaurantEvent.step_page_id(i), an,
-			Game.event_rng(Game.RESTAURANT_PURPOSE, "p1"), so_far)
-		var step: Dictionary = walk["steps"][i]
-		assert(not String(page.get("title", "")).is_empty(), "Bước %d không có tiêu đề" % i)
-		assert(not String(page.get("body", "")).is_empty(), "Bước %d không có nội dung" % i)
-		assert((page["choices"] as Array).size() == (step["options"] as Array).size(),
-			"Bước %d dựng thiếu lựa chọn" % i)
-		# Giao diện gửi lại mã lựa chọn dạng chuỗi, phải đọc ngược ra đúng số.
-		var pick: String = page["choices"][0]["id"]
-		assert(RestaurantEvent.option_index_of(pick) == 0, "Mã lựa chọn đọc ngược không ra")
-		assert(RestaurantEvent.step_index_of(RestaurantEvent.step_page_id(i)) == i,
-			"Mã trang của bước đọc ngược không ra")
-		so_far.append(RestaurantEvent.answer_at(walk, i, so_far))
-	print("  %d bước, trang nào cũng dựng được" % (walk["steps"] as Array).size())
-	# Giao diện dựng ca lúc người chơi còn đang bấm, Giai đoạn Thực thi dựng lại nó
-	# lúc chấm — hai lần ấy phải ra đúng một ca, nếu không thì máy nào chấm theo
-	# máy nấy.
-	assert(walk == RestaurantEvent.plan(an, Game.event_rng(Game.RESTAURANT_PURPOSE, "p1")),
-		"Cùng hạt giống phải dựng ra đúng một ca làm")
-	assert(RestaurantEvent.page(RestaurantEvent.step_page_id(
-		(walk["steps"] as Array).size()), an,
-		Game.event_rng(Game.RESTAURANT_PURPOSE, "p1"), so_far).is_empty(),
-		"Quá bước cuối thì không còn trang nào")
-	_work_shift("p1", true)
+	print("\n=== CHẢO: KHÍT CÔNG THỨC NÀO THÌ RA MÓN ẤY, THỪA THIẾU LÀ KHÔNG RA GÌ ===")
+	var probe_dish := "pho_bo"
+	var full := RestaurantEvent.recipe(probe_dish)
+	print("  %d nguyên liệu của %s -> %s" % [full.size(),
+		RestaurantEvent.dish_name(probe_dish),
+		RestaurantEvent.dish_name(RestaurantEvent.dish_for_ingredients(full))])
+	assert(RestaurantEvent.dish_for_ingredients(full) == probe_dish)
+	assert(RestaurantEvent.dish_for_ingredients(full.slice(0, full.size() - 1)).is_empty(),
+		"Thiếu một thứ thì chảo không ra món nào")
+	assert(RestaurantEvent.dish_for_ingredients(full + ["que"]).is_empty()
+			or not full.has("que"),
+		"Thừa một thứ thì cũng không ra món nào")
 
-	print("\n=== QUÁN ĂN: LÀM ĐÚNG HẾT THÌ UY TÍN NGHỀ ĐI LÊN, MENU ĐỔI THEO ===")
-	var served := 0
-	var menu_changes := 0
-	for i in 4:
+	print("\n=== BẾP: BỐN LẦN CANH VẠCH QUYẾT ĐỊNH UY TÍN NGHỀ ===")
+	print("  đúng tâm %d điểm · sát tâm %d · gần %d · trượt %d" % [
+		RestaurantEvent.cook_score(0.0), RestaurantEvent.cook_score(0.08),
+		RestaurantEvent.cook_score(0.15), RestaurantEvent.cook_score(0.5)])
+	assert(RestaurantEvent.cook_score(0.0) > RestaurantEvent.cook_score(0.08))
+	assert(RestaurantEvent.cook_score(0.08) > RestaurantEvent.cook_score(0.15))
+	assert(RestaurantEvent.cook_score(0.15) > RestaurantEvent.cook_score(0.5))
+	for probe: Array in [[380, 1], [250, 0], [150, -1], [40, -2]]:
+		var band := RestaurantEvent.cook_band(int(probe[0]))
+		print("  %d điểm -> uy tín nghề %+d" % [int(probe[0]), int(band["career"])])
+		assert(int(band["career"]) == int(probe[1]), "Bậc điểm bếp không khớp thiết kế")
+	# Vạch chạy nhanh dần qua từng lần canh.
+	for i in RestaurantEvent.cook_rounds() - 1:
+		assert(RestaurantEvent.cook_speed(i) < RestaurantEvent.cook_speed(i + 1),
+			"Lần canh sau phải nhanh hơn lần trước")
+
+	print("\n=== COS: BA LỚP GIÁ, VÀ CHỖ NGƯỜI CHƠI CÓ THỂ BỊ ĐÁNH LỪA ===")
+	var clean := {"official": 40, "staff_price": 40, "customer_price": 40, "qty": 1, "paid": 40,
+		"cos": RestaurantEvent.COS_NONE}
+	var hit_customer := {"official": 40, "staff_price": 40, "customer_price": 35, "qty": 1,
+		"paid": 35, "cos": RestaurantEvent.COS_CUSTOMER}
+	var hit_staff := {"official": 40, "staff_price": 35, "customer_price": 40, "qty": 1,
+		"paid": 40, "cos": RestaurantEvent.COS_STAFF}
+	print("  đơn sạch: người chơi thấy lệch=%s, thật sự lệch=%s"
+		% [RestaurantEvent.looks_off(clean), RestaurantEvent.really_off(clean)])
+	print("  COS phía khách: thấy lệch=%s, thật sự lệch=%s"
+		% [RestaurantEvent.looks_off(hit_customer), RestaurantEvent.really_off(hit_customer)])
+	print("  COS phía nhân viên: thấy lệch=%s, thật sự lệch=%s"
+		% [RestaurantEvent.looks_off(hit_staff), RestaurantEvent.really_off(hit_staff)])
+	assert(not RestaurantEvent.looks_off(clean) and not RestaurantEvent.really_off(clean))
+	assert(RestaurantEvent.looks_off(hit_customer) and RestaurantEvent.really_off(hit_customer),
+		"COS bẻ màn hình khách thì tiền vào quán lệch thật")
+	assert(RestaurantEvent.looks_off(hit_staff) and not RestaurantEvent.really_off(hit_staff),
+		"COS bẻ màn hình nhân viên thì khách vẫn trả đúng — người chơi mới là bên bị lừa")
+	assert(int(RestaurantEvent.judge_take(hit_customer, RestaurantEvent.TAKE_REPORT)["career"]) == 1,
+		"Báo đúng một đơn lệch thì được cộng điểm")
+	assert(int(RestaurantEvent.judge_take(hit_staff, RestaurantEvent.TAKE_REPORT)["career"]) == -1,
+		"Báo nhầm khi khách trả đúng thì bị trừ")
+	assert(int(RestaurantEvent.judge_take(hit_customer, RestaurantEvent.TAKE_CONFIRM)["career"]) == -1,
+		"Cho lọt một đơn lệch cũng bị trừ")
+	assert(int(RestaurantEvent.judge_take(clean, RestaurantEvent.TAKE_CONFIRM)["career"]) == 0)
+
+	print("\n=== QUÁN ĂN: TỚI CA THỨ BA MỚI PHẢI ĐỔI MENU, VÀ MENU LÊN SÓNG Ở CA SAU ===")
+	var changes := 0
+	for i in 5:
 		Game.begin_next_round()
-		var before: Array = (an.work_state.get(RestaurantEvent.KEY_MENU, []) as Array).duplicate()
-		var shift := RestaurantEvent.plan(an, Game.event_rng(Game.RESTAURANT_PURPOSE, "p1"))
-		var due: bool = not (shift["wanted"] as Array).is_empty()
-		_work_shift("p1", true)
-		var after: Array = an.work_state.get(RestaurantEvent.KEY_MENU, [])
-		print("  ca %d: cập nhật menu=%s · uy tín nghề=%d · đơn đang giao=%s" % [
-			int(shift["shift"]), due, an.career,
-			not (an.work_state.get(RestaurantEvent.KEY_DELIVERING, {}) as Dictionary).is_empty()])
-		if due:
-			menu_changes += 1
-			assert(after == shift["wanted"],
-				"Menu mới phải đúng năm món quán yêu cầu, và chỉ có hiệu lực từ lượt sau")
-		else:
-			assert(after == before, "Lượt không có nhiệm vụ menu thì menu phải giữ nguyên")
-		served += int(an.work_state.get(RestaurantEvent.KEY_SERVED, 0))
-	print("  bốn ca làm thật: %d lần đổi menu, uy tín nghề %d/%d"
-		% [menu_changes, an.career, SchoolEvent.career_max()])
-	assert(menu_changes == 2, "Cứ hai ca thì một lần cập nhật menu")
-	assert(an.career == SchoolEvent.career_max(), "Làm đúng hết thì uy tín nghề phải chạm đỉnh")
+		var w := RestaurantEvent.work_shift_number(an)
+		var before := RestaurantEvent.menu(an).duplicate()
+		var task := Game.restaurant_menu_task("p1")
+		var seen_by_table: Array = []
+		for card: Dictionary in PhoneData.listing():
+			if String(card.get("id", "")).begins_with(PhoneData.SHOP_PREFIX):
+				seen_by_table.append(String(card["id"]).trim_prefix(PhoneData.SHOP_PREFIX))
+		assert(seen_by_table == before, "Trong lượt này cả bàn vẫn phải thấy menu cũ")
+		print("  ca làm thật %d: đổi menu=%s" % [w, not task.is_empty()])
+		assert(task.is_empty() == (w != 3 and w != 5 and w != 7),
+			"Nhiệm vụ menu phải rơi vào ca làm thật thứ 3, 5, 7")
+		_serve("p1", 400, task)
+		if not task.is_empty():
+			changes += 1
+			assert(RestaurantEvent.menu(an) == task,
+				"Menu mới phải đúng năm món quán yêu cầu")
+			assert(RestaurantEvent.menu(an) != before, "Menu phải thật sự đổi")
+	assert(changes == 2, "Năm ca làm thật đầu có đúng hai lần đổi menu: ca 3 và ca 5")
+	assert(an.career == RestaurantEvent.career_max(),
+		"Làm đúng hết thì uy tín nghề phải chạm đỉnh")
+
+	print("\n=== QUÁN ĂN: QUÁ GIỜ LÀM NỐT THÌ HỆ THỐNG TỰ GỬI MÓN VÀ PHẠT ===")
+	Game.begin_next_round()
+	var before_career := an.career
+	Game.phase = Game.Phase.PLANNING
+	var out := Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	var got_overtime := false
+	for result: Dictionary in out:
+		if result.get("kind", "") == "eatery" and result.get("overtime", false):
+			got_overtime = true
+	print("  hết lượt mà ca chưa xong -> được làm nốt: %s, giai đoạn thực thi dài %.1f giây"
+		% [got_overtime, Game.execution_seconds])
+	assert(got_overtime, "Ca chưa xong thì phải được làm nốt trong Giai đoạn Thực thi")
+	assert(Game.execution_seconds >= RestaurantEvent.overtime_seconds(),
+		"Giai đoạn Thực thi phải đủ dài cho %d giây làm nốt"
+		% int(RestaurantEvent.overtime_seconds()))
+	Game.begin_next_round()
+	print("  không kịp: uy tín nghề %d -> %d" % [before_career, an.career])
+	assert(an.career == before_career - int(RestaurantEvent.work()["overtime_penalty"]),
+		"Quá giờ mà chưa xong thì bị phạt đúng một điểm")
 
 	print("\n=== QUÁN ĂN: HẾT HỢP ĐỒNG THÌ TỰ DO, VÀ QUÁN KHÔNG NHẬN LẠI ===")
-	var last := {}
+	print("  vào chặng cuối: ca %d/%d · còn khoá %d lượt · uy tín nghề %d" % [
+		RestaurantEvent.shift_index(an), RestaurantEvent.contract_turns(an),
+		an.busy_left, an.career])
 	while an.is_busy():
 		Game.begin_next_round()
-		last = _work_shift("p1", true)
-	print("  %s" % last.get("title", ""))
-	assert(last.get("done", false), "Ca thứ mười phải khép lại hợp đồng")
+		_serve("p1", 400, Game.restaurant_menu_task("p1"))
+	print("  %s" % _last_shift.get("title", ""))
+	assert(_last_shift.get("done", false), "Ca cuối phải khép lại hợp đồng")
+	assert(not _last_shift.get("offer", false),
+		"Đã lỡ một ca quá giờ thì không còn được mời ở lại")
 	assert(not an.has_job() and an.former_job == RestaurantEvent.JOB)
 	assert(an.work_state.is_empty(), "Hết việc thì dọn sạch trạng thái công việc")
 	assert(an.has_flag(RestaurantEvent.FORMER_FLAG) and not RestaurantEvent.can_apply(an))
@@ -877,48 +958,398 @@ func _check_restaurant() -> void:
 	assert(Game.check_legality("p1", TurnIntent.move_along([an.coord + Vector2i(1, 0)]))["ok"],
 		"Hết hợp đồng là đi lại được như thường")
 
-	print("\n=== QUÁN ĂN: LÀM SAI MÃI THÌ MẤT VIỆC GIỮA CHỪNG ===")
+	print("\n=== QUÁN ĂN: GIỮ TAY NGHỀ ĐỈNH SUỐT HỢP ĐỒNG THÌ ĐƯỢC MỜI Ở LẠI ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260822, 15)
+	var gioi: Player = Game.players["p1"]
+	_teleport("p1", Game.board.coord_of_building(RestaurantEvent.BUILDING_ID))
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.interact(RestaurantEvent.ACT_APPLY).to_dict()})
+	_last_shift = {}
+	while gioi.is_busy():
+		Game.begin_next_round()
+		_serve("p1", 400, Game.restaurant_menu_task("p1"))
+	print("  đi trọn %d ca không sai đơn nào: uy tín nghề %d/%d · được mời ở lại: %s" % [
+		RestaurantEvent.contract_turns(gioi), gioi.career, RestaurantEvent.career_max(),
+		_last_shift.get("offer", false)])
+	assert(_last_shift.get("offer", false), "Tay nghề đỉnh suốt hợp đồng thì phải được mời ở lại")
+	assert(RestaurantEvent.offer_open(gioi), "Lời mời phải đang chờ trả lời")
+	var was := RestaurantEvent.contract_turns(gioi)
+	Game.apply_extend("p1", true)
+	print("  nhận lời: hợp đồng %d -> %d ca, khoá thêm %d lượt"
+		% [was, RestaurantEvent.contract_turns(gioi), gioi.busy_left])
+	assert(RestaurantEvent.contract_turns(gioi) == was + RestaurantEvent.extension_turns())
+	assert(gioi.busy_left == RestaurantEvent.extension_turns() and gioi.has_job())
+	assert(not RestaurantEvent.offer_open(gioi), "Trả lời rồi thì lời mời khép lại")
+	assert(not RestaurantEvent.may_extend(gioi), "Chỉ được mời ở lại đúng một lần")
+
+	print("\n=== QUÁN ĂN: KHÔNG TRẢ LỜI LỜI MỜI THÌ COI NHƯ TỪ CHỐI ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260823, 15)
+	var ngai: Player = Game.players["p1"]
+	_teleport("p1", Game.board.coord_of_building(RestaurantEvent.BUILDING_ID))
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.interact(RestaurantEvent.ACT_APPLY).to_dict()})
+	while ngai.is_busy():
+		Game.begin_next_round()
+		_serve("p1", 400, Game.restaurant_menu_task("p1"))
+	assert(RestaurantEvent.offer_open(ngai))
+	Game.begin_next_round()
+	print("  bỏ lửng lời mời -> nghề=%s, cựu nghề=%s" % [ngai.job, ngai.former_job])
+	assert(not ngai.has_job() and ngai.former_job == RestaurantEvent.JOB,
+		"Bỏ lửng lời mời thì lượt sau chủ quán tự hiểu là từ chối")
+
+	print("\n=== QUÁN ĂN: LÀM BÉT MÃI THÌ BỊ ĐUỔI, VÀ QUÁN KHÔNG NHẬN LẠI ===")
 	Game.start_game([{"id": "p1", "name": "An"}], 20260821, 15)
 	var chi: Player = Game.players["p1"]
 	_teleport("p1", Game.board.coord_of_building(RestaurantEvent.BUILDING_ID))
 	Game.phase = Game.Phase.PLANNING
 	Game.execute_round({"p1": TurnIntent.interact(RestaurantEvent.ACT_APPLY).to_dict()})
-	var fired := {}
+	_last_shift = {}
 	var shifts := 0
 	while chi.is_busy() and shifts < RestaurantEvent.lock_turns():
 		Game.begin_next_round()
-		fired = _work_shift("p1", false)
+		_serve("p1", 0)
 		shifts += 1
-		if fired.get("fired", false):
+		if _last_shift.get("fired", false):
 			break
-	print("  sai bét %d ca: %s" % [shifts, fired.get("title", "")])
-	assert(fired.get("fired", false), "Cạn uy tín nghề là mất việc ngay trong ca")
+	print("  bét %d ca: %s" % [shifts, _last_shift.get("title", "")])
+	assert(_last_shift.get("fired", false), "Cạn uy tín nghề là mất việc ngay trong ca")
 	assert(not chi.has_job() and not chi.is_busy(), "Mất việc thì cũng hết bị khoá chân")
 	assert(chi.reputation < Player.START_REPUTATION, "Bị đuổi thì mất cả uy tín công dân")
+	assert(chi.has_flag(RestaurantEvent.FORMER_FLAG) and not RestaurantEvent.can_apply(chi),
+		"Bị đuổi rồi thì không bao giờ vào làm lại được")
+	assert(Game.shop_menu().is_empty(), "Quán không còn nhân viên thì Ngon Go hết menu quán")
+	Game.shift_resolved.disconnect(_on_shift_for_test)
 
 
-## Làm trọn một ca ở quán: dựng lại đúng ca mà giao diện sẽ thấy, trả lời từng
-## bước rồi đem cả chuỗi đi thực thi như một quyết định của lượt.
-func _work_shift(player_id: String, well: bool) -> Dictionary:
-	var actor: Player = Game.players[player_id]
-	var shift := RestaurantEvent.plan(actor,
-		Game.event_rng(Game.RESTAURANT_PURPOSE, player_id))
-	var picks: Array[int] = []
-	for i in (shift["steps"] as Array).size():
-		var step: Dictionary = shift["steps"][i]
-		var right := RestaurantEvent.answer_at(shift, i, picks)
-		if well or int(step.get("weight", 1)) <= 0:
-			picks.append(right)
-		else:
-			# Cố tình bấm khác đáp án đúng, mà vẫn phải là một lựa chọn có thật.
-			picks.append((right + 1) % (step["options"] as Array).size())
+## Màn hình làm việc năm khu: đi trọn một ca bằng chính những hàm mà cú bấm và
+## cú kéo thả của người chơi gọi tới, rồi soi bản báo cáo nó gói lại.
+func _check_restaurant_screen() -> void:
+	print("\n=== MÀN HÌNH QUÁN ĂN: MỘT CA ĐI TRỌN TỪ ĐƠN TỚI LÚC GIAO MÓN ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260824, 15)
+	var an: Player = Game.players["p1"]
+	_teleport("p1", Game.board.coord_of_building(RestaurantEvent.BUILDING_ID))
 	Game.phase = Game.Phase.PLANNING
-	var results := Game.execute_round({
-		player_id: TurnIntent.interact_steps(RestaurantEvent.ACT_SHIFT, picks).to_dict()})
-	for result: Dictionary in results:
-		if result.get("kind", "") == "eatery":
-			return result
-	return {}
+	Game.execute_round({"p1": TurnIntent.interact(RestaurantEvent.ACT_APPLY).to_dict()})
+	Game.begin_next_round()
+
+	var screen := RestaurantWork.new()
+	add_child(screen)
+	var queue := Game.restaurant_order_queue("p1")
+	screen.begin(an, queue, Game.restaurant_menu_task("p1"))
+	var order: Dictionary = queue[0]
+	var id: String = order["id"]
+	var need := RestaurantEvent.recipe(order["dish"])
+	print("  %d đơn trên máy · đơn đầu: %s ×%d · công thức %d nguyên liệu" % [
+		queue.size(), RestaurantEvent.dish_name(order["dish"]),
+		int(order["qty"]), need.size()])
+	assert(screen.pending_orders() == queue.size(), "Mở ca ra là mọi đơn đều đang chờ")
+
+	print("\n=== CHẢO: NGUYÊN LIỆU THẢ VÀO THÌ TRÔI TRONG CHẢO, NHẤC RA ĐƯỢC ===")
+	var stranger := ""
+	for item: String in RestaurantEvent.ingredients():
+		if not need.has(item):
+			stranger = item
+			break
+	screen._on_ingredient_dropped(stranger)
+	print("  thả %s (không thuộc công thức) -> trong chảo %d thứ, khít món: '%s'" % [
+		RestaurantEvent.ingredient_name(stranger), screen.basket.size(),
+		RestaurantEvent.dish_for_ingredients(screen.basket)])
+	assert(screen.basket.size() == 1, "Chảo nhận mọi thứ, đúng sai tính sau")
+	assert(RestaurantEvent.dish_for_ingredients(screen.basket).is_empty(),
+		"Một thứ lạc loài thì chảo chưa khít công thức nào")
+	# Thả lại chính nó là nhấc nó ra khỏi chảo.
+	screen._on_ingredient_dropped(stranger)
+	assert(screen.basket.is_empty(), "Thả lại thứ đã ở trong chảo là nhấc nó ra")
+
+	for item: String in need:
+		screen._on_ingredient_dropped(item)
+	print("  thả đủ %d nguyên liệu -> chảo khít %s" % [screen.basket.size(),
+		RestaurantEvent.dish_name(RestaurantEvent.dish_for_ingredients(screen.basket))])
+	assert(RestaurantEvent.dish_for_ingredients(screen.basket) == order["dish"])
+
+	print("\n=== BẾP: BỐN LẦN CANH RỒI MÓN MỚI RA KHAY ===")
+	screen._on_stove_lit()
+	for i in RestaurantEvent.cook_rounds():
+		screen._on_stove_struck(0.0)
+	print("  canh đúng tâm %d lần -> khay: %s, chảo còn %d thứ" % [
+		RestaurantEvent.cook_rounds(), RestaurantEvent.dish_name(screen.plated),
+		screen.basket.size()])
+	assert(screen.plated == order["dish"], "Món ra khay phải đúng thứ chảo đang khít")
+	assert(screen.basket.is_empty(), "Nấu xong thì chảo sạch, sẵn cho nồi sau")
+	assert(screen.cook_scores.size() == RestaurantEvent.cook_rounds())
+	assert(not screen.is_done(), "Chưa gửi đơn nào thì ca chưa xong")
+
+	print("\n=== KHU 4: NHẬN ĐƠN RỒI MỚI THẢ MÓN VÀO THẺ ĐƠN ĐƯỢC ===")
+	screen._on_dish_served(id)
+	assert(not screen.served.has(id), "Chưa nhận đơn thì thẻ đơn chưa nhận món")
+	screen._on_take(id, RestaurantEvent.TAKE_CONFIRM)
+	assert(screen.takes[id] == RestaurantEvent.TAKE_CONFIRM)
+
+	var sent := []
+	screen.shift_reported.connect(func(r: Dictionary) -> void: sent.append(r))
+	# Gửi hết mọi đơn trên máy; đơn nào chưa có món thì nấu thêm một nồi.
+	screen._on_dish_served(id)
+	print("  thả khay vào thẻ đơn -> đã gửi %s, khay trống=%s" % [
+		RestaurantEvent.dish_name(screen.served.get(id, "")), screen.plated.is_empty()])
+	assert(screen.served.get(id, "") == order["dish"] and screen.plated.is_empty())
+	for other: Dictionary in queue:
+		var other_id: String = other["id"]
+		if screen.served.has(other_id):
+			continue
+		screen._on_take(other_id, RestaurantEvent.TAKE_CONFIRM)
+		for item: String in RestaurantEvent.recipe(other["dish"]):
+			screen._on_ingredient_dropped(item)
+		screen._on_stove_lit()
+		for i in RestaurantEvent.cook_rounds():
+			screen._on_stove_struck(0.0)
+		screen._on_dish_served(other_id)
+	print("  gửi hết %d đơn -> xong ca=%s, báo cáo gửi đi=%s" % [
+		queue.size(), screen.is_done(), sent.size() == 1])
+	assert(screen.is_done() and sent.size() == 1,
+		"Gửi hết đơn là ca khép lại và bản báo cáo được gửi đi")
+	var packet: Dictionary = sent[0]
+	assert((packet["served"] as Dictionary).size() == queue.size())
+	assert(not packet["overtime"], "Làm xong trong lượt thì không tính là quá giờ")
+
+	print("\n=== KHU 4: THẢ NHẦM THẺ LÀ GỬI NHẦM MÓN, KHÔNG AI CHẶN TAY ===")
+	Game.begin_next_round()
+	var many := Game.restaurant_order_queue("p1")
+	while many.size() < 2:
+		_serve("p1", 400)
+		Game.begin_next_round()
+		many = Game.restaurant_order_queue("p1")
+	screen.begin(an, many, Game.restaurant_menu_task("p1"))
+	var first: Dictionary = many[0]
+	var second: Dictionary = many[1]
+	screen._on_take(second["id"], RestaurantEvent.TAKE_CONFIRM)
+	for item: String in RestaurantEvent.recipe(first["dish"]):
+		screen._on_ingredient_dropped(item)
+	screen._on_stove_lit()
+	for i in RestaurantEvent.cook_rounds():
+		screen._on_stove_struck(0.0)
+	screen._on_dish_served(second["id"])
+	print("  nấu %s rồi thả vào thẻ của đơn %s -> hộp gửi đi: %s" % [
+		RestaurantEvent.dish_name(first["dish"]),
+		RestaurantEvent.dish_name(second["dish"]),
+		RestaurantEvent.dish_name(screen.served.get(second["id"], ""))])
+	assert(screen.served.get(second["id"], "") == first["dish"],
+		"Thả nhầm thẻ thì đơn ấy nhận đúng cái món vừa thả, không phải món khách đặt")
+
+	print("\n=== MÀN HÌNH QUÁN ĂN: CÒN NHIỆM VỤ MENU THÌ CHƯA ĐƯỢC COI LÀ XONG CA ===")
+	while Game.restaurant_menu_task("p1").is_empty():
+		Game.begin_next_round()
+		_serve("p1", 400)
+	var task := Game.restaurant_menu_task("p1")
+	var shift_queue := Game.restaurant_order_queue("p1")
+	screen.begin(an, shift_queue, task)
+	print("  quán yêu cầu %d món cho menu lượt sau, có %d đơn phải làm"
+		% [task.size(), shift_queue.size()])
+	assert(task.size() == RestaurantEvent.menu_size())
+	sent.clear()
+	for entry: Dictionary in shift_queue:
+		var entry_id: String = entry["id"]
+		screen._on_take(entry_id, RestaurantEvent.TAKE_CONFIRM)
+		for item: String in RestaurantEvent.recipe(entry["dish"]):
+			screen._on_ingredient_dropped(item)
+		screen._on_stove_lit()
+		for i in RestaurantEvent.cook_rounds():
+			screen._on_stove_struck(0.0)
+		screen._on_dish_served(entry_id)
+	print("  gửi hết đơn nhưng chưa đăng menu -> xong ca: %s" % screen.is_done())
+	assert(not screen.is_done() and sent.is_empty(),
+		"Còn nhiệm vụ menu treo đó thì ca chưa được chốt")
+	screen._picker_chosen.assign(task.slice(0, 2))
+	screen._open_picker()
+	assert(screen._picker_done.disabled, "Chọn thiếu món thì chưa đăng menu được")
+	for entry_id: String in task:
+		screen._toggle_dish(entry_id)
+	screen._on_menu_posted()
+	print("  đăng menu -> xong ca: %s, báo cáo mang theo %d món"
+		% [screen.is_done(), (sent[0]["menu"] as Array).size()])
+	assert(screen.is_done() and sent.size() == 1)
+	assert(sent[0]["menu"] == task, "Bản báo cáo phải mang đúng menu vừa đăng")
+
+	print("\n=== MÀN HÌNH QUÁN ĂN: QUÁ HAI MƯƠI GIÂY LÀM NỐT THÌ TỰ CHỐT ===")
+	Game.begin_next_round()
+	screen.begin(an, Game.restaurant_order_queue("p1"), Game.restaurant_menu_task("p1"))
+	sent.clear()
+	screen.start_overtime()
+	assert(screen.overtime and is_equal_approx(screen.overtime_left,
+		RestaurantEvent.overtime_seconds()))
+	# Cho đồng hồ chạy hết trong một nhịp.
+	screen._process(RestaurantEvent.overtime_seconds() + 0.1)
+	print("  bỏ dở giữa chừng: đã gửi báo cáo=%s, tính là quá giờ=%s"
+		% [sent.size() == 1, sent[0]["overtime"] if sent.size() == 1 else false])
+	assert(sent.size() == 1 and sent[0]["overtime"]
+			and (sent[0]["served"] as Dictionary).is_empty(),
+		"Hết hai mươi giây mà chưa gửi đơn nào thì hệ thống tự chốt và ghi là quá giờ")
+	screen.queue_free()
+
+
+## Ngon Go: giỏ hàng, hai lượt mới có hàng, và nút báo lỗi khi quán gửi nhầm món.
+func _check_food_app() -> void:
+	print("\n=== NGON GO: ĐẶT LƯỢT NÀY THÌ HAI LƯỢT NỮA HÀNG MỚI VÀO TÚI ===")
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260825, 15)
+	var an: Player = Game.players["p1"]
+	an.money = 500
+	var goods_id := PhoneData.goods_id(0)
+	var goods := PhoneData.goods(goods_id)
+	var purse := an.money
+
+	Game.phase = Game.Phase.PLANNING
+	var intent := TurnIntent.wait_turn()
+	intent.orders.append({"kind": Game.ORDER_BUY, "id": goods_id, "qty": 2})
+	Game.execute_round({"p1": intent.to_dict()})
+	print("  đặt %s ×2: ví %d -> %d $, trong túi %d món" % [
+		goods["name"], purse, an.money, an.item_count()])
+	assert(an.money == purse - int(goods["price"]) * 2, "Tiền trừ ngay cuối lượt đặt")
+	assert(an.item_count() == 0, "Hàng chưa về ngay trong lượt đặt")
+
+	Game.begin_next_round()
+	print("  lượt sau: trong túi %d món" % an.item_count())
+	assert(an.item_count() == 0, "Một lượt sau hàng vẫn còn trên đường")
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	print("  hai lượt sau: trong túi %d món, biên nhận %d tờ"
+		% [an.item_count(), an.receipts.size()])
+	assert(an.item_count() == 2, "Hai lượt sau thì hàng vào túi, đủ số lượng")
+	assert(an.receipts.size() == 1, "Hàng tới nơi thì có một tờ biên nhận")
+
+	print("\n=== NGON GO: MÓN CỦA QUÁN ĐI QUA TAY NHÂN VIÊN QUÁN ===")
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260826, 15)
+	var staff: Player = Game.players["p1"]
+	var buyer: Player = Game.players["p2"]
+	buyer.money = 500
+	_teleport("p1", Game.board.coord_of_building(RestaurantEvent.BUILDING_ID))
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.interact(RestaurantEvent.ACT_APPLY).to_dict()})
+	Game.begin_next_round()
+
+	var dish_id: String = Game.shop_menu()[0]
+	var shop_id := PhoneData.shop_goods_id(dish_id)
+	Game.phase = Game.Phase.PLANNING
+	var buy := TurnIntent.wait_turn()
+	buy.orders.append({"kind": Game.ORDER_BUY, "id": shop_id, "qty": 1})
+	Game.execute_round({"p2": buy.to_dict()})
+	Game.begin_next_round()
+
+	var queue := Game.restaurant_order_queue("p1")
+	print("  Bình đặt %s -> máy của quán có %d đơn, người đặt: %s" % [
+		RestaurantEvent.dish_name(dish_id), queue.size(),
+		queue[0].get("customer", "") if not queue.is_empty() else ""])
+	assert(queue.size() == 1, "Đơn của người chơi phải lên máy đặt món của quán")
+	assert(queue[0].get("buyer", "") == "p2", "Đơn phải nhớ ai là người đặt")
+
+	print("\n=== NGON GO: NHÂN VIÊN GỬI NHẦM MÓN THÌ NGƯỜI MUA BÁO LỖI ĐƯỢC ===")
+	var wrong_dish: String = RestaurantEvent.pick_dishes([dish_id], 1, _seeded(4))[0]
+	Game.apply_shift("p1", {
+		"takes": {queue[0]["id"]: RestaurantEvent.TAKE_CONFIRM},
+		"served": {queue[0]["id"]: wrong_dish},
+		"cook_scores": [100, 100, 100, 100],
+		"overtime": false,
+		"menu": [],
+	})
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	var receipt: Dictionary = buyer.receipts[0]
+	print("  Bình đặt %s nhưng nhận %s" % [
+		RestaurantEvent.dish_name(receipt["ordered"]),
+		RestaurantEvent.dish_name(receipt["sent"])])
+	assert(receipt["sent"] == wrong_dish and receipt["ordered"] == dish_id)
+
+	var wallet := buyer.money
+	var career := staff.career
+	var claim := Game.report_delivery("p2", receipt["order_id"])
+	print("  báo lỗi: %s" % claim.get("text", ""))
+	print("  ví Bình %d -> %d $, uy tín nghề An %d -> %d"
+		% [wallet, buyer.money, career, staff.career])
+	assert(claim.get("wrong", false), "Quán gửi nhầm thì báo lỗi là đúng")
+	assert(buyer.money > wallet, "Báo lỗi đúng thì được hoàn tiền")
+	assert(staff.career == career - 1, "Người gửi nhầm mất một điểm uy tín nghề")
+	assert(not Game.report_delivery("p2", receipt["order_id"])["ok"],
+		"Một đơn chỉ báo lỗi được một lần")
+
+	print("\n=== NGON GO: BÁO LỖI KHI QUÁN GỬI ĐÚNG THÌ CHÍNH MÌNH MẤT UY TÍN ===")
+	Game.phase = Game.Phase.PLANNING
+	var buy2 := TurnIntent.wait_turn()
+	buy2.orders.append({"kind": Game.ORDER_BUY, "id": shop_id, "qty": 1})
+	Game.execute_round({"p2": buy2.to_dict()})
+	Game.begin_next_round()
+	var queue2 := Game.restaurant_order_queue("p1")
+	Game.apply_shift("p1", {
+		"takes": {queue2[0]["id"]: RestaurantEvent.TAKE_CONFIRM},
+		"served": {queue2[0]["id"]: queue2[0]["dish"]},
+		"cook_scores": [100, 100, 100, 100],
+		"overtime": false,
+		"menu": [],
+	})
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	var honest: Dictionary = buyer.receipts[0]
+	var fame := buyer.reputation
+	var bad_claim := Game.report_delivery("p2", honest["order_id"])
+	print("  %s (uy tín công dân %d -> %d)" % [
+		bad_claim.get("text", ""), fame, buyer.reputation])
+	assert(not bad_claim.get("wrong", true), "Quán gửi đúng thì lời báo là vô cớ")
+	assert(buyer.reputation < fame, "Báo bừa thì mất uy tín công dân")
+
+	print("\n=== NGON GO: KHÔNG AI ĐẶT THÌ MÁY TỰ DỰNG KHÁCH CHO QUÁN ===")
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	var npc := Game.restaurant_order_queue("p1")
+	print("  lượt trước không ai đặt -> quán vẫn có %d đơn của khách máy" % npc.size())
+	assert(not npc.is_empty(), "Không có đơn của người chơi thì máy phải dựng khách")
+	for entry: Dictionary in npc:
+		assert(entry.get("buyer", "") == "", "Khách của máy thì không có người mua thật")
+
+
+
+## Kết quả ca vừa được chấm gần nhất, hứng qua tín hiệu như bàn đấu vẫn làm.
+var _last_shift: Dictionary = {}
+
+
+func _on_shift_for_test(_player_id: String, result: Dictionary) -> void:
+	_last_shift = result
+
+
+## Làm trọn một ca: xử lý đơn cho đúng, nấu với `total` điểm bếp rồi gửi món.
+##
+## Đây đúng là bản báo cáo mà màn hình làm việc gửi lên khi người chơi bấm xong,
+## nên chỗ này chạy đúng cái đường mà ván thật chạy.
+func _serve(player_id: String, total: int, menu_task: Array = []) -> void:
+	var queue := Game.restaurant_order_queue(player_id)
+	# Điểm bếp thấp thì coi như tay nghề kém từ đầu tới cuối: xử lý đơn cũng sai.
+	var right := total >= 200
+	var takes := {}
+	var served := {}
+	var hits: Array = []
+	for order: Dictionary in queue:
+		var id: String = order.get("id", "")
+		var wrong_pay := RestaurantEvent.really_off(order)
+		takes[id] = RestaurantEvent.TAKE_REPORT if wrong_pay == right \
+			else RestaurantEvent.TAKE_CONFIRM
+		# Nấu đúng món khách đặt, không phải món hiện trên đơn: ở đây ta kiểm luật
+		# chứ không kiểm chuyện bị COS đánh lừa.
+		served[id] = order.get("dish", "")
+		for i in RestaurantEvent.cook_rounds():
+			hits.append(int(round(float(total) / float(RestaurantEvent.cook_rounds()))))
+	var plain: Array = []
+	for id: String in menu_task:
+		plain.append(id)
+	Game.apply_shift(player_id, {
+		"takes": takes,
+		"served": served,
+		"cook_scores": hits,
+		"overtime": false,
+		"menu": plain,
+	})
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({player_id: TurnIntent.wait_turn().to_dict()})
+
 
 
 ## Ô tòa soạn: từ khách ghé thăm tới nhà truyền thông, rồi dùng quyền của nghề.
@@ -1417,9 +1848,17 @@ func _check_bag() -> void:
 	assert(an.money == wallet and an.inventory.is_empty(), "Bấm đặt hàng đã trừ tiền ngay")
 
 	Game.execute_round({"p1": order.to_dict()})
-	print("  sau lượt: ví %d $, trong túi %d món" % [an.money, an.item_count()])
+	print("  sau lượt đặt: ví %d $, trong túi %d món" % [an.money, an.item_count()])
 	assert(an.money == wallet - int(goods["price"]), "Tiền hàng phải trừ đúng giá")
-	assert(an.item_count() == 1, "Hàng mua xong phải nằm trong túi")
+	assert(an.item_count() == 0, "Đặt xong hàng chưa về ngay, còn phải chạy hai lượt")
+	# Hai lượt sau shipper mới tới nơi.
+	for i in 2:
+		Game.begin_next_round()
+		Game.phase = Game.Phase.PLANNING
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	Game.begin_next_round()
+	print("  hai lượt sau: trong túi %d món" % an.item_count())
+	assert(an.item_count() == 1, "Hai lượt sau thì hàng phải nằm trong túi")
 	assert(an.thirst == 60, "Chưa dùng thì chưa được hạ khát")
 
 	print("\n=== TÚI ĐỒ: DÙNG LÀ CÓ TÁC DỤNG NGAY, KHÔNG CHỜ HẾT LƯỢT ===")
@@ -1460,7 +1899,9 @@ func _check_bag() -> void:
 	var mid := Game.consume_item("p1", drink)
 	print("  đòi dùng giữa Giai đoạn Thực thi -> %s | %s" % [mid["ok"], mid["reason"]])
 	assert(not mid["ok"])
-	assert(an.item_count() == 1, "Bị từ chối thì món vẫn phải còn nguyên trong túi")
+	assert(an.item_count() == 0,
+		"Bị từ chối thì không món nào bị lấy đi — mà lúc này túi vốn đã rỗng, "
+		+ "vì món vừa đặt còn đang trên đường")
 
 	print("\n=== THANH ĐÓI KHÁT: TỤT DẦN CHỨ KHÔNG NHẢY CÁI RỤP ===")
 	an.set_thirst(0)

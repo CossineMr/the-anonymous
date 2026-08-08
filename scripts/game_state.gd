@@ -15,6 +15,9 @@ signal round_started(round_number: int)
 signal intent_recorded(player_id: String)
 signal round_executed(results: Array)
 
+## Một ca làm ở quán ăn vừa được chấm xong, trên mọi máy cùng lúc.
+signal shift_resolved(player_id: String, result: Dictionary)
+
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
 ## bằng thời gian hoạt ảnh cần, nên con số này quyết định lượt nhanh hay chậm.
 ## Đi bộ chỉ vài ô nên nhanh; chuyến xe dài thì lượt lâu hơn hẳn.
@@ -156,6 +159,39 @@ var round_notices: Dictionary = {}
 ## mỗi khi mở lượt.
 var mail_arrivals: Dictionary = {}
 
+## Ca làm ở quán ăn của lượt này đã được chấm cho ai: player_id -> true.
+##
+## Ca làm là thứ duy nhất trong ván không dựng lại được từ hạt giống — kết quả
+## của nó nằm ở tay người chơi trên thanh gia tốc, không phải ở một con số bốc
+## ra. Vì vậy máy của chính người làm tính ra bản báo cáo rồi phát cho cả bàn
+## (`Lobby.send_shift`), và mọi máy chạy `apply_shift()` với đúng bản đó. Bảng
+## này là chỗ chặn để một ca không bị chấm hai lần.
+var shifts_done: Dictionary = {}
+
+## Ai đang được làm nốt ca trong Giai đoạn Thực thi: player_id -> true. Đặt ra ở
+## `execute_round()`, dọn khi mở lượt mới.
+var shift_overtime: Dictionary = {}
+
+## Đơn đang nằm trên máy đặt món của quán trong lượt này. Đây là thứ nhân viên
+## quán nhìn thấy ở khu 4 màn hình làm việc.
+##
+## Đơn tới từ hai nguồn: người chơi khác bấm đặt trong Ngon Go ở lượt trước, hoặc
+## — nếu lượt trước chẳng ai đặt gì — máy tự dựng khách cho quán khỏi ế. Cả hai
+## đều dựng lại được y hệt trên mọi máy: đơn của người chơi nằm trong bộ quyết
+## định đã phát đi, còn khách của máy bốc theo hạt giống ván.
+var restaurant_orders: Array[Dictionary] = []
+
+## Hàng đang trên đường về túi người mua. Đặt món ở lượt n thì lượt n+2 mới cầm
+## được: một lượt để quán làm, một lượt để shipper chạy.
+var deliveries: Array[Dictionary] = []
+
+## Đơn Ngon Go vừa bấm trong Giai đoạn Thực thi này, chờ `_build_restaurant_orders()`
+## đẩy lên máy đặt món của quán ở lượt sau.
+var _fresh_shop_orders: Array[Dictionary] = []
+
+## Đếm để đánh mã đơn, cho mỗi đơn một cái tên riêng trong suốt ván.
+var _order_serial: int = 0
+
 
 func _ready() -> void:
 	catalog = Catalog.shared()
@@ -185,6 +221,12 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	drafts.clear()
 	confirmed.clear()
 	feed.clear()
+	shifts_done.clear()
+	shift_overtime.clear()
+	restaurant_orders.clear()
+	deliveries.clear()
+	_fresh_shop_orders.clear()
+	_order_serial = 0
 	_feed_serial = 0
 	execution_seconds = 0.0
 	round_number = 1
@@ -231,12 +273,33 @@ func pay_subsidy() -> void:
 			players[id].earn(Player.SUBSIDY)
 
 
+## Lương thực nhận một lượt của một người, sau khi đã tính luật cắt lương của
+## chính nghề ấy. Mỗi nghề cắt một kiểu nên phải hỏi đúng nghề đó.
+static func wage_of(actor: Player) -> int:
+	if actor == null or not actor.has_job():
+		return 0
+	if RestaurantEvent.is_staff(actor):
+		return RestaurantEvent.wage(actor)
+	return SchoolEvent.wage(actor)
+
+
+## Thang uy tín nghề của nghề người này đang làm, và mốc bị cắt lương.
+static func career_max_of(actor: Player) -> int:
+	return RestaurantEvent.career_max() if RestaurantEvent.is_staff(actor) \
+		else SchoolEvent.career_max()
+
+
+static func career_warning_of(actor: Player) -> int:
+	return int(RestaurantEvent.work().get("wage_cut_at", 2)) \
+		if RestaurantEvent.is_staff(actor) else SchoolEvent.career_warning()
+
+
 ## Trả lương của lượt cho những ai đang có việc.
 func pay_wages() -> void:
 	for id: String in player_order:
 		var actor: Player = players[id]
 		if actor.has_job():
-			actor.earn(SchoolEvent.wage(actor))
+			actor.earn(wage_of(actor))
 
 
 func player(player_id: String) -> Player:
@@ -367,7 +430,7 @@ func observe(player_id: String) -> Dictionary:
 			"job_name": catalog.job_name(actor.job) if actor.has_job() else "",
 			"job_level": actor.job_level,
 			"career": actor.career,
-			"wage": SchoolEvent.wage(actor) if actor.has_job() else 0,
+			"wage": wage_of(actor) if actor.has_job() else 0,
 			"busy_kind": actor.busy_kind,
 			"busy_left": actor.busy_left,
 			"passives": actor.passives,
@@ -457,7 +520,7 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				var goods := PhoneData.goods(id)
 				if goods.is_empty():
 					return {"ok": false, "reason": "Ứng dụng không còn món hàng này."}
-				spend += int(goods["price"])
+				spend += int(goods["price"]) * maxi(int(entry.get("qty", 1)), 1)
 			ORDER_POST:
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
@@ -1015,22 +1078,27 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 		var id: String = entry.get("id", "")
 		if entry.get("kind", "") == ORDER_BUY:
 			var goods := PhoneData.goods(id)
-			actor.spend(int(goods["price"]))
-			actor.store_goods(goods)
+			var count := maxi(int(entry.get("qty", 1)), 1)
+			var bill := int(goods["price"]) * count
+			actor.spend(bill)
+			# Hàng không vào túi ngay nữa: đặt lượt này thì hai lượt sau mới cầm
+			# được. Món của quán ăn còn phải qua tay nhân viên quán trước đã.
+			_queue_delivery(player_id, goods, count, id)
 			actor.remember({
 				"date": today,
 				"time": personal_stamp(player_id, "mua:%d" % i),
 				"coord": actor.coord,
 				"kind": LOG_SHOP,
-				"text": "Đặt mua %s của %s, trả %d $" % [
-					goods["name"], goods["shop"], int(goods["price"])],
+				"text": "Đặt mua %s ×%d của %s, trả %d $" % [
+					goods["name"], count, goods["shop"], bill],
 			})
 			done.append({
 				"player": player_id,
 				"kind": "phone",
 				"ok": true,
 				"order": ORDER_BUY,
-				"text": "%s đã vào túi đồ của bạn." % goods["name"],
+				"text": "Đã đặt %s ×%d. Hàng về túi sau hai lượt nữa."
+					% [goods["name"], count],
 			})
 		elif entry.get("kind", "") == ORDER_POST:
 			done.append(_publish(player_id, entry, i))
@@ -1174,10 +1242,10 @@ func consume_item(player_id: String, item_id: String) -> Dictionary:
 	})
 
 	var eased: PackedStringArray = []
-	if hunger > 0:
-		eased.append("đói −%d" % hunger)
-	if thirst > 0:
-		eased.append("khát −%d" % thirst)
+	if hunger != 0:
+		eased.append(PhoneData.vital_note("đói", hunger))
+	if thirst != 0:
+		eased.append(PhoneData.vital_note("khát", thirst))
 	return {
 		"ok": true,
 		"reason": "",
@@ -1194,6 +1262,14 @@ func consume_item(player_id: String, item_id: String) -> Dictionary:
 func begin_next_round() -> void:
 	if phase != Phase.EXECUTING:
 		return
+	# Ai còn đang làm nốt ca ở quán thì tới đây là hết giờ. Phải khép trước khi số
+	# vòng nhảy lên, vì đơn hàng của ca bốc theo đúng số vòng ấy.
+	_close_open_shifts()
+	# Đơn nào nhân viên chưa kịp gửi thì hệ thống gửi hộ, rồi hàng đơn của lượt vừa
+	# rồi khép lại.
+	_settle_restaurant_orders()
+	shifts_done.clear()
+	shift_overtime.clear()
 	# Lượt vừa khép lại kéo theo vài ngày trên lịch thành phố.
 	world.advance_after_round(round_number)
 	round_number += 1
@@ -1208,6 +1284,10 @@ func begin_next_round() -> void:
 		pay_subsidy()
 	pay_wages()
 	_deliver_mail()
+	# Hàng đặt hai lượt trước giờ mới tới tay, rồi máy đặt món của quán nạp hàng
+	# đơn cho lượt mới.
+	_arrive_deliveries()
+	_build_restaurant_orders()
 	for id: String in player_order:
 		players[id].phone.drain()
 	intents.clear()
@@ -1313,11 +1393,23 @@ func _apply_busy_turn(player_id: String, intent: TurnIntent) -> Dictionary:
 			SportsEvent.resolve_session(actor, event_rng(SPORTS_PURPOSE, player_id)))
 	# Lượt bị khoá tại quán ăn cũng là BUSY_WORK như ca dạy, nên phải nhìn vào nghề
 	# mới biết ca này thuộc về đâu.
+	#
+	# Ca ở quán không được chấm ở đây: nó chỉ khép lại khi máy của người làm gửi
+	# bản báo cáo về. Chưa gửi thì người ấy được làm nốt trong Giai đoạn Thực thi,
+	# và giai đoạn ấy phải đủ dài cho hai mươi giây làm nốt.
 	if RestaurantEvent.is_staff(actor):
-		var shift_picks: Array = intent.picks \
-			if intent.kind == TurnIntent.Kind.ACTION \
-				and intent.action_id == RestaurantEvent.ACT_SHIFT else []
-		return _apply_restaurant_action(player_id, RestaurantEvent.ACT_SHIFT, shift_picks)
+		if shifts_done.has(player_id):
+			return {"player": player_id, "kind": "eatery", "ok": true, "text": ""}
+		shift_overtime[player_id] = true
+		execution_seconds = maxf(execution_seconds,
+			RestaurantEvent.overtime_seconds() + EXECUTION_TAIL_SECONDS)
+		return {
+			"player": player_id,
+			"kind": "eatery",
+			"ok": true,
+			"overtime": true,
+			"text": "",
+		}
 	var rng := event_rng(SCHOOL_PURPOSE, player_id)
 	if actor.busy_kind == Player.BUSY_COURSE:
 		return _school_result(player_id, ACT_CLASS, SchoolEvent.resolve_class_turn(actor, rng))
@@ -1423,13 +1515,10 @@ func _apply_sports_action(player_id: String, action_id: String) -> Dictionary:
 	return _sports_result(player_id, action_id, outcome)
 
 
-## Xử lý một lựa chọn trong cửa sổ sự kiện của quán ăn.
-##
-## Cả một ca làm đi trong đúng một quyết định: `picks` là những gì người chơi đã
-## bấm ở từng bước của ca, và chúng chỉ được chấm ở đây chứ không ăn thua gì vào
-## lúc bấm.
+## Xử lý một lựa chọn trong cửa sổ sự kiện của quán ăn — phần trước cửa thôi.
+## Ca làm thì đi lối riêng, xem `apply_shift()`.
 func _apply_restaurant_action(player_id: String, action_id: String,
-		picks: Array) -> Dictionary:
+		_picks: Array) -> Dictionary:
 	var actor: Player = players[player_id]
 	var rng := event_rng(RESTAURANT_PURPOSE, player_id)
 	var outcome := {}
@@ -1438,9 +1527,242 @@ func _apply_restaurant_action(player_id: String, action_id: String,
 			outcome = RestaurantEvent.resolve_leave(actor, rng)
 		RestaurantEvent.ACT_APPLY:
 			outcome = RestaurantEvent.resolve_apply(actor, rng)
-		RestaurantEvent.ACT_SHIFT:
-			outcome = RestaurantEvent.resolve_shift(actor, rng, picks)
 	return _restaurant_result(player_id, action_id, outcome)
+
+
+# --- Ca làm ở quán ăn -------------------------------------------------------
+
+## Hàng đơn đang chờ trên máy đặt món của quán, để màn hình làm việc vẽ ra khu 4.
+func restaurant_order_queue(player_id: String) -> Array:
+	return restaurant_orders if RestaurantEvent.is_staff(player(player_id)) else []
+
+
+## Năm món quán yêu cầu cho menu mới, rỗng nếu lượt này không phải lượt đổi menu.
+func restaurant_menu_task(player_id: String) -> Array:
+	var actor := player(player_id)
+	if not RestaurantEvent.is_staff(actor) or not RestaurantEvent.menu_due(actor):
+		return []
+	return RestaurantEvent.pick_dishes([], RestaurantEvent.menu_size(),
+		event_rng("%s:menu" % RESTAURANT_PURPOSE, player_id))
+
+
+## Ca của người này còn đang dở dang không.
+func shift_pending(player_id: String) -> bool:
+	return RestaurantEvent.is_staff(player(player_id)) and not shifts_done.has(player_id)
+
+
+## Chấm một ca làm từ bản báo cáo mà máy của người làm gửi tới.
+##
+## Chạy trên MỌI máy với cùng một bản báo cáo nên ai cũng ghi ra đúng một trạng
+## thái. Bảng `shifts_done` chặn không cho một ca bị chấm hai lần, phòng khi bản
+## báo cáo về đúng lúc lượt đang khép lại.
+func apply_shift(player_id: String, report: Dictionary) -> void:
+	var actor := player(player_id)
+	if actor == null or not RestaurantEvent.is_staff(actor) or shifts_done.has(player_id):
+		return
+	shifts_done[player_id] = true
+	shift_overtime.erase(player_id)
+	var outcome := RestaurantEvent.resolve_shift(actor, restaurant_orders, report)
+	actor.note_here({
+		"text": "Một ca làm tại quán ăn",
+		"kind": LOG_PLACE,
+		"date": world.date_text(),
+		"time": personal_stamp(player_id, "ca:%d" % round_number),
+	})
+	shift_resolved.emit(player_id, outcome)
+
+
+## Trả lời lời mời ở lại quán thêm một chặng. Phát cho cả bàn như bản báo cáo ca,
+## vì nó cũng đổi trạng thái nhân vật.
+func apply_extend(player_id: String, accept: bool) -> void:
+	var actor := player(player_id)
+	if not RestaurantEvent.offer_open(actor):
+		return
+	shift_resolved.emit(player_id, RestaurantEvent.resolve_extend(actor, accept))
+
+
+## Ca chưa được chấm thì tới đây là hết giờ: hệ thống tự gửi món và người chơi
+## chịu phạt. Lời mời ở lại chưa trả lời cũng coi như từ chối. Gọi lúc mở lượt
+## mới, trên mọi máy.
+func _close_open_shifts() -> void:
+	# Chỉ khép những ca thật sự đã mở ra trong lượt vừa rồi. Người mới ghi tên vào
+	# quán ngay ở lượt này thì chưa có ca nào để khép — ca đầu của họ là lượt sau.
+	for id: String in shift_overtime.keys():
+		if shift_pending(id):
+			apply_shift(id, {
+				"takes": {},
+				"served": {},
+				"cook_scores": [],
+				"overtime": true,
+				"menu": [],
+			})
+	for id: String in player_order:
+		if RestaurantEvent.offer_open(players[id]):
+			apply_extend(id, false)
+
+
+## Menu quán ăn đang công khai trên Ngon Go, để cả bàn cùng đọc. Rỗng khi quán
+## chưa có nhân viên nào — lúc ấy ứng dụng quay về thực đơn mặc định.
+func shop_menu() -> Array:
+	var actor := restaurant_staff()
+	return RestaurantEvent.menu(actor) if actor != null else []
+
+
+## Người đang làm nhân viên quán ăn, null nếu quán đang không có ai.
+func restaurant_staff() -> Player:
+	for id: String in player_order:
+		if RestaurantEvent.is_staff(players[id]):
+			return players[id]
+	return null
+
+
+# --- Đơn Ngon Go: từ lúc bấm đặt tới lúc cầm được món --------------------------
+
+## Ghi một đơn vừa đặt vào sổ giao hàng.
+##
+## Món của quán ăn đi đường vòng: lượt sau nó lên máy đặt món của quán để nhân
+## viên làm, rồi lượt sau nữa mới tới tay người mua. Món của mấy hàng cố định thì
+## không qua bếp nào cả nhưng vẫn mất đúng ngần ấy thời gian chạy đường — để hai
+## nơi mua cùng một luật, không ai lợi hơn ai vì chọn chỗ mua.
+func _queue_delivery(player_id: String, goods: Dictionary, count: int,
+		goods_id: String) -> void:
+	var dish_id := PhoneData.dish_of(goods_id)
+	var delivery := {
+		"player": player_id,
+		"goods": goods.duplicate(),
+		"count": count,
+		"arrive": round_number + 2,
+		# Món quán thì còn phải chờ nhân viên gửi đúng thứ; hàng thường thì shipper
+		# giao nguyên xi.
+		"ordered": dish_id,
+		"sent": "" if dish_id.is_empty() else dish_id,
+		"through_shop": not dish_id.is_empty() and restaurant_staff() != null,
+		"order_id": "",
+		"paid": int(goods["price"]) * count,
+	}
+	if delivery["through_shop"]:
+		delivery["sent"] = ""
+		_order_serial += 1
+		delivery["order_id"] = "od%d" % _order_serial
+		_fresh_shop_orders.append({
+			"id": delivery["order_id"],
+			"dish": dish_id,
+			"qty": count,
+			"buyer": player_id,
+		})
+	deliveries.append(delivery)
+
+
+## Dựng hàng đơn cho lượt mới trên máy đặt món của quán.
+##
+## Lượt trước có người chơi đặt món của quán thì đơn của họ lên máy. Không ai đặt
+## thì quán vẫn phải sống, nên máy tự dựng vài người khách — bốc theo hạt giống
+## ván nên mọi máy dựng ra đúng bấy nhiêu đơn.
+func _build_restaurant_orders() -> void:
+	restaurant_orders.clear()
+	var actor := restaurant_staff()
+	if actor == null:
+		_fresh_shop_orders.clear()
+		return
+
+	var rng := event_rng(RESTAURANT_PURPOSE, actor.id)
+	for entry: Dictionary in _fresh_shop_orders:
+		restaurant_orders.append(RestaurantEvent.dress_order(actor, entry, rng))
+	_fresh_shop_orders.clear()
+
+	if restaurant_orders.is_empty():
+		for entry: Dictionary in RestaurantEvent.npc_orders(actor, rng):
+			_order_serial += 1
+			entry["id"] = "od%d" % _order_serial
+			restaurant_orders.append(RestaurantEvent.dress_order(actor, entry, rng))
+
+
+## Khép lại hàng đơn của lượt vừa qua.
+##
+## Đơn nào nhân viên đã gửi thì gửi đúng thứ họ bỏ vào hộp — kể cả khi họ bỏ nhầm
+## món. Đơn nào còn nằm đó tới hết giờ thì hệ thống gửi hộ đúng món khách đặt:
+## khách không phải chịu thiệt vì quán làm không kịp.
+func _settle_restaurant_orders() -> void:
+	var staff := restaurant_staff()
+	for order: Dictionary in restaurant_orders:
+		var sent: String = order.get("served", "")
+		if sent.is_empty():
+			sent = order.get("dish", "")
+			order["auto"] = true
+		for delivery: Dictionary in deliveries:
+			if delivery.get("order_id", "") == order.get("id", ""):
+				delivery["sent"] = sent
+				delivery["sender"] = staff.id if staff != null else ""
+	restaurant_orders.clear()
+
+
+## Hàng đã tới nơi thì bỏ vào túi người mua.
+##
+## Nhân viên quán gửi nhầm món thì thứ nằm trong túi là thứ họ gửi, không phải
+## thứ mình đặt — và người mua mở Ngon Go ra là thấy ngay, có nút báo lỗi ở đó.
+func _arrive_deliveries() -> void:
+	var still: Array[Dictionary] = []
+	for delivery: Dictionary in deliveries:
+		if int(delivery.get("arrive", 0)) > round_number:
+			still.append(delivery)
+			continue
+		var actor: Player = players.get(delivery.get("player", ""), null)
+		if actor == null:
+			continue
+		var goods: Dictionary = delivery["goods"]
+		var sent: String = delivery.get("sent", "")
+		if not sent.is_empty() and sent != delivery.get("ordered", ""):
+			# Nhân viên quán bỏ nhầm hộp: cái vào túi là món họ đã gửi.
+			var swapped := RestaurantEvent.dish(sent)
+			goods = {
+				"id": PhoneData.shop_goods_id(sent),
+				"name": swapped.get("name", sent),
+				"shop": PhoneData.shop_name(),
+				"price": int(swapped.get("price", 0)),
+				"hunger": int(swapped.get("hunger", 0)),
+				"thirst": int(swapped.get("thirst", 0)),
+			}
+		for i in int(delivery.get("count", 1)):
+			actor.store_goods(goods)
+		actor.receipts.push_front({
+			"order_id": delivery.get("order_id", ""),
+			"ordered": delivery.get("ordered", ""),
+			"sent": sent,
+			"name": goods.get("name", ""),
+			"count": int(delivery.get("count", 1)),
+			"paid": int(delivery.get("paid", 0)),
+			"sender": delivery.get("sender", ""),
+			"round": round_number,
+			"reported": false,
+		})
+	deliveries = still
+
+
+## Người mua báo lỗi một đơn đã nhận: quán gửi sai món.
+##
+## Hoàn tiền cho người mua, và nếu đơn ấy do một nhân viên quán gửi đi thì người
+## ấy mất một điểm uy tín nghề. Báo sai — tức là quán gửi đúng — thì chính người
+## báo mất uy tín công dân, nên không ai bấm bừa được.
+func report_delivery(player_id: String, order_id: String) -> Dictionary:
+	var actor := player(player_id)
+	if actor == null:
+		return {"ok": false, "reason": "Không có người chơi %s." % player_id}
+	for receipt: Dictionary in actor.receipts:
+		if receipt.get("order_id", "") != order_id or receipt.get("reported", false):
+			continue
+		receipt["reported"] = true
+		var wrong: bool = receipt.get("sent", "") != receipt.get("ordered", "")
+		if not wrong:
+			actor.change_reputation(-RestaurantEvent.FALSE_REPORT_REPUTATION)
+			return {"ok": true, "wrong": false, "text": RestaurantEvent.say("claim_wrong")}
+		actor.earn(int(receipt.get("paid", 0)))
+		var sender: Player = players.get(receipt.get("sender", ""), null)
+		if sender != null and RestaurantEvent.is_staff(sender):
+			sender.career = clampi(sender.career - 1,
+				RestaurantEvent.career_floor(), RestaurantEvent.career_max())
+		return {"ok": true, "wrong": true, "text": RestaurantEvent.say("claim_right")
+			% int(receipt.get("paid", 0))}
+	return {"ok": false, "reason": "Đơn này không còn báo lỗi được nữa."}
 
 
 ## Gói kết quả của một sự kiện quán ăn về đúng một dạng cho giao diện đọc.

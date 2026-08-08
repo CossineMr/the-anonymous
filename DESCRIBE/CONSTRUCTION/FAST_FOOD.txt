@@ -1,0 +1,266 @@
+mỗi lần người chơi nhấn vào ô sẽ gặp 1 trong 5 tình huống ngẫu nhiên. Một số tình huống chỉ mang tính trải nghiệm, còn 1 tình huống là thông báo tuyển dụng. Nếu người chơi chưa gặp tuyển dụng, những tình huống đã gặp sẽ được loại khỏi danh sách ngẫu nhiên ở các lần tương tác tiếp theo, cho đến khi bắt buộc gặp đủ tình huống còn lại.
+
+Dưới đây là 5 tình huống, mỗi đoạn khoảng 150 chữ:
+
+1. 🍔 Khách hàng đông bất thường
+
+Quán fast food hôm nay đông hơn thường lệ. Hàng người kéo dài gần đến cửa, tiếng gọi món liên tục vang lên giữa tiếng máy chiên và tiếng nhân viên chạy tới chạy lui. Một nhân viên vừa bê khay thức ăn vừa xin lỗi khách vì phải chờ lâu. Quản lý đứng gần quầy liên tục kiểm tra đơn hàng, trông có vẻ khá căng thẳng. Người chơi đứng ngoài quan sát một lúc, nhận ra đây không phải một ngày làm việc bình thường của quán. Có vẻ quán đang thiếu người nghiêm trọng, nhưng hiện tại chưa có ai chú ý đến người chơi.
+
+2. 🥤 Một đơn hàng bị giao nhầm
+
+Ngay trước cửa quán, một khách hàng bực bội quay lại vì đơn mang về của mình bị giao nhầm. Nhân viên nhanh chóng kiểm tra hóa đơn rồi xin lỗi và đổi lại phần ăn. Không khí trong quán trở nên hơi hỗn loạn khi vài đơn hàng khác cũng đang chờ xử lý. Người chơi tình cờ chứng kiến toàn bộ sự việc và nhận ra công việc ở đây không đơn giản chỉ là nhận tiền rồi đưa thức ăn cho khách. Mỗi sai sót nhỏ đều có thể khiến cả quầy phục vụ phải xử lý lại hàng loạt đơn.
+
+3. 📱 Một đoạn quảng cáo đang được quay
+
+Một nhóm nhân viên đang dựng điện thoại trước quầy để quay một đoạn video quảng cáo món mới của quán. Họ thử đi thử lại cảnh nhân viên trao phần ăn cho khách, rồi lại phải làm lại vì ánh sáng hoặc góc quay chưa đẹp. Một nhân viên còn được yêu cầu giới thiệu món ăn trước máy quay nhưng liên tục quên lời. Khung cảnh trông khá vui nhộn, thu hút ánh mắt của nhiều khách đang chờ bên ngoài. Người chơi có thể đứng xem một lúc trước khi tiếp tục hành trình.
+
+4. 🧾 Thông báo tuyển dụng nhân viên
+
+Một tấm bảng nhỏ vừa được đặt cạnh cửa ra vào với dòng chữ “TUYỂN NHÂN VIÊN FAST FOOD”. Quán đang cần người hỗ trợ vì lượng khách tăng cao trong thời gian gần đây. Công việc chủ yếu xoay quanh nhận đơn, chuẩn bị thức ăn, đóng gói và phục vụ khách tại quầy. Quản lý cho biết người mới sẽ được hướng dẫn công việc trước khi chính thức bắt đầu. Nếu người chơi muốn thử sức, đây là cơ hội để đăng ký ngay. Một lựa chọn nghề nghiệp mới đang xuất hiện ngay trước mắt.
+
+🍔 TUYỂN NHÂN VIÊN FAST FOOD
+
+Cửa hàng đang tìm thêm người hỗ trợ công việc tại quầy.
+
+Công việc gồm: tiếp nhận đơn hàng, chuẩn bị và đóng gói thức ăn, phục vụ khách hàng.
+
+Kinh nghiệm: Không bắt buộc.
+Đào tạo: Có hướng dẫn khi bắt đầu.
+
+Bên dưới xuất hiện hai lựa chọn:
+
+[ ĐĂNG KÝ ]  [ BỎ QUA ]
+
+5. 🍟 Món mới vừa ra mắt
+
+Một món ăn mới vừa được đưa vào thực đơn và đang được quán quảng bá khá rầm rộ. Hình ảnh món ăn xuất hiện trên màn hình điện tử phía trên quầy, trong khi một vài khách tò mò gọi thử. Nhân viên liên tục lấy nguyên liệu, đóng gói và mang những phần ăn mới ra cho khách. Có người vừa ăn vừa chụp ảnh đăng lên mạng xã hội. Không khí trong quán khá náo nhiệt, nhưng ngoài việc chứng kiến món mới đang được nhiều người quan tâm, người chơi chưa nhận được bất kỳ lời mời hay cơ hội đặc biệt nào.
+
+///////////////
+Nếu người chơi chọn ĐĂNG KÝ, cửa sổ tuyển dụng thay đổi. Thay vì cho người chơi vào làm ngay, cửa hàng thông báo rằng người mới cần trải qua một khoảng thời gian làm quen với công việc.
+
+ĐĂNG KÝ THÀNH CÔNG!
+
+Cửa hàng đã tiếp nhận đăng ký của bạn.
+Trước khi chính thức trở thành nhân viên, bạn cần trải qua thời gian tập sự tại cửa hàng để làm quen với công việc và quy trình phục vụ.
+
+[ BẮT ĐẦU TẬP SỰ ]
+
+//////////////////////
+🍔 TẬP SỰ LƯỢT 1/2 — Làm quen với quầy
+
+Sau khi đăng ký thành công, người chơi được quản lý đưa vào phía sau quầy. Trước tiên, người chơi được giới thiệu nhanh về cách một đơn hàng được xử lý: khách gọi món → nhân viên tiếp nhận → chuẩn bị thức ăn → đóng gói → giao món.
+
+Quản lý chỉ cho người chơi quan sát và hướng dẫn những thao tác cơ bản. Các đơn hàng liên tục xuất hiện trên màn hình, nhân viên nhanh chóng lấy món, kiểm tra lại rồi đặt vào túi cho khách.
+
+Người chơi được nhắc rằng ở đây, điều quan trọng không chỉ là làm đúng món mà còn phải làm nhanh và phối hợp với những người khác.
+
+TẬP SỰ – LƯỢT 1/2
+Bạn đang làm quen với quy trình phục vụ tại quầy Fast Food.
+Hãy quan sát cách nhân viên tiếp nhận và xử lý đơn hàng.
+
+Sau khi lượt này kết thúc, hệ thống thông báo:
+
+Đã hoàn thành lượt tập sự 1/2.
+Bạn đã nắm được quy trình cơ bản.
+Lượt tiếp theo: Thử phục vụ khách hàng.
+
+🍟 TẬP SỰ LƯỢT 2/2 — Thử phục vụ khách hàng
+
+Ở lượt tập sự thứ hai, người chơi được đứng trực tiếp tại quầy và bắt đầu thực hiện những công việc đơn giản dưới sự hướng dẫn của một nhân viên chính thức.
+
+Một vài khách lần lượt gọi món. Người chơi phải tiếp nhận yêu cầu, kiểm tra món trong đơn rồi chuyển sang khâu chuẩn bị và đóng gói. Có lúc hai đơn xuất hiện gần như cùng lúc, khiến người chơi phải chú ý để không lấy nhầm món hoặc giao nhầm phần ăn.
+
+Nhân viên hướng dẫn đứng bên cạnh hỗ trợ khi cần, đồng thời nhắc người chơi giữ tốc độ phục vụ ổn định.
+
+TẬP SỰ – LƯỢT 2/2
+Bạn đã bắt đầu trực tiếp xử lý những đơn hàng đầu tiên.
+Hãy cố gắng nhanh, chính xác và không nhầm đơn.
+
+Khi lượt thứ hai kết thúc:
+
+🎉 HOÀN THÀNH TẬP SỰ!
+Bạn đã hoàn thành hai lượt tập sự và đủ điều kiện làm việc tại cửa hàng.
+
+Sau đó, cửa sổ xác nhận nghề xuất hiện:
+
+🍔 NGHỀ MỚI: NHÂN VIÊN FAST FOOD
+Bạn đã chính thức trở thành nhân viên của cửa hàng.
+Từ giờ, bạn có thể thực hiện các hoạt động và nhiệm vụ dành riêng cho nghề này.
+
+[ TIẾP TỤC HÀNH TRÌNH ]
+
+Điểm tôi đề xuất giữ cho 2 lượt tập sự này là: lượt 1 không yêu cầu người chơi “làm” mà chủ yếu quan sát và học quy trình; lượt 2 mới cho người chơi trực tiếp xử lý đơn hàng. Như vậy diễn biến sẽ có cảm giác tiến bộ rõ ràng, thay vì hai lượt tập sự chỉ là hai đoạn văn giống nhau.
+////////////////
+Mô tả cửa sổ làm việc – Nhân viên Fast Food
+
+Khi người chơi đang làm nghề Nhân viên Fast Food và nhấn nút “Làm việc” trong cửa sổ Quản lý thông tin, cửa sổ Bàn Ô đang hiển thị sẽ được thay thế hoàn toàn bằng cửa sổ Làm việc – Fast Food. Cửa sổ mới có bố cục gồm 4 khu vực chính, được sắp xếp giống như hình minh họa đính kèm: khu vực 1 nằm bên trái và chiếm toàn bộ chiều cao; khu vực 2 và 3 nằm ở phía trên bên phải; khu vực 4 nằm phía dưới bên phải và chiếm toàn bộ chiều rộng còn lại.
+
+Khu vực 1 – Kho món ăn: Đây là nơi hiển thị toàn bộ các món Fast Food mà cửa hàng hiện đang phục vụ. Các món được thể hiện dưới dạng những ô hoặc thẻ món ăn có hình ảnh, tên món và thông tin cần thiết. Đây là nguồn món ăn để người chơi lựa chọn. Khi nhận được một đơn hàng, người chơi phải kéo và thả từng món từ khu vực 1 sang khu vực 2. Một đơn hàng có thể gồm nhiều món khác nhau, chẳng hạn hamburger, khoai tây chiên và gà chiên, vì vậy người chơi phải đưa đầy đủ tất cả món và đúng số lượng vào đơn hàng trước khi chuyển sang bước tiếp theo.
+
+Khu vực 2 – Khu vực tập hợp đơn hàng: Đây là nơi người chơi tập hợp tất cả các món cần có trong đơn hàng hiện tại. Người chơi kéo món từ khu vực 1 vào đây cho đến khi đủ theo yêu cầu. Sau khi kiểm tra và xác nhận đã lấy đủ món, người chơi nhấn nút “Đóng gói”. Hệ thống sẽ chuyển toàn bộ số món đã tập hợp sang khu vực 3. Người chơi không cần thay đổi menu sau mỗi hai lượt như cơ chế của Quán Ăn; danh sách món trong khu vực 1 được duy trì ổn định trong suốt quá trình làm việc.
+
+Khu vực 3 – Gói hàng và thanh toán: Sau khi người chơi nhấn “Đóng gói”, các món trong khu vực 2 được chuyển thành một gói thức ăn hoàn chỉnh. Tại đây, hệ thống hiển thị chi tiết từng món trong gói, giá tiền của từng món và tổng số tiền khách hàng phải thanh toán. Người chơi cần kiểm tra tổng tiền này với số tiền mà khách hàng đã thanh toán trong đơn hàng. Nếu nhận thấy số tiền khách trả không khớp với tổng tiền mà hệ thống tính cho gói hàng, người chơi có quyền nhấn nút “Báo lỗi thanh toán” trên đơn hàng tương ứng để báo cho hệ thống biết có sai lệch.
+
+Khu vực 4 – Danh sách đơn hàng: Đây là nơi hiển thị toàn bộ đơn đặt hàng của khách hàng đang chờ được xử lý. Mỗi đơn hàng được thể hiện dưới dạng một tab/dòng đơn hàng riêng, bao gồm thông tin về khách hàng, các món đã đặt và số tiền khách hàng đã thanh toán. Sau khi hoàn tất đóng gói ở khu vực 3, người chơi phải kéo và thả gói thức ăn từ khu vực 3 vào đúng tab đơn hàng của khách hàng tương ứng trong khu vực 4. Khi thả đúng, hệ thống xác nhận đơn hàng đã được hoàn tất. Mỗi tab đơn hàng có một nút “Báo lỗi thanh toán” ở phía bên phải, cho phép người chơi báo cáo khi số tiền khách đã trả không đúng với giá trị của đơn hàng.
+
+Cơ chế thời gian
+
+Mỗi lượt làm việc có một khoảng thời gian thực hiện nhất định. Người chơi cần hoàn thành đơn hàng trong thời gian của lượt. Tuy nhiên, nếu chưa hoàn thành kịp, người chơi không bị mất đơn ngay lập tức mà được phép sử dụng cơ chế “làm bù”. Thời gian làm bù tối đa là 20 giây cho mỗi lượt. Trong khoảng thời gian này, người chơi vẫn có thể tiếp tục kéo thả món, đóng gói và giao đơn như bình thường.
+
+Nếu người chơi hoàn thành đơn trước khi hết thời gian, lượt làm việc kết thúc bình thường. Nếu hết cả thời gian thực hiện của lượt và 20 giây làm bù mà vẫn chưa hoàn thành, hệ thống xử lý đơn theo quy tắc thất bại của nghề.
+
+Nguồn đơn hàng
+
+Các đơn hàng trong khu vực 4 ưu tiên là đơn đặt hàng thật từ những người chơi khác đang mua đồ ăn tại cửa hàng. Vì vậy, khi người chơi khác đặt hamburger, khoai tây chiên, gà chiên..., đơn hàng đó có thể xuất hiện trong danh sách để nhân viên Fast Food xử lý.
+
+Nếu trong một lượt không có đơn hàng thật nào từ người chơi khác, hệ thống sẽ tự động tạo một đơn hàng ảo. Đơn ảo có cấu trúc và cách xử lý giống hệt đơn thật, nhằm bảo đảm người chơi luôn có công việc để thực hiện trong lượt đó.
+
+Toàn bộ vòng lặp công việc của một lượt là:
+
+Nhận đơn → kéo món từ Khu vực 1 → tập hợp đủ món ở Khu vực 2 → Đóng gói → kiểm tra giá ở Khu vực 3 → kéo gói hàng vào đúng đơn ở Khu vực 4 → hoàn tất đơn.
+
+Cửa sổ này sẽ được duy trì trong suốt 8 lượt làm việc liên tiếp, và người chơi thực hiện lại cùng một quy trình trên ở mỗi lượt, chỉ khác nhau ở nội dung và số lượng món của từng đơn hàng.
+////////////////
+“Điểm Uy tín Nghề nghiệp”**, dùng riêng để đánh giá năng lực và mức độ đáng tin cậy của người chơi trong nghề **Nhân viên Fast Food**. Tôi sẽ chuẩn hóa lại cơ chế để không bị chồng lấn mốc điểm, đồng thời viết luôn cửa sổ khi người chơi đạt phong độ tối đa.
+
+## 🍔 Cơ chế đóng gói – 4 lần căn điểm
+
+Khi người chơi bấm **“Đóng gói”**, thay vì món ăn lập tức được đóng gói, hệ thống chuyển sang một thử thách gồm **4 thanh căn điểm**.
+
+Ở mỗi thanh có một **vạch căn di chuyển liên tục**. Tốc độ di chuyển của vạch không cố định mà sẽ thay đổi, lúc nhanh, lúc chậm, khiến người chơi phải quan sát và căn thời điểm chính xác.
+
+Trên mỗi thanh có các vùng điểm khác nhau, từ **0 đến 100 điểm**. Người chơi cần bấm đúng thời điểm để vạch căn rơi vào vùng điểm mong muốn. Vùng điểm càng cao thì yêu cầu căn càng chính xác.
+
+Người chơi thực hiện **4 lần căn liên tiếp**, tương ứng với 4 bước trong quá trình đóng gói. Mỗi lần đạt từ **0–100 điểm**, vì vậy:
+
+> **Điểm đóng gói tối đa = 4 × 100 = 400 điểm.**
+
+Sau khi hoàn thành cả 4 lần căn, hệ thống cộng tổng điểm và xác định thay đổi đối với **Điểm Uy tín Nghề nghiệp**.
+
+### Bảng quy đổi Điểm Uy tín Nghề nghiệp
+
+| Tổng điểm 4 lần căn | Kết quả                        |
+| ------------------- | ------------------------------ |
+| **300–400 điểm**    | **+1 Điểm Uy tín Nghề nghiệp** |
+| **200–299 điểm**    | Không thay đổi                 |
+| **100–199 điểm**    | **−1 Điểm Uy tín Nghề nghiệp** |
+| **0–99 điểm**       | **−2 Điểm Uy tín Nghề nghiệp** |
+
+Người chơi **không được cộng vượt quá 6 điểm** và cũng không được có điểm uy tín nghề nghiệp âm.
+
+### Điểm uy tín nghề nghiệp ban đầu
+
+Khi chính thức trở thành nhân viên Fast Food, người chơi được cấp sẵn:
+
+> **⭐ 3 Điểm Uy tín Nghề nghiệp**
+
+Trong quá trình 8 lượt làm việc, điểm này sẽ tăng hoặc giảm tùy theo kết quả đóng gói.
+
+---
+
+# ⭐ Các mốc Điểm Uy tín Nghề nghiệp
+
+### **6 điểm – Nhân viên xuất sắc**
+
+Đây là mức uy tín nghề nghiệp tối đa. Người chơi được xem là nhân viên có năng lực và duy trì phong độ rất tốt.
+
+Nếu người chơi đạt **6 điểm và giữ nguyên 6 điểm cho đến hết lượt làm việc thứ 8**, một sự kiện đặc biệt sẽ xuất hiện.
+
+### **3–5 điểm – Nhân viên đạt yêu cầu**
+
+Người chơi vẫn đang làm việc bình thường tại quán và nhận đầy đủ mức lương nghề nghiệp theo quy định.
+
+### **1–2 điểm – Nhân viên có vấn đề**
+
+Người chơi vẫn được tiếp tục làm việc, nhưng do uy tín nghề nghiệp thấp nên:
+
+> **Lương nghề nghiệp bị giảm 50%.**
+
+Điều này tạo áp lực để người chơi cải thiện kết quả ở những lượt tiếp theo.
+
+### **0 điểm – Bị sa thải**
+
+Nếu Điểm Uy tín Nghề nghiệp giảm xuống **0**, người chơi **bị đuổi khỏi quán ngay lập tức**.
+
+Đồng thời, đây là một nghề bị khóa vĩnh viễn đối với người chơi:
+
+> **Người chơi sẽ không thể quay lại làm Nhân viên Fast Food tại quán này trong tương lai.**
+
+---
+
+# 🏆 Sự kiện đặc biệt khi đạt 6 điểm ở lượt 8
+
+Sau khi hoàn thành **lượt làm việc thứ 8**, nếu Điểm Uy tín Nghề nghiệp của người chơi vẫn đang ở mức **6/6**, cửa sổ đặc biệt xuất hiện.
+
+### **🍔 LỜI ĐỀ NGHỊ TỪ CHỦ QUÁN**
+
+> **“Tôi phải công nhận là cậu làm việc rất tốt.”**
+>
+> Trong suốt thời gian làm việc tại quán, cậu luôn hoàn thành công việc nhanh chóng, chính xác và giữ được phong độ ổn định. Tôi rất hài lòng với cách cậu làm việc.
+>
+> Nếu cậu không vội rời đi, tôi muốn **giữ cậu lại làm việc thêm một thời gian nữa**. Quán lúc nào cũng cần những nhân viên có năng lực như cậu.
+>
+> **Cậu có muốn ở lại làm việc thêm không?**
+
+### Hai lựa chọn:
+
+**[ Ở LẠI LÀM VIỆC ]**
+**[ TIẾP TỤC HÀNH TRÌNH ]**
+
+---
+
+## Nếu người chơi chọn “Ở lại làm việc”
+
+Cửa sổ xác nhận:
+
+> **⭐ ĐƯỢC CHỨ!**
+>
+> Chủ quán rất vui khi biết bạn quyết định ở lại. Có vẻ như bạn đã tìm được một công việc mà mình thực sự làm tốt.
+>
+> **Bạn sẽ tiếp tục làm việc tại quán thêm 5 lượt nữa.**
+>
+> Hãy cố gắng giữ vững phong độ và đừng để Điểm Uy tín Nghề nghiệp của mình giảm xuống!
+
+**[ BẮT ĐẦU CA LÀM TIẾP THEO ]**
+
+Ở đây tôi đề xuất **5 lượt tiếp theo vẫn sử dụng đúng cơ chế đơn hàng + đóng gói 4 lần căn điểm**, không cần tạo một hệ thống nghề mới. Điểm hấp dẫn nằm ở việc người chơi đã đạt đỉnh 6/6 và phải chứng minh rằng mình có thể **duy trì phong độ**, thay vì chỉ đạt 6 một lần.
+
+---
+
+## Nếu người chơi chọn “Tiếp tục hành trình”
+
+Tôi nghĩ đoạn này nên có cảm giác **chia tay nhẹ nhàng**, không phải từ chối vì không thích công việc.
+
+> **“Cảm ơn chú vì đã tin tưởng cháu.”**
+>
+> Công việc ở đây thật sự rất thú vị, và cháu cũng rất vui vì đã có cơ hội làm việc cùng mọi người. Nhưng chuyến hành trình của cháu vẫn còn rất dài, phía trước vẫn còn rất nhiều nơi muốn đến, những con người muốn gặp và những điều muốn khám phá.
+>
+> Có lẽ bây giờ là lúc cháu phải tiếp tục lên đường.
+>
+> **Cháu hứa, nếu có dịp đi ngang qua đây, cháu nhất định sẽ ghé thăm mọi người. Biết đâu một ngày nào đó, cháu lại quay về phụ quán một tay!**
+>
+> **Chúc quán lúc nào cũng đông khách nhé!**
+
+Sau đó:
+
+> **🍔 CA LÀM KẾT THÚC**
+> Bạn đã hoàn thành thời gian làm việc tại Fast Food với thành tích xuất sắc.
+> **Điểm Uy tín Nghề nghiệp: 6/6**
+
+Người chơi rời khỏi trạng thái làm việc và **tiếp tục hành trình**.
+
+---
+
+### Tôi đặc biệt đề xuất một điểm về logic
+
+Với cơ chế này, **6 điểm nên là mức “đỉnh nghề” chứ không nên thưởng thêm tiền trực tiếp**. Phần thưởng lớn nhất của việc đạt và giữ 6/6 đến lượt 8 chính là **quyền được chủ quán đề nghị gia hạn 5 lượt**. Như vậy người chơi có một mục tiêu rất rõ:
+
+**3 điểm ban đầu → cố gắng lên 6 → giữ 6 đến hết lượt 8 → được đề nghị ở lại thêm 5 lượt.**
+
+Còn nếu điểm tụt xuống **0**, người chơi bị loại vĩnh viễn; nếu chỉ còn **1–2**, mức lương giảm 50%. Điều này tạo ra một hệ thống nghề nghiệp có rủi ro khá rõ ràng nhưng vẫn cho người chơi cơ hội sửa sai trong phần lớn thời gian làm việc.
+
+
+
+
+
+

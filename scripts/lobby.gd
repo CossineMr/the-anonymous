@@ -22,7 +22,7 @@ const PORT := 24565
 const MAX_PLAYERS := 8
 
 ## Thời gian suy nghĩ mỗi lượt.
-const PLANNING_SECONDS := 50.0
+const PLANNING_SECONDS := 60.0
 
 ## Bảng chữ cái mã phòng: bỏ I, L, O, U để không nhầm với 1, 0 và chữ khác.
 const CODE_ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -235,6 +235,19 @@ func use_item(item_id: String) -> Dictionary:
 	return result
 
 
+## Báo một đơn Ngon Go đã nhận là quán gửi sai món.
+##
+## Ăn thua ngay như việc lấy đồ trong túi ra dùng, không chờ cuối lượt: nó chỉ
+## động tới ví của chính người báo và uy tín nghề của người đã gửi, nên bấm sớm
+## hay muộn cũng không ai được lợi.
+func claim_delivery(order_id: String) -> Dictionary:
+	var id := local_player_id()
+	var result := Game.report_delivery(id, order_id)
+	if result.get("ok", false) and is_online():
+		_claim_delivery.rpc(id, order_id)
+	return result
+
+
 ## Gửi một câu thoại dựng sẵn. Không làm thay đổi trạng thái thế giới nên vẫn
 ## dùng được khi đã chốt lượt và đang chờ người khác.
 func say(line_id: String) -> void:
@@ -242,6 +255,21 @@ func say(line_id: String) -> void:
 		_chat.rpc(local_player_id(), line_id)
 	else:
 		_chat(local_player_id(), line_id)
+
+
+## Gửi bản báo cáo một ca làm ở quán ăn cho cả bàn.
+##
+## Đây là thứ duy nhất trong ván không dựng lại được từ hạt giống: kết quả một ca
+## nằm ở tay người chơi trên thanh gia tốc chứ không ở một con số bốc ra. Nên máy
+## của chính người làm tính ra rồi phát đi, và mọi máy chạy `Game.apply_shift()`
+## với đúng bản ấy — vẫn về cùng một trạng thái, chỉ khác đường tới.
+##
+## Ca gửi được cả trong lượt suy nghĩ lẫn trong Giai đoạn Thực thi, vì người làm
+## ở quán không bị hai mốc thời gian ấy chặn tay như mọi người khác.
+func send_shift(report: Dictionary) -> void:
+	if is_online():
+		_shift_report.rpc(local_player_id(), report)
+	_shift_report(local_player_id(), report)
 
 
 func _check_round_end() -> void:
@@ -359,6 +387,24 @@ func _run_round(all_intents: Dictionary) -> void:
 	_execution_left = Game.execution_seconds
 
 
+## Trả lời lời mời ở lại quán thêm một chặng.
+func send_extend(accept: bool) -> void:
+	if is_online():
+		_extend_reply.rpc(local_player_id(), accept)
+	_extend_reply(local_player_id(), accept)
+
+
+## Bản báo cáo một ca làm ở quán, phát cho mọi máy cùng chấm.
+@rpc("any_peer", "call_remote", "reliable")
+func _shift_report(player_id: String, report: Dictionary) -> void:
+	Game.apply_shift(player_id, report)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _extend_reply(player_id: String, accept: bool) -> void:
+	Game.apply_extend(player_id, accept)
+
+
 ## Hoạt ảnh đã chạy xong, mở lượt suy nghĩ tiếp theo.
 @rpc("authority", "call_remote", "reliable")
 func _next_round() -> void:
@@ -381,6 +427,13 @@ func _submit_draft(data: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _use_item(player_id: String, item_id: String) -> void:
 	Game.consume_item(player_id, item_id)
+
+
+## Báo lỗi một đơn đã nhận. Biên nhận tự đánh dấu đã báo nên tin tới hai lần cũng
+## chỉ hoàn tiền một lần.
+@rpc("any_peer", "call_remote", "reliable")
+func _claim_delivery(player_id: String, order_id: String) -> void:
+	Game.report_delivery(player_id, order_id)
 
 
 ## Câu thoại dựng sẵn.

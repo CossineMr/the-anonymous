@@ -227,10 +227,10 @@ func _bag_row(item: Dictionary) -> PanelContainer:
 		TEXT, 14))
 
 	var effects: PackedStringArray = []
-	if int(item.get("hunger", 0)) > 0:
-		effects.append(tr("Đói −%d") % int(item["hunger"]))
-	if int(item.get("thirst", 0)) > 0:
-		effects.append(tr("Khát −%d") % int(item["thirst"]))
+	if int(item.get("hunger", 0)) != 0:
+		effects.append(PhoneData.vital_note(tr("Đói"), int(item["hunger"])))
+	if int(item.get("thirst", 0)) != 0:
+		effects.append(PhoneData.vital_note(tr("Khát"), int(item["thirst"])))
 	if not effects.is_empty():
 		column.add_child(PhoneData.line(" · ".join(effects), MUTED, 11))
 	row.add_child(column)

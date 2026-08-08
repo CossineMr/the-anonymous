@@ -34,126 +34,136 @@
   "recruit": {
     "title": "TÌM HIỂU CÔNG VIỆC",
     "notice": "Quán hiện đang tuyển nhân viên phụ trách các đơn hàng trên [b]Ngon Go[/b]. Công việc bắt đầu từ việc kiểm tra và điều chỉnh menu mỗi ngày sao cho phù hợp với lượng nguyên liệu và yêu cầu của quán. Khi có khách đặt món, bạn cần kiểm tra món ăn, đối chiếu số tiền khách đã thanh toán với giá trên menu, sau đó chọn đúng nguyên liệu và đưa vào bếp để chế biến.\n\nKhi món ăn hoàn thành, bạn sẽ kiểm tra lại thành phẩm, đóng đơn và thực hiện giao hàng cho khách. Trong quá trình làm việc, bạn cũng có thể gặp những đơn hàng có thông tin hoặc số tiền bất thường. Khi đó, bạn phải tự mình kiểm tra và quyết định cách xử lý.\n\nViệc chấp nhận đăng kí đồng nghĩa với việc bạn đồng ý sẽ không thể di chuyển trong %d lượt (%d lượt thử việc và %d lượt làm việc tại quán).\n\n[b]Bạn có muốn đăng ký làm việc tại quán không?[/b]",
-    "confirm": "Đăng kí là nhận việc luôn: từ lượt sau bạn ở lại quán %d lượt liền, không đi đâu được, mỗi lượt là một ca làm. Bù lại bạn có lương %d $ mỗi lượt và thôi nhận trợ cấp thất nghiệp kể từ đây.\n\nHai lượt đầu là học việc, có người đứng cạnh chỉ. Từ lượt thứ ba bạn tự chịu trách nhiệm với đơn hàng của mình — làm sai nhiều thì mất việc giữa chừng. Bạn đăng kí chứ?",
-    "hired": "[b]ĐĂNG KÝ THÀNH CÔNG![/b]\n\nQuán đã tiếp nhận đăng ký của bạn. Từ hôm nay, bạn sẽ bắt đầu làm việc tại quán với vị trí [b]Nhân viên quán ăn[/b].\n\nTrước khi được tự mình xử lý đơn hàng, bạn cần trải qua [b]2 lượt học việc[/b] để làm quen với cách quán vận hành. Trong thời gian này, bạn sẽ được hướng dẫn cách kiểm tra menu, nhận đơn hàng, chọn nguyên liệu và sử dụng bếp.\n\nHãy chú ý đến từng bước. Những sai sót trong quá trình chuẩn bị món hoặc xử lý đơn hàng đều có thể ảnh hưởng đến khách hàng và hoạt động của quán."
+    "confirm": "Đăng kí là nhận việc luôn: từ lượt sau bạn ở lại quán %d lượt liền, không đi đâu được, mỗi lượt là một ca làm. Bù lại bạn có lương %d $ mỗi lượt và thôi nhận trợ cấp thất nghiệp kể từ đây.\n\nHai lượt đầu là thử việc, đơn hàng còn sạch sẽ. Từ lượt thứ ba mới là tám lượt làm thật, và từ đó đơn hàng bắt đầu có những con số không khớp. Uy tín nghề tụt xuống dưới 0 là bạn bị đuổi, và quán sẽ không bao giờ nhận lại. Bạn đăng kí chứ?",
+    "hired": "[b]ĐĂNG KÝ THÀNH CÔNG![/b]\n\nQuán đã tiếp nhận đăng ký của bạn. Từ hôm nay, bạn sẽ bắt đầu làm việc tại quán với vị trí [b]Nhân viên quán ăn[/b].\n\nMenu mở màn đã được quán sắp sẵn cho bạn. Trước khi tự mình xoay xở, bạn có [b]2 lượt thử việc[/b] để làm quen với căn bếp: đọc đơn, lấy nguyên liệu trong kho, canh lửa và giao món.\n\nHãy chú ý đến từng bước. Những sai sót trong quá trình chuẩn bị món hoặc xử lý đơn hàng đều có thể ảnh hưởng đến khách hàng và hoạt động của quán."
   },
 
   "work": {
     "salary": 70,
     "lock_turns": 10,
     "training_turns": 2,
+    "extension_turns": 5,
     "menu_size": 5,
     "menu_every": 2,
+
     "career_start": 4,
-    "anomaly_chance": 0.34,
-    "pending_chance": 0.25,
-    "order_max": 3,
+    "career_max": 6,
+    "career_floor": -2,
+    "wage_cut_at": 2,
+    "wage_cut_ratio": 0.5,
+
+    "cook_rounds": 4,
+    "cook_speeds": [0.85, 1.05, 1.3, 1.6],
+    "cook_core": 0.045,
+    "cook_good": 0.1,
+    "cook_near": 0.175,
+    "cook_points": [100, 75, 45, 5],
+    "cook_bands": [
+      {"min": 300, "career": 1, "text": "Bốn lần canh lửa đều ngọt tay. Món ra lò đúng độ, chủ quán gật đầu."},
+      {"min": 200, "career": 0, "text": "Lửa canh tạm được. Món ăn không có gì để chê, cũng chẳng có gì đáng khen."},
+      {"min": 100, "career": -1, "text": "Có lần bạn để lửa quá tay. Món hơi lệch so với thứ đáng lẽ phải ra."},
+      {"min": 0, "career": -2, "text": "Bếp cháy khét mấy lần liền. Món giao đi trong tình trạng khó gọi là đạt."}
+    ],
+
+    "orders_max": 3,
+
+    "cos_chance": 0.35,
+    "cos_dish_share": 0.2,
+    "cos_staff_share": 0.3,
+    "cos_gaps": [-10, -5, 5, 10],
+
+    "claim_right": "Bạn báo lỗi đơn hàng. Đối chiếu lại thì quán đúng là đã gửi nhầm món, và %d $ được hoàn về ví bạn.",
+    "claim_wrong": "Bạn báo lỗi đơn hàng, nhưng quán gửi đúng thứ bạn đặt. Lời phàn nàn vô cớ được ghi lại, và uy tín công dân của bạn giảm xuống.",
+
+    "overtime_seconds": 20.0,
+    "overtime_penalty": 1,
 
     "customers": [
-      "Khách 【N.T.H】", "Khách 【L.M.Q】", "Khách 【T.V.A】", "Khách 【P.H.D】",
-      "Khách 【Đ.K.L】", "Khách 【V.T.M】", "Khách 【H.N.B】", "Khách 【B.Q.T】"
+      "N.T.Hà", "L.M.Quân", "T.V.An", "P.H.Dũng",
+      "Đ.K.Linh", "V.T.Mai", "H.N.Bảo", "B.Q.Trung"
     ],
 
-    "training": [
-      {
-        "title": "LƯỢT HỌC VIỆC 1 — Kiểm tra đơn và chuẩn bị nguyên liệu",
-        "text": "Hôm nay, bạn được nhân viên trong quán hướng dẫn cách xử lý một đơn hàng trên Ngon Go. Trước tiên, hãy đọc kỹ món khách đặt và kiểm tra số lượng. Sau đó, đối chiếu giá món trên menu với số tiền khách đã thanh toán.\n\nNếu mọi thông tin đều chính xác, bạn có thể bắt đầu chuẩn bị món. Hãy chọn đúng những nguyên liệu cần thiết theo đơn hàng rồi đưa chúng vào bếp. Khi món ăn được chế biến xong, kiểm tra lại thành phẩm trước khi chuyển sang bước giao hàng.\n\nĐây chỉ là đơn hàng đầu tiên, nhưng người hướng dẫn nhắc bạn rằng: [b]đừng vội làm nhanh mà quên kiểm tra.[/b]",
-        "start": "BẮT ĐẦU"
-      },
-      {
-        "title": "LƯỢT HỌC VIỆC 2 — Hoàn thành và giao đơn hàng",
-        "text": "Bạn đã quen với cách kiểm tra đơn và chọn nguyên liệu. Lần này, người hướng dẫn để bạn tự xử lý gần như toàn bộ một đơn hàng.\n\nMột khách hàng vừa đặt món trên Ngon Go. Bạn cần kiểm tra thông tin đơn, xác nhận số tiền khách đã thanh toán có đúng với giá menu hay không, sau đó lấy đúng nguyên liệu và đưa vào bếp.\n\nKhi món ăn hoàn thành, hãy kiểm tra lại trước khi đóng đơn. Nếu mọi thứ đều chính xác, bạn có thể bấm [b]Giao hàng[/b] để hoàn tất đơn hàng.\n\nNgười hướng dẫn đứng bên cạnh nhưng không can thiệp. Đây là lần cuối bạn được làm việc dưới sự giám sát trước khi chính thức tự xử lý các đơn hàng của quán.",
-        "start": "BẮT ĐẦU"
-      }
-    ],
-
-    "training_done": {
-      "title": "🎉 HỌC VIỆC HOÀN TẤT!",
-      "text": "Bạn đã nắm được quy trình cơ bản của quán. Từ lượt tiếp theo, bạn có thể tự mình xử lý các đơn hàng trên Ngon Go.\n\n[b]Nhân viên quán ăn[/b] chính thức được kích hoạt.\n\nTừ đây, đơn hàng không phải lúc nào cũng sạch sẽ như hai lượt vừa rồi. Sẽ có những đơn mà số tiền khách trả không khớp với menu, hoặc món khách đặt không hề nằm trong thực đơn quán đang công khai. Không ai nhắc bạn nữa — bạn tự kiểm tra và tự quyết định."
+    "zones": {
+      "pantry": "KHO NGUYÊN LIỆU",
+      "menu": "MENU NGON GO",
+      "stove": "BẾP",
+      "order": "ĐƠN CỦA KHÁCH",
+      "plate": "THÀNH PHẨM"
     },
 
-    "brief_title": "NHIỆM VỤ HÔM NAY",
-    "brief": "Ca làm hôm nay của bạn gồm những việc sau. Làm tới đâu, danh sách đánh dấu tới đó.",
+    "pantry_hint": "Kéo từng nguyên liệu thả vào bếp. Đọc đơn ở dưới rồi tra cẩm nang mà lấy cho đủ.",
+    "menu_hint": "Menu khách đang nhìn thấy trong lượt này.",
+    "menu_task_hint": "Quán cần menu mới. Bấm vào đây để chọn món.",
+    "menu_locked_hint": "Lượt này không phải lượt đổi menu.",
+    "stove_idle": "Thả nguyên liệu vào đây",
+    "stove_ready": "Đủ nguyên liệu. Bấm để nhóm lửa.",
+    "stove_hint": "Bấm để dừng vạch. Canh %d lần.",
+    "plate_empty": "Chưa có món nào ra lò.",
+    "plate_hint": "Kiểm lại rồi gửi cho khách.",
 
-    "menu_brief": "Quán cần chuẩn bị thực đơn cho lượt làm việc tiếp theo. Hãy tìm đúng những món ăn mà quán yêu cầu trong danh sách món ăn, kéo chúng vào khu vực menu và đặt mức giá tương ứng. Sau khi kiểm tra lại toàn bộ thông tin, hãy đăng menu lên Ngon Go.\n\nMenu bạn vừa đăng sẽ chưa được khách hàng nhìn thấy ngay. Trong lượt hiện tại, khách hàng vẫn tiếp tục nhìn thấy menu của lượt trước. Menu mới chỉ được công khai và sử dụng để đặt món kể từ lượt tiếp theo.",
+    "menu_picker_title": "CẬP NHẬT MENU CHO LƯỢT TIẾP THEO",
+    "menu_picker_hint": "Quán yêu cầu đúng %d món dưới đây. Tìm trong danh sách rồi chọn cho đủ, sau đó bấm xác nhận.\n\nMenu mới chưa công khai ngay: khách vẫn thấy menu cũ trong lượt này, sang lượt sau mới đổi.",
+    "menu_picker_done": "Xác nhận và đăng menu",
 
-    "tasks": {
-      "menu": "Cập nhật menu cho lượt tiếp theo",
-      "take": "Tiếp nhận đơn hàng mới",
-      "pay": "Kiểm tra tiền khách đã thanh toán",
-      "prep": "Chuẩn bị nguyên liệu",
-      "cook": "Chế biến món ăn",
-      "check": "Kiểm tra thành phẩm",
-      "deliver": "Gửi món cho khách",
-      "close": "Xác nhận khách đã nhận món"
-    },
+    "order_paid": "Khách đã thanh toán",
+    "order_menu_price": "Giá theo menu quán",
+    "order_mismatch": "⚠️ Số tiền không khớp",
+    "order_report": "BÁO SAI THANH TOÁN",
+    "order_reported": "Đã gửi thông báo thanh toán cho khách.",
+    "order_confirm": "XÁC NHẬN ĐƠN",
+    "order_confirmed": "Đã nhận đơn, bắt tay vào làm.",
 
-    "steps": {
-      "menu_pick": "Hãy mở [b]Danh sách món ăn[/b], tìm đúng món quán yêu cầu rồi kéo nó vào khu vực menu.",
-      "menu_price": "Năm món đã nằm trong menu. Trước khi đăng, chủ quán dặn lại giá của một món:",
-      "take": "Một khách hàng vừa đặt món trên Ngon Go. Hãy kiểm tra tên món, số lượng và thông tin đơn hàng trước khi bắt đầu chuẩn bị. Đơn hàng chỉ có thể được xử lý sau khi bạn xác nhận rằng thông tin khách đặt phù hợp với menu đang được quán công khai.",
-      "pay": "Khách hàng đã thanh toán ngay khi đặt món. Hãy đối chiếu số tiền khách đã trả với giá của món ăn trên menu hiện tại. Nếu số tiền chính xác, bạn có thể tiếp tục xử lý đơn hàng. Nếu phát hiện chênh lệch, hãy kiểm tra lại thông tin trước khi quyết định có báo lỗi thanh toán cho khách hay không.",
-      "prep": "Đơn hàng đã được xác nhận. Hãy mở [b]Cẩm nang nấu ăn[/b] để kiểm tra công thức của món khách đã đặt, sau đó tìm và chọn đúng những nguyên liệu cần thiết trong kho. Mỗi món có công thức riêng và một số nguyên liệu có thể dễ bị nhầm lẫn. Hãy kiểm tra thật kỹ trước khi đưa nguyên liệu vào bếp.",
-      "prep_missing": "Bạn mở Cẩm nang nấu ăn ra tra công thức, nhưng trang dành cho món này còn để trắng. Người hướng dẫn nhún vai: “Cứ làm theo cách cũ đi, cẩm nang bản mới quán chưa in xong.” Nguyên liệu được lấy sẵn ra khay cho bạn.",
-      "cook": "Các nguyên liệu đã được chuẩn bị đầy đủ. Hãy đưa chúng vào bếp để bắt đầu chế biến. Khi quá trình hoàn tất, món ăn sẽ xuất hiện dưới dạng thành phẩm.",
-      "check": "Món ăn đã hoàn thành. Trước khi gửi cho khách, hãy kiểm tra lại thành phẩm để chắc chắn món ăn đúng với đơn hàng. Đối chiếu tên món và số lượng một lần cuối. Chỉ khi món ăn đạt yêu cầu, bạn mới có thể chuyển sang bước giao hàng.",
-      "deliver": "Món ăn đã được chuẩn bị xong và sẵn sàng giao. Hãy kiểm tra lại thông tin người nhận rồi bấm gửi món cho khách. Sau khi gửi thành công, đơn hàng sẽ được chuyển sang trạng thái đang giao và bạn không thể thay đổi món ăn hoặc thông tin của đơn nữa.",
-      "close": "Đơn hàng của lượt trước đã đi hết quãng đường của nó. Hãy kiểm tra thông báo xác nhận để hoàn tất đơn hàng. Sau khi đơn được hoàn tất, doanh thu của đơn sẽ được ghi nhận cho quán và đơn hàng không thể tiếp tục chỉnh sửa."
-    },
+    "report_right": "Bạn báo sai thanh toán, và số tiền vào quán đúng là thiếu so với giá chính thức. Quán ghi nhận bạn đã bắt được một đơn lệch.",
+    "report_wrong": "Bạn báo sai thanh toán, nhưng đối chiếu lại thì khách đã trả đúng giá chính thức của quán. Con số lệch nằm ở màn hình của chính bạn.",
+    "confirm_right": "Đơn khớp giá, bạn nhận đơn và làm luôn.",
+    "confirm_missed": "Bạn cho đơn đi qua, nhưng số tiền vào quán không khớp giá chính thức. Chủ quán phát hiện khi đối soát cuối ngày.",
 
-    "labels": {
-      "menu_confirm": "Đăng menu",
-      "take_ok": "Xác nhận đơn",
-      "take_bad": "Báo đơn không hợp lệ",
-      "pay_ok": "Xác nhận thanh toán",
-      "pay_bad": "Báo lỗi thanh toán",
-      "cook_go": "Đưa nguyên liệu vào bếp",
-      "check_ok": "Xác nhận thành phẩm",
-      "check_bad": "Trả lại bếp làm lại",
-      "deliver_ok": "Gửi món cho khách",
-      "deliver_bad": "Giữ đơn lại, báo sai thông tin người nhận",
-      "close_ok": "Xác nhận hoàn tất",
-      "close_bad": "Mở khiếu nại với người giao hàng"
-    },
+    "deliver_done": "Món đã rời quán, đơn khép lại.",
+    "overtime_note": "Hết giờ suy nghĩ mà ca chưa xong. Bạn được làm nốt trong lúc máy chạy lượt, nhưng chỉ %d giây.",
+    "overtime_failed": "Quá giờ mà món vẫn chưa xong. Hệ thống tự gửi món cho khách, và bạn bị trừ %d điểm uy tín nghề.",
+    "idle_shift": "Bạn để cả ca trôi qua mà không đụng tay vào việc gì. Đơn hàng hôm nay do người khác trong quán gánh nốt.",
 
     "wrap_title": "HẾT CA",
-    "wrap": "Bạn tháo tạp dề treo lên móc. Ngoài kia trời đã tối, chiếc máy đặt món vẫn sáng đèn chờ lượt sau.",
 
-    "pending": "Sát giờ đóng cửa còn một đơn nữa rơi vào máy. Vì bạn là người của quán, bạn được phép làm nốt trong lúc quán dọn dẹp — khách sẽ nhận món vào lượt sau.",
+    "extend_title": "CHỦ QUÁN MUỐN GIỮ BẠN LẠI",
+    "extend_text": "Chủ quán gọi bạn ra bàn cuối, rót một ly trà rồi mới nói: “Tám lượt vừa rồi cậu làm không sai một đơn nào. Tôi tìm người như cậu mãi không ra.”\n\nÔng đề nghị bạn ở lại quán thêm [b]%d lượt[/b] nữa, giữ nguyên mức lương %d $ mỗi lượt. Vẫn là bị khoá chân tại quán như cũ, và uy tín nghề vẫn tính như cũ.\n\nBạn có nhận không?",
+    "extend_yes": "Tiếp tục làm việc",
+    "extend_no": "Từ chối",
+    "extended": "Bạn ở lại. Chủ quán treo thêm một cái tạp dề mới lên móc của bạn.",
 
     "finished_title": "Hết hợp đồng ở quán",
-    "finished": "Chủ quán rút phong bì cuối cùng đưa cho bạn, vỗ vai một cái: “Mười lượt rồi đấy. Cảm ơn cậu.” Bạn trả lại tạp dề, bước ra khỏi quán và lại tự do đi đâu tuỳ ý. Chặng đường ở quán ăn đến đây là khép lại.",
+    "finished": "Chủ quán rút phong bì cuối cùng đưa cho bạn, vỗ vai một cái: “Xong rồi đấy. Cảm ơn cậu.” Bạn trả lại tạp dề, bước ra khỏi quán và lại tự do đi đâu tuỳ ý. Chặng đường ở quán ăn đến đây là khép lại.",
 
     "fired_title": "Thôi việc tại quán",
-    "fired": "Chủ quán gọi bạn ra sau bếp, mở lại tập đơn hàng của mấy lượt vừa rồi rồi gấp nó lại. “Khách phàn nàn nhiều quá. Tôi không giữ cậu được nữa.” Bạn trả tạp dề ngay trong ca, không có phong bì nào cả.",
+    "fired": "Chủ quán gọi bạn ra sau bếp, mở lại tập đơn hàng của mấy lượt vừa rồi rồi gấp nó lại. “Khách phàn nàn nhiều quá. Tôi không giữ cậu được nữa.” Bạn trả tạp dề ngay trong ca, không có phong bì nào cả. Quán này sẽ không bao giờ nhận lại bạn.",
     "fired_reputation": 15
   },
 
   "dishes": [
-    {"id": "com_tam", "name": "Cơm tấm sườn bì", "price": 40},
-    {"id": "pho_bo", "name": "Phở bò", "price": 35},
-    {"id": "pho_ga", "name": "Phở gà", "price": 33},
-    {"id": "banh_mi", "name": "Bánh mì thịt", "price": 25},
-    {"id": "bun_cha", "name": "Bún chả", "price": 30},
-    {"id": "bun_bo_hue", "name": "Bún bò Huế", "price": 38},
-    {"id": "bun_thit_nuong", "name": "Bún thịt nướng", "price": 32},
-    {"id": "banh_cuon", "name": "Bánh cuốn", "price": 28},
-    {"id": "banh_xeo", "name": "Bánh xèo", "price": 34},
-    {"id": "cao_lau", "name": "Cao lầu", "price": 36},
-    {"id": "mi_quang", "name": "Mì Quảng", "price": 35},
-    {"id": "hu_tieu", "name": "Hủ tiếu Nam Vang", "price": 37},
-    {"id": "com_ga_hoi_an", "name": "Cơm gà Hội An", "price": 39},
-    {"id": "com_chien", "name": "Cơm chiên", "price": 30},
-    {"id": "bun_rieu", "name": "Bún riêu", "price": 31},
-    {"id": "bun_mam", "name": "Bún mắm", "price": 36},
-    {"id": "banh_canh_cua", "name": "Bánh canh cua", "price": 42},
-    {"id": "cha_gio", "name": "Chả giò", "price": 26},
-    {"id": "goi_cuon", "name": "Gỏi cuốn", "price": 20},
-    {"id": "nem_nuong", "name": "Nem nướng", "price": 33},
-    {"id": "banh_khot", "name": "Bánh khọt", "price": 27},
-    {"id": "banh_beo", "name": "Bánh bèo", "price": 22},
-    {"id": "banh_can", "name": "Bánh căn", "price": 24},
-    {"id": "xoi_ga", "name": "Xôi gà", "price": 29},
-    {"id": "chao_long", "name": "Cháo lòng", "price": 28}
+    {"id": "com_tam", "name": "Cơm tấm sườn bì", "price": 54, "hunger": 40, "thirst": -7},
+    {"id": "pho_bo", "name": "Phở bò", "price": 70, "hunger": 25, "thirst": 18},
+    {"id": "pho_ga", "name": "Phở gà", "price": 64, "hunger": 22, "thirst": 18},
+    {"id": "banh_mi", "name": "Bánh mì VN", "price": 35, "hunger": 20, "thirst": 0},
+    {"id": "bun_cha", "name": "Bún chả", "price": 66, "hunger": 30, "thirst": 10},
+    {"id": "bun_bo_hue", "name": "Bún bò Huế", "price": 72, "hunger": 28, "thirst": 15},
+    {"id": "bun_thit_nuong", "name": "Bún thịt nướng", "price": 43, "hunger": 26, "thirst": 0},
+    {"id": "banh_cuon", "name": "Bánh cuốn", "price": 42, "hunger": 25, "thirst": 0},
+    {"id": "banh_xeo", "name": "Bánh xèo", "price": 40, "hunger": 24, "thirst": 0},
+    {"id": "cao_lau", "name": "Cao lầu", "price": 40, "hunger": 25, "thirst": 0},
+    {"id": "mi_quang", "name": "Mì Quảng", "price": 46, "hunger": 20, "thirst": 8},
+    {"id": "hu_tieu", "name": "Hủ tiếu Nam Vang", "price": 65, "hunger": 22, "thirst": 18},
+    {"id": "com_ga_hoi_an", "name": "Cơm gà Hội An", "price": 53, "hunger": 38, "thirst": -5},
+    {"id": "com_chien", "name": "Cơm chiên", "price": 52, "hunger": 36, "thirst": -4},
+    {"id": "bun_rieu", "name": "Bún riêu", "price": 66, "hunger": 24, "thirst": 17},
+    {"id": "bun_mam", "name": "Bún mắm", "price": 62, "hunger": 24, "thirst": 15},
+    {"id": "banh_canh_cua", "name": "Bánh canh cua", "price": 68, "hunger": 27, "thirst": 16},
+    {"id": "cha_gio", "name": "Chả giò", "price": 26, "hunger": 20, "thirst": -5},
+    {"id": "goi_cuon", "name": "Gỏi cuốn", "price": 35, "hunger": 20, "thirst": 4},
+    {"id": "nem_nuong", "name": "Nem nướng", "price": 29, "hunger": 21, "thirst": -3},
+    {"id": "banh_khot", "name": "Bánh khọt", "price": 26, "hunger": 18, "thirst": -2},
+    {"id": "banh_beo", "name": "Bánh bèo", "price": 26, "hunger": 18, "thirst": 0},
+    {"id": "banh_can", "name": "Bánh căn", "price": 25, "hunger": 18, "thirst": 0},
+    {"id": "xoi_ga", "name": "Xôi gà", "price": 51, "hunger": 40, "thirst": -6},
+    {"id": "chao_long", "name": "Cháo lòng", "price": 57, "hunger": 29, "thirst": 10}
   ]
 }

@@ -154,6 +154,11 @@ var phone: Phone
 ## bấy nhiêu bức, không phải gửi gì qua mạng.
 var mail: Array[Dictionary] = []
 
+## Biên nhận của những đơn Ngon Go đã tới tay, mới nhất nằm đầu. Mỗi tờ nhớ mình
+## đặt món gì và thật ra nhận được món gì — quán gửi nhầm thì hai chỗ ấy lệch
+## nhau, và đó là lúc nút báo lỗi đơn hàng trong ứng dụng có nghĩa lý.
+var receipts: Array[Dictionary] = []
+
 ## Trạng thái nhân vật đang mang, ví dụ "mệt mỏi". Bệnh viện xử lý nhóm này.
 var statuses: Array[String] = []
 
