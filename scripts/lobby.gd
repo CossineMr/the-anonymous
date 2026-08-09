@@ -65,6 +65,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not in_match:
 		return
+	# Không còn ai trong ván thì đồng hồ dừng hẳn. Không dừng thì mỗi lượt tự chốt
+	# ngay lập tức vì chẳng còn ai để chờ, và ván quay vòng vô tận.
+	if Game.is_over():
+		return
 
 	if Game.phase == Game.Phase.PLANNING:
 		planning_left = maxf(planning_left - delta, 0.0)
@@ -273,6 +277,8 @@ func send_shift(report: Dictionary) -> void:
 
 
 func _check_round_end() -> void:
+	if Game.is_over():
+		return
 	if is_authority() and Game.everyone_confirmed():
 		_finish_round()
 

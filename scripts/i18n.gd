@@ -91,9 +91,14 @@ const EN := {
 	"  · chủ phòng": "  · host",
 	"  · bạn": "  · you",
 
-	# Thanh đói và khát
+	# Điểm mạng, thanh đói và thanh khát
+	"Mạng": "Life",
+	"Mạng %d/%d — mỗi trái tim đáng %d điểm, mất hết là hết.":
+		"Life %d/%d — each heart is worth %d points, and running out ends it.",
 	"Đói": "Hunger",
 	"Khát": "Thirst",
+	"Bạn đã bị loại khỏi ván.": "You are out of the match.",
+	"Ván đã kết thúc": "The match is over",
 	"Đói %d/%d — không hạ xuống dưới mức khát hiện tại (%d) được.":
 		"Hunger %d/%d — it cannot go below your current thirst (%d).",
 	"Khát %d/%d — hạ mức khát thì thanh đói mới hạ theo được.":

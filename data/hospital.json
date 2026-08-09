@@ -1,0 +1,44 @@
+{
+  "intro": "Cửa tự động trượt mở, hơi lạnh và mùi thuốc sát trùng ùa ra. Bên trong, tiếng gọi số xen với tiếng bánh xe cáng lăn trên nền gạch. Bạn dừng lại trước cửa, còn vào hay không thì tuỳ bạn.",
+
+  "_situations_note": "Bốn tình huống này KHÔNG có bộ lọc như mấy ô khác: mỗi lần vào là bốc lại từ đầu cả bốn, gặp lại cái cũ là chuyện thường. Chúng chỉ dựng bối cảnh, không gây thêm trạng thái bất lợi nào.",
+
+  "situations": [
+    {
+      "id": "cap_cuu_dong",
+      "title": "Khu cấp cứu đông nghẹt",
+      "text": "Vừa bước vào bệnh viện, người chơi lập tức nghe thấy tiếng gọi của nhân viên y tế và tiếng bánh xe cáng lăn liên tục. Khu vực cấp cứu hôm nay đông hơn thường lệ. Một người bị tai nạn giao thông đang được đưa vào phòng cấp cứu, trong khi phía bên ngoài, người nhà đứng chờ với vẻ mặt căng thẳng. Một bác sĩ vừa bước nhanh qua hành lang, trên tay cầm tập hồ sơ dày. Người chơi còn nhìn thấy một vài bệnh nhân đang ngồi chờ, có người bó tay, có người phải chống nạng, có người đang được y tá kiểm tra vết thương. Không khí trong bệnh viện khiến người chơi bất giác cảm thấy nơi đây luôn phải sẵn sàng cho những tình huống bất ngờ. Sau một lúc quan sát, người chơi tiếp tục hành trình của mình."
+    },
+    {
+      "id": "nguoi_nha_lo_lang",
+      "title": "Người nhà đang lo lắng",
+      "text": "Khi bước vào bệnh viện, người chơi bắt gặp một gia đình đang ngồi chờ trước khu khám bệnh. Một người lớn tuổi liên tục nhìn về phía cánh cửa phòng khám, còn một người khác vừa gọi điện vừa cố trấn an những người còn lại. Gần đó, một y tá nhẹ nhàng hướng dẫn một bệnh nhân đến khu vực kiểm tra. Trên hành lang, người chơi bắt gặp đủ mọi hình ảnh quen thuộc: người chống nạng, người đeo băng tay, người ngồi trên xe lăn và những người đang kiên nhẫn chờ đến lượt khám. Không ai biết chính xác chuyện gì đang xảy ra với những người xung quanh, nhưng ai cũng có lý do riêng để có mặt ở đây. Người chơi đứng lại một lúc, rồi rời khỏi bệnh viện để tiếp tục di chuyển."
+    },
+    {
+      "id": "ca_cap_cuu_bat_ngo",
+      "title": "Một ca cấp cứu bất ngờ",
+      "text": "Người chơi vừa bước vào sảnh bệnh viện thì bất ngờ nghe tiếng chuông báo động vang lên. Một nhóm nhân viên y tế nhanh chóng di chuyển về phía cửa ra vào. Một chiếc xe cấp cứu vừa dừng lại bên ngoài, và bệnh nhân được đưa xuống cáng trong tình trạng cần được xử lý khẩn cấp. Những người đang ngồi chờ lập tức né sang hai bên để nhường đường. Một bác sĩ vừa đi vừa trao đổi nhanh với đồng nghiệp, trong khi y tá chuẩn bị các dụng cụ cần thiết. Chỉ trong vài phút, khu vực vốn khá yên tĩnh đã trở nên náo động. Người chơi không biết người gặp nạn là ai hay chuyện gì đã xảy ra, nhưng cảnh tượng đó khiến người chơi nhận ra rằng một biến cố có thể xảy ra bất cứ lúc nào. Sau khi tình hình ổn định, người chơi tiếp tục hành trình."
+    },
+    {
+      "id": "hanh_lang_dong",
+      "title": "Hành lang ngày càng đông",
+      "text": "Bước vào bệnh viện, người chơi nhận ra hôm nay lượng người đến khám đông bất thường. Những hàng ghế trong sảnh gần như đã kín chỗ. Một số bệnh nhân cầm phiếu khám ngồi chờ, trong khi người thân đứng bên cạnh hỏi nhân viên y tế về thời gian đến lượt. Trên bảng điện tử liên tục xuất hiện số thứ tự mới. Một em nhỏ đang được người nhà dỗ dành vì sợ tiêm, còn ở phía đối diện, một bệnh nhân vừa được kiểm tra xong đang chậm rãi bước ra khỏi phòng khám. Tiếng gọi số, tiếng trò chuyện và tiếng bước chân hòa vào nhau tạo nên một khung cảnh bận rộn nhưng quen thuộc. Người chơi quan sát một lúc, cảm nhận được sự tất bật của bệnh viện rồi rời đi, tiếp tục cuộc hành trình trên bàn cờ."
+    }
+  ],
+
+  "treat": {
+    "healthy": "Y tá đo huyết áp, hỏi vài câu rồi gấp sổ lại: “Anh chị không có vấn đề gì cả. Về nghỉ cho khoẻ.”\n\nBệnh viện chỉ nhận người đang mang bệnh hoặc thương tích.",
+    "confirm": "Bác sĩ xem qua rồi ghi vào phiếu:\n\n%s\n\nĐiều trị mất [b]%d lượt[/b] nằm viện. Trong ngần ấy lượt bạn không rời khỏi bệnh viện được — không đi đâu, không làm gì khác.\n\nPhí điều trị [b]%d $[/b] thu khi xuất viện, không thu trước.\n\nBạn có nhập viện không?",
+    "admitted": "Y tá dẫn bạn vào phòng, treo tấm bệnh án ở đầu giường. Từ giờ tới lúc xuất viện, chỗ này là chỗ của bạn.\n\nĐã nằm xuống đây thì bệnh thôi trở nặng: những lượt nằm viện không ăn thêm điểm mạng nào của bạn nữa.",
+    "day": "Một ngày nằm viện trôi qua. Y tá ghé đo nhiệt độ, thay băng, rồi lại đi.",
+    "day_last": "Bác sĩ ghé buổi sáng, xem lại bệnh án rồi gật đầu: “Ổn rồi, chiều nay làm thủ tục ra viện được.”",
+    "discharged_title": "Xuất viện",
+    "discharged": "Bạn ký nốt tờ giấy cuối cùng ở quầy thu ngân.\n\nĐã chữa xong: %s\nPhí điều trị: [b]%d $[/b]\n\nCửa bệnh viện mở ra, và bạn lại đi được như thường.",
+    "short": "Bạn không đủ tiền trả hết. Quầy thu ngân nhận %d $ bạn đang có và ghi nợ phần còn lại vào hồ sơ — bệnh viện không giữ ai lại vì thiếu tiền.",
+
+    "sos_title": "Xe cấp cứu",
+    "sos": "Bạn bấm nút gọi cấp cứu. Tổng đài hỏi vài câu rồi bảo cứ ngồi yên tại chỗ.\n\nTiếng còi mỗi lúc một gần. Rồi mọi thứ tối dần đi.",
+    "sos_arrived": "Bạn tỉnh lại dưới ánh đèn trắng của trần bệnh viện. Ai đó đã đưa bạn vào tận đây.",
+    "sos_locked": "Nút gọi cấp cứu chỉ sáng khi bạn đang mang thương tích hoặc bệnh trong người."
+  }
+}

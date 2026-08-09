@@ -11,6 +11,7 @@ enum State {
 	THINKING,  ## Chưa chốt lượt
 	CONFIRMED, ## Đã chốt lượt
 	GONE,      ## Đã rời phòng giữa ván
+	OUT,       ## Đã mất trái tim cuối cùng và bị loại
 }
 
 const FILL_RADIUS := 15.5
@@ -27,6 +28,10 @@ const RING_WIDTH := 3.0
 const RING_THINKING := Color("#e0574f")
 const RING_CONFIRMED := Color("#6fc46f")
 const RING_GONE := Color("#44464e")
+
+## Người bị loại: viền màu của điểm mạng đã cạn, không phải màu xám của người
+## rời phòng — họ vẫn ngồi đó xem, chỉ là hết đường chơi.
+const RING_OUT := Color("#7a2b28")
 
 const NAME_COLOR := Color("#9aa0aa")
 const SELF_NAME_COLOR := Color("#f0c674")
@@ -62,6 +67,8 @@ func _refresh_tooltip() -> void:
 			tooltip_text = "%s — đã chốt lượt." % who
 		State.GONE:
 			tooltip_text = "%s — đã rời phòng. Lượt của họ được tính là đứng yên." % who
+		State.OUT:
+			tooltip_text = "%s — đã mất trái tim cuối cùng và bị loại khỏi ván." % who
 		_:
 			tooltip_text = "%s — đang còn suy nghĩ." % who
 
@@ -72,9 +79,12 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var center := Vector2(size.x * 0.5, RING_RADIUS + RING_WIDTH * 0.5 + 1.0)
 	var gone := state == State.GONE
+	var out := state == State.OUT
 
+	# Cả người rời phòng lẫn người bị loại đều tối màu đi: nhìn lướt qua là biết
+	# bàn cờ này không còn phải chờ họ nữa.
 	var fill := player.color
-	if gone:
+	if gone or out:
 		fill = fill * Color(0.38, 0.38, 0.38, 1.0)
 	draw_circle(center, FILL_RADIUS, fill)
 
@@ -87,14 +97,16 @@ func _draw() -> void:
 	draw_arc(center, GAP_RADIUS, 0.0, TAU, 40, BACKDROP, GAP_WIDTH, true)
 
 	var ring := RING_THINKING
-	if state == State.CONFIRMED:
+	if out:
+		ring = RING_OUT
+	elif state == State.CONFIRMED:
 		ring = RING_CONFIRMED
 	elif gone:
 		ring = RING_GONE
 	draw_arc(center, RING_RADIUS, 0.0, TAU, 40, ring, RING_WIDTH, true)
 
 	var name_color := SELF_NAME_COLOR if is_self else NAME_COLOR
-	if gone:
+	if gone or out:
 		name_color = RING_GONE
 	draw_string(font, Vector2(0.0, RING_RADIUS * 2.0 + 16.0), player.display_name,
 		HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, name_color)

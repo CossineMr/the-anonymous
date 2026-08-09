@@ -76,10 +76,15 @@ static func work() -> Dictionary:
 
 ## Tình huống của lượt này khi người chơi bước vào tòa soạn.
 ##
-## Danh sách lọc dần cho tới khi người chơi gặp bảng tuyển dụng: mỗi lần ghé là
-## một tình huống rụng đi, nên ghé đủ vài lần thì thế nào cũng tới bảng tuyển
-## dụng. Bảng ấy là điểm dừng — nó KHÔNG rụng theo, đọc rồi bỏ đi thì lần sau
-## quay lại vẫn còn đó, cho tới khi người chơi nộp hồ sơ hoặc có việc khác.
+## Một vòng gồm đúng những tình huống đang mở với người này, bốc không lặp lại
+## cho tới khi hết vòng, rồi cả danh sách nạp lại từ đầu. Nên ghé năm lần là gặp
+## trọn năm tình huống, chỉ khác thứ tự — kể cả bảng tuyển dụng.
+##
+## Bảng tuyển dụng cũng rụng như mọi tình huống khác. Bản trước tôi cho nó ở lại
+## mãi để làm "điểm dừng", nhưng như thế nó dần thành thứ duy nhất còn sót trong
+## rổ và chiếm quá nửa số lần ghé — nhìn ra thì tưởng cả ô này chạy theo một thứ
+## tự dựng sẵn. Nhờ có vòng nạp lại, bảng ấy vẫn luôn quay lại, chỉ là không còn
+## chèn hết chỗ của mấy tình huống kia.
 static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 	var pool: Array = []
 	var fallback: Array = []
@@ -87,15 +92,30 @@ static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 		if not _is_open(entry, actor):
 			continue
 		fallback.append(entry)
-		if entry.get("recruit", false) or not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
+		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
 			pool.append(entry)
 	return _pick(pool if not pool.is_empty() else fallback, rng)
 
 
-## Tình huống này có bị gạch khỏi danh sách sau khi đã trải qua không. Bảng tuyển
-## dụng thì không: nó phải còn đó cho tới khi người chơi quyết định.
-static func _prunes(entry: Dictionary) -> bool:
-	return not entry.get("recruit", false)
+## Đã đi hết một vòng chưa: mọi tình huống đang mở đều đã gặp qua.
+static func exhausted(actor: Player) -> bool:
+	for entry: Dictionary in data().get("situations", []):
+		if not _is_open(entry, actor):
+			continue
+		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
+			return false
+	return true
+
+
+## Nạp lại danh sách tình huống nếu vừa gặp nốt cái cuối cùng của vòng.
+static func recycle(actor: Player) -> void:
+	if exhausted(actor):
+		actor.seen.erase(SEEN_SITUATIONS)
+
+
+## Tình huống này có bị gạch khỏi danh sách sau khi đã trải qua không.
+static func _prunes(_entry: Dictionary) -> bool:
+	return true
 
 
 ## Tình huống này còn hiện ra với người chơi không. Bảng tuyển dụng chỉ còn nghĩa
@@ -210,6 +230,7 @@ static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 	var picked := situation(actor, rng)
 	if _prunes(picked):
 		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+		recycle(actor)
 	return {"text": "Bạn rời khỏi tòa soạn."}
 
 
@@ -221,6 +242,7 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 	var picked := situation(actor, rng)
 	if _prunes(picked):
 		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+		recycle(actor)
 	var outcome := hiring(rng)
 	if outcome["ok"]:
 		actor.job = JOB

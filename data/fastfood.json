@@ -1,0 +1,175 @@
+{
+  "intro": "Cửa kính sáng trưng, mùi dầu chiên và tiếng máy bíp báo đơn dội ra tận vỉa hè. Bên trong, hàng người xếp dài trước quầy. Bạn dừng lại trước cửa, còn vào hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "khach_dong",
+      "title": "🍔 Khách hàng đông bất thường",
+      "text": "Quán fast food hôm nay đông hơn thường lệ. Hàng người kéo dài gần đến cửa, tiếng gọi món liên tục vang lên giữa tiếng máy chiên và tiếng nhân viên chạy tới chạy lui. Một nhân viên vừa bê khay thức ăn vừa xin lỗi khách vì phải chờ lâu. Quản lý đứng gần quầy liên tục kiểm tra đơn hàng, trông có vẻ khá căng thẳng. Người chơi đứng ngoài quan sát một lúc, nhận ra đây không phải một ngày làm việc bình thường của quán. Có vẻ quán đang thiếu người nghiêm trọng, nhưng hiện tại chưa có ai chú ý đến người chơi."
+    },
+    {
+      "id": "giao_nham",
+      "title": "🥤 Một đơn hàng bị giao nhầm",
+      "text": "Ngay trước cửa quán, một khách hàng bực bội quay lại vì đơn mang về của mình bị giao nhầm. Nhân viên nhanh chóng kiểm tra hóa đơn rồi xin lỗi và đổi lại phần ăn. Không khí trong quán trở nên hơi hỗn loạn khi vài đơn hàng khác cũng đang chờ xử lý. Người chơi tình cờ chứng kiến toàn bộ sự việc và nhận ra công việc ở đây không đơn giản chỉ là nhận tiền rồi đưa thức ăn cho khách. Mỗi sai sót nhỏ đều có thể khiến cả quầy phục vụ phải xử lý lại hàng loạt đơn."
+    },
+    {
+      "id": "quay_quang_cao",
+      "title": "📱 Một đoạn quảng cáo đang được quay",
+      "text": "Một nhóm nhân viên đang dựng điện thoại trước quầy để quay một đoạn video quảng cáo món mới của quán. Họ thử đi thử lại cảnh nhân viên trao phần ăn cho khách, rồi lại phải làm lại vì ánh sáng hoặc góc quay chưa đẹp. Một nhân viên còn được yêu cầu giới thiệu món ăn trước máy quay nhưng liên tục quên lời. Khung cảnh trông khá vui nhộn, thu hút ánh mắt của nhiều khách đang chờ bên ngoài. Người chơi có thể đứng xem một lúc trước khi tiếp tục hành trình."
+    },
+    {
+      "id": "tuyen_dung",
+      "title": "🧾 Thông báo tuyển dụng nhân viên",
+      "text": "Một tấm bảng nhỏ vừa được đặt cạnh cửa ra vào với dòng chữ “TUYỂN NHÂN VIÊN FAST FOOD”. Quán đang cần người hỗ trợ vì lượng khách tăng cao trong thời gian gần đây. Công việc chủ yếu xoay quanh nhận đơn, chuẩn bị thức ăn, đóng gói và phục vụ khách tại quầy. Quản lý cho biết người mới sẽ được hướng dẫn công việc trước khi chính thức bắt đầu. Nếu người chơi muốn thử sức, đây là cơ hội để đăng ký ngay. Một lựa chọn nghề nghiệp mới đang xuất hiện ngay trước mắt.",
+      "recruit": true,
+      "needs": "recruit"
+    },
+    {
+      "id": "mon_moi",
+      "title": "🍟 Món mới vừa ra mắt",
+      "text": "Một món ăn mới vừa được đưa vào thực đơn và đang được quán quảng bá khá rầm rộ. Hình ảnh món ăn xuất hiện trên màn hình điện tử phía trên quầy, trong khi một vài khách tò mò gọi thử. Nhân viên liên tục lấy nguyên liệu, đóng gói và mang những phần ăn mới ra cho khách. Có người vừa ăn vừa chụp ảnh đăng lên mạng xã hội. Không khí trong quán khá náo nhiệt, nhưng ngoài việc chứng kiến món mới đang được nhiều người quan tâm, người chơi chưa nhận được bất kỳ lời mời hay cơ hội đặc biệt nào."
+    }
+  ],
+
+  "recruit": {
+    "title": "🍔 TUYỂN NHÂN VIÊN FAST FOOD",
+    "notice": "Cửa hàng đang tìm thêm người hỗ trợ công việc tại quầy.\n\nCông việc gồm: tiếp nhận đơn hàng, chuẩn bị và đóng gói thức ăn, phục vụ khách hàng.\n\n[b]Kinh nghiệm:[/b] Không bắt buộc.\n[b]Đào tạo:[/b] Có hướng dẫn khi bắt đầu.",
+    "confirm": "Đăng ký là nhận việc luôn: từ lượt sau bạn ở lại cửa hàng %d lượt liền, không đi đâu được.\n\nHai lượt đầu là tập sự — lượt đầu chỉ đứng xem, lượt sau mới tự tay làm. Rồi tới tám lượt làm thật, lương %d $ mỗi lượt.\n\nUy tín nghề bắt đầu ở %d/%d. Tụt xuống 0 là bị đuổi ngay, và cửa hàng này khoá cửa với bạn vĩnh viễn. Bạn đăng ký chứ?",
+    "hired": "[b]ĐĂNG KÝ THÀNH CÔNG![/b]\n\nCửa hàng đã tiếp nhận đăng ký của bạn.\n\nTrước khi chính thức trở thành nhân viên, bạn cần trải qua thời gian tập sự tại cửa hàng để làm quen với công việc và quy trình phục vụ."
+  },
+
+  "work": {
+    "salary": 70,
+    "salary_extended": 90,
+    "revenue_share": 0.3,
+    "lock_turns": 10,
+    "training_turns": 2,
+    "extension_turns": 5,
+
+    "career_start": 3,
+    "career_max": 6,
+    "wage_cut_at": 2,
+    "wage_cut_ratio": 0.5,
+
+    "order_items_max": 2,
+    "npc_orders_min": 1,
+    "npc_orders_max": 3,
+
+    "pack_rounds": 4,
+    "pack_speeds": [0.42, 0.5, 0.6, 0.72],
+    "pack_bands": [
+      {"radius": 0.1, "points": 100},
+      {"radius": 0.22, "points": 75},
+      {"radius": 0.4, "points": 45},
+      {"radius": 0.65, "points": 20},
+      {"radius": 1.0, "points": 5}
+    ],
+    "score_bands": [
+      {"min": 300, "career": 1, "text": "Bốn vòng đóng gói đều sát tâm. Gói hàng gọn ghẽ, quản lý gật đầu."},
+      {"min": 200, "career": 0, "text": "Đóng gói tạm được. Không có gì để chê, cũng chẳng có gì đáng khen."},
+      {"min": 100, "career": -1, "text": "Có gói bạn siết hụt tay. Túi méo, khoai đổ ra một ít."},
+      {"min": 0, "career": -2, "text": "Mấy gói liền đóng ẩu. Khách mở túi ra là thấy ngay."}
+    ],
+
+    "overtime_seconds": 20.0,
+    "overtime_penalty": 1,
+
+    "customers": [
+      "N.T.Hà", "L.M.Quân", "T.V.An", "P.H.Dũng",
+      "Đ.K.Linh", "V.T.Mai", "H.N.Bảo", "B.Q.Trung"
+    ],
+
+    "training": [
+      {
+        "title": "🍔 TẬP SỰ LƯỢT 1/2 — Làm quen với quầy",
+        "text": "Sau khi đăng ký thành công, bạn được quản lý đưa vào phía sau quầy. Trước tiên, bạn được giới thiệu nhanh về cách một đơn hàng được xử lý: khách gọi món → nhân viên tiếp nhận → chuẩn bị thức ăn → đóng gói → giao món.\n\nQuản lý chỉ cho bạn quan sát và hướng dẫn những thao tác cơ bản. Các đơn hàng liên tục xuất hiện trên màn hình, nhân viên nhanh chóng lấy món, kiểm tra lại rồi đặt vào túi cho khách.\n\nBạn được nhắc rằng ở đây, điều quan trọng không chỉ là làm đúng món mà còn phải làm nhanh và phối hợp với những người khác.\n\n[b]TẬP SỰ – LƯỢT 1/2[/b]\nHãy quan sát cách nhân viên tiếp nhận và xử lý đơn hàng.",
+        "watch": true,
+        "closing": "Đã hoàn thành lượt tập sự 1/2.\nBạn đã nắm được quy trình cơ bản.\nLượt tiếp theo: Thử phục vụ khách hàng.",
+        "start": "ĐỨNG XEM HẾT CA"
+      },
+      {
+        "title": "🍟 TẬP SỰ LƯỢT 2/2 — Thử phục vụ khách hàng",
+        "text": "Ở lượt tập sự thứ hai, bạn được đứng trực tiếp tại quầy và bắt đầu thực hiện những công việc đơn giản dưới sự hướng dẫn của một nhân viên chính thức.\n\nMột vài khách lần lượt gọi món. Bạn phải tiếp nhận yêu cầu, kiểm tra món trong đơn rồi chuyển sang khâu chuẩn bị và đóng gói. Có lúc hai đơn xuất hiện gần như cùng lúc, khiến bạn phải chú ý để không lấy nhầm món hoặc giao nhầm phần ăn.\n\nNhân viên hướng dẫn đứng bên cạnh hỗ trợ khi cần, đồng thời nhắc bạn giữ tốc độ phục vụ ổn định.\n\n[b]TẬP SỰ – LƯỢT 2/2[/b]\nHãy cố gắng nhanh, chính xác và không nhầm đơn.",
+        "watch": false,
+        "closing": "🎉 HOÀN THÀNH TẬP SỰ!\nBạn đã hoàn thành hai lượt tập sự và đủ điều kiện làm việc tại cửa hàng.",
+        "start": "VÀO QUẦY"
+      }
+    ],
+
+    "training_done": {
+      "title": "🍔 NGHỀ MỚI: NHÂN VIÊN FAST FOOD",
+      "text": "Bạn đã chính thức trở thành nhân viên của cửa hàng.\n\nTừ giờ, mỗi lượt bạn phải xử lý TOÀN BỘ đơn hàng mà khách đã đặt ở lượt trước — không có trần số đơn như bên Quán ăn, hôm nào đông khách thì hàng đợi dài ra bấy nhiêu.\n\nHết giờ suy nghĩ mà chưa xong thì bạn còn %d giây làm bù. Quá hạn nữa thì hệ thống gửi nốt đơn cho khách, và bạn mất %d điểm uy tín nghề."
+    },
+
+    "zones": {
+      "pantry": "DANH SÁCH MÓN",
+      "tray": "TẬP HỢP MÓN",
+      "pack": "ĐÓNG GÓI",
+      "order": "DANH SÁCH ĐƠN HÀNG"
+    },
+
+    "pantry_hint": "Chọn một đơn ở dưới rồi kéo đúng món của đơn ấy lên khay.",
+    "tray_empty": "Kéo món từ danh sách bên trái vào đây.",
+    "tray_ready": "Đủ món rồi. Bấm vào khay để chuyển sang đóng gói.",
+    "tray_full": "Một đơn nhiều nhất %d món.",
+    "pack_idle": "Chưa có gì để đóng gói.",
+    "pack_hint": "Vòng đang thu nhỏ. Bấm lúc nó sát tâm nhất — nhưng chạm tâm là nó bung lại từ đầu. Còn %d lần.",
+    "pack_done": "Gói đã xong. Kéo nó vào đúng thẻ đơn ở dưới.",
+
+    "order_paid": "Khách đã thanh toán",
+    "order_total": "Tổng tiền gói hàng",
+    "order_mismatch": "⚠️ Số tiền không khớp",
+    "order_report": "BÁO LỖI THANH TOÁN",
+    "order_reported": "Đã huỷ đơn và gửi thông báo thanh toán cho khách.",
+    "order_pick": "CHỌN ĐƠN NÀY",
+    "order_picked": "Đang làm đơn này",
+
+    "report_right": "Bạn báo lỗi thanh toán, và số tiền vào cửa hàng đúng là không khớp với giá gói hàng.",
+    "report_wrong": "Bạn báo lỗi thanh toán, nhưng đối chiếu lại thì khách đã trả đúng. Đơn bị huỷ oan.",
+
+    "wrap_title": "🍔 HẾT CA",
+    "idle_shift": "Bạn đứng yên suốt ca, không đụng vào đơn nào cả.",
+    "overtime_note": "Hết giờ suy nghĩ mà hàng đợi chưa cạn. Bạn được làm bù, nhưng chỉ %d giây.",
+    "overtime_failed": "Hết cả giờ làm bù mà vẫn còn %d đơn. Hệ thống gửi nốt cho khách, và bạn bị trừ %d điểm uy tín nghề.",
+
+    "extend_title": "🍔 LỜI ĐỀ NGHỊ TỪ CHỦ CỬA HÀNG",
+    "extend_text": "“Tôi phải công nhận rằng cậu là một nhân viên rất có tay nghề.”\n\nTrong suốt thời gian làm việc, cậu luôn hoàn thành các đơn hàng tốt và giữ được phong độ rất ổn định. Tôi rất muốn giữ một nhân viên có năng lực như cậu ở lại với cửa hàng thêm một thời gian nữa.\n\nỞ lại thì thêm [b]%d lượt[/b], lương lên [b]%d $ mỗi lượt[/b], và cậu còn được hưởng [b]%d%%[/b] tổng giá trị đơn hàng của lượt trước đó.\n\n[b]Cậu có muốn tiếp tục làm việc tại đây không?[/b]",
+    "extend_yes": "ĐỒNG Ý Ở LẠI",
+    "extend_no": "TỪ CHỐI",
+    "extended": "[b]⭐ ĐƯỢC CHỨ![/b]\n\nChủ quán rất vui khi biết bạn quyết định ở lại. Có vẻ như bạn đã tìm được một công việc mà mình thực sự làm tốt.\n\nBạn sẽ tiếp tục làm việc tại cửa hàng thêm %d lượt nữa. Hãy giữ vững phong độ và đừng để uy tín nghề của mình giảm xuống!",
+
+    "finished_title": "🌆 TIẾP TỤC HÀNH TRÌNH",
+    "finished": "“Cảm ơn chủ quán đã tin tưởng tôi. Tôi thật sự rất vui vì đã có cơ hội làm việc ở đây và học được rất nhiều điều.\n\nNhưng hành trình của tôi vẫn còn dài. Tôi muốn tiếp tục lên đường, khám phá những nơi mới và gặp gỡ những người mới.\n\nBiết đâu một ngày nào đó tôi sẽ lại đi ngang qua nơi này. Khi ấy, tôi nhất định sẽ ghé thăm mọi người.”\n\n[b]Chúc cửa hàng lúc nào cũng đông khách![/b]",
+
+    "fired_title": "❌ BẠN ĐÃ BỊ SA THẢI",
+    "fired": "Điểm Uy tín Nghề nghiệp của bạn đã giảm xuống 0. Chủ cửa hàng quyết định chấm dứt công việc của bạn.\n\n[b]Bạn sẽ không được phép quay lại làm việc tại Fast Food này trong tương lai.[/b]",
+    "fired_reputation": 12,
+
+    "bonus_note": "Tiền thưởng doanh thu: %d%% của %d $ đơn hàng lượt trước = %d $."
+  },
+
+  "_dishes_note": "Hai mươi món cùng giá và mức đổi đói khát, chép từ DESCRIBE/Cẩm nang fast food.txt. Dấu trong tệp gốc nói bar nào đi lên hay xuống: '-19D' là hạ đói 19 nên ở đây ghi hunger 19; '+2K' là đẩy khát lên 2 nên ghi thirst -2.",
+
+  "dishes": [
+    {"id": "hamburger", "name": "Hamburger", "price": 35, "hunger": 19, "thirst": 3},
+    {"id": "hamburger_pho_mai", "name": "Hamburger phô mai", "price": 35, "hunger": 18, "thirst": 4},
+    {"id": "ga_ran", "name": "Gà rán", "price": 33, "hunger": 20, "thirst": -2},
+    {"id": "ga_vien_chien", "name": "Gà viên chiên", "price": 28, "hunger": 16, "thirst": 0},
+    {"id": "canh_ga_chien", "name": "Cánh gà chiên", "price": 32, "hunger": 18, "thirst": 0},
+    {"id": "khoai_tay_chien", "name": "Khoai tây chiên", "price": 27, "hunger": 15, "thirst": 2},
+    {"id": "khoai_tay_lac", "name": "Khoai tây lắc", "price": 26, "hunger": 15, "thirst": 1},
+    {"id": "hot_dog", "name": "Hot Dog", "price": 29, "hunger": 18, "thirst": 0},
+    {"id": "pizza", "name": "Pizza", "price": 37, "hunger": 20, "thirst": 0},
+    {"id": "sandwich_ga", "name": "Sandwich gà", "price": 32, "hunger": 19, "thirst": 0},
+    {"id": "wrap_ga", "name": "Wrap gà", "price": 32, "hunger": 19, "thirst": 0},
+    {"id": "xuc_xich_chien", "name": "Xúc xích chiên", "price": 25, "hunger": 16, "thirst": -1},
+    {"id": "xuc_xich_nuong", "name": "Xúc xích nướng", "price": 25, "hunger": 16, "thirst": -1},
+    {"id": "hanh_tay_chien", "name": "Hành tây chiên", "price": 20, "hunger": 12, "thirst": 0},
+    {"id": "pho_mai_que", "name": "Phô mai que", "price": 21, "hunger": 13, "thirst": 1},
+    {"id": "ca_vien_chien", "name": "Cá viên chiên", "price": 23, "hunger": 15, "thirst": -1},
+    {"id": "muc_vien_chien", "name": "Mực viên chiên", "price": 26, "hunger": 15, "thirst": 0},
+    {"id": "banh_bao_chien", "name": "Bánh bao chiên", "price": 20, "hunger": 18, "thirst": -2},
+    {"id": "mi_y", "name": "Mì Ý", "price": 35, "hunger": 17, "thirst": 3},
+    {"id": "com_ga", "name": "Cơm gà", "price": 36, "hunger": 20, "thirst": 2}
+  ]
+}

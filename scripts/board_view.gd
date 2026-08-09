@@ -738,12 +738,17 @@ func _draw_tokens(font: Font, here: Vector2i) -> void:
 	if viewer == null or not board.in_bounds(here):
 		return
 
-	# Trong lúc chạy hoạt ảnh chỉ vẽ quân của người xem đang di chuyển.
-	var stack: Array[Player] = [viewer]
+	# Trong lúc chạy hoạt ảnh chỉ vẽ quân của người xem đang di chuyển. Người đã bị
+	# loại thì quân cờ đã được nhấc khỏi bàn, kể cả quân của chính người xem.
+	var stack: Array[Player] = []
+	if viewer.is_playing():
+		stack.append(viewer)
 	if not _walking:
 		for other_id: String in board.tile_at(here).occupants:
 			if other_id != viewer.id and Game.players.has(other_id):
 				stack.append(Game.players[other_id])
+	if stack.is_empty():
+		return
 
 	var columns := 1 if stack.size() == 1 else 2
 	var slot := _cell / float(columns)

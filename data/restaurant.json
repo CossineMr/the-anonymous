@@ -109,7 +109,11 @@
     "order_menu_price": "Giá theo menu quán",
     "order_mismatch": "⚠️ Số tiền không khớp",
     "order_report": "BÁO SAI THANH TOÁN",
-    "order_reported": "Đã gửi thông báo thanh toán cho khách.",
+    "order_reported": "Đã huỷ đơn và gửi thông báo thanh toán cho khách. Quán không nấu món cho một đơn mà tiền vào không khớp.",
+
+    "cancel_title": "Ngon Go: đơn của bạn bị huỷ",
+    "cancel_text": "Quán ăn vừa huỷ đơn [b]%s[/b] của bạn.\n\nQuán cho biết số tiền vào tài khoản của họ không khớp với giá món trong menu.\n\n· Giá món theo quán: [b]%d $[/b]\n· Số tiền ghi nhận: [b]%d $[/b]\n\nĐơn không được chế biến, và %d $ đã hoàn về ví của bạn. Nếu bạn chắc rằng mình đã trả đúng số tiền hiện trên máy, hãy kiểm tra lại tài khoản của mình.",
+
     "order_confirm": "XÁC NHẬN ĐƠN",
     "order_confirmed": "Đã nhận đơn, bắt tay vào làm.",
 

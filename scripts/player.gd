@@ -7,6 +7,20 @@ extends RefCounted
 ## thể thao thì nới ra được, nên con số thật của từng người nằm ở `vital_limit`.
 const VITAL_MAX := 100
 
+## Điểm mạng. Ai cũng vào ván với ba trái tim, mỗi trái tim đáng 100 điểm nên
+## một trái tim mất được theo từng phần tư — 25, 50, 75 rồi mới hết hẳn.
+##
+## Điểm mạng đếm bằng PHẦN TRĂM chứ không bằng số trái tim: mọi nguồn tổn thất
+## đều ghi vào cùng một thang, nên hai vết thương nhẹ cộng lại đúng bằng một vết
+## nặng, không có chỗ nào làm tròn mất phần lẻ.
+const HEARTS := 3
+const HEART := 100
+const LIFE_MAX := HEARTS * HEART
+
+## Đói và khát cùng chạm trần thì mất trọn một trái tim. Đây là nguồn tổn thất
+## duy nhất không đi qua trạng thái bất lợi.
+const STARVATION_DAMAGE := HEART
+
 ## Cái giá của mỗi ô đi bộ, bốc lại cho từng ô trên lộ trình. Đi bộ chừng bảy
 ## tám ô là hết sạch một thanh, nên đường dài phải tính trước chuyện ăn uống.
 const WALK_COST_MIN := 10
@@ -55,6 +69,7 @@ const LONG_STRIDE_COST := 2.0 / 3.0
 const BUSY_COURSE := "course"       ## đang theo một khóa học
 const BUSY_WORK := "work"           ## đang trong ca làm của nghề
 const BUSY_TRAINING := "training"   ## đang theo một chương trình rèn luyện thể lực
+const BUSY_TREATMENT := "treatment" ## đang nằm viện chữa trạng thái bất lợi
 
 var id: String = ""
 var display_name: String = ""
@@ -122,6 +137,15 @@ var coord: Vector2i = Vector2i.ZERO
 var hunger: int = 0
 var thirst: int = 0
 
+## Điểm mạng còn lại, tính bằng phần trăm của một trái tim. Vào ván là đủ ba
+## trái tim; xem chú thích của LIFE_MAX về chuyện vì sao không đếm bằng trái tim.
+##
+## Con số này CHỈ ĐI XUỐNG. Không có thuốc, không có bữa ăn, không có ca điều trị
+## nào hồi lại được điểm mạng đã mất — bệnh viện chỉ gỡ trạng thái bất lợi để nó
+## thôi ăn tiếp, chứ phần đã mất thì mất rồi. Vì vậy ba trái tim là toàn bộ vốn
+## liếng của một ván.
+var life: int = LIFE_MAX
+
 ## Tiền mặt đang cầm, tính bằng đô.
 var money: int = 0
 
@@ -161,6 +185,14 @@ var receipts: Array[Dictionary] = []
 
 ## Trạng thái nhân vật đang mang, ví dụ "mệt mỏi". Bệnh viện xử lý nhóm này.
 var statuses: Array[String] = []
+
+## Mã trạng thái -> còn mấy lượt nữa thì nó bắt đầu ăn vào điểm mạng. Nhận trạng
+## thái nào thì đồng hồ của trạng thái ấy chạy từ `Statuses.grace_of`.
+##
+## Đồng hồ chạy hết thì trừ điểm mạng rồi ĐẶT LẠI chứ trạng thái không mất đi:
+## chịu một trái tim để khỏi tốn tiền chữa là đường cụt, vì lượt sau nó lại đòi
+## tiếp. Chỉ Bệnh viện mới gỡ được trạng thái ra.
+var status_clock: Dictionary = {}
 
 ## Cờ tiến trình, ví dụ "has_verified_info".
 var flags: Array[String] = []
@@ -277,6 +309,91 @@ func is_parched() -> bool:
 	return thirst >= vital_limit
 
 
+## Vừa cạn sức vừa cạn nước cùng một lúc. Đây là lúc hai thanh thôi làm phiền
+## mà bắt đầu lấy mạng.
+func is_exhausted() -> bool:
+	return is_starving() and is_parched()
+
+
+# --- Điểm mạng -------------------------------------------------------------
+
+## Còn mấy trái tim hiện trên màn hình. Một trái tim sứt mẻ vẫn là một trái tim,
+## chỉ khi mất hết phần cuối cùng của nó thì số này mới tụt xuống.
+func hearts_left() -> int:
+	return int(ceil(float(life) / float(HEART)))
+
+
+## Trái tim thứ `index` (đếm từ 0) đang đầy bao nhiêu phần, từ 0.0 tới 1.0. Giao
+## diện vẽ nửa hay một phần tư trái tim đều dựa vào con số này.
+func heart_fill(index: int) -> float:
+	return clampf(float(life - index * HEART) / float(HEART), 0.0, 1.0)
+
+
+## Mất `percent` phần trăm của một trái tim. Trả về số điểm thật sự mất — chỉ còn
+## 25 điểm mà lãnh 100 thì mất 25, không có nợ điểm mạng.
+##
+## Không có hàm ngược lại: điểm mạng đã mất thì không hồi được (xem `life`).
+func lose_life(percent: int) -> int:
+	var taken := mini(maxi(percent, 0), life)
+	life -= taken
+	return taken
+
+
+## Đã mất trái tim cuối cùng. Người này bị loại khỏi ván.
+func is_dead() -> bool:
+	return life <= 0
+
+
+## Còn ở trong ván hay không. Người đã bị loại vẫn còn trong danh sách người
+## chơi — cả bàn vẫn thấy tên họ — nhưng không còn nước đi nào nữa.
+func is_playing() -> bool:
+	return not is_dead()
+
+
+## Dọn sạch những gì thế giới còn đang giữ của người vừa bị loại: việc đang làm,
+## nghề nghiệp, trạng thái bất lợi. Không dọn thì cái quán vẫn nhận họ là nhân
+## viên, phiên chợ vẫn trả họ lương, và trạng thái vẫn tiếp tục chạy đồng hồ cho
+## một người không còn chơi nữa.
+##
+## Vị trí thì GIỮ NGUYÊN: quân cờ của họ được nhấc khỏi bàn (`Tile.occupants`)
+## nhưng toạ độ vẫn còn để bảng thông tin và nhật ký cũ đọc được.
+func eliminate() -> void:
+	busy_kind = ""
+	busy_left = 0
+	busy_program = ""
+	job = NO_JOB
+	job_level = 0
+	salary = 0
+	career = 0
+	work_state.clear()
+	clear_statuses()
+
+
+# --- Đồng hồ của trạng thái bất lợi ----------------------------------------
+
+## Trạng thái này còn mấy lượt nữa mới ăn vào điểm mạng.
+func status_left(status: String) -> int:
+	return int(status_clock.get(status, Statuses.grace_of(status)))
+
+
+## Một lượt trôi qua với đám trạng thái đang mang. Trả về danh sách những cái vừa
+## hết hạn: [{ "id": String, "damage": int }].
+##
+## Ai được miễn một lượt đếm thì bên gọi quyết định — chỗ ấy mới biết người này
+## đã tới được Bệnh viện hay chưa (`GameState.reached_hospital`).
+func tick_statuses() -> Array[Dictionary]:
+	var struck: Array[Dictionary] = []
+	for status: String in statuses:
+		var left := status_left(status) - 1
+		if left > 0:
+			status_clock[status] = left
+			continue
+		# Hết hạn: lấy điểm mạng rồi lên dây lại từ đầu. Trạng thái vẫn còn đó.
+		status_clock[status] = Statuses.grace_of(status)
+		struck.append({"id": status, "damage": Statuses.damage_of(status)})
+	return struck
+
+
 # --- Tiền và uy tín --------------------------------------------------------
 
 func earn(amount: int) -> void:
@@ -312,13 +429,25 @@ func has_status(status: String) -> bool:
 	return statuses.has(status)
 
 
+## Dính thêm một trạng thái. Đồng hồ của nó bắt đầu chạy ngay từ đây, nên quỹ
+## thời gian tới Bệnh viện tính từ đúng lượt nhận chứ không phải từ lượt sau.
 func add_status(status: String) -> void:
-	if not statuses.has(status):
-		statuses.append(status)
+	if statuses.has(status):
+		return
+	statuses.append(status)
+	status_clock[status] = Statuses.grace_of(status)
 
 
 func remove_status(status: String) -> void:
 	statuses.erase(status)
+	status_clock.erase(status)
+
+
+## Sạch mọi trạng thái, dùng khi xuất viện. Đồng hồ phải dọn cùng, để lần sau
+## dính lại đúng trạng thái ấy thì nó chạy từ đầu chứ không nối tiếp lần trước.
+func clear_statuses() -> void:
+	statuses.clear()
+	status_clock.clear()
 
 
 # --- Nghề nghiệp, việc đang làm và bộ nhớ nội dung ------------------------

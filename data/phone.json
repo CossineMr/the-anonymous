@@ -6,10 +6,16 @@
 
   "food": {
     "name": "NgonGo",
+
+    "_sections": "Ứng dụng chia hàng theo công trình bán hàng. Chỉ Quán ăn (restaurant1) là đã dựng xong trong game — menu của nó do chính người chơi làm nhân viên quán đăng lên, nên không nằm trong tệp này. Ba chỗ còn lại mới có thực đơn, chưa có gameplay riêng.",
+    "sections": ["restaurant1", "restaurant2", "tea_stall", "cafe"],
+    "pending_note": "Hàng quán này chưa có gian bếp riêng trong game — đặt món ở đây thì shipper giao thẳng, không qua tay người chơi nào.",
+
     "menu": [
       {
         "name": "Cơm tấm sườn bì",
         "shop": "Quán Cô Ba",
+        "place": "restaurant2",
         "price": 45,
         "hunger": 35,
         "thirst": 0,
@@ -18,6 +24,7 @@
       {
         "name": "Phở bò tái nạm",
         "shop": "Phở Gánh",
+        "place": "restaurant2",
         "price": 55,
         "hunger": 40,
         "thirst": 10,
@@ -26,6 +33,7 @@
       {
         "name": "Bánh mì thịt nướng",
         "shop": "Xe Bánh Mì Góc Phố",
+        "place": "restaurant2",
         "price": 25,
         "hunger": 20,
         "thirst": 0,
@@ -34,14 +42,25 @@
       {
         "name": "Bún chả Hà Nội",
         "shop": "Bún Chả Số 7",
+        "place": "restaurant2",
         "price": 50,
         "hunger": 38,
         "thirst": 5,
         "note": "Chả nướng than, ăn kèm rau sống."
       },
       {
+        "name": "Combo mì gói trứng",
+        "shop": "Tạp hóa Đầu hẻm",
+        "place": "restaurant2",
+        "price": 18,
+        "hunger": 18,
+        "thirst": 8,
+        "note": "Cứu đói lúc túi cạn tiền."
+      },
+      {
         "name": "Trà đá",
         "shop": "Quán Nước Vỉa Hè",
+        "place": "tea_stall",
         "price": 5,
         "hunger": 0,
         "thirst": 25,
@@ -50,6 +69,7 @@
       {
         "name": "Nước mía tắc",
         "shop": "Xe Nước Mía",
+        "place": "tea_stall",
         "price": 15,
         "hunger": 5,
         "thirst": 40,
@@ -58,18 +78,11 @@
       {
         "name": "Cà phê sữa đá",
         "shop": "Cà Phê Cóc",
+        "place": "cafe",
         "price": 20,
         "hunger": 0,
         "thirst": 20,
         "note": "Tỉnh táo, nhưng đừng uống lúc đang đói."
-      },
-      {
-        "name": "Combo mì gói trứng",
-        "shop": "Tạp hóa Đầu hẻm",
-        "price": 18,
-        "hunger": 18,
-        "thirst": 8,
-        "note": "Cứu đói lúc túi cạn tiền."
       }
     ]
   }

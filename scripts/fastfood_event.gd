@@ -1,0 +1,671 @@
+class_name FastfoodEvent
+extends RefCounted
+
+## Sự kiện của ô Nhà hàng Thức ăn nhanh và luật của nghề Nhân viên Fast Food.
+##
+## Cùng khuôn với ô Quán ăn ở phần trước cửa — lời dẫn, một tình huống bốc mỗi
+## lượt theo vòng, rồi bảng tuyển dụng — và cũng có một màn hình làm việc riêng
+## thay chỗ bàn ô. Nhưng nghề thì khác hẳn Quán ăn ở ba chỗ:
+##
+##   * KHÔNG có trần số đơn. Lượt trước bao nhiêu người đặt thì lượt này bấy
+##     nhiêu đơn nằm chờ, và tất cả đều là trách nhiệm của nhân viên.
+##   * KHÔNG phải đổi menu. Danh sách hai mươi món đứng yên suốt ca.
+##   * Đóng gói bằng VÒNG TRÒN THU NHỎ chứ không phải thanh gia tốc: vòng co dần
+##     vào tâm, càng sát tâm càng nhiều điểm, nhưng chạm tâm là bung lại từ đầu.
+##
+## Lớp này giữ toàn bộ LUẬT và không đụng tới giao diện. Cũng như bên Quán ăn,
+## kết quả một ca không dựng lại được từ hạt giống — nó nằm ở tay người chơi —
+## nên máy của người làm gói thành bản báo cáo rồi phát cho cả bàn.
+
+const DATA_PATH := "res://data/fastfood.json"
+
+## Công trình mà sự kiện này gắn vào.
+const BUILDING_ID := "restaurant2"
+
+## Nghề mở ra từ đây.
+const JOB := "fastfood_staff"
+
+## Cờ đánh dấu đã làm ở đây rồi. Bị đuổi hay đi hết hợp đồng thì cũng mang cờ
+## này, và cửa hàng không nhận lại.
+const FORMER_FLAG := "fastfood_former"
+
+const SEEN_SITUATIONS := "fastfood_situations"
+
+## Hành động kết thúc lượt, phải khớp với id trong buildings.json.
+const ACT_LEAVE := "fast_leave"
+const ACT_APPLY := "fast_apply"
+const ACT_SHIFT := "fast_shift"
+
+## Trang cửa sổ của phần trước cửa.
+const PAGE_INTRO := "fast_intro"
+const PAGE_SITUATION := "fast_situation"
+const PAGE_JOB := "fast_job"
+const PAGE_APPLY_CONFIRM := "fast_apply_confirm"
+const PAGE_EXTEND := "fast_extend"
+
+## Mã lựa chọn của người chơi trong cửa sổ.
+const PICK_ENTER := "fast_enter"
+const PICK_IGNORE := "fast_ignore"
+const PICK_LEAVE := "fast_leave_pick"
+const PICK_JOB := "fast_job_pick"
+const PICK_APPLY := "fast_apply_pick"
+const PICK_YES := "fast_yes"
+const PICK_NO := "fast_no"
+const PICK_CLOSE := "fast_close"
+
+## Cách người chơi xử lý một đơn.
+const TAKE_NONE := ""
+const TAKE_SERVE := "serve"    ## nhận đơn và làm
+const TAKE_REPORT := "report"  ## báo lỗi thanh toán, tức là huỷ đơn
+
+## Khoá của trạng thái công việc, cất trong `Player.work_state`.
+const KEY_SHIFT := "shift"
+const KEY_CONTRACT := "contract"
+const KEY_SERVED := "served"
+const KEY_PEAKED := "peaked"
+const KEY_PERFECT := "perfect"
+const KEY_EXTENDED := "extended"
+const KEY_OFFER := "offer"
+
+## Doanh thu đơn hàng của lượt vừa rồi, để lượt sau trả phần trăm cho người đã
+## được giữ lại. Chỉ có nghĩa sau khi gia hạn.
+const KEY_REVENUE := "revenue"
+
+static var _data: Dictionary
+
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		var text := FileAccess.get_file_as_string(DATA_PATH)
+		if text.is_empty():
+			push_error("Không đọc được %s (mã lỗi %d)" % [DATA_PATH, FileAccess.get_open_error()])
+			return {}
+		var parsed: Variant = JSON.parse_string(text)
+		if typeof(parsed) != TYPE_DICTIONARY:
+			push_error("Nội dung %s không phải một đối tượng JSON hợp lệ" % DATA_PATH)
+			return {}
+		_data = parsed
+	return _data
+
+
+static func recruit() -> Dictionary:
+	return data().get("recruit", {})
+
+
+static func work() -> Dictionary:
+	return data().get("work", {})
+
+
+static func zone_title(key: String) -> String:
+	return (work().get("zones", {}) as Dictionary).get(key, key)
+
+
+static func say(key: String) -> String:
+	return work().get(key, "")
+
+
+# --- Hai mươi món của cửa hàng ----------------------------------------------
+
+static func dishes() -> Array:
+	return data().get("dishes", [])
+
+
+static func dish(dish_id: String) -> Dictionary:
+	for entry: Dictionary in dishes():
+		if entry.get("id", "") == dish_id:
+			return entry
+	return {}
+
+
+static func dish_name(dish_id: String) -> String:
+	return dish(dish_id).get("name", dish_id)
+
+
+static func dish_price(dish_id: String) -> int:
+	return int(dish(dish_id).get("price", 0))
+
+
+static func has_dish(dish_id: String) -> bool:
+	return not dish(dish_id).is_empty()
+
+
+## Bốc `count` món khác nhau trong hai mươi món.
+static func pick_dishes(avoid: Array, count: int, rng: RandomNumberGenerator) -> Array:
+	var bag: Array = []
+	for entry: Dictionary in dishes():
+		if not avoid.has(entry.get("id", "")):
+			bag.append(entry.get("id", ""))
+	for i in range(bag.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var keep: Variant = bag[i]
+		bag[i] = bag[j]
+		bag[j] = keep
+	return bag.slice(0, mini(count, bag.size()))
+
+
+# --- Tình huống trước cửa ---------------------------------------------------
+
+## Một vòng gồm đúng những tình huống đang mở với người này, bốc không lặp lại
+## cho tới hết vòng rồi nạp lại từ đầu — kể cả bảng tuyển dụng. Xem chú thích dài
+## hơn ở `NewsroomEvent.situation()`.
+static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
+	var pool: Array = []
+	var fallback: Array = []
+	for entry: Dictionary in data().get("situations", []):
+		if not _is_open(entry, actor):
+			continue
+		fallback.append(entry)
+		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
+			pool.append(entry)
+	var list: Array = pool if not pool.is_empty() else fallback
+	if list.is_empty():
+		return {}
+	return list[rng.randi_range(0, list.size() - 1)]
+
+
+static func exhausted(actor: Player) -> bool:
+	for entry: Dictionary in data().get("situations", []):
+		if not _is_open(entry, actor):
+			continue
+		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
+			return false
+	return true
+
+
+static func recycle(actor: Player) -> void:
+	if exhausted(actor):
+		actor.seen.erase(SEEN_SITUATIONS)
+
+
+static func _is_open(entry: Dictionary, actor: Player) -> bool:
+	if entry.get("needs", "") == "recruit":
+		return can_apply(actor)
+	return true
+
+
+static func can_apply(actor: Player) -> bool:
+	return not actor.has_job() and not actor.has_flag(FORMER_FLAG)
+
+
+# --- Trạng thái công việc ---------------------------------------------------
+
+static func is_staff(actor: Player) -> bool:
+	return actor != null and actor.job == JOB
+
+
+static func work_state(actor: Player) -> Dictionary:
+	return actor.work_state if actor != null else {}
+
+
+static func training_turns() -> int:
+	return int(work().get("training_turns", 2))
+
+
+static func lock_turns() -> int:
+	return int(work().get("lock_turns", 10))
+
+
+static func extension_turns() -> int:
+	return int(work().get("extension_turns", 5))
+
+
+static func career_max() -> int:
+	return int(work().get("career_max", 6))
+
+
+static func overtime_seconds() -> float:
+	return float(work().get("overtime_seconds", 20.0))
+
+
+static func pack_rounds() -> int:
+	return int(work().get("pack_rounds", 4))
+
+
+static func items_max() -> int:
+	return int(work().get("order_items_max", 2))
+
+
+static func shift_index(actor: Player) -> int:
+	return int(work_state(actor).get(KEY_SHIFT, 0))
+
+
+static func is_training(actor: Player) -> bool:
+	return shift_index(actor) < training_turns()
+
+
+## Lượt tập sự đầu chỉ đứng xem, không phải tự tay làm gì.
+static func is_watching(actor: Player) -> bool:
+	return shift_index(actor) == 0
+
+
+## Lời dẫn của lượt tập sự đang tới, rỗng nếu đã qua thời tập sự.
+static func training_page(actor: Player) -> Dictionary:
+	var lessons: Array = work().get("training", [])
+	if not is_training(actor) or lessons.is_empty():
+		return {}
+	return lessons[clampi(shift_index(actor), 0, lessons.size() - 1)]
+
+
+static func contract_turns(actor: Player) -> int:
+	return int(work_state(actor).get(KEY_CONTRACT, lock_turns()))
+
+
+## Lương thực nhận một lượt.
+##
+## Uy tín nghề rơi xuống mức cảnh báo thì cắt một nửa. Người đã được giữ lại thì
+## lương nền cao hơn, và còn được hưởng phần trăm doanh thu đơn hàng của lượt
+## trước — đó là chỗ nhu cầu Fast Food của cả bàn chảy thẳng vào ví người làm.
+static func wage(actor: Player) -> int:
+	if not is_staff(actor):
+		return actor.salary
+	var pay := actor.salary + revenue_bonus(actor)
+	if actor.career <= int(work().get("wage_cut_at", 2)):
+		return int(round(float(pay) * float(work().get("wage_cut_ratio", 0.5))))
+	return pay
+
+
+## Phần trăm doanh thu đơn hàng lượt trước, chỉ trả cho người đã nhận lời ở lại.
+static func revenue_bonus(actor: Player) -> int:
+	if not work_state(actor).get(KEY_EXTENDED, false):
+		return 0
+	return int(round(float(work_state(actor).get(KEY_REVENUE, 0))
+		* float(work().get("revenue_share", 0.3))))
+
+
+static func may_extend(actor: Player) -> bool:
+	return is_staff(actor) and not work_state(actor).get(KEY_EXTENDED, false) \
+		and work_state(actor).get(KEY_PERFECT, false) \
+		and actor.career >= career_max()
+
+
+static func offer_open(actor: Player) -> bool:
+	return is_staff(actor) and work_state(actor).get(KEY_OFFER, false)
+
+
+# --- Đơn hàng ---------------------------------------------------------------
+
+## Khách của máy cho một lượt, khi lượt trước không ai đặt Fast Food.
+##
+## Đơn ảo có cấu trúc y hệt đơn thật, nên nhìn vào hàng đợi thì không phân biệt
+## được — người chơi lúc nào cũng có việc mà làm.
+static func npc_orders(rng: RandomNumberGenerator) -> Array:
+	var count := rng.randi_range(int(work().get("npc_orders_min", 1)),
+		int(work().get("npc_orders_max", 3)))
+	var out: Array = []
+	for i in count:
+		var many := 2 if rng.randf() < 0.45 else 1
+		out.append({"items": pick_dishes([], mini(many, items_max()), rng), "buyer": ""})
+	return out
+
+
+## Khoác lên một đơn trần đủ tên khách và số tiền.
+##
+## Không có COS ở đây: cửa hàng này chưa dính vào tuyến COS, nên giá gói hàng và
+## số tiền khách trả luôn khớp nhau, trừ khi chính hệ thống dựng ra một đơn lệch
+## cho người chơi tập nhìn.
+static func dress_order(raw: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var items: Array = raw.get("items", [])
+	var total := 0
+	for id: String in items:
+		total += dish_price(id)
+
+	var who: String = raw.get("customer", "")
+	if who.is_empty():
+		var buyer: String = raw.get("buyer", "")
+		if not buyer.is_empty() and Game.players.has(buyer):
+			who = Game.players[buyer].display_name
+		else:
+			var names: Array = work().get("customers", [])
+			who = names[rng.randi_range(0, names.size() - 1)] if not names.is_empty() \
+				else "Khách"
+
+	return {
+		"id": raw.get("id", ""),
+		"items": items.duplicate(),
+		"buyer": raw.get("buyer", ""),
+		"customer": who,
+		"total": total,
+		"paid": total,
+		"take": TAKE_NONE,
+		"served": [],
+	}
+
+
+## Gói hàng người chơi vừa đóng có khớp đơn không: đúng món, đúng số lượng.
+static func bag_matches(order: Dictionary, bag: Array) -> bool:
+	var want: Array = (order.get("items", []) as Array).duplicate()
+	if want.size() != bag.size():
+		return false
+	for id: String in bag:
+		var at := want.find(id)
+		if at < 0:
+			return false
+		want.remove_at(at)
+	return true
+
+
+## Tiền vào cửa hàng có lệch so với giá gói hàng không.
+static func really_off(order: Dictionary) -> bool:
+	return int(order.get("total", 0)) != int(order.get("paid", 0))
+
+
+## Xử lý đơn này đúng hay sai, kèm lời giải thích.
+static func judge_take(order: Dictionary, take: String) -> Dictionary:
+	var wrong := really_off(order)
+	if take == TAKE_REPORT:
+		return {
+			"right": wrong,
+			"career": 1 if wrong else -1,
+			"text": say("report_right") if wrong else say("report_wrong"),
+		}
+	return {"right": not wrong, "career": 0 if not wrong else -1, "text": ""}
+
+
+# --- Đóng gói: vòng tròn thu nhỏ --------------------------------------------
+
+## Vòng co vào tâm nhanh chừng nào ở lần đóng thứ `round_index`, tính bằng phần
+## bán kính mỗi giây.
+static func pack_speed(round_index: int) -> float:
+	var speeds: Array = work().get("pack_speeds", [0.5])
+	return float(speeds[clampi(round_index, 0, speeds.size() - 1)])
+
+
+## Điểm của một lần căn vòng: `radius` là bán kính còn lại, 1.0 là vành ngoài,
+## 0.0 là tâm. Càng sát tâm càng nhiều điểm.
+static func pack_score(radius: float) -> int:
+	for band: Dictionary in work().get("pack_bands", []):
+		if radius <= float(band.get("radius", 1.0)):
+			return int(band.get("points", 0))
+	return 0
+
+
+## Bậc điểm của cả bốn lần đóng gói.
+static func score_band(total: int) -> Dictionary:
+	for band: Dictionary in work().get("score_bands", []):
+		if total >= int(band.get("min", 0)):
+			return band
+	return {"career": 0, "text": ""}
+
+
+# --- Giai đoạn Thực thi -----------------------------------------------------
+
+static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
+	var picked := situation(actor, rng)
+	actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+	recycle(actor)
+	return {"text": "Bạn rời khỏi cửa hàng."}
+
+
+## Đăng ký làm việc. Không có vòng xét duyệt nào: cửa hàng đang thiếu người.
+static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
+	var picked := situation(actor, rng)
+	actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+	recycle(actor)
+
+	actor.job = JOB
+	actor.job_level = 1
+	actor.job_turns = 0
+	actor.salary = int(work().get("salary", 70))
+	actor.career = int(work().get("career_start", 3))
+	actor.start_busy(Player.BUSY_WORK, lock_turns())
+	actor.work_state = {
+		KEY_SHIFT: 0,
+		KEY_CONTRACT: lock_turns(),
+		KEY_SERVED: 0,
+		KEY_PEAKED: false,
+		KEY_PERFECT: true,
+		KEY_EXTENDED: false,
+		KEY_OFFER: false,
+		KEY_REVENUE: 0,
+	}
+	return {"ok": true, "text": recruit().get("hired", "")}
+
+
+## Khép lại một ca và ghi kết quả vào nhân vật.
+##
+## `report` gồm:
+##   takes       — id đơn -> TAKE_SERVE / TAKE_REPORT
+##   served      — id đơn -> mảng id món đã bỏ vào gói gửi đi
+##   pack_scores — điểm của từng lần căn vòng trong cả ca
+##   left        — còn mấy đơn chưa xử lý lúc hết giờ làm bù
+##   revenue     — tổng giá trị đơn hàng của lượt, để tính thưởng doanh thu
+static func resolve_shift(actor: Player, orders: Array, report: Dictionary) -> Dictionary:
+	var state: Dictionary = actor.work_state
+	if state.is_empty():
+		return {"ok": true, "text": ""}
+
+	var lines: PackedStringArray = []
+	var delta := 0
+	var touched := false
+
+	# Lượt tập sự đầu chỉ đứng xem: không chấm, không phạt.
+	var lesson := training_page(actor)
+	if not lesson.is_empty() and lesson.get("watch", false):
+		state[KEY_SHIFT] = int(state.get(KEY_SHIFT, 0)) + 1
+		state[KEY_REVENUE] = int(report.get("revenue", 0))
+		actor.work_state = state
+		actor.spend_busy_turn()
+		return {
+			"ok": true,
+			"title": lesson.get("title", ""),
+			"text": lesson.get("closing", ""),
+			"career": actor.career,
+		}
+
+	var takes: Dictionary = report.get("takes", {})
+	var served: Dictionary = report.get("served", {})
+	var sent := 0
+	var mistaken := 0
+	var verdicts: Dictionary = {}
+	var spoken: Array[String] = []
+	for order: Dictionary in orders:
+		var id: String = order.get("id", "")
+		var take: String = takes.get(id, TAKE_NONE)
+		if take != TAKE_NONE:
+			touched = true
+			var verdict := judge_take(order, take)
+			delta += int(verdict["career"])
+			var told: String = verdict["text"]
+			if not told.is_empty():
+				if not verdicts.has(told):
+					spoken.append(told)
+				verdicts[told] = int(verdicts.get(told, 0)) + 1
+			if take == TAKE_REPORT:
+				order["cancelled"] = true
+				continue
+		var bag: Array = served.get(id, [])
+		if bag.is_empty():
+			continue
+		touched = true
+		order["served"] = bag
+		sent += 1
+		if bag_matches(order, bag):
+			state[KEY_SERVED] = int(state.get(KEY_SERVED, 0)) + 1
+		else:
+			mistaken += 1
+	if sent > 0:
+		lines.append("Đã giao %d đơn." % sent)
+	for told: String in spoken:
+		var times := int(verdicts[told])
+		lines.append(told if times <= 1 else "%s (×%d)" % [told, times])
+	if mistaken > 0:
+		lines.append("Có %d gói bạn giao không đúng món khách đặt." % mistaken)
+
+	var hits: Array = report.get("pack_scores", [])
+	if not hits.is_empty():
+		touched = true
+		var total := 0
+		for value: int in hits:
+			total += int(value)
+		# Đóng nhiều gói thì quy về thang bốn lần căn cho công bằng.
+		var scaled := int(round(float(total) * float(pack_rounds()) / float(hits.size())))
+		var band := score_band(scaled)
+		delta += int(band.get("career", 0))
+		lines.append("Đóng gói: %d điểm qua %d lần căn vòng. %s" % [
+			total, hits.size(), band.get("text", "")])
+
+	var left := int(report.get("left", 0))
+	if left > 0:
+		touched = true
+		var fine := int(work().get("overtime_penalty", 1))
+		delta -= fine
+		lines.append(say("overtime_failed") % [left, fine])
+
+	if not touched:
+		lines.append(say("idle_shift"))
+
+	actor.career = clampi(actor.career + delta, 0, career_max())
+	if actor.career >= career_max():
+		state[KEY_PEAKED] = true
+	elif state.get(KEY_PEAKED, false):
+		state[KEY_PERFECT] = false
+	state[KEY_SHIFT] = int(state.get(KEY_SHIFT, 0)) + 1
+	state[KEY_REVENUE] = int(report.get("revenue", 0))
+	actor.work_state = state
+
+	var outcome := {
+		"ok": true,
+		"title": say("wrap_title"),
+		"text": "\n".join(lines),
+		"career": actor.career,
+		"career_delta": delta,
+	}
+
+	# Cạn sạch uy tín nghề là đi ngay. Khác Quán ăn: ở đây chạm 0 đã là mất việc.
+	if actor.career <= 0:
+		outcome["title"] = say("fired_title")
+		outcome["text"] = "%s\n\n%s" % [outcome["text"], say("fired")]
+		outcome["fired"] = true
+		actor.change_reputation(-int(work().get("fired_reputation", 12)))
+		end_job(actor)
+		return outcome
+
+	actor.spend_busy_turn()
+	if int(state[KEY_SHIFT]) >= contract_turns(actor):
+		if may_extend(actor):
+			state[KEY_OFFER] = true
+			actor.work_state = state
+			outcome["offer"] = true
+			outcome["title"] = say("extend_title")
+			return outcome
+		outcome["title"] = say("finished_title")
+		outcome["text"] = "%s\n\n%s" % [outcome["text"], say("finished")]
+		outcome["done"] = true
+		end_job(actor)
+	elif int(state[KEY_SHIFT]) == training_turns():
+		var told: Dictionary = work().get("training_done", {})
+		outcome["title"] = told.get("title", "")
+		outcome["text"] = "%s\n\n%s" % [outcome["text"],
+			String(told.get("text", "")) % [int(overtime_seconds()),
+				int(work().get("overtime_penalty", 1))]]
+		outcome["training_done"] = true
+	return outcome
+
+
+## Trả lời lời mời ở lại thêm một chặng.
+static func resolve_extend(actor: Player, accept: bool) -> Dictionary:
+	if not offer_open(actor):
+		return {"ok": true, "text": ""}
+	if not accept:
+		var farewell := {
+			"ok": true,
+			"title": say("finished_title"),
+			"text": say("finished"),
+			"done": true,
+		}
+		end_job(actor)
+		return farewell
+	var state: Dictionary = actor.work_state
+	state[KEY_CONTRACT] = int(state.get(KEY_CONTRACT, lock_turns())) + extension_turns()
+	state[KEY_EXTENDED] = true
+	state[KEY_OFFER] = false
+	actor.work_state = state
+	actor.salary = int(work().get("salary_extended", 90))
+	actor.start_busy(Player.BUSY_WORK, extension_turns())
+	return {
+		"ok": true,
+		"title": say("extend_title"),
+		"text": String(say("extended")) % extension_turns(),
+	}
+
+
+static func end_job(actor: Player) -> void:
+	actor.job = Player.NO_JOB
+	actor.former_job = JOB
+	actor.job_level = 0
+	actor.salary = 0
+	actor.career = 0
+	actor.job_turns = 0
+	actor.busy_kind = ""
+	actor.busy_left = 0
+	actor.work_state = {}
+	actor.add_flag(FORMER_FLAG)
+
+
+# --- Trang cửa sổ của phần trước cửa ----------------------------------------
+
+static func opening_page(_actor: Player) -> String:
+	return PAGE_INTRO
+
+
+static func page(page_id: String, actor: Player, rng: RandomNumberGenerator) -> Dictionary:
+	match page_id:
+		PAGE_INTRO:
+			return {
+				"title": "Nhà hàng Thức ăn nhanh",
+				"body": data().get("intro", ""),
+				"choices": [
+					{"id": PICK_ENTER, "label": "Vào tìm hiểu"},
+					{"id": PICK_IGNORE, "label": "Không quan tâm"},
+				],
+			}
+
+		PAGE_SITUATION:
+			var picked := situation(actor, rng)
+			var choices: Array = []
+			if picked.get("recruit", false):
+				choices.append({"id": PICK_JOB, "label": "Tìm hiểu công việc"})
+			choices.append({"id": PICK_LEAVE, "label": "Rời đi"})
+			return {
+				"title": picked.get("title", "Nhà hàng Thức ăn nhanh"),
+				"body": picked.get("text", ""),
+				"choices": choices,
+			}
+
+		PAGE_JOB:
+			return {
+				"title": recruit().get("title", "Tuyển nhân viên"),
+				"body": recruit().get("notice", ""),
+				"typing": true,
+				"choices": [
+					{"id": PICK_APPLY, "label": "ĐĂNG KÝ"},
+					{"id": PICK_LEAVE, "label": "BỎ QUA"},
+				],
+			}
+
+		PAGE_APPLY_CONFIRM:
+			return {
+				"title": "Xác nhận đăng ký",
+				"body": String(recruit().get("confirm", "")) % [
+					lock_turns(), int(work().get("salary", 70)),
+					int(work().get("career_start", 3)), career_max()],
+				"choices": [
+					{"id": PICK_YES, "label": "Xác nhận"},
+					{"id": PICK_NO, "label": "Hủy bỏ"},
+				],
+			}
+
+		PAGE_EXTEND:
+			return {
+				"title": say("extend_title"),
+				"body": String(say("extend_text")) % [
+					extension_turns(), int(work().get("salary_extended", 90)),
+					int(round(float(work().get("revenue_share", 0.3)) * 100.0))],
+				"typing": true,
+				"choices": [
+					{"id": PICK_YES, "label": say("extend_yes")},
+					{"id": PICK_NO, "label": say("extend_no")},
+				],
+			}
+
+	return {}

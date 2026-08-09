@@ -47,9 +47,17 @@ static func goods_id(index: int) -> String:
 ## mà do người chơi làm nhân viên quán tự dựng, nên mã của nó mang thẳng id món.
 const SHOP_PREFIX := "shop:"
 
+## Đầu mã của món Fast Food. Hai mươi món ấy cố định, nhưng cũng đi qua tay một
+## người chơi — nhân viên Fast Food — nên phải phân biệt được với hàng thường.
+const FAST_PREFIX := "fast:"
+
 
 static func shop_goods_id(dish_id: String) -> String:
 	return "%s%s" % [SHOP_PREFIX, dish_id]
+
+
+static func fast_goods_id(dish_id: String) -> String:
+	return "%s%s" % [FAST_PREFIX, dish_id]
 
 
 ## Mã món ăn của quán nằm trong một mã hàng hoá, rỗng nếu đây là hàng của mấy
@@ -58,50 +66,118 @@ static func dish_of(goods_id: String) -> String:
 	return goods_id.trim_prefix(SHOP_PREFIX) if goods_id.begins_with(SHOP_PREFIX) else ""
 
 
+## Mã món Fast Food nằm trong một mã hàng hoá, rỗng nếu không phải.
+static func fast_dish_of(goods_id: String) -> String:
+	return goods_id.trim_prefix(FAST_PREFIX) if goods_id.begins_with(FAST_PREFIX) else ""
+
+
 ## Tên quán hiện trên Ngon Go cho những món do quán ăn đăng.
 static func shop_name() -> String:
 	return Catalog.shared().building_name(RestaurantEvent.BUILDING_ID)
 
 
-## Thực đơn đầy đủ đang hiện trong ứng dụng: menu quán ăn đăng lên trước, rồi tới
-## các hàng quán cố định của thành phố.
+static func fast_shop_name() -> String:
+	return Catalog.shared().building_name(FastfoodEvent.BUILDING_ID)
+
+
+## Thực đơn của ứng dụng, chia theo CÔNG TRÌNH bán hàng.
 ##
-## Menu của quán là thứ người chơi làm nhân viên quán vừa đăng ở ca trước, nên cả
-## bàn nhìn thấy nó từ lượt sau đúng như quán hứa. Quán chưa có nhân viên thì phần
-## này rỗng và ứng dụng chỉ còn thực đơn mặc định.
+## Mỗi mục: { id, name, ready, note, items }. `ready` nói công trình ấy đã có gian
+## bếp thật trong game hay chưa — mới chỉ Quán ăn là có, và menu của nó do chính
+## người chơi làm nhân viên quán đăng lên nên không nằm trong tệp dữ liệu.
+static func sections() -> Array:
+	var catalog := Catalog.shared()
+	var out: Array = []
+	for place: String in food().get("sections", []):
+		var items: Array = []
+		if place == RestaurantEvent.BUILDING_ID:
+			for dish_id: String in Game.shop_menu():
+				var entry := RestaurantEvent.dish(dish_id)
+				if entry.is_empty():
+					continue
+				items.append({
+					"id": shop_goods_id(dish_id),
+					"name": entry.get("name", ""),
+					"shop": shop_name(),
+					"price": int(entry.get("price", 0)),
+					"hunger": int(entry.get("hunger", 0)),
+					"thirst": int(entry.get("thirst", 0)),
+					"note": "Món đang treo trên menu của quán trong lượt này.",
+				})
+		elif place == FastfoodEvent.BUILDING_ID:
+			for entry: Dictionary in FastfoodEvent.dishes():
+				items.append({
+					"id": fast_goods_id(entry.get("id", "")),
+					"name": entry.get("name", ""),
+					"shop": fast_shop_name(),
+					"price": int(entry.get("price", 0)),
+					"hunger": int(entry.get("hunger", 0)),
+					"thirst": int(entry.get("thirst", 0)),
+					"note": "Nhân viên tại quầy sẽ đóng gói đơn của bạn ở lượt sau.",
+				})
+		else:
+			var menu: Array = food().get("menu", [])
+			for i in menu.size():
+				var dish: Dictionary = menu[i]
+				if dish.get("place", "") != place:
+					continue
+				items.append({
+					"id": goods_id(i),
+					"name": dish.get("name", ""),
+					"shop": dish.get("shop", ""),
+					"price": int(dish.get("price", 0)),
+					"hunger": int(dish.get("hunger", 0)),
+					"thirst": int(dish.get("thirst", 0)),
+					"note": dish.get("note", ""),
+				})
+		var ready := place == RestaurantEvent.BUILDING_ID \
+			or place == FastfoodEvent.BUILDING_ID
+		out.append({
+			"id": place,
+			"name": catalog.building_name(place),
+			"ready": ready,
+			"note": "" if ready else String(food().get("pending_note", "")),
+			"items": items,
+		})
+	return out
+
+
+## Công trình mà một món hàng thuộc về.
+static func place_of(goods_id_: String) -> String:
+	if goods_id_.begins_with(SHOP_PREFIX):
+		return RestaurantEvent.BUILDING_ID
+	if goods_id_.begins_with(FAST_PREFIX):
+		return FastfoodEvent.BUILDING_ID
+	if not goods_id_.begins_with(GOODS_PREFIX):
+		return ""
+	var menu: Array = food().get("menu", [])
+	var index := int(goods_id_.trim_prefix(GOODS_PREFIX))
+	return menu[index].get("place", "") if index >= 0 and index < menu.size() else ""
+
+
+## Toàn bộ thực đơn gộp lại thành một dải, khi bên gọi không cần chia mục.
 static func listing() -> Array:
 	var out: Array = []
-	for dish_id: String in Game.shop_menu():
-		var entry := RestaurantEvent.dish(dish_id)
-		if entry.is_empty():
-			continue
-		out.append({
-			"id": shop_goods_id(dish_id),
-			"name": entry.get("name", ""),
-			"shop": shop_name(),
-			"price": int(entry.get("price", 0)),
-			"hunger": int(entry.get("hunger", 0)),
-			"thirst": int(entry.get("thirst", 0)),
-			"note": "Món đang treo trên menu của quán trong lượt này.",
-		})
-	var menu: Array = food().get("menu", [])
-	for i in menu.size():
-		var dish: Dictionary = menu[i]
-		out.append({
-			"id": goods_id(i),
-			"name": dish.get("name", ""),
-			"shop": dish.get("shop", ""),
-			"price": int(dish.get("price", 0)),
-			"hunger": int(dish.get("hunger", 0)),
-			"thirst": int(dish.get("thirst", 0)),
-			"note": dish.get("note", ""),
-		})
+	for section: Dictionary in sections():
+		out.append_array(section.get("items", []))
 	return out
 
 
 ## Món hàng theo mã, dạng đã gọn lại để bỏ vào túi: chỉ còn tên, giá và tác
 ## dụng. Mã lạ thì trả về rỗng.
 static func goods(item_id: String) -> Dictionary:
+	if item_id.begins_with(FAST_PREFIX):
+		var fast := FastfoodEvent.dish(item_id.trim_prefix(FAST_PREFIX))
+		if fast.is_empty():
+			return {}
+		return {
+			"id": item_id,
+			"name": fast.get("name", ""),
+			"shop": fast_shop_name(),
+			"price": int(fast.get("price", 0)),
+			"hunger": int(fast.get("hunger", 0)),
+			"thirst": int(fast.get("thirst", 0)),
+		}
 	if item_id.begins_with(SHOP_PREFIX):
 		var entry := RestaurantEvent.dish(item_id.trim_prefix(SHOP_PREFIX))
 		if entry.is_empty():

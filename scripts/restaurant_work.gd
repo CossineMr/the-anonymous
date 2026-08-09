@@ -51,8 +51,26 @@ const FONT_BIG := 19
 
 const PANTRY_WIDTH := 268.0
 const MENU_HEIGHT := 132.0
-const ORDER_HEIGHT := 210.0
+const ORDER_HEIGHT := 218.0
 const ORDER_CARD_WIDTH := 268.0
+
+## Màu riêng của từng đơn đã nhận, theo đúng thứ tự thẻ nằm trong khu 4.
+##
+## Đơn nhận rồi thì viền thẻ sáng lên bằng màu của nó, và mọi nguyên liệu thuộc
+## công thức món ấy cũng toả ra đúng màu đó ở kệ kho. Nguyên liệu nằm trong công
+## thức của nhiều đơn thì toả nhiều vòng, mỗi vòng một màu — nhìn kệ là biết ngay
+## thứ nào đang cần cho đơn nào, khỏi phải dò tên trong tám mươi lăm ô.
+##
+## Không có màu đỏ trong bảng này: đỏ khắp màn hình đang dành cho chuyện hỏng —
+## tiền không khớp, uy tín tụt — nên lấy nó làm màu một đơn bình thường là gây
+## hiểu lầm.
+const ORDER_COLORS: Array[Color] = [
+	Color("#f2c531"),  ## vàng tươi
+	Color("#5ec269"),  ## xanh lục
+	Color("#4bb4e6"),  ## xanh dương
+]
+
+const ORDER_COLOR_WORDS: Array[String] = ["vàng", "xanh lục", "xanh dương"]
 
 var player: Player
 
@@ -139,11 +157,16 @@ func begin(player_: Player, orders_: Array, wanted_: Array) -> void:
 	refresh()
 
 
-## Đơn nào còn chưa gửi đi.
+## Đơn nào còn phải làm: chưa quyết, hoặc đã nhận mà chưa gửi món.
+##
+## Đơn đã báo sai thanh toán thì không tính: báo là huỷ, quán khỏi nấu.
 func pending_orders() -> int:
 	var left := 0
 	for order: Dictionary in orders:
-		if not served.has(order.get("id", "")):
+		var id: String = order.get("id", "")
+		if takes.get(id, RestaurantEvent.TAKE_NONE) == RestaurantEvent.TAKE_REPORT:
+			continue
+		if not served.has(id):
 			left += 1
 	return left
 
@@ -300,6 +323,53 @@ func _build_pantry() -> Control:
 	return panel
 
 
+## Màu của đơn thứ mấy trong khu 4.
+func order_color(index: int) -> Color:
+	return ORDER_COLORS[index % ORDER_COLORS.size()]
+
+
+## Nguyên liệu nào đang được đơn nào cần: id nguyên liệu -> mảng màu.
+##
+## Chỉ những đơn ĐÃ NHẬN và chưa gửi mới góp màu vào đây. Nhận đơn xong là cả kệ
+## kho tự sáng lên đúng những thứ mình cần — đó là chỗ thay cho việc dò tên.
+func _wanted_colors() -> Dictionary:
+	var out := {}
+	for i in orders.size():
+		var order: Dictionary = orders[i]
+		var id: String = order.get("id", "")
+		if not _order_live(order) or served.has(id):
+			continue
+		var tint := order_color(i)
+		for item: String in RestaurantEvent.recipe(
+				order.get("shown_dish", order.get("dish", ""))):
+			if not out.has(item):
+				out[item] = []
+			(out[item] as Array).append(tint)
+	return out
+
+
+## Màu của những đơn đã nhận đang chờ đúng món này.
+func _colors_for(dish_id: String) -> Array:
+	var out: Array = []
+	for i in orders.size():
+		var order: Dictionary = orders[i]
+		var id: String = order.get("id", "")
+		if not _order_live(order) or served.has(id):
+			continue
+		if order.get("shown_dish", order.get("dish", "")) == dish_id:
+			out.append(order_color(i))
+	return out
+
+
+## Đơn này còn phải làm không: đã nhận, và không phải đơn đã báo sai tiền.
+##
+## Báo sai thanh toán là huỷ đơn — quán không nấu món cho một đơn mà tiền vào
+## không khớp, nên nó rời khỏi bếp ngay lúc bấm.
+func _order_live(order: Dictionary) -> bool:
+	return takes.get(order.get("id", ""), RestaurantEvent.TAKE_NONE) \
+		== RestaurantEvent.TAKE_CONFIRM
+
+
 func _fill_pantry() -> void:
 	for child in _pantry.get_children():
 		_pantry.remove_child(child)
@@ -307,15 +377,17 @@ func _fill_pantry() -> void:
 
 	# Kho chỉ mở khi bếp còn chỗ: đang canh lửa hay khay còn món chưa gửi thì thôi.
 	var live := plated.is_empty() and not _stove.running
+	var glow := _wanted_colors()
 	for group: Dictionary in RestaurantEvent.groups():
 		_pantry.add_child(PhoneData.line(group.get("name", ""), MUTED, FONT_NOTE))
 		var shelf := HFlowContainer.new()
-		shelf.add_theme_constant_override("h_separation", 4)
-		shelf.add_theme_constant_override("v_separation", 4)
+		shelf.add_theme_constant_override("h_separation", 6)
+		shelf.add_theme_constant_override("v_separation", 6)
 		_pantry.add_child(shelf)
 		for item: Dictionary in group.get("items", []):
 			var id: String = item.get("id", "")
-			shelf.add_child(Chip.make(id, item.get("name", ""), live, basket.has(id)))
+			shelf.add_child(Chip.make(id, item.get("name", ""), live, basket.has(id),
+				glow.get(id, [])))
 
 
 # --- Khu 2: menu ------------------------------------------------------------
@@ -334,13 +406,13 @@ func _fill_menu() -> void:
 	var due := not wanted.is_empty() and new_menu.is_empty()
 	_menu_panel.add_theme_stylebox_override("panel", _panel_style(due))
 
-	var board: Array = new_menu if not new_menu.is_empty() else RestaurantEvent.menu(player)
+	var board: Array = new_menu if not new_menu.is_empty() else RestaurantEvent.menu()
 	var grid := HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 2)
 	for id: String in board:
 		grid.add_child(PhoneData.line("%s — %d $" % [
-			RestaurantEvent.dish_name(id), RestaurantEvent.official_price(player, id)],
+			RestaurantEvent.dish_name(id), RestaurantEvent.official_price(id)],
 			TEXT, FONT_BODY))
 	_menu_box.add_child(grid)
 
@@ -460,7 +532,9 @@ func _fill_plate() -> void:
 				% cook_scores.size(), MUTED, FONT_NOTE))
 		return
 
-	var tray := DishTray.make(plated)
+	# Khay mang màu của chính đơn đang chờ món này, nên nhìn khay là biết thả vào
+	# thẻ nào. Nhiều đơn cùng đặt món ấy thì khay toả nhiều vòng, mỗi vòng một màu.
+	var tray := DishTray.make(plated, _colors_for(plated))
 	_plate_box.add_child(tray)
 	_plate_box.add_child(PhoneData.line(RestaurantEvent.say("plate_hint"),
 		MUTED, FONT_NOTE, true))
@@ -520,12 +594,15 @@ func _fill_orders() -> void:
 		_order_strip.add_child(PhoneData.line(
 			"Máy đặt món im lìm. Lượt này quán không có đơn nào.", MUTED, FONT_BODY, true))
 		return
-	for order: Dictionary in orders:
-		_order_strip.add_child(_order_card(order))
+	for i in orders.size():
+		_order_strip.add_child(_order_card(orders[i], i))
 
 
 ## Một thẻ đơn: khung chữ nhật riêng, và cũng là chỗ thả món khi gửi hàng.
-func _order_card(order: Dictionary) -> Control:
+##
+## Đơn đã nhận thì viền thẻ mang màu riêng của nó, và đúng màu ấy toả ra ở kệ kho
+## trên những nguyên liệu của món này.
+func _order_card(order: Dictionary, index: int) -> Control:
 	var id: String = order.get("id", "")
 	var shown: String = order.get("shown_dish", order.get("dish", ""))
 	var qty := int(order.get("qty", 1))
@@ -534,17 +611,25 @@ func _order_card(order: Dictionary) -> Control:
 	var take: String = takes.get(id, RestaurantEvent.TAKE_NONE)
 	var sent: String = served.get(id, "")
 
+	var cancelled := take == RestaurantEvent.TAKE_REPORT
 	var card := OrderCard.new()
 	card.order_id = id
-	card.accepts = sent.is_empty() and take != RestaurantEvent.TAKE_NONE
+	card.accepts = sent.is_empty() and take == RestaurantEvent.TAKE_CONFIRM
 	card.dropped.connect(_on_dish_served)
 	card.custom_minimum_size = Vector2(ORDER_CARD_WIDTH, 0.0)
+	var tint := order_color(index)
 	var style := StyleBoxFlat.new()
 	style.bg_color = CARD
 	style.set_corner_radius_all(8)
-	style.border_color = GOOD if not sent.is_empty() \
-		else (LIVE_LINE if card.accepts else PANEL_LINE)
-	style.set_border_width_all(2)
+	if cancelled:
+		style.border_color = MUTED
+	elif not sent.is_empty():
+		style.border_color = tint.darkened(0.35)
+	elif card.accepts:
+		style.border_color = tint
+	else:
+		style.border_color = PANEL_LINE
+	style.set_border_width_all(4 if card.accepts else 2)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 8
@@ -556,7 +641,8 @@ func _order_card(order: Dictionary) -> Control:
 	card.add_child(column)
 
 	column.add_child(PhoneData.line("%s ×%d" % [
-		RestaurantEvent.dish_name(shown), qty], TEXT, FONT_BIG))
+		RestaurantEvent.dish_name(shown), qty],
+		tint if card.accepts else TEXT, FONT_BIG))
 	column.add_child(PhoneData.line(order.get("customer", ""), MUTED, FONT_NOTE))
 
 	column.add_child(PhoneData.line("%s: %d $" % [
@@ -567,6 +653,13 @@ func _order_card(order: Dictionary) -> Control:
 	if staff != paid:
 		column.add_child(PhoneData.line(
 			RestaurantEvent.say("order_mismatch"), BAD, FONT_BODY))
+
+	if cancelled:
+		# Báo sai thanh toán là huỷ đơn: quán không nấu, khách được hoàn tiền và
+		# nhận thông báo. Thẻ nằm đó cho người chơi biết mình đã quyết gì thôi.
+		column.add_child(PhoneData.line(
+			RestaurantEvent.say("order_reported"), MUTED, FONT_BODY, true))
+		return card
 
 	if not sent.is_empty():
 		column.add_child(PhoneData.line("Đã gửi: %s" % RestaurantEvent.dish_name(sent),
@@ -584,11 +677,18 @@ func _order_card(order: Dictionary) -> Control:
 		return card
 
 	column.add_child(PhoneData.line(
-		RestaurantEvent.say("order_reported") if take == RestaurantEvent.TAKE_REPORT
-		else RestaurantEvent.say("order_confirmed"), MUTED, FONT_NOTE, true))
+		RestaurantEvent.say("order_confirmed"), MUTED, FONT_NOTE, true))
+	column.add_child(PhoneData.line(
+		"Nguyên liệu của món này đang toả viền %s ở kho." % _color_word(index),
+		tint, FONT_NOTE, true))
 	column.add_child(PhoneData.line("Công thức: %s" % _recipe_line(shown),
 		MUTED, FONT_NOTE, true))
 	return card
+
+
+## Tên gọi dân dã của màu đơn, để dòng nhắc ở thẻ đọc ra thành tiếng người.
+func _color_word(index: int) -> String:
+	return ORDER_COLOR_WORDS[index % ORDER_COLOR_WORDS.size()]
 
 
 func _card_button(text: String, on_press: Callable) -> Button:
@@ -613,6 +713,9 @@ func _on_take(order_id: String, choice: String) -> void:
 		return
 	takes[order_id] = choice
 	refresh()
+	# Huỷ nốt đơn cuối cùng cũng là hết việc của ca.
+	if is_done():
+		finish()
 
 
 ## Thả khay thành phẩm lên một thẻ đơn: món trong khay đi vào hộp của đơn ấy.
@@ -792,17 +895,80 @@ func _flash_note(text: String, color: Color) -> void:
 ## Một viên nguyên liệu trên kệ kho. Kéo nó thả vào bếp là cách duy nhất đưa
 ## nguyên liệu vào chảo.
 class Chip extends Button:
+	## Vòng sáng nở ra rồi tắt trong chừng này giây. Chậm vừa đủ để mắt bắt kịp
+	## chứ không nhấp nháy loạn lên.
+	const PULSE_SECONDS := 1.8
+
+	## Bề dày một vòng và khoảng cách giữa hai vòng liền nhau.
+	const RING_WIDTH := 2.0
+	const RING_GAP := 3.0
+
 	var ingredient_id: String = ""
 
-	static func make(id: String, name_: String, live: bool, used: bool) -> Chip:
+	## Màu của những đơn đang cần thứ này. Rỗng thì viên nằm im.
+	var tints: Array = []
+
+	var _time: float = 0.0
+
+	static func make(id: String, name_: String, live: bool, used: bool,
+			tints_: Array) -> Chip:
 		var chip := Chip.new()
 		chip.ingredient_id = id
 		chip.text = name_
+		chip.tints = tints_
 		chip.add_theme_font_size_override("font_size", 13)
 		chip.disabled = not live or used
 		if used:
 			chip.modulate = Color(0.55, 0.8, 0.55)
+		if not tints_.is_empty():
+			# Vòng sáng vẽ Ở TRONG viên chứ không toả ra ngoài: kệ kho nằm trong
+			# một khung cuộn, mà vẽ ra ngoài mép viên thì vòng tràn cả ra ngoài
+			# khung, đè lên viên bên cạnh và lòi khỏi cửa sổ.
+			#
+			# Nên viên tự nở ra để chứa chỗ ấy, và mấy vòng nằm gọn bên trong.
+			chip.add_theme_stylebox_override("normal", Chip.room(tints_.size()))
+			chip.add_theme_stylebox_override("hover", Chip.room(tints_.size()))
+			chip.add_theme_stylebox_override("pressed", Chip.room(tints_.size()))
+			chip.add_theme_stylebox_override("disabled", Chip.room(tints_.size()))
 		return chip
+
+	## Nền của viên đang sáng, chừa sẵn lề trong đủ cho `count` vòng.
+	static func room(count: int) -> StyleBoxFlat:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#242a36")
+		style.set_corner_radius_all(4)
+		var pad := Chip.ring_room(count)
+		style.content_margin_left = pad + 6.0
+		style.content_margin_right = pad + 6.0
+		style.content_margin_top = pad + 2.0
+		style.content_margin_bottom = pad + 2.0
+		return style
+
+	static func ring_room(count: int) -> float:
+		return float(count) * (RING_WIDTH + RING_GAP)
+
+	func _process(delta: float) -> void:
+		if tints.is_empty() or not is_visible_in_tree():
+			return
+		_time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if tints.is_empty():
+			return
+		# Mỗi màu một vòng, vòng ngoài cùng sát mép viên rồi lần lượt thụt vào.
+		# Cả chùm cùng đậm lên rồi cùng nhạt đi theo một nhịp, nên nhìn ra ngay là
+		# một khối chứ không phải mấy đường viền rời rạc.
+		var beat := fmod(_time, PULSE_SECONDS) / PULSE_SECONDS
+		var swell := sin(beat * PI)
+		for i in tints.size():
+			var pad := RING_WIDTH * 0.5 + float(i) * (RING_WIDTH + RING_GAP)
+			var ring := Rect2(Vector2(pad, pad), size - Vector2(pad, pad) * 2.0)
+			if ring.size.x <= 0.0 or ring.size.y <= 0.0:
+				break
+			var tint: Color = tints[i]
+			tint.a = 0.35 + 0.65 * swell
+			draw_rect(ring, tint, false, RING_WIDTH)
 
 	func _get_drag_data(_at: Vector2) -> Variant:
 		if disabled:
@@ -817,36 +983,70 @@ class Chip extends Button:
 
 ## Khay thành phẩm: kéo được, và chỗ thả là một thẻ đơn ở khu 4.
 class DishTray extends PanelContainer:
+	const RING_WIDTH := 3.0
+	const RING_GAP := 4.0
+
 	var dish_id: String = ""
 
-	static func make(id: String) -> DishTray:
+	## Màu của những đơn đang chờ đúng món này, vẽ thành mấy vòng trong lòng khay.
+	var tints: Array = []
+
+	var _time: float = 0.0
+
+	static func make(id: String, tints_: Array) -> DishTray:
 		var tray := DishTray.new()
 		tray.dish_id = id
+		tray.tints = tints_
+		var pad := float(maxi(tints_.size(), 1)) * (RING_WIDTH + RING_GAP)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("#2b3242")
-		style.border_color = Color("#f0c674")
+		# Khay mang màu của đơn đang chờ nó; không đơn nào chờ thì để màu trung
+		# tính, và đó cũng là dấu hiệu người chơi vừa nấu một món chẳng ai đặt.
+		style.border_color = tints_[0] if not tints_.is_empty() else Color("#7f838d")
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(8)
-		style.content_margin_left = 12
-		style.content_margin_right = 12
-		style.content_margin_top = 10
-		style.content_margin_bottom = 10
+		style.content_margin_left = pad + 10.0
+		style.content_margin_right = pad + 10.0
+		style.content_margin_top = pad + 8.0
+		style.content_margin_bottom = pad + 8.0
 		tray.add_theme_stylebox_override("panel", style)
 
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 2)
 		column.add_child(PhoneData.line(RestaurantEvent.dish_name(id),
 			Color("#e6eaf2"), 19))
-		column.add_child(PhoneData.line("Kéo thả vào thẻ đơn để gửi",
+		column.add_child(PhoneData.line(
+			"Kéo thả vào thẻ đơn cùng màu để gửi" if not tints_.is_empty()
+				else "Món này không đơn nào đang chờ",
 			Color("#989daa"), 12))
 		tray.add_child(column)
 		return tray
+
+	func _process(delta: float) -> void:
+		if tints.is_empty() or not is_visible_in_tree():
+			return
+		_time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if tints.is_empty():
+			return
+		var swell := sin(fmod(_time, Chip.PULSE_SECONDS) / Chip.PULSE_SECONDS * PI)
+		for i in tints.size():
+			var pad := RING_WIDTH * 0.5 + float(i) * (RING_WIDTH + RING_GAP)
+			var ring := Rect2(Vector2(pad, pad), size - Vector2(pad, pad) * 2.0)
+			if ring.size.x <= 0.0 or ring.size.y <= 0.0:
+				break
+			var tint: Color = tints[i]
+			tint.a = 0.4 + 0.6 * swell
+			draw_rect(ring, tint, false, RING_WIDTH)
 
 	func _get_drag_data(_at: Vector2) -> Variant:
 		var ghost := Label.new()
 		ghost.text = RestaurantEvent.dish_name(dish_id)
 		ghost.add_theme_font_size_override("font_size", 17)
-		ghost.add_theme_color_override("font_color", Color("#f0c674"))
+		ghost.add_theme_color_override("font_color",
+			tints[0] if not tints.is_empty() else Color("#f0c674"))
 		set_drag_preview(ghost)
 		return {"dish": dish_id}
 

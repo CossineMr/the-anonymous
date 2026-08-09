@@ -81,8 +81,6 @@ const TAKE_CONFIRM := "confirm"
 const TAKE_REPORT := "report"
 
 ## Khoá của trạng thái công việc, cất trong `Player.work_state`.
-const KEY_MENU := "menu"           ## 5 món đang công khai trên Ngon Go
-const KEY_PRICES := "prices"       ## giá chính thức: id món -> tiền
 const KEY_SHIFT := "shift"         ## đã làm xong bao nhiêu ca
 const KEY_CONTRACT := "contract"   ## hợp đồng dài bao nhiêu ca
 const KEY_SERVED := "served"       ## số đơn giao trót lọt
@@ -193,6 +191,11 @@ static func recipe_main(dish_id: String) -> Array:
 
 # --- Bốc tình huống trước cửa -----------------------------------------------
 
+## Tình huống của lượt này khi người chơi bước vào quán.
+##
+## Một vòng gồm đúng những tình huống đang mở với người này, bốc không lặp lại
+## cho tới khi hết vòng rồi nạp lại từ đầu — kể cả bảng tuyển dụng. Xem chú thích
+## dài hơn ở `NewsroomEvent.situation()`.
 static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 	var pool: Array = []
 	var fallback: Array = []
@@ -200,13 +203,29 @@ static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 		if not _is_open(entry, actor):
 			continue
 		fallback.append(entry)
-		if entry.get("recruit", false) or not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
+		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
 			pool.append(entry)
 	return _pick(pool if not pool.is_empty() else fallback, rng)
 
 
-static func _prunes(entry: Dictionary) -> bool:
-	return not entry.get("recruit", false)
+## Đã đi hết một vòng chưa: mọi tình huống đang mở đều đã gặp qua.
+static func exhausted(actor: Player) -> bool:
+	for entry: Dictionary in data().get("situations", []):
+		if not _is_open(entry, actor):
+			continue
+		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
+			return false
+	return true
+
+
+## Nạp lại danh sách tình huống nếu vừa gặp nốt cái cuối cùng của vòng.
+static func recycle(actor: Player) -> void:
+	if exhausted(actor):
+		actor.seen.erase(SEEN_SITUATIONS)
+
+
+static func _prunes(_entry: Dictionary) -> bool:
+	return true
 
 
 static func _is_open(entry: Dictionary, actor: Player) -> bool:
@@ -316,15 +335,16 @@ static func menu_due(actor: Player) -> bool:
 	return w >= 3 and (w - 3) % menu_every() == 0
 
 
-static func menu(actor: Player) -> Array:
-	return work_state(actor).get(KEY_MENU, [])
+## Menu quán đang treo. Đây là của QUÁN chứ không của người làm thuê — quán vẫn
+## đổi menu và vẫn bán hàng cả những lượt chưa ai vào làm.
+static func menu() -> Array:
+	return Game.shop_menu()
 
 
 ## Giá chính thức của một món trên menu quán. Đây là con số thật, không phải con
-## số hiển thị — xem `Shift.staff_price`.
-static func official_price(actor: Player, dish_id: String) -> int:
-	var prices: Dictionary = work_state(actor).get(KEY_PRICES, {})
-	return int(prices.get(dish_id, dish_price(dish_id)))
+## số hiển thị: cái COS bẻ cong chỉ là chữ trên màn hình của một phía.
+static func official_price(dish_id: String) -> int:
+	return Game.shop_price(dish_id)
 
 
 ## Lương thực nhận mỗi lượt. Uy tín nghề rơi xuống mức cảnh báo thì cắt một nửa.
@@ -361,11 +381,12 @@ static func may_extend(actor: Player) -> bool:
 ## Quán vẫn phải có việc mà làm, nên máy dựng một tới ba người khách. Bốc từ hạt
 ## giống ván nên mọi máy dựng ra đúng bấy nhiêu đơn, đúng bấy nhiêu món.
 static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
-	var board: Array = menu(actor)
+	var board: Array = menu()
 	if board.is_empty():
 		board = pick_dishes([], menu_size(), rng)
 	# Thử việc thì một đơn thôi cho quen tay; làm thật rồi mới đông khách.
-	var count := 1 if is_training(actor) else rng.randi_range(1, int(work().get("orders_max", 3)))
+	var count := 1 if actor != null and is_training(actor) \
+		else rng.randi_range(1, int(work().get("orders_max", 3)))
 	var out: Array = []
 	for i in count:
 		out.append({
@@ -408,13 +429,23 @@ static func dress_order(actor: Player, raw: Dictionary,
 		else:
 			who = "Khách"
 
-	var official := official_price(actor, picked)
+	var official := official_price(picked)
 	var touched := COS_NONE
 	var gap := 0
 	var shown := picked
-	# Thử việc thì chưa có đơn lệch: hai lượt đầu để người chơi biết "bình thường"
-	# trông ra sao đã.
-	if not is_training(actor) and rng.randf() < float(work().get("cos_chance", 0.35)):
+	# Ba chỗ COS không ra tay:
+	#
+	#   * hai lượt thử việc — để người chơi biết "bình thường" trông ra sao đã;
+	#   * những lượt quán không có ai làm — không có màn hình nhân viên nào để bẻ;
+	#   * và ĐƠN CỦA NGƯỜI CHƠI KHÁC.
+	#
+	# Chỗ thứ ba là chủ ý. COS chặn luồng tin giữa hai người rồi bẻ cong nó, nên
+	# thả nó vào một giao dịch giữa hai người chơi thật là gieo nghi ngờ giữa hai
+	# người mà không ai trong cuộc biết vì sao. Cơ chế ấy đáng để làm cho tử tế
+	# chứ không nên để nó lẫn vào đây; tạm thời COS chỉ đụng tới khách của máy.
+	if actor != null and not is_training(actor) \
+			and String(raw.get("buyer", "")).is_empty() \
+			and rng.randf() < float(work().get("cos_chance", 0.35)):
 		var roll := rng.randf()
 		if roll < float(work().get("cos_dish_share", 0.2)):
 			touched = COS_DISH
@@ -533,6 +564,7 @@ static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 	var picked := situation(actor, rng)
 	if _prunes(picked):
 		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+		recycle(actor)
 	return {"text": "Bạn rời khỏi quán ăn."}
 
 
@@ -542,6 +574,7 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 	var picked := situation(actor, rng)
 	if _prunes(picked):
 		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+		recycle(actor)
 
 	actor.job = JOB
 	actor.job_level = 1
@@ -550,13 +583,8 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 	actor.career = int(work().get("career_start", 4))
 	actor.start_busy(Player.BUSY_WORK, lock_turns())
 
-	var board := pick_dishes([], menu_size(), rng)
-	var prices := {}
-	for id: String in board:
-		prices[id] = dish_price(id)
+	# Menu thì quán đã treo sẵn từ trước, người mới vào không phải dựng lại.
 	actor.work_state = {
-		KEY_MENU: board,
-		KEY_PRICES: prices,
 		KEY_SHIFT: 0,
 		KEY_CONTRACT: lock_turns(),
 		KEY_SERVED: 0,
@@ -591,10 +619,13 @@ static func resolve_shift(actor: Player, orders: Array,
 	# Cách xử lý từng đơn: nhận hay báo sai tiền.
 	var takes: Dictionary = report.get("takes", {})
 	var served: Dictionary = report.get("served", {})
-	var right_pay := 0
-	var wrong_pay := 0
 	var sent := 0
 	var mistaken := 0
+	# Mỗi cách xử lý đơn có lời riêng của nó — xác nhận đúng, xác nhận cho lọt,
+	# báo đúng, báo nhầm. Gom theo lời chứ không gom theo đúng/sai, nếu không thì
+	# một đơn xác nhận đúng lại bị kể thành "bạn báo sai thanh toán".
+	var verdicts: Dictionary = {}
+	var spoken: Array[String] = []
 	for order: Dictionary in orders:
 		var id: String = order.get("id", "")
 		var take: String = takes.get(id, TAKE_NONE)
@@ -602,10 +633,15 @@ static func resolve_shift(actor: Player, orders: Array,
 			touched = true
 			var verdict := judge_take(order, take)
 			delta += int(verdict["career"])
-			if verdict["right"]:
-				right_pay += 1
-			else:
-				wrong_pay += 1
+			var told: String = verdict["text"]
+			if not verdicts.has(told):
+				spoken.append(told)
+			verdicts[told] = int(verdicts.get(told, 0)) + 1
+			# Báo sai thanh toán là huỷ đơn: quán không nấu món cho một đơn mà
+			# tiền vào không khớp. Khách được hoàn tiền và nhận thông báo.
+			if take == TAKE_REPORT:
+				order["cancelled"] = true
+				continue
 		var box: String = served.get(id, "")
 		if box.is_empty():
 			continue
@@ -619,10 +655,9 @@ static func resolve_shift(actor: Player, orders: Array,
 			mistaken += 1
 	if sent > 0:
 		lines.append("Đã gửi %d đơn." % sent)
-	if right_pay > 0:
-		lines.append(say("report_right"))
-	if wrong_pay > 0:
-		lines.append(say("report_wrong"))
+	for told: String in spoken:
+		var times := int(verdicts[told])
+		lines.append(told if times <= 1 else "%s (×%d)" % [told, times])
 	if mistaken > 0:
 		lines.append("Có %d hộp bạn gửi không đúng món khách đặt." % mistaken)
 
@@ -654,11 +689,7 @@ static func resolve_shift(actor: Player, orders: Array,
 	# lượt này và chỉ đọc menu mới từ lượt sau.
 	var fresh: Array = report.get("menu", [])
 	if not fresh.is_empty():
-		var prices := {}
-		for id: String in fresh:
-			prices[id] = dish_price(id)
-		state[KEY_MENU] = fresh
-		state[KEY_PRICES] = prices
+		Game.set_shop_menu(fresh)
 		lines.append("Menu mới đã đăng lên Ngon Go, khách sẽ thấy từ lượt sau.")
 
 	actor.career = clampi(actor.career + delta, career_floor(), career_max())

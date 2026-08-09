@@ -1,0 +1,26 @@
+Tình huống 1 — Khu cấp cứu đông nghẹt
+
+Vừa bước vào bệnh viện, người chơi lập tức nghe thấy tiếng gọi của nhân viên y tế và tiếng bánh xe cáng lăn liên tục. Khu vực cấp cứu hôm nay đông hơn thường lệ. Một người bị tai nạn giao thông đang được đưa vào phòng cấp cứu, trong khi phía bên ngoài, người nhà đứng chờ với vẻ mặt căng thẳng. Một bác sĩ vừa bước nhanh qua hành lang, trên tay cầm tập hồ sơ dày. Người chơi còn nhìn thấy một vài bệnh nhân đang ngồi chờ, có người bó tay, có người phải chống nạng, có người đang được y tá kiểm tra vết thương. Không khí trong bệnh viện khiến người chơi bất giác cảm thấy nơi đây luôn phải sẵn sàng cho những tình huống bất ngờ. Sau một lúc quan sát, người chơi tiếp tục hành trình của mình.
+
+Tình huống 2 — Người nhà đang lo lắng
+
+Khi bước vào bệnh viện, người chơi bắt gặp một gia đình đang ngồi chờ trước khu khám bệnh. Một người lớn tuổi liên tục nhìn về phía cánh cửa phòng khám, còn một người khác vừa gọi điện vừa cố trấn an những người còn lại. Gần đó, một y tá nhẹ nhàng hướng dẫn một bệnh nhân đến khu vực kiểm tra. Trên hành lang, người chơi bắt gặp đủ mọi hình ảnh quen thuộc: người chống nạng, người đeo băng tay, người ngồi trên xe lăn và những người đang kiên nhẫn chờ đến lượt khám. Không ai biết chính xác chuyện gì đang xảy ra với những người xung quanh, nhưng ai cũng có lý do riêng để có mặt ở đây. Người chơi đứng lại một lúc, rồi rời khỏi bệnh viện để tiếp tục di chuyển.
+
+Tình huống 3 — Một ca cấp cứu bất ngờ
+
+Người chơi vừa bước vào sảnh bệnh viện thì bất ngờ nghe tiếng chuông báo động vang lên. Một nhóm nhân viên y tế nhanh chóng di chuyển về phía cửa ra vào. Một chiếc xe cấp cứu vừa dừng lại bên ngoài, và bệnh nhân được đưa xuống cáng trong tình trạng cần được xử lý khẩn cấp. Những người đang ngồi chờ lập tức né sang hai bên để nhường đường. Một bác sĩ vừa đi vừa trao đổi nhanh với đồng nghiệp, trong khi y tá chuẩn bị các dụng cụ cần thiết. Chỉ trong vài phút, khu vực vốn khá yên tĩnh đã trở nên náo động. Người chơi không biết người gặp nạn là ai hay chuyện gì đã xảy ra, nhưng cảnh tượng đó khiến người chơi nhận ra rằng một biến cố có thể xảy ra bất cứ lúc nào. Sau khi tình hình ổn định, người chơi tiếp tục hành trình.
+
+Tình huống 4 — Hành lang ngày càng đông
+
+Bước vào bệnh viện, người chơi nhận ra hôm nay lượng người đến khám đông bất thường. Những hàng ghế trong sảnh gần như đã kín chỗ. Một số bệnh nhân cầm phiếu khám ngồi chờ, trong khi người thân đứng bên cạnh hỏi nhân viên y tế về thời gian đến lượt. Trên bảng điện tử liên tục xuất hiện số thứ tự mới. Một em nhỏ đang được người nhà dỗ dành vì sợ tiêm, còn ở phía đối diện, một bệnh nhân vừa được kiểm tra xong đang chậm rãi bước ra khỏi phòng khám. Tiếng gọi số, tiếng trò chuyện và tiếng bước chân hòa vào nhau tạo nên một khung cảnh bận rộn nhưng quen thuộc. Người chơi quan sát một lúc, cảm nhận được sự tất bật của bệnh viện rồi rời đi, tiếp tục cuộc hành trình trên bàn cờ.
+//////////////
+Tình huống khi người chơi vào ô Bệnh viện
+
+Khi người chơi di chuyển vào ô Bệnh viện, hệ thống sẽ ngẫu nhiên kích hoạt 1 trong 4 tình huống đã được thiết kế sẵn.
+
+Khác với một số ô công trình khác có cơ chế lọc hoặc giới hạn tần suất xuất hiện tình huống, 4 tình huống của Bệnh viện không áp dụng cơ chế lọc. Vì vậy, mỗi lần người chơi vào Bệnh viện, hệ thống sẽ ngẫu nhiên chọn một trong bốn tình huống, và bất kỳ tình huống nào cũng có thể xuất hiện lặp lại, nghĩa là KHÔNG CÓ bộ lọc tình huống như các công trình khác.
+
+Các tình huống này chủ yếu nhằm tạo bối cảnh và giúp người chơi cảm nhận được không khí của bệnh viện, không trực tiếp tạo thêm trạng thái bất lợi cho người chơi.
+
+
+

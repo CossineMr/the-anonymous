@@ -1,0 +1,38 @@
+{
+  "_note": "Hai mươi trạng thái bất lợi, chép từ DESCRIBE/Danh sách trạng thái bất lợi.txt. 'turns' là số lượt nằm viện, 'fee' là phí điều trị. Mang nhiều trạng thái cùng lúc thì số lượt KHÔNG cộng dồn — lấy trạng thái lâu nhất — nhưng phí thì cộng, vì bệnh viện chữa từng thứ một.",
+
+  "_life_note": "'grace' là số lượt được cầm cự trước khi trạng thái bắt đầu ăn vào điểm mạng, 'damage' là mức mất tính theo phần trăm của một trái tim. Càng nghiêm trọng thì grace càng ngắn và damage càng lớn: người chơi càng ít thời gian tới Bệnh viện. Đồng hồ đếm xong thì trừ điểm mạng RỒI ĐẶT LẠI, chứ trạng thái không biến mất — chịu mất một trái tim để khỏi phải chữa là đường cụt.",
+
+  "levels": {
+    "Nhẹ": "#7fb069",
+    "Trung bình": "#e0b04f",
+    "Nặng": "#e08a4f",
+    "Rất nặng": "#e0574f"
+  },
+
+  "list": [
+    {"id": "tray_xuoc", "name": "Trầy xước", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
+    {"id": "bam_tim", "name": "Bầm tím", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
+    {"id": "dau_mat", "name": "Đau mắt", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
+    {"id": "dau_dau", "name": "Đau đầu", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
+    {"id": "dau_bung", "name": "Đau bụng", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
+
+    {"id": "chong_mat", "name": "Chóng mặt", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 25, "fee": 40},
+    {"id": "sung_mat", "name": "Sưng mặt", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
+    {"id": "sot", "name": "Sốt", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
+    {"id": "hoang_so", "name": "Hoảng sợ", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
+    {"id": "mat_ngu", "name": "Mất ngủ", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 25, "fee": 40},
+    {"id": "tieu_chay_cap", "name": "Tiêu chảy cấp", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
+
+    {"id": "gay_tay", "name": "Gãy tay", "turns": 3, "level": "Nặng", "grace": 2, "damage": 50, "fee": 60},
+    {"id": "chan_thuong_mat", "name": "Chấn thương mắt", "turns": 3, "level": "Nặng", "grace": 2, "damage": 50, "fee": 60},
+    {"id": "gay_xuong_suon", "name": "Gãy xương sườn", "turns": 3, "level": "Nặng", "grace": 2, "damage": 75, "fee": 60},
+    {"id": "cum_nang", "name": "Cúm nặng", "turns": 3, "level": "Nặng", "grace": 2, "damage": 50, "fee": 60},
+    {"id": "viem_phe_quan_cap", "name": "Viêm phế quản cấp", "turns": 3, "level": "Nặng", "grace": 2, "damage": 75, "fee": 60},
+
+    {"id": "gay_chan", "name": "Gãy chân", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80},
+    {"id": "viem_phoi", "name": "Viêm phổi", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80},
+    {"id": "xuat_huyet", "name": "Xuất huyết", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80},
+    {"id": "sot_xuat_huyet", "name": "Sốt xuất huyết", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80}
+  ]
+}

@@ -5,7 +5,8 @@
     "communicator": "Nhà truyền thông",
     "teacher": "Giáo viên",
     "student": "Học sinh",
-    "eatery_staff": "Nhân viên quán ăn"
+    "eatery_staff": "Nhân viên quán ăn",
+    "fastfood_staff": "Nhân viên Fast Food"
   },
   "skills": {
     "respectable": {
@@ -233,6 +234,26 @@
       "description": "Bệnh viện hiện đại, xanh mát với nhiều cây cối, nằm trong khu đô thị sinh thái. Nhân viên y tế và bệnh nhân đang tấp nập đi lại dưới sân.",
       "actions": [
         {
+          "id": "hosp_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi bệnh viện, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "hosp_treat",
+          "label": "Nhập viện điều trị",
+          "icon": "plus_circle",
+          "description": "Nằm viện chữa những trạng thái bất lợi đang mang, trả phí khi xuất viện.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": ["*"]
+        },
+        {
           "id": "medical_support",
           "label": "Nhận hỗ trợ y tế",
           "icon": "medical",
@@ -240,15 +261,6 @@
           "jobs": [],
           "requires_flags": [],
           "requires_statuses": []
-        },
-        {
-          "id": "treat_condition",
-          "label": "Điều trị trạng thái bất lợi",
-          "icon": "plus_circle",
-          "description": "Điều trị các trạng thái bất lợi mà bạn đang mang.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": ["*"]
         }
       ]
     },
@@ -432,6 +444,36 @@
       "image": "res://art/CONSTRUCTION/FAST_FOOD_RESTAURANT.png",
       "description": "Không gian nhà hàng thức ăn nhanh hiện đại, nổi bật với tông màu đỏ, vàng và trắng. Các dãy bàn ghế xếp ngăn nắp trước quầy phục vụ có bảng thực đơn điện tử và các thiết bị chế biến tiện nghi.",
       "actions": [
+        {
+          "id": "fast_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi cửa hàng, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "fast_apply",
+          "label": "Đăng ký làm việc",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên Fast Food, ở lại cửa hàng mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["fastfood_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "fast_shift",
+          "label": "Làm ca hôm nay",
+          "icon": "meal",
+          "description": "Xử lý hàng đợi đơn Ngon Go của ca làm hôm nay.",
+          "jobs": ["fastfood_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
         {
           "id": "grab_fastfood",
           "label": "Gọi một suất ăn nhanh",

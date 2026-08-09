@@ -24,6 +24,16 @@ const HUNGER := Color("#e0a34f")
 const THIRST := Color("#5bc0eb")
 const GOOD := Color("#7fc97f")
 const BAD := Color("#e0574f")
+const ACCENT := Color("#f0c674")
+
+## Thẻ lọc hàng quán: thẻ đang chọn sáng hẳn lên, mấy thẻ kia chìm vào nền.
+const TAG_ON := Color("#eef1f5")
+const TAG_ON_TEXT := Color("#161a21")
+const TAG_OFF := Color("#252a34")
+const TAG_HEIGHT := 26.0
+
+## Một nấc con lăn chuột đẩy hàng thẻ đi bao nhiêu.
+const TAG_STEP := 48
 
 ## Người chơi đặt cả giỏ: mỗi phần tử { id, qty }.
 signal ordered(lines: Array)
@@ -35,6 +45,11 @@ const TAB_MENU := "menu"
 const TAB_CART := "cart"
 const TAB_ORDERS := "orders"
 
+## Những dòng đã bấm đặt trong lượt này nhưng chưa tới Giai đoạn Thực thi: mỗi
+## dòng { id, qty }. Bàn đấu cập nhật, mục Đơn đã đặt đọc để hiện chúng ngay —
+## bấm xong là thấy đơn của mình chuyển sang bên ấy, không phải chờ hết lượt.
+var placed_lines: Array = []
+
 var player: Player
 
 ## Tiền của những món đã đặt trong lượt này nhưng chưa tới Giai đoạn Thực thi.
@@ -45,6 +60,21 @@ var pending_cost: int = 0
 var cart: Dictionary = {}
 
 var _tab: String = TAB_MENU
+
+## Hàng quán đang lọc ở mục Thực đơn, rỗng nghĩa là xem tất cả.
+var _place: String = ""
+
+## Chỗ cuộn của từng vùng, giữ lại qua mỗi lần dựng lại trang. Thêm một món vào
+## giỏ là cả trang dựng lại từ đầu, mà người chơi thì đang đứng giữa danh sách:
+## bật về đầu trang sau mỗi lần bấm thì chọn món thứ hai đã thấy phiền.
+##
+## Khoá là mã mục cho danh sách dọc, còn hàng thẻ lọc thì dùng KEY_TAGS.
+var _scroll_at: Dictionary = {}
+
+## Vùng cuộn của lần dựng gần nhất theo từng khoá: mã khoá -> [vùng cuộn, ngang].
+var _live: Dictionary = {}
+
+const KEY_TAGS := "tags"
 
 
 func setup(player_: Player) -> void:
@@ -64,6 +94,7 @@ func clear_cart() -> void:
 
 
 func _build() -> void:
+	_save_scroll()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -98,7 +129,7 @@ func _tabs() -> HBoxContainer:
 	for entry: Array in [
 			[TAB_MENU, tr("Thực đơn")],
 			[TAB_CART, tr("Giỏ hàng (%d)") % _cart_count()],
-			[TAB_ORDERS, tr("Đơn đã nhận")]]:
+			[TAB_ORDERS, tr("Đơn đã đặt")]]:
 		var button := Button.new()
 		button.text = entry[1]
 		button.toggle_mode = true
@@ -116,13 +147,158 @@ func _switch(tab: String) -> void:
 	_build()
 
 
+## Nhặt chỗ cuộn của mọi vùng đang hiện. Gọi ngay trước khi dọn cây, và phải
+## nhặt vào đúng khoá của lần dựng trước — lúc ấy `_tab` có thể đã là mục mới.
+func _save_scroll() -> void:
+	for key: String in _live:
+		var entry: Array = _live[key]
+		var scroll: ScrollContainer = entry[0]
+		if is_instance_valid(scroll):
+			_scroll_at[key] = scroll.scroll_horizontal if entry[1] else scroll.scroll_vertical
+	_live.clear()
+
+
+## Nhớ một vùng cuộn vừa dựng, rồi trả nó về đúng chỗ cũ.
+##
+## Phải chờ hết một khung hình mới gán được: ngay sau khi thêm thẻ vào cột, vùng
+## cuộn chưa biết cột dài bao nhiêu nên số nào gán vào cũng bị kẹp về 0.
+func _hold_scroll(scroll: ScrollContainer, key: String, sideways: bool = false) -> void:
+	_live[key] = [scroll, sideways]
+	var offset := int(_scroll_at.get(key, 0))
+	if offset <= 0 or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	# Trang có thể đã dựng lại lần nữa trong lúc chờ; chỉ vùng đang hiện mới được
+	# kéo về.
+	if not is_instance_valid(scroll) or (_live.get(key, [null]) as Array)[0] != scroll:
+		return
+	if sideways:
+		scroll.scroll_horizontal = offset
+	else:
+		scroll.scroll_vertical = offset
+
+
 # --- Thực đơn ---------------------------------------------------------------
 
 func _build_menu() -> void:
+	var sections := PhoneData.sections()
+	add_child(_tag_row(sections))
+
 	var parts := PhoneData.scroll_column()
-	add_child(parts[0])
-	for dish: Dictionary in PhoneData.listing():
-		(parts[1] as VBoxContainer).add_child(_card(dish))
+	var scroll: ScrollContainer = parts[0]
+	add_child(scroll)
+	_hold_scroll(scroll, _tab)
+	var column: VBoxContainer = parts[1]
+	# Hàng chia theo công trình bán nó, để người mua biết mình đang đặt của ai —
+	# và để chỗ nào đã có gian bếp thật trong game thì nói rõ ra.
+	for section: Dictionary in sections:
+		if not _place.is_empty() and section.get("id", "") != _place:
+			continue
+		column.add_child(_section_head(section))
+		var items: Array = section.get("items", [])
+		if items.is_empty():
+			column.add_child(PhoneData.line(
+				tr("Chỗ này đang không bán gì."), MUTED, 10, true))
+			continue
+		for dish: Dictionary in items:
+			column.add_child(_card(dish))
+
+
+## Hàng thẻ lọc theo hàng quán, cuộn ngang. Bốn nơi gộp vào một dải thì dài quá:
+## ai đã biết mình muốn ăn ở đâu thì bấm đúng thẻ của nơi đó, khỏi cuộn qua thực
+## đơn của ba nơi kia.
+func _tag_row(sections: Array) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.custom_minimum_size = Vector2(0.0, TAG_HEIGHT)
+	# Hàng thẻ rộng hơn màn hình mà thanh cuộn thì giấu đi, nên phải tự lái con
+	# lăn chuột sang ngang: không có nó thì mấy thẻ cuối không cách nào với tới.
+	scroll.gui_input.connect(func(event: InputEvent) -> void: _tag_wheel(scroll, event))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.add_child(_tag("", tr("Tất cả")))
+	for section: Dictionary in sections:
+		row.add_child(_tag(section.get("id", ""), section.get("name", "")))
+	scroll.add_child(row)
+	# Bấm một thẻ là dựng lại cả hàng, mà thẻ vừa bấm thì phải còn nguyên chỗ cũ
+	# chứ không được trôi ra khỏi màn hình.
+	_hold_scroll(scroll, KEY_TAGS, true)
+	return scroll
+
+
+func _tag_wheel(scroll: ScrollContainer, event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	var step := 0
+	match button.button_index:
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT:
+			step = -TAG_STEP
+		MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT:
+			step = TAG_STEP
+		_:
+			return
+	scroll.scroll_horizontal += step
+	scroll.accept_event()
+
+
+func _tag(place: String, label: String) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	var on := _place == place
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, _tag_style(on))
+	button.add_theme_color_override("font_color", TAG_ON_TEXT if on else TEXT)
+	button.add_theme_color_override("font_hover_color", TAG_ON_TEXT if on else ACCENT)
+	button.add_theme_color_override("font_pressed_color", TAG_ON_TEXT if on else ACCENT)
+	button.pressed.connect(func() -> void: _pick_place.call_deferred(place))
+	return button
+
+
+func _tag_style(on: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = TAG_ON if on else TAG_OFF
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 11
+	style.content_margin_right = 11
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	return style
+
+
+func _pick_place(place: String) -> void:
+	if _place == place:
+		return
+	_place = place
+	# Đổi hàng quán là đổi hẳn danh sách bên dưới, giữ chỗ cuộn cũ chẳng còn nghĩa
+	# gì nữa: thực đơn mới phải hiện từ món đầu tiên. Quên luôn vùng cuộn đang
+	# sống, kẻo _save_scroll() chép lại chỗ cũ vào. Hàng thẻ ở trên thì ngược lại,
+	# nó không đổi nên cứ để nguyên chỗ người chơi vừa kéo tới.
+	_live.erase(TAB_MENU)
+	_scroll_at[TAB_MENU] = 0
+	_build()
+
+
+## Dòng tên một công trình trong thực đơn.
+func _section_head(section: Dictionary) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var name_line := PhoneData.line(String(section.get("name", "")).to_upper(), ACCENT, 12)
+	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_line)
+	head.add_child(PhoneData.line(
+		tr("Đang mở") if section.get("ready", false) else tr("Sắp có"),
+		GOOD if section.get("ready", false) else MUTED, 10))
+	box.add_child(head)
+	if not String(section.get("note", "")).is_empty():
+		box.add_child(PhoneData.line(section["note"], MUTED, 10, true))
+	return box
 
 
 ## Số tiền còn thật sự tiêu được: ví trừ đi phần đã hứa cho những món đặt trong
@@ -199,7 +375,9 @@ func _add_to_cart(item_id: String) -> void:
 
 func _build_cart() -> void:
 	var parts := PhoneData.scroll_column()
-	add_child(parts[0])
+	var scroll: ScrollContainer = parts[0]
+	add_child(scroll)
+	_hold_scroll(scroll, _tab)
 	var column: VBoxContainer = parts[1]
 
 	if cart.is_empty():
@@ -208,8 +386,18 @@ func _build_cart() -> void:
 			MUTED, 11, true))
 		return
 
-	for id: String in cart:
-		column.add_child(_cart_row(id, int(cart[id])))
+	# Giỏ cũng xếp theo công trình như thực đơn: mua của bốn nơi thì đó là bốn
+	# đơn khác nhau, không phải một mớ lẫn lộn.
+	for section: Dictionary in PhoneData.sections():
+		var mine: Array = []
+		for id: String in cart:
+			if PhoneData.place_of(id) == section.get("id", ""):
+				mine.append(id)
+		if mine.is_empty():
+			continue
+		column.add_child(_section_head(section))
+		for id: String in mine:
+			column.add_child(_cart_row(id, int(cart[id])))
 
 	var total := _cart_cost()
 	column.add_child(PhoneData.line(tr("Tổng cộng: %d $") % total, PRICE, 13))
@@ -276,27 +464,92 @@ func _place_order() -> void:
 		lines.append({"id": id, "qty": int(cart[id])})
 	if lines.is_empty():
 		return
+	# Bấm xong là giỏ trống ngay và mở sang mục Đơn đã đặt: người chơi phải thấy
+	# đơn của mình đã chuyển chỗ, chứ không đứng nhìn cái giỏ y nguyên mà đoán.
+	_tab = TAB_ORDERS
 	ordered.emit.call_deferred(lines)
 
 
 # --- Đơn đã nhận ------------------------------------------------------------
 
+## Mục Đơn đã đặt: đơn vừa bấm trong lượt, đơn đang trên đường, rồi tới đơn đã
+## tới tay. Ba nhóm xếp theo đúng đường đi của một đơn hàng.
 func _build_orders() -> void:
 	var parts := PhoneData.scroll_column()
-	add_child(parts[0])
+	var scroll: ScrollContainer = parts[0]
+	add_child(scroll)
+	_hold_scroll(scroll, _tab)
 	var column: VBoxContainer = parts[1]
 
-	if player == null or player.receipts.is_empty():
+	var flying := Game.deliveries_for(player.id) if player != null else []
+	var fresh := placed_lines
+	var arrived := player.receipts if player != null else []
+
+	if fresh.is_empty() and flying.is_empty() and arrived.is_empty():
 		column.add_child(PhoneData.line(
-			tr("Chưa có đơn nào tới nơi. Đơn vừa đặt cần hai lượt để về tới túi."),
+			tr("Chưa đặt đơn nào. Chọn món ở mục Thực đơn rồi bấm đặt hàng."),
 			MUTED, 11, true))
 		return
 
-	column.add_child(PhoneData.line(
-		tr("Quán gửi nhầm món thì báo lỗi ở đây để được hoàn tiền. Báo bừa thì mất uy tín."),
-		MUTED, 10, true))
-	for receipt: Dictionary in player.receipts:
+	for line: Dictionary in fresh:
+		column.add_child(_placed_card(line))
+	for delivery: Dictionary in flying:
+		column.add_child(_flying_card(delivery))
+
+	if not arrived.is_empty():
+		column.add_child(PhoneData.line(
+			tr("Quán gửi nhầm món thì báo lỗi ở đây để được hoàn tiền. Báo bừa thì mất uy tín."),
+			MUTED, 10, true))
+	for receipt: Dictionary in arrived:
 		column.add_child(_receipt_card(receipt))
+
+
+## Đơn vừa bấm đặt trong lượt này, chưa tới Giai đoạn Thực thi nên chưa trừ tiền.
+func _placed_card(line: Dictionary) -> PanelContainer:
+	var goods := PhoneData.goods(line.get("id", ""))
+	var count := maxi(int(line.get("qty", 1)), 1)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	card.add_child(column)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var name_line := PhoneData.line("%s ×%d" % [goods.get("name", ""), count], TEXT, 12)
+	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_line)
+	head.add_child(PhoneData.line("%d $" % (int(goods.get("price", 0)) * count), PRICE, 12))
+	column.add_child(head)
+	column.add_child(PhoneData.line(goods.get("shop", ""), MUTED, 10))
+	column.add_child(PhoneData.line(
+		tr("Đang chờ chốt lượt. Bỏ cả lượt thì đơn này cũng huỷ theo."), ACCENT, 11, true))
+	return card
+
+
+## Đơn đang trên đường, kèm số lượt nữa mới cầm được.
+func _flying_card(delivery: Dictionary) -> PanelContainer:
+	var goods: Dictionary = delivery.get("goods", {})
+	var count := maxi(int(delivery.get("count", 1)), 1)
+	var left := int(delivery.get("turns_left", 0))
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	card.add_child(column)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var name_line := PhoneData.line("%s ×%d" % [goods.get("name", ""), count], TEXT, 12)
+	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_line)
+	head.add_child(PhoneData.line("%d $" % int(delivery.get("paid", 0)), PRICE, 12))
+	column.add_child(head)
+	column.add_child(PhoneData.line(goods.get("shop", ""), MUTED, 10))
+	column.add_child(PhoneData.line(
+		tr("Quán đang làm, còn %d lượt nữa hàng về túi.") % left if left > 1
+			else tr("Đang trên đường giao, lượt sau hàng về túi."), ACCENT, 11, true))
+	return card
 
 
 func _receipt_card(receipt: Dictionary) -> PanelContainer:
@@ -309,7 +562,8 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 
 	var ordered_id: String = receipt.get("ordered", "")
 	var sent_id: String = receipt.get("sent", "")
-	var wrong := not ordered_id.is_empty() and sent_id != ordered_id
+	var cancelled: bool = receipt.get("cancelled", false)
+	var wrong := not cancelled and not ordered_id.is_empty() and sent_id != ordered_id
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
@@ -319,6 +573,21 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 	head.add_child(name_line)
 	head.add_child(PhoneData.line("%d $" % int(receipt.get("paid", 0)), PRICE, 12))
 	column.add_child(head)
+
+	# Lời báo "vừa giao" chỉ sống đúng cái lượt hàng về tới. Sang lượt sau nó biến
+	# mất, còn tờ biên nhận thì ở lại.
+	if not cancelled and int(receipt.get("round", -1)) == Game.round_number:
+		column.add_child(PhoneData.line(
+			tr("✔ Vừa được giao vào túi đồ của bạn."), GOOD, 11, true))
+
+	if cancelled:
+		# Quán huỷ đơn vì tiền vào không khớp giá của họ. Không có gì để báo lỗi
+		# ở đây — món chưa từng được nấu, và tiền đã về ví.
+		column.add_child(PhoneData.line(
+			tr("⚠️ Quán đã huỷ đơn: số tiền ghi nhận không khớp giá menu"), BAD, 11, true))
+		column.add_child(PhoneData.line(
+			tr("Đã hoàn %d $ về ví của bạn.") % int(receipt.get("paid", 0)), GOOD, 11))
+		return card
 
 	if wrong:
 		column.add_child(PhoneData.line(tr("Bạn đặt: %s")
