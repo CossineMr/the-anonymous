@@ -77,21 +77,18 @@ static func program(kind: String) -> Dictionary:
 
 # --- Bốc nội dung ---------------------------------------------------------
 
+## Bộ lọc tình huống của trung tâm. Ô này không tuyển ai nên chẳng có bảng tuyển
+## dụng lẫn cấp nghề: bộ lọc ở đây chỉ còn việc trải đều bốn tình huống ra bốn
+## lần ghé. Xem `SituationFilter`.
+static func filter(_actor: Player) -> SituationFilter.Rule:
+	return SituationFilter.rule(SEEN_SITUATIONS, data().get("situations", []),
+		{}, "", data().get("filter", true))
+
+
 ## Tình huống của lượt này khi người chơi bước vào trung tâm. Gặp rồi thì lần sau
 ## không gặp lại; đi hết cả danh sách mới bốc lại từ đầu.
 static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var pool: Array = []
-	var all: Array = data().get("situations", [])
-	for entry: Dictionary in all:
-		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			pool.append(entry)
-	return _pick(pool if not pool.is_empty() else all, rng)
-
-
-static func _pick(list: Array, rng: RandomNumberGenerator) -> Dictionary:
-	if list.is_empty():
-		return {}
-	return list[rng.randi_range(0, list.size() - 1)]
+	return SituationFilter.pick(filter(actor), actor, rng)
 
 
 ## Buổi tập của lượt này, tính theo số lượt còn lại của chương trình đang theo.
@@ -183,13 +180,15 @@ static func _session_page(actor: Player) -> Dictionary:
 
 ## Rời khỏi trung tâm. Tình huống vừa xem coi như đã trải qua.
 static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	actor.mark_seen(SEEN_SITUATIONS, situation(actor, rng).get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	return {"text": "Bạn rời khỏi trung tâm thể thao."}
 
 
 ## Ghi danh một chương trình. Không đủ tiền đóng phí thì không ghi danh được.
 static func resolve_join(actor: Player, kind: String, rng: RandomNumberGenerator) -> Dictionary:
-	actor.mark_seen(SEEN_SITUATIONS, situation(actor, rng).get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	var fee := int(program(kind).get("fee", 0))
 	if fee > actor.money:
 		return {
@@ -209,7 +208,8 @@ static func resolve_join(actor: Player, kind: String, rng: RandomNumberGenerator
 ## không phải chặn thêm ở đâu cả.
 static func resolve_session(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 	var kind := actor.busy_program
-	actor.mark_seen(SEEN_SITUATIONS, session(actor).get("id", ""))
+	# Buổi tập không đi qua bộ lọc: nó được chọn theo số lượt còn lại của chương
+	# trình chứ không bốc, nên chẳng có gì để nhớ.
 	if not actor.spend_busy_turn():
 		return {"ok": true, "done": false, "text": ""}
 

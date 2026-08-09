@@ -52,6 +52,12 @@ const RESTAURANT_PURPOSE := "quanan"
 ## Việc bốc nội dung của sự kiện cửa hàng thức ăn nhanh.
 const FASTFOOD_PURPOSE := "annhanh"
 
+## Việc bốc nội dung của sự kiện quán nước vỉa hè.
+const TEA_STALL_PURPOSE := "quannuoc"
+
+## Việc bốc nội dung của sự kiện quán cà phê.
+const CAFE_PURPOSE := "caphe"
+
 ## Việc bốc nội dung của sự kiện bệnh viện.
 const HOSPITAL_PURPOSE := "benhvien"
 
@@ -207,6 +213,17 @@ var restaurant_orders: Array[Dictionary] = []
 ## thì lượt này bấy nhiêu đơn nằm chờ, và tất cả đều là trách nhiệm của nhân viên.
 var fastfood_orders: Array[Dictionary] = []
 
+## Đơn đang chờ trên quầy pha chế của quán nước.
+##
+## Khác hẳn hai chỗ kia: khách ở đây là khách vãng lai của quán chứ không phải
+## người chơi khác — quán nước chưa nối vào Ngon Go — nên hàng đơn bốc thẳng từ
+## hạt giống ván, máy nào cũng dựng ra đúng bấy nhiêu đơn.
+var tea_stall_orders: Array[Dictionary] = []
+
+## Đơn đang chờ trên quầy pha chế của quán cà phê. Cũng là khách vãng lai như bên
+## quán nước, bốc thẳng từ hạt giống ván.
+var cafe_orders: Array[Dictionary] = []
+
 ## Hàng đang trên đường về túi người mua. Đặt món ở lượt n thì lượt n+2 mới cầm
 ## được: một lượt để quán làm, một lượt để shipper chạy.
 var deliveries: Array[Dictionary] = []
@@ -267,6 +284,8 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	shift_overtime.clear()
 	restaurant_orders.clear()
 	fastfood_orders.clear()
+	tea_stall_orders.clear()
+	cafe_orders.clear()
 	deliveries.clear()
 	_fresh_shop_orders.clear()
 	_fresh_fast_orders.clear()
@@ -328,6 +347,10 @@ static func wage_of(actor: Player) -> int:
 		return RestaurantEvent.wage(actor)
 	if FastfoodEvent.is_staff(actor):
 		return FastfoodEvent.wage(actor)
+	if TeaStallEvent.is_staff(actor):
+		return TeaStallEvent.wage(actor)
+	if CafeEvent.is_staff(actor):
+		return CafeEvent.wage(actor)
 	return SchoolEvent.wage(actor)
 
 
@@ -337,6 +360,10 @@ static func career_max_of(actor: Player) -> int:
 		return RestaurantEvent.career_max()
 	if FastfoodEvent.is_staff(actor):
 		return FastfoodEvent.career_max()
+	if TeaStallEvent.is_staff(actor):
+		return TeaStallEvent.career_max()
+	if CafeEvent.is_staff(actor):
+		return CafeEvent.career_max()
 	return SchoolEvent.career_max()
 
 
@@ -345,6 +372,10 @@ static func career_warning_of(actor: Player) -> int:
 		return int(RestaurantEvent.work().get("wage_cut_at", 2))
 	if FastfoodEvent.is_staff(actor):
 		return int(FastfoodEvent.work().get("wage_cut_at", 2))
+	if TeaStallEvent.is_staff(actor):
+		return int(TeaStallEvent.work().get("wage_cut_at", 2))
+	if CafeEvent.is_staff(actor):
+		return int(CafeEvent.work().get("wage_cut_at", 2))
 	return SchoolEvent.career_warning()
 
 
@@ -584,6 +615,12 @@ func busy_reason(actor: Player) -> String:
 			% actor.busy_left
 	if FastfoodEvent.is_staff(actor):
 		return "Đang làm việc tại cửa hàng thức ăn nhanh: bị khoá di chuyển, còn %d lượt nữa." \
+			% actor.busy_left
+	if TeaStallEvent.is_staff(actor):
+		return "Đang phụ quán nước: bị khoá di chuyển, còn %d lượt nữa mới hết hợp đồng." \
+			% actor.busy_left
+	if CafeEvent.is_staff(actor):
+		return "Đang đứng quầy quán cà phê: bị khoá di chuyển, còn %d lượt nữa." \
 			% actor.busy_left
 	if actor.busy_kind == Player.BUSY_TREATMENT:
 		return "Đang nằm viện: bị khoá di chuyển, còn %d lượt nữa mới xuất viện được." \
@@ -852,7 +889,9 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			# Đang bận thì chỉ còn giải quyết được đúng việc mình đang làm.
 			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH \
 					and intent.action_id != RestaurantEvent.ACT_SHIFT \
-					and intent.action_id != FastfoodEvent.ACT_SHIFT:
+					and intent.action_id != FastfoodEvent.ACT_SHIFT \
+					and intent.action_id != TeaStallEvent.ACT_SHIFT \
+					and intent.action_id != CafeEvent.ACT_SHIFT:
 				return {"ok": false, "reason": busy_reason(actor)}
 			var tile := board.tile_at(actor.coord)
 			if tile == null or not tile.is_building():
@@ -1464,6 +1503,8 @@ func begin_next_round() -> void:
 		_rotate_shop_menu()
 	_build_restaurant_orders()
 	_build_fastfood_orders()
+	_build_tea_stall_orders()
+	_build_cafe_orders()
 	for id: String in player_order:
 		players[id].phone.drain()
 	intents.clear()
@@ -1661,9 +1702,14 @@ func _apply_busy_turn(player_id: String, intent: TurnIntent) -> Dictionary:
 		if shifts_done.has(player_id):
 			return {"player": player_id, "kind": "eatery", "ok": true, "text": ""}
 		shift_overtime[player_id] = true
-		execution_seconds = maxf(execution_seconds,
-			(FastfoodEvent.overtime_seconds() if FastfoodEvent.is_staff(actor)
-				else RestaurantEvent.overtime_seconds()) + EXECUTION_TAIL_SECONDS)
+		var spare := RestaurantEvent.overtime_seconds()
+		if FastfoodEvent.is_staff(actor):
+			spare = FastfoodEvent.overtime_seconds()
+		elif TeaStallEvent.is_staff(actor):
+			spare = TeaStallEvent.overtime_seconds()
+		elif CafeEvent.is_staff(actor):
+			spare = CafeEvent.overtime_seconds()
+		execution_seconds = maxf(execution_seconds, spare + EXECUTION_TAIL_SECONDS)
 		return {
 			"player": player_id,
 			"kind": "eatery",
@@ -1713,6 +1759,10 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 		return _apply_restaurant_action(player_id, action_id, picks)
 	if tile.building_id() == FastfoodEvent.BUILDING_ID:
 		return _apply_fastfood_action(player_id, action_id)
+	if tile.building_id() == TeaStallEvent.BUILDING_ID:
+		return _apply_tea_stall_action(player_id, action_id)
+	if tile.building_id() == CafeEvent.BUILDING_ID:
+		return _apply_cafe_action(player_id, action_id)
 	if tile.building_id() == HospitalEvent.BUILDING_ID:
 		return _apply_hospital_action(player_id, action_id)
 	return {
@@ -1813,7 +1863,8 @@ func restaurant_menu_task(player_id: String) -> Array:
 
 ## Người này có đang giữ một cái nghề chạy bằng màn hình làm việc riêng không.
 func has_work_screen(actor: Player) -> bool:
-	return RestaurantEvent.is_staff(actor) or FastfoodEvent.is_staff(actor)
+	return RestaurantEvent.is_staff(actor) or FastfoodEvent.is_staff(actor) \
+		or TeaStallEvent.is_staff(actor) or CafeEvent.is_staff(actor)
 
 
 ## Ca của người này còn đang dở dang không.
@@ -1835,18 +1886,35 @@ func apply_shift(player_id: String, report: Dictionary) -> void:
 	# Ca cuối có thể khép luôn cái nghề, nên phải nhớ mình đang làm ở đâu TRƯỚC
 	# khi chấm — chấm xong thì nghề đã bị xoá rồi.
 	var at_fastfood := FastfoodEvent.is_staff(actor)
-	var outcome := FastfoodEvent.resolve_shift(actor, fastfood_orders, report) \
-		if at_fastfood else RestaurantEvent.resolve_shift(actor, restaurant_orders, report)
+	var at_tea := TeaStallEvent.is_staff(actor)
+	var at_cafe := CafeEvent.is_staff(actor)
+	var outcome: Dictionary
+	var where := RestaurantEvent.BUILDING_ID
+	if at_cafe:
+		outcome = CafeEvent.resolve_shift(actor, cafe_orders, report)
+		where = CafeEvent.BUILDING_ID
+	elif at_tea:
+		outcome = TeaStallEvent.resolve_shift(actor, tea_stall_orders, report)
+		where = TeaStallEvent.BUILDING_ID
+	elif at_fastfood:
+		outcome = FastfoodEvent.resolve_shift(actor, fastfood_orders, report)
+		where = FastfoodEvent.BUILDING_ID
+	else:
+		outcome = RestaurantEvent.resolve_shift(actor, restaurant_orders, report)
 	actor.note_here({
-		"text": "Một ca làm tại %s" % Catalog.shared().building_name(
-			FastfoodEvent.BUILDING_ID if at_fastfood else RestaurantEvent.BUILDING_ID),
+		"text": "Một ca làm tại %s" % Catalog.shared().building_name(where),
 		"kind": LOG_PLACE,
 		"date": world.date_text(),
 		"time": personal_stamp(player_id, "ca:%d" % round_number),
 	})
-	# Giao diện phải biết ca này của nghề nào: hai nghề dùng chung một tín hiệu, mà
+	# Giao diện phải biết ca này của nghề nào: ba nghề dùng chung một tín hiệu, mà
 	# tới lúc này thì nghề có thể đã bị xoá vì hết hợp đồng.
-	outcome["job"] = FastfoodEvent.JOB if at_fastfood else RestaurantEvent.JOB
+	if at_cafe:
+		outcome["job"] = CafeEvent.JOB
+	elif at_tea:
+		outcome["job"] = TeaStallEvent.JOB
+	else:
+		outcome["job"] = FastfoodEvent.JOB if at_fastfood else RestaurantEvent.JOB
 	shift_resolved.emit(player_id, outcome)
 
 
@@ -1854,6 +1922,16 @@ func apply_shift(player_id: String, report: Dictionary) -> void:
 ## vì nó cũng đổi trạng thái nhân vật.
 func apply_extend(player_id: String, accept: bool) -> void:
 	var actor := player(player_id)
+	if TeaStallEvent.offer_open(actor):
+		var word := TeaStallEvent.resolve_extend(actor, accept)
+		word["job"] = TeaStallEvent.JOB
+		shift_resolved.emit(player_id, word)
+		return
+	if CafeEvent.offer_open(actor):
+		var reply := CafeEvent.resolve_extend(actor, accept)
+		reply["job"] = CafeEvent.JOB
+		shift_resolved.emit(player_id, reply)
+		return
 	if FastfoodEvent.offer_open(actor):
 		var told := FastfoodEvent.resolve_extend(actor, accept)
 		told["job"] = FastfoodEvent.JOB
@@ -1876,18 +1954,26 @@ func _close_open_shifts() -> void:
 		if shift_pending(id):
 			# Một bản báo cáo trống mang đủ khoá của cả hai nghề: nghề nào đọc phần
 			# của nghề nấy.
+			var waiting := fastfood_orders.size()
+			if TeaStallEvent.is_staff(players[id]):
+				waiting = tea_stall_orders.size()
+			elif CafeEvent.is_staff(players[id]):
+				waiting = cafe_orders.size()
 			apply_shift(id, {
 				"takes": {},
 				"served": {},
 				"cook_scores": [],
 				"pack_scores": [],
+				"bar_scores": [],
 				"overtime": true,
-				"left": fastfood_orders.size(),
+				"left": waiting,
 				"revenue": 0,
 				"menu": [],
 			})
 	for id: String in player_order:
-		if RestaurantEvent.offer_open(players[id]) or FastfoodEvent.offer_open(players[id]):
+		if RestaurantEvent.offer_open(players[id]) or FastfoodEvent.offer_open(players[id]) \
+				or TeaStallEvent.offer_open(players[id]) \
+				or CafeEvent.offer_open(players[id]):
 			apply_extend(id, false)
 
 
@@ -2029,6 +2115,53 @@ func _build_restaurant_orders() -> void:
 			_order_serial += 1
 			entry["id"] = "od%d" % _order_serial
 			restaurant_orders.append(RestaurantEvent.dress_order(actor, entry, rng))
+
+
+## Người đang phụ quán nước, null nếu quán đang không có ai.
+func tea_stall_staff() -> Player:
+	for id: String in player_order:
+		if TeaStallEvent.is_staff(players[id]):
+			return players[id]
+	return null
+
+
+## Hàng đơn đang chờ trên quầy pha chế.
+func tea_stall_order_queue(player_id: String) -> Array:
+	return tea_stall_orders if TeaStallEvent.is_staff(player(player_id)) else []
+
+
+## Dựng hàng đơn của quán nước cho lượt mới.
+##
+## Không gom đơn của người chơi như hai chỗ kia: khách quán nước là khách vãng
+## lai, bốc thẳng từ hạt giống ván nên máy nào cũng ra đúng bấy nhiêu đơn.
+func _build_tea_stall_orders() -> void:
+	tea_stall_orders.clear()
+	var actor := tea_stall_staff()
+	if actor == null:
+		return
+	tea_stall_orders.assign(TeaStallEvent.npc_orders(actor,
+		event_rng("%s:don" % TEA_STALL_PURPOSE, "")))
+
+
+## Người đang đứng quầy quán cà phê, null nếu quán đang không có ai.
+func cafe_staff() -> Player:
+	for id: String in player_order:
+		if CafeEvent.is_staff(players[id]):
+			return players[id]
+	return null
+
+
+## Hàng đơn đang chờ trên quầy pha chế của quán cà phê.
+func cafe_order_queue(player_id: String) -> Array:
+	return cafe_orders if CafeEvent.is_staff(player(player_id)) else []
+
+
+func _build_cafe_orders() -> void:
+	cafe_orders.clear()
+	var actor := cafe_staff()
+	if actor == null:
+		return
+	cafe_orders.assign(CafeEvent.npc_orders(actor, event_rng("%s:don" % CAFE_PURPOSE, "")))
 
 
 ## Người đang làm nhân viên Fast Food, null nếu cửa hàng đang không có ai.
@@ -2303,6 +2436,32 @@ func _apply_fastfood_action(player_id: String, action_id: String) -> Dictionary:
 			outcome = FastfoodEvent.resolve_leave(actor, rng)
 		FastfoodEvent.ACT_APPLY:
 			outcome = FastfoodEvent.resolve_apply(actor, rng)
+	return _restaurant_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn trong cửa sổ sự kiện của quán nước vỉa hè.
+func _apply_tea_stall_action(player_id: String, action_id: String) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(TEA_STALL_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		TeaStallEvent.ACT_LEAVE:
+			outcome = TeaStallEvent.resolve_leave(actor, rng)
+		TeaStallEvent.ACT_APPLY:
+			outcome = TeaStallEvent.resolve_apply(actor, rng)
+	return _restaurant_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn trong cửa sổ sự kiện của quán cà phê.
+func _apply_cafe_action(player_id: String, action_id: String) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(CAFE_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		CafeEvent.ACT_LEAVE:
+			outcome = CafeEvent.resolve_leave(actor, rng)
+		CafeEvent.ACT_APPLY:
+			outcome = CafeEvent.resolve_apply(actor, rng)
 	return _restaurant_result(player_id, action_id, outcome)
 
 

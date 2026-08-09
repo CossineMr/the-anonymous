@@ -1,0 +1,99 @@
+### Tình huống 1 — Buổi sáng bên ly cà phê
+
+Người chơi bước đến một quán nước nhỏ bên vỉa hè vào một buổi sáng khá đông khách. Những chiếc ghế nhựa được đặt quanh các bàn thấp, trên bàn là những ly cà phê, trà đá và nhiều loại đồ uống quen thuộc. Một người đàn ông trung niên vừa nhâm nhi cà phê vừa đọc tin tức trên điện thoại, trong khi vài người lao động ngồi gần đó trò chuyện về công việc. Tiếng xe cộ chạy qua hòa cùng tiếng gọi món của chủ quán tạo nên không khí rất đời thường. Người chơi có thể gọi một món đồ uống rồi ngồi lại nghỉ ngơi trước khi tiếp tục hành trình. Không có sự kiện đặc biệt nào xảy ra tại đây, nhưng khung cảnh bình dị này giúp người chơi cảm nhận rõ hơn nhịp sống của khu phố và những sinh hoạt thường ngày của người dân.
+
+### Tình huống 2 — Cuộc trò chuyện bên vỉa hè
+
+Khi ghé vào quán nước, người chơi bắt gặp một nhóm khách đang ngồi quanh chiếc bàn nhỏ và trò chuyện vui vẻ. Sau khi người chơi gọi đồ uống và ngồi xuống, một người trong nhóm chủ động bắt chuyện. Họ hỏi người chơi đang đi đâu và cuộc trò chuyện nhanh chóng chuyển sang nhiều chủ đề khác nhau như công việc, cuộc sống, những con đường trong khu vực và các địa điểm thú vị gần đó. Một người còn giới thiệu cho người chơi một món đồ uống mà họ cho rằng rất đáng thử. Cuộc trò chuyện không mang lại nhiệm vụ hay phần thưởng đặc biệt nào, nhưng khiến địa điểm này trở nên sống động hơn. Người chơi có cảm giác mình đang hòa vào cuộc sống của những người dân bình thường, nơi một ly nước cũng có thể trở thành lý do để những người xa lạ ngồi lại và trò chuyện với nhau.
+
+### Tình huống 3 — Nghỉ chân tránh cái nóng
+
+Sau một quãng đường di chuyển dưới trời nắng, người chơi cảm thấy khá khát và nhận thấy thanh khát của mình đã giảm đáng kể. Phía trước là một quán nước nhỏ với vài chiếc bàn được đặt dưới tấm bạt che nắng. Người chơi quyết định ghé vào nghỉ chân và gọi một món đồ uống mát. Chủ quán nhanh chóng mang ra một ly nước có đá, giúp người chơi cảm thấy dễ chịu hơn. Xung quanh, một số khách cũng đang tranh thủ uống nước trước khi tiếp tục công việc. Một người lái xe dừng lại bên đường để nghỉ vài phút, trong khi một nhóm bạn trẻ vừa uống nước vừa trò chuyện. Người chơi có thể ngồi nghỉ, thưởng thức đồ uống và sau đó tiếp tục hành trình. Đây là một tình huống đơn giản, tập trung vào việc giải khát và nghỉ ngơi.
+
+### Tình huống 4 — Trận mưa bất chợt
+
+Người chơi vừa đi ngang qua quán nước thì một cơn mưa bất chợt đổ xuống. Những người đang đi trên đường nhanh chóng tìm chỗ trú, khiến quán nước trở thành nơi tránh mưa tạm thời cho nhiều người. Chủ quán kéo thêm tấm bạt và sắp xếp lại những chiếc ghế để có thêm chỗ cho khách. Người chơi ngồi xuống, gọi một ly nước và nhìn dòng xe bên ngoài chậm lại dưới màn mưa. Một vài khách khác tranh thủ trò chuyện hoặc kiểm tra điện thoại trong lúc chờ mưa ngớt. Tiếng mưa rơi trên mái che hòa cùng tiếng xe và tiếng nói chuyện tạo nên một khung cảnh rất đời thường. Người chơi có thể nghỉ lại trong quán một lúc, chờ thời tiết thuận lợi hơn rồi tiếp tục hành trình.
+
+### Tình huống 5 — Bảng thông báo tuyển dụng
+
+Khi người chơi đến quán nước, người chơi chú ý đến một bảng thông báo được đặt ngay cạnh khu vực phục vụ. Giữa những thông tin dành cho khách hàng, người chơi nhìn thấy một **thông báo tuyển dụng**. Nội dung cho biết quán đang cần tuyển người hỗ trợ công việc hằng ngày, bao gồm chuẩn bị và phục vụ đồ uống, dọn dẹp bàn ghế, hỗ trợ khách hàng và giữ cho khu vực phục vụ luôn sạch sẽ. Người chơi có thể đọc thông tin trên bảng và lựa chọn đăng ký nếu muốn tìm một công việc mới. Nếu đáp ứng các điều kiện cần thiết, người chơi có thể nhận công việc và quay lại đây làm việc trong những lượt chơi phù hợp. Đây là một cơ hội nghề nghiệp xuất hiện ngẫu nhiên khi người chơi ghé địa điểm này.
+/////////////////
+Cơ chế lựa chọn tình huống tại TEA_STALL
+
+Mỗi khi người chơi bước vào TEA_STALL, hệ thống sẽ chọn ngẫu nhiên 1 trong 5 tình huống:
+
+Tình huống 1: Buổi sáng bên ly cà phê.
+Tình huống 2: Cuộc trò chuyện bên vỉa hè.
+Tình huống 3: Nghỉ chân tránh cái nóng.
+Tình huống 4: Trận mưa bất chợt.
+Tình huống 5: Bảng thông báo tuyển dụng.
+
+Trong đó, Tình huống 5 là tình huống đặc biệt vì mở ra cơ hội tuyển dụng nghề nghiệp tại TEA_STALL.
+
+Cơ chế bảo đảm người chơi sẽ dần gặp tình huống tuyển dụng
+
+Không sử dụng random hoàn toàn độc lập ở mỗi lần người chơi ghé TEA_STALL. Hệ thống phải theo dõi trạng thái người chơi đã từng gặp tình huống tuyển dụng hay chưa.
+
+Nếu người chơi đã gặp Tình huống 5, hệ thống có thể tiếp tục lựa chọn ngẫu nhiên cả 5 tình huống theo xác suất thông thường.
+Nếu người chơi chưa từng gặp Tình huống 5, sau mỗi lần xuất hiện một tình huống bình thường, hệ thống sẽ ghi nhận rằng người chơi đã trượt cơ hội tuyển dụng thêm 1 lần.
+Sau mỗi lần trượt, hệ thống sẽ giảm dần xác suất xuất hiện của một hoặc nhiều tình huống bình thường, đồng thời tăng xác suất xuất hiện Tình huống 5.
+Vì vậy, người chơi càng ghé TEA_STALL nhiều lần mà chưa gặp bảng tuyển dụng thì khả năng gặp bảng tuyển dụng ở lần tiếp theo càng cao.
+Hệ thống phải có cơ chế giới hạn/pity để tránh trường hợp người chơi gặp quá nhiều lần tình huống bình thường mà vẫn không bao giờ gặp tuyển dụng.
+Khi Tình huống 5 xuất hiện, chuỗi tăng xác suất được reset.
+///////////////////////
+### Cơ chế nhận việc tại TEA_STALL
+
+Khi người chơi gặp tình huống **Bảng thông báo tuyển dụng** tại TEA_STALL và lựa chọn nhận công việc, người chơi sẽ chính thức bắt đầu quá trình làm việc tại quán nước. Hệ thống sẽ hiển thị thông báo xác nhận rằng người chơi đã được nhận vào làm và bắt đầu chương trình học việc tại quán.
+
+Công việc tại TEA_STALL kéo dài tổng cộng **10 lượt**, trong đó bao gồm **2 lượt học việc** và **8 lượt làm việc chính thức**. Trong suốt 10 lượt này, người chơi phải **đứng cố định tại ô TEA_STALL** và không được di chuyển sang các ô khác trên bàn cờ. Người chơi vẫn thực hiện lượt chơi bình thường theo thứ tự của game, nhưng toàn bộ hoạt động của người chơi trong khoảng thời gian này phải được giới hạn tại TEA_STALL.
+
+Trong **2 lượt đầu tiên**, người chơi ở trạng thái **học việc**. Đây là giai đoạn người chơi làm quen với công việc tại quán, học cách chuẩn bị đồ uống, phục vụ khách hàng, sắp xếp khu vực phục vụ và thực hiện các công việc cơ bản khác của quán nước.
+
+Sau khi hoàn thành 2 lượt học việc, người chơi chuyển sang trạng thái **nhân viên chính thức** và tiếp tục làm việc trong **8 lượt tiếp theo**. Trong giai đoạn này, người chơi thực hiện đầy đủ công việc của một nhân viên tại quán nước theo các cơ chế gameplay được thiết kế riêng cho TEA_STALL.
+
+Người chơi sẽ nhận **$75 tiền lương sau mỗi lượt làm việc**, bao gồm cả 2 lượt học việc và 8 lượt làm việc chính thức. Như vậy, nếu hoàn thành đầy đủ 10 lượt làm việc, người chơi sẽ nhận tổng cộng **$750 tiền lương**.
+
+Khi người chơi hoàn thành đủ **10 lượt**, công việc tại TEA_STALL kết thúc. Người chơi được giải phóng khỏi trạng thái làm việc, có thể tiếp tục di chuyển trên bàn cờ và tham gia các hoạt động hoặc công việc khác theo luật chơi.
+
+Trong thời gian đang làm việc tại TEA_STALL, hệ thống phải luôn kiểm tra trạng thái nghề nghiệp của người chơi để bảo đảm người chơi không thể sử dụng hành động di chuyển nhằm rời khỏi ô TEA_STALL trước khi hoàn thành đủ 10 lượt.
+/////////////////DANH SÁCH CỘNG TRỪ GIÁ TRỊ ĐÓI(D) KHÁT(K) VÀ TIỀN PHẢI TRẢ
+TEA_STALL — Quán nước vỉa hè
+| #  | Đồ uống          | Nhóm           |
+| -- | ---------------- | -------------- |
+| 1  | Trà đá           | Trà            |0D	-25K	11$
+| 2  | Trà chanh        | Trà            |0D	-26K	12$
+| 3  | Trà tắc          | Trà            |0D	-26K	11$
+| 4  | Cà phê đen đá    | Cà phê         |+1D	-15K	22$
+| 5  | Cà phê sữa đá    | Cà phê         |-1D	-14K	21$
+| 6  | Bạc xỉu          | Cà phê         |-2D	-14K	20$
+| 7  | Nước chanh       | Nước giải khát |0D	-23K	11$
+| 8  | Nước mía         | Nước giải khát |-1D	-24K	13$
+| 9  | Nước rau má      | Nước giải khát |0D	-25K	14$
+| 10 | **Sinh tố bơ**   | Sinh tố        |-13D	-12K	15$
+| 11 | **Sinh tố xoài** | Sinh tố        |-9D	-15K	16$
+| 12 | **Sinh tố dâu**  | Sinh tố        |0D	-17K	17$
+| 13 | Nước sâm         | Nước giải khát |0D	-26K	10$	
+///////////////
+## Hệ thống pha chế kéo thả theo đơn hàng – TEA_STALL
+
+Khi người chơi làm việc tại công trình **TEA_STALL**, gameplay chính của người chơi là một hệ thống **pha chế đồ uống bằng cơ chế kéo và thả nguyên liệu theo từng đơn hàng của khách**. Người chơi nhận tối đa **5 đơn hàng cùng lúc**. Mỗi đơn hàng được hiển thị trong **khu vực số 7** và mỗi đơn hàng phải có một màu đại diện riêng để người chơi dễ dàng phân biệt. Sử dụng 5 màu cố định, dễ nhìn và có độ tương phản cao: **Đỏ `#E53935`, Xanh dương `#1E88E5`, Xanh lá `#43A047`, Vàng `#FDD835`, Cam `#FB8C00`**. Mỗi khung đơn hàng có viền và hiệu ứng ánh sáng nhẹ theo màu tương ứng.
+
+Cửa sổ làm việc của nhân viên được chia thành **7 khu vực** theo bố cục đã thiết kế. **Khu vực 1** là danh sách toàn bộ nguyên liệu hiện có để pha chế. **Khu vực 2** là ô thao tác **Pha**, **khu vực 3** là ô thao tác **Vắt**, **khu vực 4** là ô thao tác **Xay**, **khu vực 5** là ô thao tác **Ép**, **khu vực 6** là khu vực chứa **thành phẩm/cốc**, và **khu vực 7** là khu vực hiển thị các **đơn hàng của khách hàng**. Người chơi sẽ sử dụng cơ chế kéo thả để đưa nguyên liệu từ khu vực 1 vào đúng ô thao tác tương ứng ở khu vực 2, 3, 4 hoặc 5 dựa trên công thức của món đồ uống.
+
+Khi người chơi **chọn hoặc xác nhận một đơn hàng**, đơn hàng đó chuyển sang trạng thái đang được xử lý và **phát sáng rõ hơn bằng màu đại diện của đơn hàng**. Đồng thời, hệ thống phải xác định công thức của món đồ uống mà khách hàng yêu cầu và đánh dấu các nguyên liệu cần thiết trong khu vực 1 bằng **cùng màu với đơn hàng đang được xử lý**. Ví dụ, nếu đơn hàng màu đỏ yêu cầu **Nước mía**, nguyên liệu **Mía** trong khu vực 1 sẽ được đánh dấu bằng hiệu ứng màu đỏ. Người chơi nhìn vào màu này để biết nguyên liệu nào đang được sử dụng cho đơn hàng hiện tại.
+
+Người chơi sau đó kéo nguyên liệu từ khu vực 1 vào đúng ô thao tác. Ví dụ với **Nước mía**, người chơi kéo nguyên liệu **Mía** từ khu vực 1 vào khu vực 5 – **Ép**. Khi thao tác hoàn thành đúng công thức, khu vực 5 tạo ra **thành phẩm Nước mía**. Người chơi tiếp tục kéo thành phẩm từ khu vực 5 vào khu vực 6. Khi thành phẩm được đưa vào khu vực 6, hệ thống tạo ra **một cốc đồ uống hoàn chỉnh** tương ứng với món khách đã đặt.
+
+Sau khi có cốc hoàn chỉnh trong khu vực 6, người chơi phải kéo cốc đó vào **đúng khung đơn hàng tương ứng trong khu vực 7** để giao cho khách. Đơn hàng chỉ được xác nhận hoàn thành khi cốc được kéo vào đúng đơn hàng. Nếu giao sai đơn hàng, hệ thống không cho phép hoàn thành đơn hoặc phải thông báo cho người chơi biết rằng cốc không thuộc đơn hàng đó.
+
+**Màu của đơn hàng được sử dụng xuyên suốt quá trình xử lý để tạo thành một hệ thống nhận diện trực quan:** đơn hàng có màu nào thì các nguyên liệu cần thiết cho đơn đó sẽ được đánh dấu bằng màu đó; thành phẩm được tạo ra từ đơn đó cũng có thể giữ hiệu ứng màu tương ứng; cuối cùng cốc phải được kéo trở lại đúng khung đơn hàng cùng màu. Màu sắc chỉ đóng vai trò **hỗ trợ người chơi nhận diện nguyên liệu và đơn hàng**, không thay thế công thức pha chế và không phải là điều kiện duy nhất để xác định món.
+
+Một nguyên liệu có thể được sử dụng cho nhiều đơn hàng khác nhau cùng lúc. Trong trường hợp đó, nguyên liệu phải được đánh dấu bằng nhiều dấu hiệu màu nhỏ tương ứng với các đơn hàng đang cần nguyên liệu đó, thay vì phủ nhiều màu lên toàn bộ nguyên liệu khiến giao diện khó nhìn. Ví dụ, nếu cả đơn màu đỏ và đơn màu vàng đều cần Cà phê, nguyên liệu Cà phê trong khu vực 1 có thể hiển thị hai dấu màu **đỏ + vàng**.
+
+Khi một đơn hàng được hoàn thành và cốc được kéo chính xác vào khung đơn hàng tương ứng, đơn hàng đó biến mất hoặc chuyển sang trạng thái **đã hoàn thành**, sau đó khu vực 7 có thể tiếp nhận một đơn hàng mới nếu hệ thống còn tạo thêm đơn. Người chơi tiếp tục xử lý các đơn còn lại cho đến khi kết thúc lượt làm việc.
+
+Toàn bộ gameplay phải ưu tiên **sự đơn giản và trực quan cho người chơi mới**. Người chơi chỉ cần hiểu một quy tắc cơ bản: **chọn đơn hàng → tìm nguyên liệu được đánh dấu cùng màu → kéo nguyên liệu vào đúng ô thao tác → lấy thành phẩm → đưa vào cốc → kéo cốc vào đúng đơn hàng**. Không tạo các minigame phức tạp riêng cho từng loại đồ uống. Các công thức khác nhau chỉ thay đổi ở **nguyên liệu cần sử dụng và ô thao tác cần đưa nguyên liệu vào**.
+
+
+
+

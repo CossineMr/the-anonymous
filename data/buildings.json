@@ -6,7 +6,9 @@
     "teacher": "Giáo viên",
     "student": "Học sinh",
     "eatery_staff": "Nhân viên quán ăn",
-    "fastfood_staff": "Nhân viên Fast Food"
+    "fastfood_staff": "Nhân viên Fast Food",
+    "tea_stall_staff": "Nhân viên quán nước",
+    "cafe_staff": "Nhân viên pha chế"
   },
   "skills": {
     "respectable": {
@@ -514,6 +516,36 @@
       "description": "Góc quán nước vỉa hè ấm cúng với tường vàng, giàn hoa giấy rực rỡ và đèn treo lung linh. Khoảng sân lát gạch bày nhiều bàn ghế nhựa vàng mộc mạc, tạo nét hoài cổ và gần gũi.",
       "actions": [
         {
+          "id": "tea_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi quán nước, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "tea_apply",
+          "label": "Đăng ký phụ quán",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên quán nước, đứng lại quán mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["tea_stall_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "tea_shift",
+          "label": "Đứng quầy lượt này",
+          "icon": "drop",
+          "description": "Pha đồ uống theo đơn của khách đang ngồi ngoài hiên.",
+          "jobs": ["tea_stall_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
           "id": "sip_iced_tea",
           "label": "Làm một ly trà đá",
           "icon": "drop",
@@ -543,6 +575,36 @@
       "image": "res://art/CONSTRUCTION/CAFE.png",
       "description": "Góc quán cà phê sân vườn được tô điểm bằng giàn hoa giấy đỏ rực rỡ và những chiếc đèn lồng treo cao. Không gian ngoài trời bày nhiều bàn ghế nhựa vàng mộc mạc, tạo cảm giác gần gũi và thư giãn.",
       "actions": [
+        {
+          "id": "cafe_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi quán cà phê, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "cafe_apply",
+          "label": "Ứng tuyển pha chế",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên pha chế, đứng quầy mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["cafe_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "cafe_shift",
+          "label": "Đứng quầy lượt này",
+          "icon": "drop",
+          "description": "Pha chế đồ uống theo đơn của khách trong quán.",
+          "jobs": ["cafe_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
         {
           "id": "order_coffee",
           "label": "Gọi một ly cà phê",

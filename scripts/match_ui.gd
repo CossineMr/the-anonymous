@@ -48,6 +48,8 @@ const PICK_POST_ANON_WHERE := "post_anon_where"
 @onready var _board_view: BoardView = %BoardView
 @onready var _work: RestaurantWork = %Work
 @onready var _fast_work: FastfoodWork = %FastWork
+@onready var _tea_work: TeaStallWork = %TeaWork
+@onready var _cafe_work: CafeWork = %CafeWork
 @onready var _scenery: TextureRect = %Scenery
 @onready var _time: Label = %Time
 @onready var _self: Label = %Self
@@ -163,6 +165,10 @@ func _ready() -> void:
 	_work.changed.connect(_refresh_side)
 	_fast_work.shift_reported.connect(_on_shift_reported)
 	_fast_work.changed.connect(_refresh_side)
+	_tea_work.shift_reported.connect(_on_shift_reported)
+	_tea_work.changed.connect(_refresh_side)
+	_cafe_work.shift_reported.connect(_on_shift_reported)
+	_cafe_work.changed.connect(_refresh_side)
 
 	Game.round_started.connect(_on_round_started)
 	Game.intent_recorded.connect(_on_intent_recorded)
@@ -653,6 +659,26 @@ func _fastfood_rng() -> RandomNumberGenerator:
 	return Game.event_rng(Game.FASTFOOD_PURPOSE, _viewer.id)
 
 
+## Người chơi có đang đứng trên ô quán nước vỉa hè không.
+func _at_tea_stall() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == TeaStallEvent.BUILDING_ID
+
+
+func _tea_stall_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.TEA_STALL_PURPOSE, _viewer.id)
+
+
+## Người chơi có đang đứng trên ô quán cà phê không.
+func _at_cafe() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == CafeEvent.BUILDING_ID
+
+
+func _cafe_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.CAFE_PURPOSE, _viewer.id)
+
+
 ## Người chơi có đang đứng trên ô bệnh viện không.
 func _at_hospital() -> bool:
 	var tile := Game.board.tile_at(_viewer.coord)
@@ -670,7 +696,8 @@ func _hospital_rng() -> RandomNumberGenerator:
 func _building_offer() -> bool:
 	if _event_dismissed or _viewer.is_busy():
 		return false
-	return (_at_school() or _at_newsroom() or _at_sports() or _at_restaurant() or _at_fastfood() or _at_hospital()) \
+	return (_at_school() or _at_newsroom() or _at_sports() or _at_restaurant()
+			or _at_fastfood() or _at_tea_stall() or _at_cafe() or _at_hospital()) \
 		and _pinned == _viewer.coord
 
 
@@ -684,6 +711,10 @@ func _building_intro() -> String:
 		return RestaurantEvent.data().get("intro", "")
 	if _at_fastfood():
 		return FastfoodEvent.data().get("intro", "")
+	if _at_tea_stall():
+		return TeaStallEvent.data().get("intro", "")
+	if _at_cafe():
+		return CafeEvent.data().get("intro", "")
 	if _at_hospital():
 		return HospitalEvent.data().get("intro", "")
 	return SchoolEvent.data().get("intro", "")
@@ -702,6 +733,12 @@ func _open_event(page_id: String) -> void:
 		return
 	if page_id.begins_with("fast_"):
 		_event.show_page(FastfoodEvent.page(page_id, _viewer, _fastfood_rng()))
+		return
+	if page_id.begins_with("tea_"):
+		_event.show_page(TeaStallEvent.page(page_id, _viewer, _tea_stall_rng()))
+		return
+	if page_id.begins_with("cafe_"):
+		_event.show_page(CafeEvent.page(page_id, _viewer, _cafe_rng()))
 		return
 	if page_id.begins_with("hosp_"):
 		_event.show_page(HospitalEvent.page(page_id, _viewer, _hospital_rng()))
@@ -738,6 +775,12 @@ func _on_event_choice(pick: String) -> void:
 		return
 	if _event_page.begins_with("fast_"):
 		_on_fastfood_choice(pick)
+		return
+	if _event_page.begins_with("tea_"):
+		_on_tea_stall_choice(pick)
+		return
+	if _event_page.begins_with("cafe_"):
+		_on_cafe_choice(pick)
 		return
 	if _event_page.begins_with("hosp_"):
 		_on_hospital_choice(pick)
@@ -959,6 +1002,75 @@ func _on_hospital_choice(pick: String) -> void:
 
 ## Lựa chọn trong cửa sổ sự kiện của cửa hàng thức ăn nhanh. Cùng khuôn với ô
 ## Quán ăn: vào làm rồi thì mọi thứ diễn ra trên màn hình làm việc, ở đây chỉ còn
+## Lựa chọn trong cửa sổ của ô quán nước vỉa hè: lời dẫn, tình huống của lượt,
+## rồi bảng tuyển dụng. Không có lời mời ở lại — hợp đồng ở đây đúng mười lượt.
+func _on_tea_stall_choice(pick: String) -> void:
+	match _event_page:
+		TeaStallEvent.PAGE_INTRO:
+			if pick == TeaStallEvent.PICK_ENTER:
+				_open_event(TeaStallEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		TeaStallEvent.PAGE_SITUATION:
+			if pick == TeaStallEvent.PICK_JOB:
+				_open_event(TeaStallEvent.PAGE_JOB)
+			else:
+				_submit_event(TurnIntent.interact(TeaStallEvent.ACT_LEAVE))
+
+		TeaStallEvent.PAGE_JOB:
+			if pick == TeaStallEvent.PICK_APPLY:
+				_open_event(TeaStallEvent.PAGE_APPLY_CONFIRM)
+			else:
+				_submit_event(TurnIntent.interact(TeaStallEvent.ACT_LEAVE))
+
+		TeaStallEvent.PAGE_APPLY_CONFIRM:
+			if pick == TeaStallEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(TeaStallEvent.ACT_APPLY))
+			else:
+				_open_event(TeaStallEvent.PAGE_JOB)
+
+		TeaStallEvent.PAGE_EXTEND:
+			_close_event()
+			Lobby.send_extend(pick == TeaStallEvent.PICK_YES)
+
+
+## Lựa chọn trong cửa sổ của ô quán cà phê.
+func _on_cafe_choice(pick: String) -> void:
+	match _event_page:
+		CafeEvent.PAGE_INTRO:
+			if pick == CafeEvent.PICK_ENTER:
+				_open_event(CafeEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		CafeEvent.PAGE_SITUATION:
+			if pick == CafeEvent.PICK_JOB:
+				_open_event(CafeEvent.PAGE_JOB)
+			else:
+				_submit_event(TurnIntent.interact(CafeEvent.ACT_LEAVE))
+
+		CafeEvent.PAGE_JOB:
+			if pick == CafeEvent.PICK_APPLY:
+				_open_event(CafeEvent.PAGE_APPLY_CONFIRM)
+			else:
+				_submit_event(TurnIntent.interact(CafeEvent.ACT_LEAVE))
+
+		CafeEvent.PAGE_APPLY_CONFIRM:
+			if pick == CafeEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(CafeEvent.ACT_APPLY))
+			else:
+				_open_event(CafeEvent.PAGE_JOB)
+
+		CafeEvent.PAGE_EXTEND:
+			_close_event()
+			Lobby.send_extend(pick == CafeEvent.PICK_YES)
+
+
 ## phần trước cửa và lời mời ở lại sau ca thứ tám.
 func _on_fastfood_choice(pick: String) -> void:
 	match _event_page:
@@ -1006,7 +1118,15 @@ func _open_work() -> void:
 		return
 	_close_event()
 	_phone.close()
-	if FastfoodEvent.is_staff(_viewer):
+	if CafeEvent.is_staff(_viewer):
+		if not _cafe_work.visible:
+			_cafe_work.begin(_viewer, Game.cafe_order_queue(_viewer.id))
+		_cafe_work.visible = true
+	elif TeaStallEvent.is_staff(_viewer):
+		if not _tea_work.visible:
+			_tea_work.begin(_viewer, Game.tea_stall_order_queue(_viewer.id))
+		_tea_work.visible = true
+	elif FastfoodEvent.is_staff(_viewer):
 		if not _fast_work.visible:
 			_fast_work.begin(_viewer, Game.fastfood_order_queue(_viewer.id))
 		_fast_work.visible = true
@@ -1024,13 +1144,15 @@ func _open_work() -> void:
 
 ## Màn hình làm việc có đang chiếm chỗ bàn ô không.
 func _work_open() -> bool:
-	return _work.visible or _fast_work.visible
+	return _work.visible or _fast_work.visible or _tea_work.visible or _cafe_work.visible
 
 
 ## Đóng màn hình làm việc, trả chỗ lại cho bàn ô.
 func _close_work() -> void:
 	_work.visible = false
 	_fast_work.visible = false
+	_tea_work.visible = false
+	_cafe_work.visible = false
 	_board_view.visible = true
 	_pocket.set_bar_visible(true)
 	_refresh()
@@ -1053,18 +1175,31 @@ func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 		_refresh()
 		return
 	var at_fastfood: bool = result.get("job", "") == FastfoodEvent.JOB
+	var at_tea: bool = result.get("job", "") == TeaStallEvent.JOB
+	var at_cafe: bool = result.get("job", "") == CafeEvent.JOB
 	_close_work()
 	if result.get("offer", false):
-		_open_event(FastfoodEvent.PAGE_EXTEND if at_fastfood
-			else RestaurantEvent.PAGE_EXTEND)
+		if at_cafe:
+			_open_event(CafeEvent.PAGE_EXTEND)
+		elif at_tea:
+			_open_event(TeaStallEvent.PAGE_EXTEND)
+		else:
+			_open_event(FastfoodEvent.PAGE_EXTEND if at_fastfood
+				else RestaurantEvent.PAGE_EXTEND)
 		return
 	var told: String = result.get("text", "")
 	if told.is_empty():
 		return
 	if not result.get("done", false) and not result.get("fired", false):
+		var top := RestaurantEvent.career_max()
+		if at_cafe:
+			top = CafeEvent.career_max()
+		elif at_tea:
+			top = TeaStallEvent.career_max()
+		elif at_fastfood:
+			top = FastfoodEvent.career_max()
 		told += "\n\n[color=#8a8d94]Uy tín nghề nghiệp: %d/%d[/color]" % [
-			result.get("career", _viewer.career),
-			FastfoodEvent.career_max() if at_fastfood else RestaurantEvent.career_max()]
+			result.get("career", _viewer.career), top]
 	_open_result(result.get("title", "Sau ca làm"), told, false)
 
 
@@ -1136,13 +1271,20 @@ func _show_sports_result(result: Dictionary) -> void:
 ## mình vừa làm đúng hay sai bao nhiêu.
 func _show_restaurant_result(result: Dictionary) -> void:
 	match result.get("action", ""):
-		RestaurantEvent.ACT_LEAVE, FastfoodEvent.ACT_LEAVE:
+		RestaurantEvent.ACT_LEAVE, FastfoodEvent.ACT_LEAVE, TeaStallEvent.ACT_LEAVE, \
+		CafeEvent.ACT_LEAVE:
 			_add_notice(result.get("text", ""))
 		RestaurantEvent.ACT_APPLY:
 			_open_result("Đăng kí làm việc", result.get("text", ""), true, "VÀO CA ĐẦU TIÊN")
 		FastfoodEvent.ACT_APPLY:
 			_open_result("Đăng ký làm việc", result.get("text", ""), true,
 				"BẮT ĐẦU TẬP SỰ")
+		TeaStallEvent.ACT_APPLY:
+			_open_result("Đăng ký phụ quán", result.get("text", ""), true,
+				"BẮT ĐẦU HỌC VIỆC")
+		CafeEvent.ACT_APPLY:
+			_open_result("Ứng tuyển pha chế", result.get("text", ""), true,
+				"BẮT ĐẦU HỌC VIỆC")
 
 
 ## Kết quả một lượt ở bệnh viện: nhập viện, một ngày nằm viện trôi qua, hay lúc
@@ -1233,7 +1375,16 @@ func _on_round_executed(results: Array) -> void:
 			# Giai đoạn Thực thi, chỉ khác là giờ có đồng hồ 20 giây trên đầu.
 			if result.get("overtime", false):
 				_open_work()
-				_work.start_overtime()
+				# Ba nghề ba màn hình khác nhau, đồng hồ làm bù phải chạy trên đúng
+				# cái đang mở.
+				if CafeEvent.is_staff(_viewer):
+					_cafe_work.start_overtime()
+				elif TeaStallEvent.is_staff(_viewer):
+					_tea_work.start_overtime()
+				elif FastfoodEvent.is_staff(_viewer):
+					_fast_work.start_overtime()
+				else:
+					_work.start_overtime()
 			else:
 				_show_restaurant_result(result)
 		elif result.get("kind", "") == "move":
@@ -1641,7 +1792,8 @@ func _add_event_buttons() -> void:
 			_actions.add_child(PhoneData.line(
 				tr("Ca hôm nay đã xong. Chờ lượt sau."), Color("#8a8d94"), 12, true))
 			return
-		var started := not _work.takes.is_empty() or not _fast_work.takes.is_empty()
+		var started := not _work.takes.is_empty() or not _fast_work.takes.is_empty() \
+			or not _tea_work.served.is_empty() or not _cafe_work.served.is_empty()
 		_actions.add_child(_text_button(
 			"Quay lại ca làm" if started else "Vào ca làm hôm nay", _open_work))
 		if _work_open():
@@ -1673,12 +1825,15 @@ func _add_event_buttons() -> void:
 
 	# Tòa soạn, trung tâm thể thao và quán ăn đều chỉ có một lối vào: lời dẫn trước
 	# cửa rồi tình huống của lượt.
-	if _at_newsroom() or _at_sports() or _at_restaurant() or _at_fastfood() or _at_hospital():
+	if _at_newsroom() or _at_sports() or _at_restaurant() or _at_fastfood() \
+			or _at_tea_stall() or _at_cafe() or _at_hospital():
 		var enter := NewsroomEvent.PAGE_SITUATION if _at_newsroom() \
 			else (SportsEvent.PAGE_SITUATION if _at_sports()
 				else (RestaurantEvent.PAGE_SITUATION if _at_restaurant()
 					else (FastfoodEvent.PAGE_SITUATION if _at_fastfood()
-						else HospitalEvent.PAGE_SITUATION)))
+						else (TeaStallEvent.PAGE_SITUATION if _at_tea_stall()
+							else (CafeEvent.PAGE_SITUATION if _at_cafe()
+								else HospitalEvent.PAGE_SITUATION)))))
 		_actions.add_child(_text_button("Vào tìm hiểu",
 			func() -> void: _open_event(enter)))
 		_actions.add_child(_text_button("Không quan tâm", func() -> void:

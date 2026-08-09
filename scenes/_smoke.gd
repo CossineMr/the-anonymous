@@ -325,6 +325,7 @@ func _ready() -> void:
 	_check_wrap()
 	await _check_draw()
 	await _check_phone()
+	_check_situation_filter()
 	_check_newsroom()
 	_check_sports()
 	_check_school()
@@ -332,6 +333,10 @@ func _ready() -> void:
 	_check_restaurant_screen()
 	_check_food_app()
 	_check_fastfood()
+	_check_tea_stall()
+	await _check_tea_stall_bench()
+	_check_cafe()
+	await _check_cafe_bench()
 	_check_hospital()
 	_check_ride()
 	_check_bag()
@@ -794,12 +799,16 @@ func _check_restaurant() -> void:
 	for entry: Dictionary in RestaurantEvent.data().get("situations", []):
 		if entry.get("recruit", false):
 			notice = entry
-	assert(RestaurantEvent._is_open(notice, binh), "Người chưa có việc phải thấy bảng tuyển dụng")
+	var notice_id: String = notice.get("id", "")
+	assert(SituationFilter.is_open(RestaurantEvent.filter(binh), binh, notice_id),
+		"Người chưa có việc phải thấy bảng tuyển dụng")
 	binh.job = "teacher"
-	assert(not RestaurantEvent._is_open(notice, binh), "Người đang có việc thì thôi mời")
+	assert(not SituationFilter.is_open(RestaurantEvent.filter(binh), binh, notice_id),
+		"Người đang có việc thì thôi mời")
 	binh.job = Player.NO_JOB
 	binh.add_flag(RestaurantEvent.FORMER_FLAG)
-	assert(not RestaurantEvent._is_open(notice, binh), "Người từng làm ở quán rồi cũng thôi")
+	assert(not SituationFilter.is_open(RestaurantEvent.filter(binh), binh, notice_id),
+		"Người từng làm ở quán rồi cũng thôi")
 	binh.remove_flag(RestaurantEvent.FORMER_FLAG)
 
 	print("\n=== QUÁN ĂN: ĐĂNG KÍ LÀ NHẬN VIỆC, KHOÁ ĐÚNG 10 LƯỢT, CÓ MENU BAN ĐẦU ===")
@@ -1839,6 +1848,486 @@ func _check_hospital() -> void:
 	assert(benh.has_discovered(hospital), "Tới nơi rồi thì ô ấy được mở ra")
 
 
+## Ô quán nước vỉa hè: năm tình huống, hợp đồng mười lượt, quầy pha chế.
+func _check_tea_stall() -> void:
+	print("\n=== QUÁN NƯỚC: NĂM TÌNH HUỐNG, MƯỜI BA ĐỒ UỐNG ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260921, 15)
+	var an: Player = Game.players["p1"]
+	_teleport("p1", Game.board.coord_of_building(TeaStallEvent.BUILDING_ID))
+	assert(TeaStallEvent.data().get("situations", []).size() == 5,
+		"Tài liệu thiết kế nêu đúng 5 tình huống")
+	assert(TeaStallEvent.drinks().size() == 13, "Bảng đồ uống có đúng 13 món")
+
+	# Mỗi món phải làm được ở đúng một ô thao tác, và nguyên liệu nào cũng có thật
+	# trên kệ — nếu không thì có món không tài nào pha ra được.
+	var shelf: Array = []
+	for entry: Dictionary in TeaStallEvent.ingredients():
+		shelf.append(entry.get("id", ""))
+	var by_station: Dictionary = {}
+	for entry: Dictionary in TeaStallEvent.drinks():
+		var drink_id: String = entry.get("id", "")
+		var station: String = entry.get("station", "")
+		assert(not TeaStallEvent.station_name(station).is_empty())
+		var needs := TeaStallEvent.drink_needs(drink_id)
+		assert(not needs.is_empty(), "%s chưa có công thức" % drink_id)
+		for item: String in needs:
+			assert(shelf.has(item), "Công thức %s gọi nguyên liệu %s không có trên kệ"
+				% [drink_id, item])
+		# Đúng chỗ nguyên liệu ấy ở đúng ô ấy chỉ được ra đúng một món, không thì
+		# người chơi pha xong không biết mình vừa làm ra cái gì.
+		assert(TeaStallEvent.brewed(station, needs) == drink_id,
+			"%s không dựng lại được từ công thức của chính nó" % drink_id)
+		var key := "%s:%s" % [station, "|".join(PackedStringArray(needs.duplicate()))]
+		assert(not by_station.has(key), "%s trùng công thức với %s"
+			% [drink_id, by_station.get(key, "")])
+		by_station[key] = drink_id
+	print("  %d nguyên liệu, %d món, không món nào trùng công thức"
+		% [shelf.size(), TeaStallEvent.drinks().size()])
+
+	# Ghé tới khi gặp bảng tuyển dụng, rồi nhận việc.
+	var visits := 0
+	while visits < 12:
+		visits += 1
+		var picked := TeaStallEvent.situation(an, Game.event_rng(Game.TEA_STALL_PURPOSE, "p1"))
+		var recruit := SituationFilter.is_recruit(picked)
+		Game.phase = Game.Phase.PLANNING
+		Game.execute_round({"p1": TurnIntent.interact(TeaStallEvent.ACT_LEAVE).to_dict()})
+		Game.begin_next_round()
+		if recruit:
+			break
+	print("  ghé %d lần thì gặp bảng tuyển dụng" % visits)
+	assert(visits <= 5, "Năm tình huống thì chậm nhất năm lần ghé là phải gặp")
+
+	print("\n=== QUÁN NƯỚC: NHẬN VIỆC LÀ ĐỨNG LẠI 10 LƯỢT, LƯƠNG 75 $ MỖI LƯỢT ===")
+	var purse := an.money
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.interact(TeaStallEvent.ACT_APPLY).to_dict()})
+	print("  nghề=%s lương=%d khoá=%d lượt" % [an.job, an.salary, an.busy_left])
+	assert(TeaStallEvent.is_staff(an), "Quán thiếu người thì ghi tên là nhận")
+	assert(an.busy_left == 10, "Hợp đồng đúng mười lượt")
+	assert(an.salary == 75, "Lương 75 $ một lượt")
+
+	# Đang trong hợp đồng thì không rời ô được, trừ đúng việc đứng quầy.
+	Game.phase = Game.Phase.PLANNING
+	var away := Game.board.coord_of_building(SchoolEvent.BUILDING_ID)
+	var blocked := Game.validate("p1", TurnIntent.move_along([away]))
+	print("  thử đi khỏi quán -> %s | %s" % [blocked["ok"], blocked["reason"]])
+	assert(not blocked["ok"], "Đang phụ quán thì không rời ô được")
+	assert(Game.validate("p1", TurnIntent.interact(TeaStallEvent.ACT_SHIFT))["ok"],
+		"Việc đứng quầy thì vẫn phải bấm được")
+
+	print("\n=== QUÁN NƯỚC: ĐI TRỌN MƯỜI LƯỢT, NHẬN ĐỦ 750 $ ===")
+	var shifts := 0
+	var perfect := 0
+	var busiest := 0
+	# Mấy phép soát ở trên đã kéo ván về Giai đoạn Suy nghĩ, mà `begin_next_round()`
+	# chỉ chạy khi ván đang thực thi — không trả lại thì lượt đầu của vòng lặp trôi
+	# qua mà không ai được trả lương.
+	Game.phase = Game.Phase.EXECUTING
+	while TeaStallEvent.is_staff(an) and not TeaStallEvent.offer_open(an) and shifts < 12:
+		Game.begin_next_round()
+		shifts += 1
+		# Pha đúng mọi đơn của lượt: bản báo cáo mà màn hình quầy sẽ gửi về.
+		var queue: Array = Game.tea_stall_order_queue("p1")
+		busiest = maxi(busiest, queue.size())
+		var done: Dictionary = {}
+		for order: Dictionary in queue:
+			done[order.get("id", "")] = order.get("drink", "")
+			perfect += 1
+		Game.phase = Game.Phase.PLANNING
+		Game.apply_shift("p1", {"served": done, "left": 0})
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	print("  %d lượt đứng quầy, pha %d ly, lượt đông nhất %d đơn, uy tín %d/%d"
+		% [shifts, perfect, busiest, an.career, TeaStallEvent.career_max()])
+	assert(busiest > 5, "Quầy không có trần: có lượt phải ôm hơn năm đơn")
+	assert(shifts == 10, "Lượt thứ mười là lượt cuối của hợp đồng")
+
+	print("\n=== QUÁN NƯỚC: GIỮ UY TÍN ĐẦY VẠCH THÌ ĐƯỢC MỜI Ở LẠI ===")
+	assert(TeaStallEvent.offer_open(an),
+		"Đi trọn hợp đồng mà uy tín vẫn đầy vạch thì chủ quán phải mở lời")
+	# Nhận lời: hợp đồng dài thêm, lương nền cao hơn.
+	Game.apply_extend("p1", true)
+	print("  nhận lời -> còn %d lượt nữa, lương %d $" % [an.busy_left, an.salary])
+	assert(an.busy_left == TeaStallEvent.extension_turns(), "Ở lại thêm đúng %d lượt"
+		% TeaStallEvent.extension_turns())
+	assert(an.salary == TeaStallEvent.salary_extended(), "Ở lại thì lương nền tăng")
+	assert(TeaStallEvent.wage(an) == TeaStallEvent.salary_extended(),
+		"Uy tín còn cao thì lĩnh trọn lương mới")
+	assert(not TeaStallEvent.may_extend(an), "Đã ở lại rồi thì không mời lần nữa")
+
+	# Đi nốt chặng gia hạn rồi mới tháo tạp dề.
+	Game.phase = Game.Phase.EXECUTING
+	while TeaStallEvent.is_staff(an) and shifts < 20:
+		Game.begin_next_round()
+		shifts += 1
+		var done: Dictionary = {}
+		for order: Dictionary in Game.tea_stall_order_queue("p1"):
+			done[order.get("id", "")] = order.get("drink", "")
+		Game.phase = Game.Phase.PLANNING
+		Game.apply_shift("p1", {"served": done, "left": 0})
+		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
+	print("  đi trọn %d lượt (10 + %d gia hạn), ví %d -> %d $"
+		% [shifts, TeaStallEvent.extension_turns(), purse, an.money])
+	assert(shifts == 10 + TeaStallEvent.extension_turns(),
+		"Chặng gia hạn khép lại đúng sau %d lượt nữa" % TeaStallEvent.extension_turns())
+	assert(not TeaStallEvent.is_staff(an), "Hết chặng gia hạn là được tự do")
+	assert(an.has_flag(TeaStallEvent.FORMER_FLAG), "Làm ở đây rồi thì quán không tuyển lại")
+	# Mười lượt đầu 75 $, năm lượt gia hạn 95 $.
+	var owed := 10 * TeaStallEvent.salary() \
+		+ TeaStallEvent.extension_turns() * TeaStallEvent.salary_extended()
+	assert(an.money - purse == owed, "Phải trả đủ %d $, thực nhận %d"
+		% [owed, an.money - purse])
+	assert(not Game.validate("p1", TurnIntent.interact(TeaStallEvent.ACT_APPLY))["ok"],
+		"Đã làm ở quán rồi thì không đăng ký lại được")
+
+	print("\n=== QUÁN NƯỚC: BỎ KHÁCH THÌ TỤT UY TÍN, CẠN UY TÍN LÀ NGHỈ ===")
+	Game.start_game([{"id": "p1", "name": "Bình"}], 20260922, 15)
+	var lazy: Player = Game.players["p1"]
+	_teleport("p1", Game.board.coord_of_building(TeaStallEvent.BUILDING_ID))
+	lazy.job = TeaStallEvent.JOB
+	lazy.job_level = 1
+	lazy.salary = TeaStallEvent.salary()
+	lazy.career = TeaStallEvent.career_max()
+	lazy.start_busy(Player.BUSY_WORK, TeaStallEvent.lock_turns())
+	lazy.work_state = {
+		TeaStallEvent.KEY_SHIFT: TeaStallEvent.training_turns(),
+		TeaStallEvent.KEY_CONTRACT: TeaStallEvent.lock_turns(),
+	}
+	# Lượt nào cũng bỏ mặc khách: điểm tụt dần rồi chủ quán cho nghỉ.
+	var track: Array = []
+	var rounds := 0
+	while TeaStallEvent.is_staff(lazy) and rounds < 12:
+		rounds += 1
+		var told := TeaStallEvent.resolve_shift(lazy, [
+			{"id": "a", "drink": "tra_da"}, {"id": "b", "drink": "nuoc_mia"}],
+			{"served": {}, "left": 2})
+		track.append(int(told.get("career", 0)))
+		if told.get("fired", false):
+			print("  lượt %d: %s" % [rounds, TeaStallEvent.say("fired_title")])
+	print("  uy tín nghề qua từng lượt: %s" % [track])
+	assert(not TeaStallEvent.is_staff(lazy), "Cạn uy tín nghề thì phải bị cho nghỉ")
+	assert(lazy.has_flag(TeaStallEvent.FORMER_FLAG), "Bị cho nghỉ rồi thì quán khoá cửa")
+	# Bỏ hai khách mỗi lượt: −2 của bậc điểm rồi −1 của phần bỏ dở, tức −3 một lượt.
+	assert(track[0] == TeaStallEvent.career_max() - 3,
+		"Bỏ mặc cả lượt thì mất 2 điểm của bậc điểm cộng 1 điểm của phần bỏ dở")
+
+	print("\n=== QUÁN NƯỚC: UY TÍN TỤT TỚI MỨC CẢNH BÁO THÌ LƯƠNG CẮT NỬA ===")
+	var thin: Player = Player.create("t", "Thợ", TeaStallEvent.JOB, Vector2i.ZERO)
+	thin.salary = TeaStallEvent.salary()
+	thin.career = TeaStallEvent.career_max()
+	assert(TeaStallEvent.wage(thin) == 75, "Uy tín cao thì lĩnh đủ 75 $")
+	thin.career = 2
+	assert(TeaStallEvent.wage(thin) == 38, "Chạm mức cảnh báo thì còn một nửa, %d"
+		% TeaStallEvent.wage(thin))
+	print("  uy tín 6/6 -> 75 $ · uy tín 2/6 -> %d $" % TeaStallEvent.wage(thin))
+
+
+## Ô quán cà phê: năm tình huống, mười ba món pha qua hai chặng.
+func _check_cafe() -> void:
+	print("\n=== QUÁN CÀ PHÊ: NĂM TÌNH HUỐNG, MƯỜI BA MÓN, SÁU THÀNH PHẨM ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20261101, 15)
+	var an: Player = Game.players["p1"]
+	_teleport("p1", Game.board.coord_of_building(CafeEvent.BUILDING_ID))
+	assert(CafeEvent.data().get("situations", []).size() == 5,
+		"Tài liệu thiết kế nêu đúng 5 tình huống")
+	assert(CafeEvent.drinks().size() == 13, "Bảng đồ uống có đúng 13 món")
+	assert(CafeEvent.ingredients().size() == 14, "Kệ có đúng 14 nguyên liệu")
+
+	# Mọi thành phẩm phải dựng lại được từ chính công thức của nó, và không hai
+	# thành phẩm nào trùng nhau ở cùng một máy.
+	var shelf: Array = []
+	for entry: Dictionary in CafeEvent.ingredients():
+		shelf.append(entry.get("id", ""))
+	var seen_steps: Dictionary = {}
+	for entry: Dictionary in CafeEvent.products():
+		var made_id: String = entry.get("id", "")
+		var needs: Array = entry.get("needs", [])
+		for item: String in needs:
+			assert(shelf.has(item), "Thành phẩm %s gọi nguyên liệu %s không có trên kệ"
+				% [made_id, item])
+		assert(CafeEvent.made_from(entry.get("station", ""), needs) == made_id,
+			"%s không dựng lại được từ công thức của chính nó" % made_id)
+		var key := "%s:%s" % [entry.get("station", ""),
+			"|".join(PackedStringArray(needs.duplicate()))]
+		assert(not seen_steps.has(key), "%s trùng công thức với %s"
+			% [made_id, seen_steps.get(key, "")])
+		seen_steps[key] = made_id
+
+	# Mọi ly phải ráp lại được từ chính công thức của nó, và không hai ly nào
+	# trùng nhau — nếu trùng thì ráp xong không biết mình vừa làm ra món gì.
+	var seen_cups: Dictionary = {}
+	for entry: Dictionary in CafeEvent.drinks():
+		var drink_id: String = entry.get("id", "")
+		var cup: Array = entry.get("cup", [])
+		assert(not cup.is_empty(), "%s chưa có công thức ráp cốc" % drink_id)
+		for item: String in cup:
+			assert(shelf.has(item) or not CafeEvent.product(item).is_empty(),
+				"Cốc %s gọi %s không phải nguyên liệu cũng chẳng phải thành phẩm"
+					% [drink_id, item])
+		assert(CafeEvent.cup_of(cup) == drink_id,
+			"%s không ráp lại được từ công thức của chính nó" % drink_id)
+		var key := "|".join(PackedStringArray(cup.duplicate()))
+		assert(not seen_cups.has(key), "%s trùng công thức cốc với %s"
+			% [drink_id, seen_cups.get(key, "")])
+		seen_cups[key] = drink_id
+	print("  %d nguyên liệu, %d thành phẩm, %d món — không cái nào trùng công thức"
+		% [shelf.size(), CafeEvent.products().size(), CafeEvent.drinks().size()])
+
+	var visits := 0
+	while visits < 12:
+		visits += 1
+		var picked := CafeEvent.situation(an, Game.event_rng(Game.CAFE_PURPOSE, "p1"))
+		var recruit := SituationFilter.is_recruit(picked)
+		Game.phase = Game.Phase.PLANNING
+		Game.execute_round({"p1": TurnIntent.interact(CafeEvent.ACT_LEAVE).to_dict()})
+		Game.begin_next_round()
+		if recruit:
+			break
+	print("  ghé %d lần thì gặp bảng tuyển dụng" % visits)
+	assert(visits <= 5, "Năm tình huống thì chậm nhất năm lần ghé là phải gặp")
+
+	print("\n=== QUÁN CÀ PHÊ: KÝ LÀ ĐỨNG QUẦY 10 LƯỢT, CẠN UY TÍN LÀ NGHỈ ===")
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": TurnIntent.interact(CafeEvent.ACT_APPLY).to_dict()})
+	print("  nghề=%s lương=%d khoá=%d lượt uy tín=%d/%d"
+		% [an.job, an.salary, an.busy_left, an.career, CafeEvent.career_max()])
+	assert(CafeEvent.is_staff(an), "Quán thiếu người thì ký là nhận")
+	assert(an.busy_left == CafeEvent.lock_turns(), "Hợp đồng đúng mười lượt")
+
+	Game.phase = Game.Phase.PLANNING
+	var away := Game.board.coord_of_building(SchoolEvent.BUILDING_ID)
+	var blocked := Game.validate("p1", TurnIntent.move_along([away]))
+	print("  thử đi khỏi quán -> %s | %s" % [blocked["ok"], blocked["reason"]])
+	assert(not blocked["ok"], "Đang đứng quầy thì không rời ô được")
+	assert(Game.validate("p1", TurnIntent.interact(CafeEvent.ACT_SHIFT))["ok"],
+		"Việc đứng quầy thì vẫn phải bấm được")
+
+	# Cạn uy tín nghề là nghỉ ngay, y như Quán ăn.
+	var lazy: Player = Player.create("z", "Lười", CafeEvent.JOB, Vector2i.ZERO)
+	lazy.salary = CafeEvent.salary()
+	lazy.career = 2
+	lazy.start_busy(Player.BUSY_WORK, CafeEvent.lock_turns())
+	lazy.work_state = {CafeEvent.KEY_SHIFT: 5, CafeEvent.KEY_CONTRACT: 10}
+	assert(CafeEvent.wage(lazy) == 43, "Uy tín chạm mức cảnh báo thì lương cắt nửa, %d"
+		% CafeEvent.wage(lazy))
+	var told := CafeEvent.resolve_shift(lazy, [{"id": "a", "drink": "latte"}],
+		{"served": {}, "bar_scores": [0, 0, 0, 0], "left": 1})
+	print("  bỏ mặc khách một lượt: uy tín %d, bị đuổi %s"
+		% [lazy.career, told.get("fired", false)])
+	assert(told.get("fired", false), "Uy tín cạn là quán cho nghỉ")
+	assert(lazy.has_flag(CafeEvent.FORMER_FLAG), "Bị cho nghỉ rồi thì quán khoá cửa")
+
+
+## Quầy cà phê: nguyên liệu → máy → thành phẩm → cốc → thẻ đơn.
+func _check_cafe_bench() -> void:
+	print("\n=== QUẦY CÀ PHÊ: HAI CHẶNG VÀ THANH CANH CHỈNH ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20261102, 15)
+	var an: Player = Game.players["p1"]
+	an.job = CafeEvent.JOB
+	an.job_level = 1
+	an.work_state = {CafeEvent.KEY_SHIFT: 4, CafeEvent.KEY_CONTRACT: 10}
+
+	var bench := CafeWork.new()
+	add_child(bench)
+	var orders: Array = [
+		{"id": "c1", "drink": "cappuccino", "customer": "Khách bàn cửa sổ",
+			"color": CafeEvent.index_color(0), "price": 24},
+		{"id": "c2", "drink": "tra_hoa_cuc", "customer": "Cô gái đọc sách",
+			"color": CafeEvent.index_color(1), "price": 22},
+	]
+	bench.begin(an, orders)
+	await get_tree().process_frame
+
+	# Chọn đơn Cappuccino: kệ phải sáng đúng những nguyên liệu NẰM SÂU trong hai
+	# thành phẩm của nó — cà phê, nước, sữa tươi — chứ không phải tên thành phẩm.
+	bench._on_order_chosen("c1")
+	await get_tree().process_frame
+	var glowing: Array = []
+	for child in bench._pantry_box.get_children():
+		var chip := child as CafeWork.ItemChip
+		if chip != null and chip.wanted:
+			glowing.append(chip.item_id)
+	glowing.sort()
+	var want := CafeEvent.raw_needs("cappuccino")
+	want.sort()
+	print("  chọn Cappuccino -> nguyên liệu sáng: %s" % [glowing])
+	assert(glowing == want, "Kệ phải sáng đúng nguyên liệu gốc của đơn đang làm")
+	assert(glowing.has("ca_phe") and glowing.has("nuoc") and glowing.has("sua_tuoi"),
+		"Cappuccino cần cà phê, nước và sữa tươi")
+
+	# Chặng một: cà phê + nước vào máy PHA, canh thanh chỉnh rồi mới ra espresso.
+	bench._on_station_drop("brew", "ca_phe")
+	bench._on_station_drop("brew", "nuoc")
+	await get_tree().process_frame
+	var brew: CafeWork.StationBox = _cafe_station(bench, "brew")
+	assert(brew.armed, "Đủ nguyên liệu thì máy phải sẵn sàng chạy")
+	assert(bench.made.get("brew", "") == "", "Chưa canh thanh chỉnh thì chưa có thành phẩm")
+	bench._on_bar_scored("brew", CafeEvent.bar_score(0.0))
+	assert(bench.made.get("brew", "") == "espresso", "Canh xong mới ra espresso")
+	assert(bench.bar_scores.size() == 1 and bench.bar_scores[0] == 100,
+		"Canh đúng tâm phải được điểm cao nhất")
+
+	bench._on_station_drop("whisk", "sua_tuoi")
+	bench._on_bar_scored("whisk", CafeEvent.bar_score(0.5))
+	assert(bench.made.get("whisk", "") == "sua_danh", "Sữa tươi qua máy ĐÁNH ra sữa bọt")
+
+	# Chặng hai: thành phẩm sang khay rồi mới ráp vào cốc.
+	bench._on_tray_drop("brew")
+	bench._on_tray_drop("whisk")
+	assert(bench.tray.size() == 2, "Hai thành phẩm phải nằm trên khay")
+	bench._on_cup_drop("espresso", true)
+	await get_tree().process_frame
+	# Espresso một mình đã là một ly hoàn chỉnh, nhưng cốc không được khoá lại vì
+	# nó cũng là nửa đường của Cappuccino.
+	assert(CafeEvent.cup_of(bench.cup) == "espresso_cup",
+		"Espresso một mình đã khớp một món")
+	assert(bench._cup_box._can_drop_data(Vector2.ZERO, {"cafe_tray": "sua_danh"}),
+		"Cốc đã khớp một món vẫn phải nhận thêm được, không thì hết ráp Cappuccino")
+	bench._on_cup_drop("sua_danh", true)
+	await get_tree().process_frame
+	print("  espresso + sữa bọt -> %s" % CafeEvent.cup_of(bench.cup))
+	assert(CafeEvent.cup_of(bench.cup) == "cappuccino", "Ráp đủ hai thứ là ra Cappuccino")
+	assert(bench.tray.is_empty(), "Ráp vào cốc rồi thì khay trống")
+
+	# Giao nhầm thẻ thì quán không nhận.
+	bench._on_order_given("c2", "cappuccino")
+	assert(bench.served.is_empty(), "Giao nhầm thẻ thì đơn không được tính")
+	bench._on_order_given("c1", "cappuccino")
+	print("  giao đúng thẻ -> %s, còn %d khách chờ"
+		% [bench.served, bench.pending_orders()])
+	assert(bench.served.get("c1", "") == "cappuccino", "Giao đúng thẻ thì đơn xong")
+	assert(bench.cup.is_empty(), "Giao xong thì cốc trống")
+
+	var told := bench.report()
+	assert(int(told["left"]) == 1, "Bản báo cáo phải nói còn một đơn bỏ dở")
+	assert((told["bar_scores"] as Array).size() == 2, "Hai lần canh phải vào bản báo cáo")
+	bench.queue_free()
+
+
+func _cafe_station(bench: CafeWork, station_id: String) -> CafeWork.StationBox:
+	for child in bench._station_row.get_children():
+		var station := child as CafeWork.StationBox
+		if station != null and station.station_id == station_id:
+			return station
+	return null
+
+
+## Quầy pha chế: viền sáng theo màu đơn, nút KHUẤY, và giao đúng thẻ đơn.
+func _check_tea_stall_bench() -> void:
+	print("\n=== QUẦY PHA CHẾ: MÀU ĐƠN CHẠY XUỐNG KỆ NGUYÊN LIỆU ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260923, 15)
+	var an: Player = Game.players["p1"]
+	an.job = TeaStallEvent.JOB
+	an.job_level = 1
+	an.work_state = {TeaStallEvent.KEY_SHIFT: 4, TeaStallEvent.KEY_CONTRACT: 10}
+
+	var bench := TeaStallWork.new()
+	add_child(bench)
+	# Hai đơn cùng cần Đá: một cái phải mang hai chấm màu.
+	var orders: Array = [
+		{"id": "o1", "drink": "ca_phe_sua_da", "customer": "Chú Bảy",
+			"color": TeaStallEvent.index_color(0), "price": 21},
+		{"id": "o2", "drink": "tra_da", "customer": "Cô Tư",
+			"color": TeaStallEvent.index_color(1), "price": 11},
+	]
+	bench.begin(an, orders)
+	await get_tree().process_frame
+
+	# Chưa chọn đơn nào: nguyên liệu có chấm màu nhưng chưa cái nào phát sáng.
+	var chips := _bench_chips(bench)
+	assert(not chips.is_empty(), "Kệ nguyên liệu phải có thẻ")
+	for chip: TeaStallWork.ItemChip in chips.values():
+		assert(chip.live.is_empty(), "Chưa chọn đơn thì chưa nguyên liệu nào sáng")
+	assert(chips["da"].marks.size() == 2, "Đá được cả hai đơn cần nên mang hai chấm")
+	assert(chips["tra"].marks.size() == 1, "Lá trà chỉ một đơn cần")
+	assert(chips["bo"].marks.is_empty(), "Bơ không đơn nào cần")
+
+	# Chọn đơn màu đỏ: đúng ba nguyên liệu của nó phát sáng, không cái nào khác.
+	bench._on_order_chosen("o1")
+	await get_tree().process_frame
+	var red: String = TeaStallEvent.index_color(0)
+	var glowing := _bench_glowing(bench)
+	var want := TeaStallEvent.drink_needs("ca_phe_sua_da")
+	want.sort()
+	print("  chọn đơn %s (%s) -> nguyên liệu sáng: %s" % ["Cà phê sữa đá", red, glowing])
+	assert(glowing == want, "Đúng nguyên liệu của đơn đang làm mới được sáng")
+	chips = _bench_chips(bench)
+	assert(chips["da"].marks.size() == 2, "Đá vẫn giữ cả hai chấm của hai đơn")
+	assert(chips["da"].live == red, "Nguyên liệu đang sáng phải mang đúng màu của đơn")
+
+	# Quầy không có trần đơn mà chỉ có năm màu, nên hàng đợi dài là có hai đơn
+	# trùng màu. Viền sáng phải bắt theo ĐƠN, không phải theo màu — không thì
+	# nguyên liệu của cái đơn trùng màu kia cũng sáng lên oan.
+	var twins: Array = orders.duplicate()
+	twins.append({"id": "o3", "drink": "nuoc_mia", "customer": "Chú Bảy",
+		"color": TeaStallEvent.index_color(0), "price": 13})
+	bench.begin(an, twins)
+	bench._on_order_chosen("o1")
+	await get_tree().process_frame
+	glowing = _bench_glowing(bench)
+	print("  hai đơn cùng màu đỏ, chọn đơn cà phê -> nguyên liệu sáng: %s" % [glowing])
+	assert(glowing == want, "Đơn trùng màu không được kéo nguyên liệu của nó sáng theo")
+	assert(_bench_chips(bench)["mia"].marks.has(red),
+		"Mía vẫn phải có chấm đỏ của đơn kia, chỉ là không sáng viền")
+
+	print("\n=== QUẦY PHA CHẾ: PHA → KHUẤY → GIAO ĐÚNG THẺ ĐƠN ===")
+	for item: String in TeaStallEvent.drink_needs("ca_phe_sua_da"):
+		bench._on_station_drop("brew", item)
+	assert(bench.made.get("brew", "") == "ca_phe_sua_da",
+		"Đủ công thức thì ô PHA ra thành phẩm ngay")
+	bench._on_pour("brew")
+	assert(bench.cup == "ca_phe_sua_da" and not bench.stirred,
+		"Đổ vào ly xong thì ly còn chưa khuấy")
+
+	# Chưa khuấy thì không nhấc ly lên được, mà có ép giao cũng không xong.
+	await get_tree().process_frame
+	assert(bench._cup_slot._get_drag_data(Vector2.ZERO) == null,
+		"Ly chưa khuấy thì không kéo đi được")
+	bench._on_order_given("o1", "ca_phe_sua_da")
+	assert(bench.served.is_empty(), "Chưa khuấy thì khách chưa nhận")
+
+	bench._on_stir()
+	assert(bench.stirred, "Bấm KHUẤY là ly hoà xong")
+	await get_tree().process_frame
+	assert(bench._cup_slot.stirred, "Khu 6 phải biết ly đã khuấy để cho nhấc lên")
+
+	# Giao nhầm thẻ đơn thì quán không nhận, ly vẫn nằm trên tay.
+	bench._on_order_given("o2", "ca_phe_sua_da")
+	assert(bench.served.is_empty(), "Giao nhầm thẻ thì đơn không được tính")
+	assert(bench.cup == "ca_phe_sua_da", "Giao nhầm thì ly vẫn còn trên tay")
+
+	bench._on_order_given("o1", "ca_phe_sua_da")
+	print("  giao đúng thẻ -> đã phục vụ %s, còn %d khách chờ"
+		% [bench.served, bench.pending_orders()])
+	assert(bench.served.get("o1", "") == "ca_phe_sua_da", "Giao đúng thẻ thì đơn xong")
+	assert(bench.cup.is_empty() and not bench.stirred, "Giao xong thì ly rời tay")
+	assert(bench.pending_orders() == 2, "Ba đơn giao xong một thì còn hai khách chờ")
+	assert(int(bench.report()["left"]) == 2, "Bản báo cáo phải nói còn hai đơn bỏ dở")
+
+	bench.queue_free()
+
+
+## Những nguyên liệu đang sáng viền trên kệ, xếp theo thứ tự chữ cái.
+func _bench_glowing(bench: TeaStallWork) -> Array:
+	var out: Array = []
+	for item_id: String in _bench_chips(bench):
+		var chip: TeaStallWork.ItemChip = _bench_chips(bench)[item_id]
+		if chip.wanted and not chip.live.is_empty():
+			out.append(item_id)
+	out.sort()
+	return out
+
+
+## Kệ nguyên liệu của màn quầy, tra theo mã nguyên liệu.
+func _bench_chips(bench: TeaStallWork) -> Dictionary:
+	var out: Dictionary = {}
+	for child in bench._pantry_box.get_children():
+		var chip := child as TeaStallWork.ItemChip
+		if chip != null:
+			out[chip.item_id] = chip
+	return out
+
+
 ## Ô nhà hàng thức ăn nhanh: hàng đợi không trần, đóng gói bằng vòng tròn.
 func _check_fastfood() -> void:
 	print("\n=== FAST FOOD: NĂM TÌNH HUỐNG BỐC THEO VÒNG, HAI MƯƠI MÓN CỐ ĐỊNH ===")
@@ -1859,8 +2348,12 @@ func _check_fastfood() -> void:
 		Game.execute_round({"p1": TurnIntent.interact(FastfoodEvent.ACT_LEAVE).to_dict()})
 		Game.begin_next_round()
 	print("  ghé 20 lần: %s" % [landed])
-	assert(landed.size() == 5 and int(landed.get("tuyen_dung", 0)) == 4,
-		"Bốc theo vòng thì hai mươi lần ghé chia đều cho năm tình huống")
+	# Không còn chia đều tăm tắp như bản trước: gặp bảng tuyển dụng là chu kỳ khép
+	# lại ngay, nên nó ra dày hơn bốn tình huống kia. Cái phải giữ là cả năm đều
+	# còn quay lại, và bảng tuyển dụng không chiếm quá nửa số lần ghé.
+	assert(landed.size() == 5, "Cả năm tình huống đều phải còn quay lại")
+	assert(int(landed.get("tuyen_dung", 0)) < 10,
+		"Bảng tuyển dụng không được chiếm quá nửa số lần ghé")
 
 	print("\n=== FAST FOOD: ĐĂNG KÝ, KHOÁ 10 LƯỢT, UY TÍN NGHỀ BẮT ĐẦU 3/6 ===")
 	Game.phase = Game.Phase.PLANNING
@@ -2083,6 +2576,104 @@ func _serve(player_id: String, total: int, menu_task: Array = []) -> void:
 
 
 
+## Bộ lọc tình huống dùng chung: năm ô cùng một luật, soi từng luật một.
+func _check_situation_filter() -> void:
+	print("\n=== BỘ LỌC TÌNH HUỐNG: NĂM Ô DÙNG CHUNG MỘT LUẬT ===")
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260910)
+	var an: Player = Game.players["p1"]
+	var binh: Player = Game.players["p2"]
+
+	# Chậm nhất tới lần ghé thứ N là gặp bảng tuyển dụng, N = số tình huống đang
+	# mở. Rổ chỉ gạt đi những cái ĐÃ gặp nên bảng ấy không bao giờ bị đá ra.
+	for probe: Array in [
+			["tòa soạn", NewsroomEvent.SEEN_SITUATIONS,
+				Callable(NewsroomEvent, "filter"), Callable(NewsroomEvent, "resolve_leave")],
+			["quán ăn", RestaurantEvent.SEEN_SITUATIONS,
+				Callable(RestaurantEvent, "filter"), Callable(RestaurantEvent, "resolve_leave")],
+			["fast food", FastfoodEvent.SEEN_SITUATIONS,
+				Callable(FastfoodEvent, "filter"), Callable(FastfoodEvent, "resolve_leave")],
+			["trường học", SchoolEvent.SEEN_SITUATIONS,
+				Callable(SchoolEvent, "filter"), Callable(SchoolEvent, "resolve_leave")],
+			["quán nước", TeaStallEvent.SEEN_SITUATIONS,
+				Callable(TeaStallEvent, "filter"), Callable(TeaStallEvent, "resolve_leave")],
+			["quán cà phê", CafeEvent.SEEN_SITUATIONS,
+				Callable(CafeEvent, "filter"), Callable(CafeEvent, "resolve_leave")]]:
+		var label: String = probe[0]
+		var key: String = probe[1]
+		var make: Callable = probe[2]
+		var leave: Callable = probe[3]
+		var worst := 0
+		for run in 40:
+			var guest := Player.create("g", "Khách", Player.NO_JOB, Vector2i.ZERO)
+			var rule: SituationFilter.Rule = make.call(guest)
+			var open := SituationFilter.open_list(rule, guest).size()
+			var visits := 0
+			var met := false
+			for i in open + 2:
+				visits += 1
+				var rng := _seeded(run * 100 + i)
+				var picked: Dictionary = SituationFilter.pick(make.call(guest), guest, rng)
+				leave.call(guest, _seeded(run * 100 + i))
+				if SituationFilter.is_recruit(picked):
+					met = true
+					break
+			assert(met, "%s: ghé %d lần vẫn chưa gặp bảng tuyển dụng" % [label, visits])
+			# Gặp tuyển dụng là chu kỳ khép lại: danh sách phải sạch ngay.
+			assert((guest.seen.get(key, []) as Array).is_empty(),
+				"%s: gặp tuyển dụng rồi mà danh sách chưa nạp lại" % label)
+			worst = maxi(worst, visits)
+		print("  %s: chậm nhất %d lần ghé là gặp bảng tuyển dụng, gặp xong nạp lại ngay"
+			% [label, worst])
+
+	# Rời việc thì danh sách nạp lại, và bộ lọc chạy tiếp cho chu kỳ mới.
+	for probe: Array in [
+			["quán ăn", RestaurantEvent.SEEN_SITUATIONS, Callable(RestaurantEvent, "end_job")],
+			["fast food", FastfoodEvent.SEEN_SITUATIONS, Callable(FastfoodEvent, "end_job")],
+			["trường học", SchoolEvent.SEEN_SITUATIONS, Callable(SchoolEvent, "retire")],
+			["trường học (bị đuổi)", SchoolEvent.SEEN_SITUATIONS,
+				Callable(SchoolEvent, "fire")],
+			["quán nước", TeaStallEvent.SEEN_SITUATIONS, Callable(TeaStallEvent, "end_job")],
+			["quán cà phê", CafeEvent.SEEN_SITUATIONS, Callable(CafeEvent, "end_job")]]:
+		var worker := Player.create("w", "Thợ", Player.NO_JOB, Vector2i.ZERO)
+		worker.mark_seen(probe[1], "gio_hoc")
+		worker.mark_seen(probe[1], "khach_dong")
+		(probe[2] as Callable).call(worker)
+		assert((worker.seen.get(probe[1], []) as Array).is_empty(),
+			"%s: rời việc rồi mà danh sách chưa nạp lại" % probe[0])
+	print("  rời việc ở sáu lối (quán ăn, fast food, nghỉ hưu, bị đuổi, quán nước, cà phê): nạp lại hết")
+
+	# Cấp nghề 2 thì ô thôi lọc: ghé bao nhiêu lần cũng không nhớ gì nữa.
+	var boss := Player.create("b", "Chủ nhiệm", SchoolEvent.JOB, Vector2i.ZERO)
+	boss.job_level = 2
+	for i in 12:
+		SchoolEvent.resolve_leave(boss, _seeded(200 + i))
+	assert((boss.seen.get(SchoolEvent.SEEN_SITUATIONS, []) as Array).is_empty(),
+		"Cấp nghề 2 thì công trình phải thôi lọc")
+	print("  cấp nghề 2: ghé 12 lần, bộ lọc không ghi gì — ô đã thôi lọc")
+
+	# Cờ dữ liệu tắt hẳn bộ lọc: mọi tình huống bốc đều tay, không nhớ gì.
+	var off := SituationFilter.rule("thu_tat", NewsroomEvent.data().get("situations", []),
+		{SituationFilter.RECRUIT: true}, "", false)
+	var guest2 := Player.create("g2", "Khách", Player.NO_JOB, Vector2i.ZERO)
+	for i in 20:
+		SituationFilter.note(off, guest2, SituationFilter.pick(off, guest2, _seeded(300 + i)))
+	assert(not guest2.seen.has("thu_tat"), "Ô khai không dùng bộ lọc thì phải bỏ qua hoàn toàn")
+	print("  cờ \"filter\": false: bốc đều tay, không nhớ gì")
+
+	# Mỗi ô một danh sách, mỗi người một danh sách.
+	for i in 3:
+		NewsroomEvent.resolve_leave(an, _seeded(400 + i))
+	assert(an.seen.has(NewsroomEvent.SEEN_SITUATIONS))
+	assert(not an.seen.has(RestaurantEvent.SEEN_SITUATIONS),
+		"Ghé tòa soạn không được đụng tới danh sách của quán ăn")
+	# `seen` còn giữ mấy thứ khác ngoài tình huống — thư của hộp thư chẳng hạn —
+	# nên chỉ soi đúng khoá của công trình.
+	assert(not binh.seen.has(NewsroomEvent.SEEN_SITUATIONS),
+		"An ghé tòa soạn không được đụng tới danh sách của Bình")
+	print("  riêng từng ô, riêng từng người: An %s · Bình %s"
+		% [an.seen.keys(), binh.seen.keys()])
+
+
 ## Ô tòa soạn: từ khách ghé thăm tới nhà truyền thông, rồi dùng quyền của nghề.
 func _check_newsroom() -> void:
 	print("\n=== TÒA SOẠN: TÌNH HUỐNG ĐÃ GẶP THÌ KHÔNG GẶP LẠI ===")
@@ -2098,6 +2689,10 @@ func _check_newsroom() -> void:
 		print("  lượt %d gặp: %s" % [Game.round_number, picked["title"]])
 		assert(not seen.has(picked["id"]), "Tình huống %s hiện lại lần nữa" % picked["id"])
 		seen[picked["id"]] = true
+		# Bảng tuyển dụng khép chu kỳ lại: từ lượt sau cả danh sách mở ra lần nữa
+		# nên gặp lại cái cũ là đúng luật, không phải lỗi.
+		if SituationFilter.is_recruit(picked):
+			seen.clear()
 		Game.phase = Game.Phase.PLANNING
 		Game.execute_round({"p1": TurnIntent.interact(NewsroomEvent.ACT_LEAVE).to_dict()})
 		Game.begin_next_round()
@@ -2131,15 +2726,20 @@ func _check_newsroom() -> void:
 		if entry.get("recruit", false):
 			notice = entry
 	assert(not notice.is_empty(), "Phải có một tình huống là bảng tuyển dụng")
+	var notice_id: String = notice.get("id", "")
 	print("  chưa nghề: %s · đã có nghề: %s · từng làm rồi: %s" % [
-		NewsroomEvent.can_apply(an), NewsroomEvent._is_open(notice, binh),
+		NewsroomEvent.can_apply(an),
+		SituationFilter.is_open(NewsroomEvent.filter(binh), binh, notice_id),
 		NewsroomEvent.can_apply(an)])
-	assert(NewsroomEvent._is_open(notice, an), "Người chưa có việc phải thấy bảng tuyển dụng")
+	assert(SituationFilter.is_open(NewsroomEvent.filter(an), an, notice_id),
+		"Người chưa có việc phải thấy bảng tuyển dụng")
 	binh.job = "teacher"
-	assert(not NewsroomEvent._is_open(notice, binh), "Người đang có việc thì thôi mời")
+	assert(not SituationFilter.is_open(NewsroomEvent.filter(binh), binh, notice_id),
+		"Người đang có việc thì thôi mời")
 	binh.job = Player.NO_JOB
 	binh.add_flag(NewsroomEvent.FORMER_FLAG)
-	assert(not NewsroomEvent._is_open(notice, binh), "Người từng làm nghề này rồi cũng thôi")
+	assert(not SituationFilter.is_open(NewsroomEvent.filter(binh), binh, notice_id),
+		"Người từng làm nghề này rồi cũng thôi")
 	binh.remove_flag(NewsroomEvent.FORMER_FLAG)
 
 	print("\n=== TÒA SOẠN: TRÚNG TUYỂN LÀ CÓ NGHỀ VÀ CÓ KĨ NĂNG NGƯỜI THẠO TIN ===")

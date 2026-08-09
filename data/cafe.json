@@ -1,0 +1,219 @@
+{
+  "_note": "Ô Quán Cà phê. Năm tình huống, bảng mười ba món kèm giá và mức đói/khát, danh sách nguyên liệu và quy trình pha chế đều chép từ DESCRIBE/CONSTRUCTION/CAFE.txt. Cách tính điểm và uy tín nghề làm theo Quán ăn, đúng như tệp gốc dặn.",
+
+  "intro": "Cửa kính mờ hơi nước, mùi cà phê mới xay tràn ra vỉa hè, bên trong tiếng nhạc nhẹ chạy dưới tiếng máy đánh sữa. Vài người ngồi bên cửa sổ nhìn ra đường. Bạn dừng trước cửa, còn vào hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "buoi_sang_yen_tinh",
+      "title": "☕ Một buổi sáng yên tĩnh",
+      "text": "Bước vào quán cà phê, người chơi bắt gặp một buổi sáng khá yên bình. Một vài vị khách đang ngồi gần cửa sổ, vừa nhâm nhi cà phê vừa nhìn dòng người qua lại bên ngoài. Ở một góc khác, hai người bạn đang trò chuyện nhỏ nhẹ, thỉnh thoảng bật cười trước một câu chuyện thú vị. Nhân viên trong quán di chuyển chậm rãi giữa các bàn, mang đồ uống đến cho khách. Mùi cà phê mới pha thoang thoảng trong không khí, hòa cùng tiếng nhạc nhẹ khiến không gian trở nên thư giãn. Người chơi có thể quan sát một lúc rồi tiếp tục hành trình, không có sự kiện đặc biệt nào xảy ra."
+    },
+    {
+      "id": "vi_khach_lam_viec",
+      "title": "💻 Vị khách làm việc",
+      "text": "Khi bước vào quán, người chơi nhìn thấy một vị khách đang ngồi một mình ở chiếc bàn gần ổ cắm điện. Trước mặt người này là một chiếc máy tính xách tay, một cuốn sổ và một cốc cà phê còn đang bốc hơi. Vị khách liên tục gõ bàn phím, thỉnh thoảng dừng lại suy nghĩ rồi ghi nhanh vài dòng vào sổ. Bên cạnh đó, một chiếc điện thoại liên tục sáng màn hình vì có tin nhắn mới. Không gian xung quanh khá yên tĩnh nên nhiều người cũng chọn quán làm nơi học tập hoặc làm việc. Người chơi chỉ tình cờ chứng kiến khung cảnh quen thuộc này trước khi rời khỏi quán."
+    },
+    {
+      "id": "gap_go_bat_ngo",
+      "title": "🤝 Cuộc gặp gỡ bất ngờ",
+      "text": "Người chơi vừa bước vào quán thì bắt gặp hai người bạn lâu ngày không gặp đang tình cờ ngồi ở hai bàn khác nhau. Sau vài giây nhận ra nhau, cả hai nhanh chóng kéo ghế lại và bắt đầu trò chuyện. Họ hỏi thăm công việc, cuộc sống rồi kể cho nhau nghe những chuyện đã xảy ra trong thời gian không gặp mặt. Một người còn gọi thêm hai cốc đồ uống để cùng ngồi nói chuyện lâu hơn. Không khí vốn yên tĩnh trong quán trở nên vui vẻ hơn bởi tiếng cười và những câu chuyện của họ. Người chơi chứng kiến khoảnh khắc thú vị này rồi tiếp tục hành trình."
+    },
+    {
+      "id": "lam_do_coc_nuoc",
+      "title": "💧 Làm đổ cốc nước",
+      "text": "Trong lúc bước qua khu vực bàn khách, người chơi nhìn thấy một vị khách vô tình làm đổ cốc nước trên bàn. Nước nhanh chóng tràn ra mặt bàn và chảy xuống sàn. Vị khách vội vàng đứng dậy lấy khăn giấy lau dọn, đồng thời gọi nhân viên đến hỗ trợ. Nhân viên nhanh chóng mang khăn lau và dọn lại khu vực để tránh những người khác đi ngang bị trượt. Sau một lúc, chiếc bàn được lau sạch và mọi thứ trở lại bình thường. Vị khách ngượng ngùng xin lỗi nhân viên rồi tiếp tục ngồi thưởng thức đồ uống. Người chơi chỉ chứng kiến sự cố nhỏ này trước khi rời khỏi quán."
+    },
+    {
+      "id": "tuyen_dung",
+      "title": "🧾 Thông báo tuyển dụng",
+      "text": "Khi bước vào quán cà phê, người chơi chú ý đến một bảng thông báo tuyển dụng được đặt ở khu vực gần quầy. Trên bảng có thông tin quán đang tìm nhân viên làm việc tại cửa hàng, kèm theo mô tả ngắn về công việc phục vụ và pha chế đồ uống. Bảng thông báo ghi rõ người được tuyển sẽ được hướng dẫn các thao tác cơ bản trước khi bắt đầu công việc chính thức. Bên dưới còn có thông tin về thời gian làm việc và mức lương theo lượt. Người chơi có thể đọc thông báo và lựa chọn đăng ký ứng tuyển nếu muốn. Đây là cơ hội để người chơi bắt đầu một công việc mới tại quán cà phê.",
+      "recruit": true,
+      "needs": "recruit"
+    }
+  ],
+
+  "recruit": {
+    "title": "☕ QUÁN CÀ PHÊ TUYỂN NHÂN VIÊN PHA CHẾ",
+    "notice": "Quán tìm thêm một người đứng quầy pha chế.\n\nCông việc: pha chế đồ uống theo đơn, phục vụ khách tại bàn, giữ quầy sạch sẽ.\n\n[b]Kinh nghiệm:[/b] Không bắt buộc.\n[b]Đào tạo:[/b] Được hướng dẫn các thao tác cơ bản trước khi vào ca chính thức.\n[b]Thời gian:[/b] %d lượt.\n[b]Lương:[/b] %d $ mỗi lượt.",
+    "confirm": "Ký là vào ca luôn: từ lượt sau bạn đứng quầy [b]%d lượt[/b] liền, không rời ô này đi đâu được.\n\nHai lượt đầu là học việc, tám lượt sau làm chính thức. Lương [b]%d $ mỗi lượt[/b], tính cả lượt học việc.\n\nUy tín nghề bắt đầu ở %d/%d. Cạn sạch là quán cho nghỉ, và cửa này khoá lại với bạn. Bạn ký chứ?",
+    "hired": "[b]ĐÃ NHẬN VIỆC.[/b]\n\nQuản lý đưa bạn một chiếc tạp dề và dẫn ra sau quầy.\n\n“Hai lượt đầu cứ nhìn cho quen máy đã. Ở đây một ly hỏng là khách nhớ cả tháng.”"
+  },
+
+  "work": {
+    "salary": 85,
+    "salary_extended": 110,
+    "lock_turns": 10,
+    "training_turns": 2,
+    "extension_turns": 5,
+
+    "career_start": 4,
+    "career_max": 6,
+    "career_floor": 0,
+    "wage_cut_at": 2,
+    "wage_cut_ratio": 0.5,
+    "fired_reputation": 15,
+
+    "_orders": "Khách của quán là khách vãng lai, bốc theo hạt giống ván. Không có trần số đơn.",
+    "npc_orders_min": 2,
+    "npc_orders_max": 4,
+    "orders_growth": 0.5,
+    "training_orders": 2,
+
+    "_bar": "Thanh canh chỉnh của mỗi thao tác chế biến, chép cùng thang với bếp Quán ăn: vạch chạy qua lại, càng dừng sát tâm càng nhiều điểm.",
+    "bar_speeds": [0.85, 1.05, 1.3, 1.6],
+    "bar_core": 0.045,
+    "bar_good": 0.1,
+    "bar_near": 0.175,
+    "bar_points": [100, 75, 45, 5],
+    "bar_rounds": 4,
+
+    "bar_bands": [
+      {"min": 300, "career": 1, "text": "Thao tác nào cũng canh sát tâm. Ly nào ra ly nấy, quản lý gật đầu."},
+      {"min": 200, "career": 0, "text": "Pha được. Không có gì để chê, cũng chẳng có gì đáng khen."},
+      {"min": 100, "career": -1, "text": "Có mẻ bạn canh hụt tay, vị nhạt hẳn đi."},
+      {"min": 0, "career": -2, "text": "Mấy mẻ liền hỏng. Khách nhấp một ngụm rồi để đó."}
+    ],
+
+    "overtime_seconds": 20.0,
+    "overtime_penalty": 1,
+
+    "_order_colors": "Năm màu khung đơn, dùng chung bảng màu với quán nước vỉa hè.",
+    "order_colors": ["#E53935", "#1E88E5", "#43A047", "#FDD835", "#FB8C00"],
+
+    "customers": [
+      "Khách bàn cửa sổ", "Anh làm việc bên ổ cắm", "Hai bạn thân", "Cô gái đọc sách",
+      "Chú khách quen", "Nhóm sinh viên", "Chị văn phòng", "Cặp đôi bàn góc"
+    ],
+
+    "training": [
+      {
+        "title": "☕ HỌC VIỆC LƯỢT 1/2 — Nhìn cho quen máy",
+        "text": "Quản lý kéo bạn đứng sát quầy pha chế.\n\n“Nhìn trước đã. Ở đây mọi thứ đi qua ba cái máy: [b]PHA[/b] ra espresso, [b]ĐÁNH[/b] ra sữa bọt với matcha, [b]Ủ[/b] ra nước trà. Xong mới ráp vào cốc.”\n\nAnh ta bấm nút, thanh canh chỉnh chạy qua lại trên màn hình nhỏ gắn ở máy. “Cái vạch này quan trọng. Dừng đúng giữa thì ly ngon, lệch nhiều thì nhạt.”\n\n[b]HỌC VIỆC – LƯỢT 1/2[/b]\nLượt này bạn chỉ đứng nhìn.",
+        "watch": true,
+        "closing": "Xong lượt học việc 1/2.\nBạn đã nhớ đường đi của một ly: kệ → máy → cốc → bàn khách.\nLượt sau: tự tay pha.",
+        "start": "ĐỨNG XEM HẾT LƯỢT"
+      },
+      {
+        "title": "🥛 HỌC VIỆC LƯỢT 2/2 — Tự tay pha thử",
+        "text": "“Hôm nay tôi đứng cạnh thôi, cậu làm.”\n\nQuản lý đẩy kệ nguyên liệu về phía bạn rồi lui ra một bước. Quán sáng nay vắng, chỉ vài đơn lẻ tẻ.\n\nAnh ta nhắc đúng một câu: “Ráp cốc thì phải đủ thứ, thiếu một món là ra ly khác. Mà canh vạch cho chuẩn vào.”\n\n[b]HỌC VIỆC – LƯỢT 2/2[/b]\nÍt đơn thôi. Làm chậm cũng được, miễn đừng ráp nhầm cốc.",
+        "watch": false,
+        "closing": "🎉 XONG HAI LƯỢT HỌC VIỆC!\nTừ lượt sau quầy pha chế là của bạn.",
+        "start": "RA QUẦY"
+      }
+    ],
+
+    "training_done": {
+      "title": "☕ NGHỀ MỚI: NHÂN VIÊN PHA CHẾ",
+      "text": "Bạn đã chính thức đứng quầy.\n\nQuán [b]không chối đơn nào[/b]: khách kéo tới bao nhiêu thì quầy ôm bấy nhiêu. Mỗi đơn một màu riêng — chọn đơn nào thì nguyên liệu của đơn ấy sáng lên đúng màu đó ở kệ.\n\nMỗi thao tác ở máy đều có [b]thanh canh chỉnh[/b]: bấm lúc vạch sát tâm nhất. Điểm của cả lượt cộng lại thành uy tín nghề.\n\nHết giờ suy nghĩ mà quầy chưa cạn đơn thì bạn còn %d giây làm bù. Hết cả giờ ấy mà còn khách chưa có nước thì họ bỏ đi, và bạn mất %d điểm uy tín nghề."
+    },
+
+    "zones": {
+      "pantry": "KỆ NGUYÊN LIỆU",
+      "brew": "PHA",
+      "whisk": "ĐÁNH",
+      "steep": "Ủ",
+      "tray": "THÀNH PHẨM",
+      "cup": "CỐC",
+      "order": "ĐƠN CỦA KHÁCH"
+    },
+
+    "pantry_hint": "Chọn một đơn bên phải, rồi kéo nguyên liệu đang sáng cùng màu vào đúng máy.",
+    "station_idle": "Kéo nguyên liệu vào đây.",
+    "station_ready": "Đủ nguyên liệu. Bấm để chạy thanh canh chỉnh.",
+    "station_running": "Bấm lúc vạch sát tâm nhất.",
+    "station_done": "Xong. Kéo thành phẩm sang khay.",
+    "tray_idle": "Thành phẩm làm xong nằm ở đây. Kéo sang cốc để ráp.",
+    "cup_idle": "Kéo thành phẩm và nguyên liệu vào cốc để ráp một ly.",
+    "cup_building": "Trong cốc: %s",
+    "cup_ready": "Ly %s đã xong. Kéo vào đúng thẻ đơn cùng màu.",
+    "cup_unknown": "Chỗ này chưa thành ly nào. Bấm vào cốc để đổ bỏ.",
+    "order_pick": "CHỌN ĐƠN NÀY",
+    "order_picked": "Đang làm đơn này",
+    "order_done": "Đã giao",
+    "order_mismatch": "⚠️ Ly này không phải của đơn đó",
+
+    "wrap_title": "☕ HẾT LƯỢT Ở QUÁN CÀ PHÊ",
+    "idle_shift": "Bạn đứng yên suốt lượt, không pha ly nào cả.",
+    "served_note": "Giao đúng %d ly cho khách.",
+    "wrong_note": "Có %d ly bạn đưa nhầm bàn.",
+    "missed_note": "Còn %d khách chưa có đồ uống, họ đứng dậy đi. Mất %d điểm uy tín nghề.",
+    "bar_note": "Canh chỉnh: %d điểm qua %d lần. %s",
+    "overtime_note": "Hết giờ suy nghĩ mà quầy còn đơn. Bạn được làm bù %d giây.",
+
+    "extend_title": "☕ QUẢN LÝ GIỮ NGƯỜI",
+    "extend_text": "Quản lý gọi bạn lại lúc quán vắng khách.\n\n“Mười lượt vừa rồi tôi xem hết phiếu. Không một ly nào bị trả lại, mà khách quen còn hỏi hôm nay ai đứng quầy.”\n\n“Ở lại thêm [b]%d lượt[/b] nữa đi. Lương lên [b]%d $ mỗi lượt[/b].”\n\n[b]Cậu tính sao?[/b]",
+    "extend_yes": "Ở LẠI THÊM",
+    "extend_no": "XIN PHÉP ĐI",
+    "extended": "[b]⭐ QUẢN LÝ BẮT TAY BẠN.[/b]\n\n“Vậy mai gặp.”\n\nBạn ở lại quán thêm %d lượt nữa, lương %d $ mỗi lượt. Giữ tay nghề cho vững — uy tín tụt là vẫn mất việc như thường.",
+
+    "finished_title": "🌇 HẾT HỢP ĐỒNG Ở QUÁN CÀ PHÊ",
+    "finished": "Quản lý nhận lại tạp dề, gấp gọn rồi đặt lên quầy.\n\n“Cảm ơn cậu. Đi đâu thì đi, ghé lại thì tôi pha cho một ly, khỏi tính tiền.”\n\nBạn được tự do đi lại trên bàn cờ. Tổng cộng bạn đã nhận [b]%d $[/b] tiền lương ở đây.",
+
+    "fired_title": "❌ QUÁN CHO BẠN NGHỈ",
+    "fired": "Uy tín nghề của bạn đã cạn.\n\n“Tôi xin lỗi. Khách ở đây trả tiền cho một ly đúng vị, mà mấy lượt vừa rồi thì không.”\n\n[b]Quán cà phê này sẽ không nhận bạn lại nữa.[/b]"
+  },
+
+  "_recipes_note": "Nguyên liệu, ba máy và quy trình từng món chép từ CAFE.txt. Hai chỗ tệp gốc tự mâu thuẫn nên tôi phải chọn: (1) 'Sữa bọt' và 'Sữa đã đánh' đều là Sữa tươi qua máy ĐÁNH nên gộp làm một thành phẩm; (2) Cappuccino và Latte trong tệp gốc có công thức giống hệt nhau, không phân biệt nổi, nên tôi cho Latte thêm một phần sữa tươi — đúng chỗ khác nhau thật giữa hai món.",
+
+  "stations": [
+    {"id": "brew", "name": "PHA"},
+    {"id": "whisk", "name": "ĐÁNH"},
+    {"id": "steep", "name": "Ủ"}
+  ],
+
+  "ingredients": [
+    {"id": "ca_phe", "name": "Cà phê"},
+    {"id": "nuoc", "name": "Nước"},
+    {"id": "sua_tuoi", "name": "Sữa tươi"},
+    {"id": "sua_dac", "name": "Sữa đặc"},
+    {"id": "tra", "name": "Trà"},
+    {"id": "tra_xanh", "name": "Trà xanh"},
+    {"id": "hoa_cuc", "name": "Hoa cúc"},
+    {"id": "matcha", "name": "Bột matcha"},
+    {"id": "chocolate", "name": "Chocolate"},
+    {"id": "dao", "name": "Đào"},
+    {"id": "vai", "name": "Vải"},
+    {"id": "chanh", "name": "Chanh"},
+    {"id": "duong", "name": "Đường"},
+    {"id": "da", "name": "Đá"}
+  ],
+
+  "products": [
+    {"id": "espresso", "name": "Espresso", "station": "brew", "needs": ["ca_phe", "nuoc"]},
+    {"id": "sua_danh", "name": "Sữa bọt", "station": "whisk", "needs": ["sua_tuoi"]},
+    {"id": "matcha_danh", "name": "Matcha đã đánh", "station": "whisk", "needs": ["matcha", "nuoc"]},
+    {"id": "tra_u", "name": "Trà đã ủ", "station": "steep", "needs": ["tra", "nuoc"]},
+    {"id": "tra_xanh_u", "name": "Trà xanh đã ủ", "station": "steep", "needs": ["tra_xanh", "nuoc"]},
+    {"id": "hoa_cuc_u", "name": "Trà hoa cúc đã ủ", "station": "steep", "needs": ["hoa_cuc", "nuoc"]}
+  ],
+
+  "drinks": [
+    {"id": "espresso_cup", "name": "Espresso", "price": 20, "hunger": 0, "thirst": 11,
+      "cup": ["espresso"]},
+    {"id": "americano", "name": "Americano", "price": 21, "hunger": 0, "thirst": 13,
+      "cup": ["espresso", "nuoc"]},
+    {"id": "cappuccino", "name": "Cappuccino", "price": 24, "hunger": 2, "thirst": 14,
+      "cup": ["espresso", "sua_danh"]},
+    {"id": "latte", "name": "Latte", "price": 26, "hunger": 3, "thirst": 15,
+      "cup": ["espresso", "sua_danh", "sua_tuoi"]},
+    {"id": "mocha", "name": "Mocha", "price": 25, "hunger": 4, "thirst": 15,
+      "cup": ["espresso", "chocolate", "sua_danh"]},
+    {"id": "ca_phe_sua_da", "name": "Cà phê sữa đá", "price": 20, "hunger": 0, "thirst": 15,
+      "cup": ["espresso", "sua_dac", "da"]},
+    {"id": "tra_dao", "name": "Trà đào", "price": 20, "hunger": 1, "thirst": 17,
+      "cup": ["tra_u", "dao"]},
+    {"id": "tra_vai", "name": "Trà vải", "price": 19, "hunger": 1, "thirst": 17,
+      "cup": ["tra_u", "vai"]},
+    {"id": "tra_chanh", "name": "Trà chanh", "price": 17, "hunger": 0, "thirst": 19,
+      "cup": ["tra_u", "chanh", "duong"]},
+    {"id": "tra_hoa_cuc", "name": "Trà hoa cúc", "price": 22, "hunger": 0, "thirst": 16,
+      "cup": ["hoa_cuc_u"]},
+    {"id": "tra_sua", "name": "Trà sữa", "price": 18, "hunger": 0, "thirst": 18,
+      "cup": ["tra_u", "sua_danh", "duong"]},
+    {"id": "tra_xanh_cup", "name": "Trà xanh", "price": 15, "hunger": 0, "thirst": 17,
+      "cup": ["tra_xanh_u"]},
+    {"id": "matcha_latte", "name": "Matcha Latte", "price": 21, "hunger": 0, "thirst": 17,
+      "cup": ["matcha_danh", "sua_danh"]}
+  ]
+}

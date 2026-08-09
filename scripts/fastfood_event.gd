@@ -145,42 +145,15 @@ static func pick_dishes(avoid: Array, count: int, rng: RandomNumberGenerator) ->
 
 # --- Tình huống trước cửa ---------------------------------------------------
 
-## Một vòng gồm đúng những tình huống đang mở với người này, bốc không lặp lại
-## cho tới hết vòng rồi nạp lại từ đầu — kể cả bảng tuyển dụng. Xem chú thích dài
-## hơn ở `NewsroomEvent.situation()`.
+## Bộ lọc tình huống của cửa hàng. Xem `SituationFilter`.
+static func filter(actor: Player) -> SituationFilter.Rule:
+	return SituationFilter.rule(SEEN_SITUATIONS, data().get("situations", []),
+		{SituationFilter.RECRUIT: can_apply(actor)}, JOB, data().get("filter", true))
+
+
+## Tình huống của lượt này khi người chơi bước vào cửa hàng.
 static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var pool: Array = []
-	var fallback: Array = []
-	for entry: Dictionary in data().get("situations", []):
-		if not _is_open(entry, actor):
-			continue
-		fallback.append(entry)
-		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			pool.append(entry)
-	var list: Array = pool if not pool.is_empty() else fallback
-	if list.is_empty():
-		return {}
-	return list[rng.randi_range(0, list.size() - 1)]
-
-
-static func exhausted(actor: Player) -> bool:
-	for entry: Dictionary in data().get("situations", []):
-		if not _is_open(entry, actor):
-			continue
-		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			return false
-	return true
-
-
-static func recycle(actor: Player) -> void:
-	if exhausted(actor):
-		actor.seen.erase(SEEN_SITUATIONS)
-
-
-static func _is_open(entry: Dictionary, actor: Player) -> bool:
-	if entry.get("needs", "") == "recruit":
-		return can_apply(actor)
-	return true
+	return SituationFilter.pick(filter(actor), actor, rng)
 
 
 static func can_apply(actor: Player) -> bool:
@@ -390,17 +363,15 @@ static func score_band(total: int) -> Dictionary:
 # --- Giai đoạn Thực thi -----------------------------------------------------
 
 static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var picked := situation(actor, rng)
-	actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
-	recycle(actor)
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	return {"text": "Bạn rời khỏi cửa hàng."}
 
 
 ## Đăng ký làm việc. Không có vòng xét duyệt nào: cửa hàng đang thiếu người.
 static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var picked := situation(actor, rng)
-	actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
-	recycle(actor)
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 
 	actor.job = JOB
 	actor.job_level = 1
@@ -600,6 +571,9 @@ static func end_job(actor: Player) -> void:
 	actor.busy_left = 0
 	actor.work_state = {}
 	actor.add_flag(FORMER_FLAG)
+	# Rời cửa hàng là mở ra một chu kỳ mới: chỗ này thôi là nơi làm việc và trở
+	# lại thành một cái quán để ghé, nên danh sách tình huống nạp lại từ đầu.
+	SituationFilter.reset(actor, SEEN_SITUATIONS)
 
 
 # --- Trang cửa sổ của phần trước cửa ----------------------------------------

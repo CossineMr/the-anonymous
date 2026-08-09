@@ -74,68 +74,22 @@ static func work() -> Dictionary:
 
 # --- Bốc nội dung ---------------------------------------------------------
 
+## Bộ lọc tình huống của tòa soạn. Bảng tuyển dụng chỉ còn nghĩa lý với người
+## đang không có việc và chưa từng làm nghề này. Xem `SituationFilter`.
+static func filter(actor: Player) -> SituationFilter.Rule:
+	return SituationFilter.rule(SEEN_SITUATIONS, data().get("situations", []),
+		{SituationFilter.RECRUIT: can_apply(actor)}, JOB, data().get("filter", true))
+
+
 ## Tình huống của lượt này khi người chơi bước vào tòa soạn.
-##
-## Một vòng gồm đúng những tình huống đang mở với người này, bốc không lặp lại
-## cho tới khi hết vòng, rồi cả danh sách nạp lại từ đầu. Nên ghé năm lần là gặp
-## trọn năm tình huống, chỉ khác thứ tự — kể cả bảng tuyển dụng.
-##
-## Bảng tuyển dụng cũng rụng như mọi tình huống khác. Bản trước tôi cho nó ở lại
-## mãi để làm "điểm dừng", nhưng như thế nó dần thành thứ duy nhất còn sót trong
-## rổ và chiếm quá nửa số lần ghé — nhìn ra thì tưởng cả ô này chạy theo một thứ
-## tự dựng sẵn. Nhờ có vòng nạp lại, bảng ấy vẫn luôn quay lại, chỉ là không còn
-## chèn hết chỗ của mấy tình huống kia.
 static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var pool: Array = []
-	var fallback: Array = []
-	for entry: Dictionary in data().get("situations", []):
-		if not _is_open(entry, actor):
-			continue
-		fallback.append(entry)
-		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			pool.append(entry)
-	return _pick(pool if not pool.is_empty() else fallback, rng)
-
-
-## Đã đi hết một vòng chưa: mọi tình huống đang mở đều đã gặp qua.
-static func exhausted(actor: Player) -> bool:
-	for entry: Dictionary in data().get("situations", []):
-		if not _is_open(entry, actor):
-			continue
-		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			return false
-	return true
-
-
-## Nạp lại danh sách tình huống nếu vừa gặp nốt cái cuối cùng của vòng.
-static func recycle(actor: Player) -> void:
-	if exhausted(actor):
-		actor.seen.erase(SEEN_SITUATIONS)
-
-
-## Tình huống này có bị gạch khỏi danh sách sau khi đã trải qua không.
-static func _prunes(_entry: Dictionary) -> bool:
-	return true
-
-
-## Tình huống này còn hiện ra với người chơi không. Bảng tuyển dụng chỉ còn nghĩa
-## lý với người đang không có việc và chưa từng làm nghề này.
-static func _is_open(entry: Dictionary, actor: Player) -> bool:
-	if entry.get("needs", "") == "recruit":
-		return can_apply(actor)
-	return true
+	return SituationFilter.pick(filter(actor), actor, rng)
 
 
 ## Người này còn nộp được hồ sơ nhà truyền thông không. Đúng bằng điều kiện của
 ## hành động ACT_APPLY khai trong buildings.json.
 static func can_apply(actor: Player) -> bool:
 	return not actor.has_job() and not actor.has_flag(FORMER_FLAG)
-
-
-static func _pick(list: Array, rng: RandomNumberGenerator) -> Dictionary:
-	if list.is_empty():
-		return {}
-	return list[rng.randi_range(0, list.size() - 1)]
 
 
 # --- Cửa sổ nào đang mở ---------------------------------------------------
@@ -227,10 +181,8 @@ static func step_names() -> Array:
 ## Rời khỏi tòa soạn. Không được gì, nhưng tình huống vừa xem thì coi như đã trải
 ## qua nên lần sau sẽ gặp tình huống khác.
 static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var picked := situation(actor, rng)
-	if _prunes(picked):
-		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
-		recycle(actor)
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	return {"text": "Bạn rời khỏi tòa soạn."}
 
 
@@ -239,10 +191,8 @@ static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 ## Trúng tuyển là có nghề ngay và mang theo kĩ năng Người thạo tin, nhưng không
 ## bị giữ chân lượt nào: việc của nghề này nằm trên BUBBLE, đi tới đâu làm tới đó.
 static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var picked := situation(actor, rng)
-	if _prunes(picked):
-		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
-		recycle(actor)
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	var outcome := hiring(rng)
 	if outcome["ok"]:
 		actor.job = JOB

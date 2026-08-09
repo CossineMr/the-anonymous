@@ -101,36 +101,22 @@ static func teaching() -> Dictionary:
 
 # --- Bốc nội dung ---------------------------------------------------------
 
-## Tình huống của lượt này khi người chơi bước vào cổng trường.
-##
-## Danh sách được lọc hai tầng: bỏ đi những tình huống không còn nghĩa lý gì với
-## người này nữa, rồi trong phần còn lại thì bỏ tiếp những cái đã trải qua. Trải
-## qua hết cả danh sách thì mới bốc lại từ đầu.
-static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var pool: Array = []
-	var fallback: Array = []
-	for entry: Dictionary in data().get("situations", []):
-		if not _is_open(entry, actor):
-			continue
-		fallback.append(entry)
-		if not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			pool.append(entry)
-	return _pick(pool if not pool.is_empty() else fallback, rng)
-
-
-## Tình huống này còn hiện ra với người chơi không.
+## Bộ lọc tình huống của trường học. Xem `SituationFilter`.
 ##
 ## Bảng tuyển dụng chỉ còn nghĩa lý với người chưa từng đi dạy và chưa bị gạch
 ## tên khỏi ngành. Ngược lại, buổi hội ngộ với bác bảo vệ chỉ dành cho người đã
 ## đi hết nhiệm kỳ rồi tự rời trường — tức là chỉ một trong hai tình huống này
 ## có mặt trong danh sách, tuỳ chặng đường của người chơi.
-static func _is_open(entry: Dictionary, actor: Player) -> bool:
-	match entry.get("needs", ""):
-		"recruit":
-			return can_apply(actor)
-		"retired":
-			return actor.has_flag(RETIRED_FLAG)
-	return true
+static func filter(actor: Player) -> SituationFilter.Rule:
+	return SituationFilter.rule(SEEN_SITUATIONS, data().get("situations", []), {
+		SituationFilter.RECRUIT: can_apply(actor),
+		"retired": actor.has_flag(RETIRED_FLAG),
+	}, JOB, data().get("filter", true))
+
+
+## Tình huống của lượt này khi người chơi bước vào cổng trường.
+static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
+	return SituationFilter.pick(filter(actor), actor, rng)
 
 
 ## Người này còn nộp được hồ sơ ứng tuyển giáo viên không. Đúng bằng điều kiện
@@ -373,13 +359,15 @@ static func step_names() -> Array:
 ## Rời khỏi cổng trường. Không được gì, nhưng tình huống vừa xem thì coi như đã
 ## trải qua nên lần sau sẽ gặp tình huống khác.
 static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	actor.mark_seen(SEEN_SITUATIONS, situation(actor, rng).get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	return {"text": "Bạn rời khỏi cổng trường."}
 
 
 ## Nộp hồ sơ ứng tuyển giáo viên.
 static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	actor.mark_seen(SEEN_SITUATIONS, situation(actor, rng).get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	var outcome := hiring(rng)
 	if outcome["ok"]:
 		actor.job = JOB
@@ -395,7 +383,8 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 
 ## Ghi danh khóa an toàn thông tin.
 static func resolve_enroll(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	actor.mark_seen(SEEN_SITUATIONS, situation(actor, rng).get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	actor.start_busy(Player.BUSY_COURSE, int(course().get("lock_turns", 3)))
 	return {"ok": true, "text": course().get("enrolled", "")}
 
@@ -447,9 +436,10 @@ static func resolve_promotion(actor: Player, rng: RandomNumberGenerator) -> Dict
 	actor.salary = int(teaching().get("salary_level2", 120))
 	actor.change_reputation(int(teaching().get("promotion_reputation", 15)))
 	actor.add_passive(Player.RESPECTABLE)
-	# Lên chức xong thì ngôi trường mở ra trước mắt một lần nữa: bộ nhớ tình
-	# huống xoá sạch, người chơi gặp lại từ đầu những gì còn mở cho mình.
-	actor.seen.erase(SEEN_SITUATIONS)
+	# Lên chức xong thì ngôi trường mở ra trước mắt một lần nữa: bộ nhớ tình huống
+	# xoá sạch, người chơi gặp lại từ đầu những gì còn mở cho mình. Từ đây ô thôi
+	# lọc hẳn — Cấp nghề 2 là đích mà bộ lọc sinh ra để dẫn tới.
+	SituationFilter.reset(actor, SEEN_SITUATIONS)
 	return {"ok": true, "text": teaching().get("promoted", "")}
 
 
@@ -507,7 +497,7 @@ static func retire(actor: Player) -> String:
 	actor.add_flag(RETIRED_FLAG)
 	# Trường cũ mở ra một trang khác: bộ nhớ tình huống xoá sạch để lần ghé thăm
 	# đầu tiên nào cũng có thể là buổi hội ngộ.
-	actor.seen.erase(SEEN_SITUATIONS)
+	SituationFilter.reset(actor, SEEN_SITUATIONS)
 	return teaching().get("farewell", "")
 
 
@@ -523,4 +513,7 @@ static func fire(actor: Player) -> String:
 	actor.busy_left = 0
 	actor.add_flag(BANNED_FLAG)
 	actor.change_reputation(-int(teaching().get("fired_reputation", 40)))
+	# Bị mời ra khỏi cổng cũng là rời việc: danh sách nạp lại như mọi lần rời
+	# việc khác, chỉ khác ở chỗ bảng tuyển dụng thì đóng hẳn với người này.
+	SituationFilter.reset(actor, SEEN_SITUATIONS)
 	return teaching().get("fired", "")
