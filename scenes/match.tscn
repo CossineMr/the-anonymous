@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/match_ui.gd" id="1_match"]
 [ext_resource type="Script" path="res://scripts/board_view.gd" id="2_boardview"]
@@ -10,6 +10,9 @@
 [ext_resource type="Script" path="res://scripts/pocket_bar.gd" id="8_pocket"]
 [ext_resource type="Script" path="res://scripts/skill_row.gd" id="9_skills"]
 [ext_resource type="Script" path="res://scripts/restaurant_work.gd" id="10_eatery"]
+[ext_resource type="Script" path="res://scripts/fastfood_work.gd" id="11_fast"]
+[ext_resource type="Script" path="res://scripts/tea_stall_work.gd" id="12_tea"]
+[ext_resource type="Script" path="res://scripts/cafe_work.gd" id="13_cafe"]
 
 [node name="Match" type="Control"]
 layout_mode = 3
@@ -72,6 +75,30 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("10_eatery")
+
+[node name="FastWork" type="Control" parent="Margin/Split"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("11_fast")
+
+[node name="TeaWork" type="Control" parent="Margin/Split"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("12_tea")
+
+[node name="CafeWork" type="Control" parent="Margin/Split"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("13_cafe")
 
 [node name="SidePanel" type="PanelContainer" parent="Margin/Split"]
 custom_minimum_size = Vector2(360, 0)

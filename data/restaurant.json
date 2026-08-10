@@ -39,7 +39,9 @@
   },
 
   "work": {
-    "salary": 70,
+    "salary": 80,
+    "salary_extended": 105,
+    "revenue_share": 0.3,
     "lock_turns": 10,
     "training_turns": 2,
     "extension_turns": 5,
@@ -48,7 +50,7 @@
 
     "career_start": 4,
     "career_max": 6,
-    "career_floor": -2,
+    "career_floor": 0,
     "wage_cut_at": 2,
     "wage_cut_ratio": 0.5,
 
@@ -109,7 +111,11 @@
     "order_menu_price": "Giá theo menu quán",
     "order_mismatch": "⚠️ Số tiền không khớp",
     "order_report": "BÁO SAI THANH TOÁN",
-    "order_reported": "Đã gửi thông báo thanh toán cho khách.",
+    "order_reported": "Đã huỷ đơn và gửi thông báo thanh toán cho khách. Quán không nấu món cho một đơn mà tiền vào không khớp.",
+
+    "cancel_title": "Ngon Go: đơn của bạn bị huỷ",
+    "cancel_text": "Quán ăn vừa huỷ đơn [b]%s[/b] của bạn.\n\nQuán cho biết số tiền vào tài khoản của họ không khớp với giá món trong menu.\n\n· Giá món theo quán: [b]%d $[/b]\n· Số tiền ghi nhận: [b]%d $[/b]\n\nĐơn không được chế biến, và %d $ đã hoàn về ví của bạn. Nếu bạn chắc rằng mình đã trả đúng số tiền hiện trên máy, hãy kiểm tra lại tài khoản của mình.",
+
     "order_confirm": "XÁC NHẬN ĐƠN",
     "order_confirmed": "Đã nhận đơn, bắt tay vào làm.",
 
@@ -126,10 +132,10 @@
     "wrap_title": "HẾT CA",
 
     "extend_title": "CHỦ QUÁN MUỐN GIỮ BẠN LẠI",
-    "extend_text": "Chủ quán gọi bạn ra bàn cuối, rót một ly trà rồi mới nói: “Tám lượt vừa rồi cậu làm không sai một đơn nào. Tôi tìm người như cậu mãi không ra.”\n\nÔng đề nghị bạn ở lại quán thêm [b]%d lượt[/b] nữa, giữ nguyên mức lương %d $ mỗi lượt. Vẫn là bị khoá chân tại quán như cũ, và uy tín nghề vẫn tính như cũ.\n\nBạn có nhận không?",
+    "extend_text": "Chủ quán gọi bạn ra bàn cuối, rót một ly trà rồi mới nói: “Tám lượt vừa rồi cậu làm không sai một đơn nào. Tôi tìm người như cậu mãi không ra.”\n\nÔng đề nghị bạn ở lại quán thêm [b]%d lượt[/b] nữa, lương lên [b]%d $ mỗi lượt[/b], và cậu còn được hưởng [b]%d%%[/b] doanh thu của ca trước đó. Vẫn là bị khoá chân tại quán như cũ, và uy tín nghề vẫn tính như cũ.\n\nBạn có nhận không?",
     "extend_yes": "Tiếp tục làm việc",
     "extend_no": "Từ chối",
-    "extended": "Bạn ở lại. Chủ quán treo thêm một cái tạp dề mới lên móc của bạn.",
+    "extended": "Bạn ở lại. Chủ quán treo thêm một cái tạp dề mới lên móc của bạn.\n\nThêm %d lượt nữa, lương %d $ mỗi lượt, cộng %d%% doanh thu của ca liền trước.",
 
     "finished_title": "Hết hợp đồng ở quán",
     "finished": "Chủ quán rút phong bì cuối cùng đưa cho bạn, vỗ vai một cái: “Xong rồi đấy. Cảm ơn cậu.” Bạn trả lại tạp dề, bước ra khỏi quán và lại tự do đi đâu tuỳ ý. Chặng đường ở quán ăn đến đây là khép lại.",

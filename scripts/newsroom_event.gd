@@ -74,48 +74,22 @@ static func work() -> Dictionary:
 
 # --- Bốc nội dung ---------------------------------------------------------
 
+## Bộ lọc tình huống của tòa soạn. Bảng tuyển dụng chỉ còn nghĩa lý với người
+## đang không có việc và chưa từng làm nghề này. Xem `SituationFilter`.
+static func filter(actor: Player) -> SituationFilter.Rule:
+	return SituationFilter.rule(SEEN_SITUATIONS, data().get("situations", []),
+		{SituationFilter.RECRUIT: can_apply(actor)}, JOB, data().get("filter", true))
+
+
 ## Tình huống của lượt này khi người chơi bước vào tòa soạn.
-##
-## Danh sách lọc dần cho tới khi người chơi gặp bảng tuyển dụng: mỗi lần ghé là
-## một tình huống rụng đi, nên ghé đủ vài lần thì thế nào cũng tới bảng tuyển
-## dụng. Bảng ấy là điểm dừng — nó KHÔNG rụng theo, đọc rồi bỏ đi thì lần sau
-## quay lại vẫn còn đó, cho tới khi người chơi nộp hồ sơ hoặc có việc khác.
 static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var pool: Array = []
-	var fallback: Array = []
-	for entry: Dictionary in data().get("situations", []):
-		if not _is_open(entry, actor):
-			continue
-		fallback.append(entry)
-		if entry.get("recruit", false) or not actor.has_seen(SEEN_SITUATIONS, entry.get("id", "")):
-			pool.append(entry)
-	return _pick(pool if not pool.is_empty() else fallback, rng)
-
-
-## Tình huống này có bị gạch khỏi danh sách sau khi đã trải qua không. Bảng tuyển
-## dụng thì không: nó phải còn đó cho tới khi người chơi quyết định.
-static func _prunes(entry: Dictionary) -> bool:
-	return not entry.get("recruit", false)
-
-
-## Tình huống này còn hiện ra với người chơi không. Bảng tuyển dụng chỉ còn nghĩa
-## lý với người đang không có việc và chưa từng làm nghề này.
-static func _is_open(entry: Dictionary, actor: Player) -> bool:
-	if entry.get("needs", "") == "recruit":
-		return can_apply(actor)
-	return true
+	return SituationFilter.pick(filter(actor), actor, rng)
 
 
 ## Người này còn nộp được hồ sơ nhà truyền thông không. Đúng bằng điều kiện của
 ## hành động ACT_APPLY khai trong buildings.json.
 static func can_apply(actor: Player) -> bool:
 	return not actor.has_job() and not actor.has_flag(FORMER_FLAG)
-
-
-static func _pick(list: Array, rng: RandomNumberGenerator) -> Dictionary:
-	if list.is_empty():
-		return {}
-	return list[rng.randi_range(0, list.size() - 1)]
 
 
 # --- Cửa sổ nào đang mở ---------------------------------------------------
@@ -207,9 +181,8 @@ static func step_names() -> Array:
 ## Rời khỏi tòa soạn. Không được gì, nhưng tình huống vừa xem thì coi như đã trải
 ## qua nên lần sau sẽ gặp tình huống khác.
 static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var picked := situation(actor, rng)
-	if _prunes(picked):
-		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	return {"text": "Bạn rời khỏi tòa soạn."}
 
 
@@ -218,9 +191,8 @@ static func resolve_leave(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 ## Trúng tuyển là có nghề ngay và mang theo kĩ năng Người thạo tin, nhưng không
 ## bị giữ chân lượt nào: việc của nghề này nằm trên BUBBLE, đi tới đâu làm tới đó.
 static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
-	var picked := situation(actor, rng)
-	if _prunes(picked):
-		actor.mark_seen(SEEN_SITUATIONS, picked.get("id", ""))
+	var rule := filter(actor)
+	SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	var outcome := hiring(rng)
 	if outcome["ok"]:
 		actor.job = JOB

@@ -1,10 +1,15 @@
 class_name VitalBars
 extends Control
 
-## Hai thanh thuộc tính của nhân vật mình đang cầm: đói và khát.
+## Ba thuộc tính của nhân vật mình đang cầm: điểm mạng, đói và khát.
 ##
-## Mỗi thanh chạy từ 0 tới 100 điểm, chia thành 10 ô vuông nên mỗi ô là 10
-## điểm; ô cuối cùng có thể đầy dở. Cả hai bắt đầu ván ở 0 và mỗi ô đi bộ trên
+## Hàng trên cùng là ba trái tim. Mỗi trái tim đáng 100 điểm mạng nên nó vơi đi
+## theo từng phần chứ không tắt phụt: mất 25% là khuyết một góc, mất 50% là còn
+## nửa hình. Trái tim nằm trên hai thanh kia vì nó là thứ hết trước tiên thì
+## người chơi hết đường.
+##
+## Mỗi thanh đói khát chạy từ 0 tới 100 điểm, chia thành 10 ô vuông nên mỗi ô là
+## 10 điểm; ô cuối cùng có thể đầy dở. Cả hai bắt đầu ván ở 0 và mỗi ô đi bộ trên
 ## bản đồ đẩy cả hai lên chừng 13-22 điểm.
 ##
 ## Trên thanh đói, phần nằm dưới mức khát hiện tại được vẽ mờ đi: đó là sàn mà
@@ -14,10 +19,14 @@ extends Control
 ## Số liệu đổi thì thanh không nhảy cái rụp mà trôi dần tới mức mới, con số bên
 ## phải cũng đếm theo. Ăn một suất cơm là thấy thanh đói tụt xuống ngay trước
 ## mắt — không có nhịp ấy thì miếng ăn chỉ là một con số vừa đổi lúc nào không
-## hay.
+## hay. Hàng trái tim cũng vơi theo đúng nhịp ấy.
 
 const HUNGER_COLOR := Color("#e0a34f")
 const THIRST_COLOR := Color("#5bc0eb")
+const LIFE_COLOR := Color("#e0574f")
+
+## Phần trái tim đã mất: vẫn thấy hình trái tim ở đó, chỉ là rỗng.
+const LIFE_EMPTY_COLOR := Color("#3a2a2c")
 
 ## Ô chưa đầy và ô nằm dưới sàn của thanh đói.
 const EMPTY_COLOR := Color("#282a31")
@@ -42,6 +51,11 @@ const SEGMENTS := 10
 const ROW_HEIGHT := 16.0
 const ROW_GAP := 6.0
 
+## Một trái tim vẽ to hơn ô vuông của thanh: nó là hình duy nhất trên bảng này
+## mà người chơi phải liếc một cái là đếm được.
+const HEART_SIZE := 15.0
+const HEART_GAP := 4.0
+
 ## Thanh trôi từ mức cũ tới mức mới trong đúng chừng này giây, dù chênh nhau ít
 ## hay nhiều. Đủ chậm để mắt bắt được, đủ nhanh để không phải ngồi chờ.
 const EASE_SECONDS := 0.45
@@ -56,20 +70,26 @@ var player: Player
 ## phải lúc nào cũng bằng, và chính khoảng đuổi ấy là hoạt ảnh.
 var _shown_hunger: float = 0.0
 var _shown_thirst: float = 0.0
+var _shown_life: float = 0.0
 
 ## Mức lúc nhịp trôi này bắt đầu, và nó đã chạy được bao lâu.
 var _from_hunger: float = 0.0
 var _from_thirst: float = 0.0
+var _from_life: float = 0.0
 var _elapsed: float = 0.0
 
 
 func setup(player_: Player) -> void:
 	player = player_
-	custom_minimum_size = Vector2(0.0, ROW_HEIGHT * 2.0 + ROW_GAP)
+	custom_minimum_size = Vector2(0.0, ROW_HEIGHT * 3.0 + ROW_GAP * 2.0)
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	# Vào ván là hai thanh đã đúng mức của nhân vật, không trôi từ đâu tới.
+	# Vào ván là ba hàng đã đúng mức của nhân vật, không trôi từ đâu tới. Phải tắt
+	# hẳn `_process`: Godot bật sẵn nó cho mọi nút có `_process()`, nên không tắt
+	# thì khung hình đầu tiên đã kéo cả ba hàng từ số 0 bò lên.
+	set_process(false)
 	_shown_hunger = float(player_.hunger) if player_ != null else 0.0
 	_shown_thirst = float(player_.thirst) if player_ != null else 0.0
+	_shown_life = float(player_.life) if player_ != null else float(Player.LIFE_MAX)
 	refresh()
 
 
@@ -80,9 +100,11 @@ func setup(player_: Player) -> void:
 func refresh() -> void:
 	_refresh_tooltip()
 	if player != null and (not is_equal_approx(_shown_hunger, float(player.hunger))
-			or not is_equal_approx(_shown_thirst, float(player.thirst))):
+			or not is_equal_approx(_shown_thirst, float(player.thirst))
+			or not is_equal_approx(_shown_life, float(player.life))):
 		_from_hunger = _shown_hunger
 		_from_thirst = _shown_thirst
+		_from_life = _shown_life
 		_elapsed = 0.0
 		set_process(true)
 	queue_redraw()
@@ -98,6 +120,7 @@ func _process(delta: float) -> void:
 	var eased := 1.0 - pow(1.0 - t, EASE_CURVE)
 	_shown_hunger = lerpf(_from_hunger, float(player.hunger), eased)
 	_shown_thirst = lerpf(_from_thirst, float(player.thirst), eased)
+	_shown_life = lerpf(_from_life, float(player.life), eased)
 	if t >= 1.0:
 		set_process(false)
 	queue_redraw()
@@ -106,7 +129,9 @@ func _process(delta: float) -> void:
 func _refresh_tooltip() -> void:
 	if player == null:
 		return
-	tooltip_text = "%s\n\n%s" % [
+	tooltip_text = "%s\n\n%s\n\n%s" % [
+		tr("Mạng %d/%d — mỗi trái tim đáng %d điểm, mất hết là hết.")
+			% [player.life, Player.LIFE_MAX, Player.HEART],
 		tr("Đói %d/%d — không hạ xuống dưới mức khát hiện tại (%d) được.")
 			% [player.hunger, player.vital_limit, player.hunger_floor()],
 		tr("Khát %d/%d — hạ mức khát thì thanh đói mới hạ theo được.")
@@ -117,10 +142,68 @@ func _refresh_tooltip() -> void:
 func _draw() -> void:
 	if player == null:
 		return
+	_draw_hearts(0.0)
 	# Sàn của thanh đói chính là mức khát, nên nó trôi theo cùng một nhịp: uống
 	# nước thì thấy phần mờ lùi xuống trước, phần ăn được mới nới ra theo sau.
-	_draw_row(0.0, "meal", tr("Đói"), _shown_hunger, _shown_thirst, HUNGER_COLOR)
-	_draw_row(ROW_HEIGHT + ROW_GAP, "drop", tr("Khát"), _shown_thirst, 0.0, THIRST_COLOR)
+	_draw_row(ROW_HEIGHT + ROW_GAP, "meal", tr("Đói"), _shown_hunger, _shown_thirst,
+		HUNGER_COLOR)
+	_draw_row((ROW_HEIGHT + ROW_GAP) * 2.0, "drop", tr("Khát"), _shown_thirst, 0.0,
+		THIRST_COLOR)
+
+
+## Hàng điểm mạng: một trái tim rỗng cho mỗi trái tim của thang, rồi tô đè phần
+## còn lại lên trên. Trái tim đang vơi dở hiện đúng phần còn sống của nó, nên
+## mất 25% là thấy khuyết một góc chứ không phải chờ tới lúc mất trọn mới đổi.
+func _draw_hearts(y: float) -> void:
+	var font := get_theme_default_font()
+	var left := maxf(_shown_life, 0.0)
+	# Chỉ còn chưa tới nửa trái tim cuối thì nhãn đổi màu, y như hai thanh kia
+	# chạm đỉnh: đây là lúc một cú nữa là hết ván.
+	var label_color := CRITICAL_COLOR if left <= float(Player.HEART) * 0.5 else LABEL_COLOR
+
+	var icon_top := y + (ROW_HEIGHT - ICON_SIZE) * 0.5
+	Glyph.draw_glyph(self, "medical", Rect2(0.0, icon_top, ICON_SIZE, ICON_SIZE), label_color)
+
+	var label_x := ICON_SIZE + ICON_GAP
+	var baseline := y + ROW_HEIGHT * 0.5 + float(FONT_SIZE) * 0.36
+	draw_string(font, Vector2(label_x, baseline), tr("Mạng"),
+		HORIZONTAL_ALIGNMENT_LEFT, LABEL_WIDTH, FONT_SIZE, label_color)
+
+	var heart_x := label_x + LABEL_WIDTH
+	var heart_top := y + (ROW_HEIGHT - HEART_SIZE) * 0.5
+	for i in Player.HEARTS:
+		var box := Rect2(heart_x + float(i) * (HEART_SIZE + HEART_GAP), heart_top,
+			HEART_SIZE, HEART_SIZE)
+		var fill := clampf((left - float(i * Player.HEART)) / float(Player.HEART), 0.0, 1.0)
+		_draw_heart(box, fill)
+
+	draw_string(font, Vector2(size.x - VALUE_WIDTH, baseline),
+		"%d/%d" % [roundi(left), Player.LIFE_MAX],
+		HORIZONTAL_ALIGNMENT_RIGHT, VALUE_WIDTH, FONT_SIZE, label_color)
+
+
+## Một trái tim đầy `fill` phần, từ 0.0 tới 1.0. Hình rỗng vẽ trước để chỗ đã mất
+## vẫn còn dấu vết, rồi phần còn sống được cắt từ chính hình ấy và tô đè lên —
+## nhờ vậy mép của phần còn lại luôn ôm đúng đường viền trái tim.
+func _draw_heart(box: Rect2, fill: float) -> void:
+	var shape: PackedVector2Array = []
+	for point: Vector2 in Glyph.heart_points():
+		shape.append(box.position + point * box.size)
+	draw_colored_polygon(shape, LIFE_EMPTY_COLOR)
+	if fill <= 0.0:
+		return
+	if fill >= 1.0:
+		draw_colored_polygon(shape, LIFE_COLOR)
+		return
+
+	var cut := PackedVector2Array([
+		box.position,
+		box.position + Vector2(box.size.x * fill, 0.0),
+		box.position + Vector2(box.size.x * fill, box.size.y),
+		box.position + Vector2(0.0, box.size.y),
+	])
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(shape, cut):
+		draw_colored_polygon(piece, LIFE_COLOR)
 
 
 ## Một hàng: biểu tượng, nhãn, thanh ô vuông, rồi số. `floor_value` là phần

@@ -20,12 +20,21 @@ signal ordered(lines: Array)
 ## Người chơi báo một đơn đã nhận là quán gửi sai món.
 signal claimed(order_id: String)
 
+## Người chơi bấm nút gọi cấp cứu.
+signal emergency_called()
+
 ## Người chơi vừa trả lời một bức thư trong hộp thư INBOX: nhận việc, từ chối
 ## hoặc lấy thưởng.
 signal mail_answered(letter_id: String, act: String)
 
 ## Người chơi vừa phản đối một bài trên BUBBLE.
 signal disliked(post_id: String)
+
+## Người chơi tán thành một bài trên BUBBLE.
+signal liked(post_id: String)
+
+## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
+signal show_place(at: Vector2i)
 
 ## Máy vừa bung ra hoặc vừa gập lại. Hàng vật dụng nghe hai tín hiệu này để tô
 ## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
@@ -35,6 +44,10 @@ signal closed()
 ## Tiền đã hứa cho những việc chưa tới Giai đoạn Thực thi (đơn hàng trong lượt,
 ## chuyến xe đang vẽ). Bàn đấu cập nhật, ứng dụng nào tiêu tiền thì trừ sẵn.
 var pending_cost: int = 0
+
+## Những đơn đã bấm đặt trong lượt nhưng chưa tới Giai đoạn Thực thi, mỗi dòng
+## { id, qty }. Ứng dụng đồ ăn hiện chúng ở mục Đơn đã đặt.
+var placed_lines: Array = []
 
 ## Những bức thư đã trả lời trong lượt nhưng chưa tới Giai đoạn Thực thi:
 ## letter_id -> cách trả lời. Bàn đấu cập nhật, hộp thư đọc để thôi mời trả lời
@@ -97,11 +110,16 @@ const GRIP_HINT := "Kéo để dời cả chiếc máy. Lăn chuột để thu p
 ## Ứng dụng có hộp thư: tên của nó trên màn hình chính mang thêm số thư đang chờ.
 const APP_SOCIAL := "social"
 
+## Nút gọi cấp cứu. Không phải một ứng dụng có trang riêng: bấm là gọi xe luôn,
+## và nó chỉ sáng khi trong người đang có thương tích hoặc bệnh.
+const APP_SOS := "sos"
+
 const APPS: Array[Dictionary] = [
 	{"id": APP_SOCIAL, "label": "FLOW", "glyph": "chat", "color": Color("#5b9dd9")},
 	{"id": "food", "label": "NgonGo", "glyph": "meal", "color": Color("#d97757")},
 	{"id": "ride", "label": "ViVu", "art": "res://art/UTILITIES/GREEN_SM.png",
 		"color": Color("#dff3ef")},
+	{"id": APP_SOS, "label": "Cấp cứu", "glyph": "medical", "color": Color("#e0574f")},
 	{"id": "settings", "label": "Cài đặt", "glyph": "gear", "color": Color("#6d717c")},
 	{"id": "arcade", "label": "Ăn Chấm", "glyph": "pacman", "color": Color("#e8c96a")},
 ]
@@ -178,6 +196,7 @@ func refresh() -> void:
 	# Ứng dụng nào tiêu tiền thì phải biết phần tiền đã hứa cho lượt này.
 	if page is PhoneFood:
 		(page as PhoneFood).pending_cost = pending_cost
+		(page as PhoneFood).placed_lines = placed_lines
 	if page is PhoneSocial:
 		(page as PhoneSocial).pending = pending_mail
 	if page.has_method("refresh"):
@@ -644,6 +663,12 @@ func _page_node(page_id: String) -> Control:
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
 			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))
+			social.liked.connect(func(post_id: String) -> void: liked.emit(post_id))
+			social.show_place.connect(func(at: Vector2i) -> void:
+				# Gập máy lại trước rồi mới soi ô: người chơi phải nhìn thấy bản đồ.
+				close()
+				show_place.emit(at)
+			)
 			page = social
 		"food":
 			var food := PhoneFood.new()
@@ -659,7 +684,15 @@ func _page_node(page_id: String) -> Control:
 		"arcade":
 			page = PhoneArcade.new()
 		_:
-			page = _build_home_page()
+			# Màn hình chính KHÔNG giữ lại như mấy trang kia: nút cấp cứu sáng hay
+			# tắt là tuỳ người chơi đang mang bệnh hay không, mà chuyện ấy đổi
+			# giữa chừng ván.
+			var home := _build_home_page()
+			var stale: Control = _pages.get(page_id, null)
+			if stale != null and is_instance_valid(stale) and stale.get_parent() == null:
+				stale.queue_free()
+			_pages[page_id] = home
+			return home
 	if page.has_method("setup"):
 		page.call("setup", player)
 	_pages[page_id] = page
@@ -689,14 +722,28 @@ func _build_home_page() -> Control:
 		icon.art = app.get("art", "")
 		icon.tint = app["color"]
 		var id: String = app["id"]
-		icon.pressed.connect(func() -> void: _show_page(id))
+		# Nút cấp cứu không mở trang nào: bấm là gọi xe. Và nó chỉ bấm được khi
+		# trong người đang có thương tích hoặc bệnh — không ai gọi xe cấp cứu cho
+		# một người đang khoẻ mạnh.
+		if id == APP_SOS:
+			var live := HospitalEvent.needs_care(player)
+			icon.tint = app["color"] if live else MUTED
+			icon.tooltip_text = tr("Gọi xe cấp cứu, tỉnh dậy ở bệnh viện.") if live \
+				else HospitalEvent.say("sos_locked")
+			icon.pressed.connect(func() -> void:
+				if HospitalEvent.needs_care(player):
+					emergency_called.emit()
+			)
+		else:
+			icon.pressed.connect(func() -> void: _show_page(id))
 		slot.add_child(icon)
 		if id == APP_SOCIAL:
 			_social_icon = icon
 
 		var label := Label.new()
 		label.text = app["label"]
-		label.add_theme_color_override("font_color", TEXT)
+		label.add_theme_color_override("font_color",
+			TEXT if id != APP_SOS or HospitalEvent.needs_care(player) else MUTED)
 		label.add_theme_font_size_override("font_size", 12)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slot.add_child(label)

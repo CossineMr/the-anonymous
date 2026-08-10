@@ -1,0 +1,120 @@
+| STT | Trạng thái bất lợi    | Chữa trị | Mức độ     | Nếu không chữa trị | Mất điểm mạng |   Phí |
+| --: | --------------------- | -------: | ---------- | ------------------ | ------------: | ----: |
+|   1 | **Trầy xước**         |   1 lượt | Nhẹ        | Sau **4 lượt**     |      **25%♥** | 20 đô |
+|   2 | **Bầm tím**           |   1 lượt | Nhẹ        | Sau **4 lượt**     |      **25%♥** | 20 đô |
+|   3 | **Đau mắt**           |   1 lượt | Nhẹ        | Sau **4 lượt**     |      **25%♥** | 20 đô |
+|   4 | **Đau đầu**           |   1 lượt | Nhẹ        | Sau **4 lượt**     |      **25%♥** | 20 đô |
+|   5 | **Đau bụng**          |   1 lượt | Nhẹ        | Sau **4 lượt**     |      **25%♥** | 20 đô |
+|   6 | **Chóng mặt**         |   2 lượt | Trung bình | Sau **3 lượt**     |      **25%♥** | 40 đô |
+|   7 | **Sưng mặt**          |   2 lượt | Trung bình | Sau **3 lượt**     |      **50%♥** | 40 đô |
+|   8 | **Sốt**               |   2 lượt | Trung bình | Sau **3 lượt**     |      **50%♥** | 40 đô |
+|   9 | **Hoảng sợ**          |   2 lượt | Trung bình | Sau **3 lượt**     |      **50%♥** | 40 đô |
+|  10 | **Mất ngủ**           |   2 lượt | Trung bình | Sau **3 lượt**     |      **25%♥** | 40 đô |
+|  11 | **Tiêu chảy cấp**     |   2 lượt | Trung bình | Sau **3 lượt**     |      **50%♥** | 40 đô |
+|  12 | **Gãy tay**           |   3 lượt | Nặng       | Sau **2 lượt**     |      **50%♥** | 60 đô |
+|  13 | **Chấn thương mắt**   |   3 lượt | Nặng       | Sau **2 lượt**     |      **50%♥** | 60 đô |
+|  14 | **Gãy xương sườn**    |   3 lượt | Nặng       | Sau **2 lượt**     |      **75%♥** | 60 đô |
+|  15 | **Cúm nặng**          |   3 lượt | Nặng       | Sau **2 lượt**     |      **50%♥** | 60 đô |
+|  16 | **Viêm phế quản cấp** |   3 lượt | Nặng       | Sau **2 lượt**     |      **75%♥** | 60 đô |
+|  17 | **Gãy chân**          |   4 lượt | Rất nặng   | Sau **1 lượt**     |     **100%♥** | 80 đô |
+|  18 | **Viêm phổi**         |   4 lượt | Rất nặng   | Sau **1 lượt**     |     **100%♥** | 80 đô |
+|  19 | **Xuất huyết**        |   4 lượt | Rất nặng   | Sau **1 lượt**     |     **100%♥** | 80 đô |
+|  20 | **Sốt xuất huyết**    |   4 lượt | Rất nặng   | Sau **1 lượt**     |     **100%♥** | 80 đô |
+
+
+
+////////////////////
+Cơ chế chữa trị
+
+Mỗi trạng thái bất lợi mà người chơi nhận được sẽ có một “Thời gian chữa trị” cố định. Khi người chơi vào Bệnh viện, hệ thống xác định trạng thái đang mắc phải và số lượt cần thiết để xử lý.
+
+Ví dụ:
+
+Trầy xước → 1 lượt
+Sốt → 2 lượt
+Gãy tay → 3 lượt
+Gãy chân → 4 lượt
+
+Nếu người chơi đang đồng thời có 2 trạng thái bất lợi, tôi khuyên không cộng dồn số lượt chữa trị. Thay vào đó, Bệnh viện nên xử lý đồng thời, và người chơi mất số lượt tương ứng với trạng thái cần nhiều thời gian nhất.
+
+Ví dụ:
+
+Bầm tím (1 lượt) + Gãy tay (3 lượt)
+→ Người chơi cần 3 lượt chữa trị, không phải 4 lượt.
+
+Điều này sẽ tránh việc người chơi bị phạt quá nặng chỉ vì một ô Biến cố ngẫu nhiên gây ra hai trạng thái.
+
+
+////////////////////
+Điểm mạng (♥)
+
+Người chơi bắt đầu với 3 trái tim. Mỗi trái tim tương đương 100% điểm mạng, và mất được theo từng phần: 25% là mất 1/4 hình trái tim, 50% là mất 1/2, 100% là mất trọn một trái tim. Mất hết phần cuối cùng của một trái tim thì số trái tim hiện có giảm đi 1.
+
+Chịu nhiều nguồn tổn thất cùng lúc thì các phần trăm cộng dồn.
+
+Điểm mạng KHÔNG THỂ HỒI LẠI ĐƯỢC khi đã mất. Bệnh viện chỉ gỡ trạng thái bất lợi để nó thôi ăn tiếp, chứ phần đã mất thì mất rồi — ba trái tim là toàn bộ vốn liếng của một ván.
+
+Mất trái tim cuối cùng thì người chơi BỊ LOẠI KHỎI VÁN CHƠI.
+
+Đói và khát: khi thanh Đói và thanh Khát đồng thời đạt 100%, người chơi mất 100% của một trái tim, tức 1♥. Người chơi vì vậy phải cùng lúc để mắt tới Đói + Khát + Trạng thái bất lợi + Điểm mạng.
+
+
+////////////////////
+Trạng thái càng nghiêm trọng thì càng ít thời gian để tới Bệnh viện
+
+Nhẹ (1–5): 4 lượt, mất 25%♥. Chủ yếu tạo áp lực nhẹ, không nên khiến người chơi lập tức hoảng loạn.
+
+Trung bình (6–11): còn 3 lượt. Sốt, Hoảng sợ, Tiêu chảy cấp mất tới 50%♥, khiến người chơi phải cân nhắc đến Bệnh viện sớm hơn.
+
+Nặng (12–16): chỉ còn 2 lượt. Nguy hiểm thực sự, nhưng vẫn cho người chơi một khoảng thời gian để lựa chọn đường đi.
+
+Rất nặng (17–20): chỉ còn 1 lượt, và mất ngay một trái tim hoàn chỉnh nếu không tới nơi kịp.
+
+
+////////////////////
+Trạng thái KHÔNG biến mất sau khi đã lấy điểm mạng
+
+Trạng thái bất lợi và điểm mạng là hai cơ chế tách rời.
+
+Ví dụ Viêm phổi:
+Lượt 0 nhận Viêm phổi → Lượt 1 không đến Bệnh viện → mất 100%♥ → Viêm phổi vẫn còn và tiếp tục được tính theo cơ chế trạng thái.
+
+Nhờ vậy người chơi không thể cố tình chịu mất một trái tim rồi bỏ qua việc điều trị. Tương tự, Hoảng sợ đã lấy 50%♥ vì không được chữa thì vẫn tồn tại cho tới khi được xử lý tại Bệnh viện.
+
+Ví dụ đầy đủ với Viêm phổi nhận ở lượt n:
+
+- Lượt n+1 KHÔNG tới Bệnh viện → mất 1♥.
+- Lượt n+1 vẫn không tới → lượt n+2 mất thêm 1♥ nữa. Đồng hồ cứ thế lên dây lại và đòi tiếp.
+- Nhưng nếu ở lượt n người chơi đã bấm gọi cấp cứu → lượt n+1 dịch chuyển tới ô HOSPITAL và KHÔNG bị trừ mạng.
+
+Cái hạn là hạn ĐỂ TỚI ĐƯỢC Bệnh viện, nên đứng ở ô ấy là đồng hồ đứng lại, chưa cần kịp làm thủ tục nhập viện. Những lượt đang nằm viện cũng vậy — nếu không thì Viêm phổi (chữa 4 lượt, hạn 1 lượt) sẽ không đời nào chữa kịp chính nó.
+
+
+////////////////////
+Bị loại khỏi ván
+
+Mất trái tim cuối cùng thì người chơi rời ván ngay tại chỗ khép lượt:
+
+- Quân cờ được nhấc khỏi bàn, không ai còn thấy họ ở ô nào nữa.
+- Nghề nghiệp, ca làm và việc đang dở đều bị trả lại; trạng thái bất lợi được gỡ bỏ.
+- Không còn nước đi nào: không đi, không tương tác, không bấm điện thoại.
+- Không nhận lương, không nhận trợ cấp, không nhận thư.
+- Cả bàn thôi chờ họ chốt lượt.
+
+Họ vẫn xem được thành phố và vẫn còn tên trên bảng người chơi. Hết người chơi thì ván dừng hẳn.
+
+
+////////////////////
+Cách hiển thị thông báo cho người chơi
+
+Mức độ + thời gian còn lại + hậu quả đều phải được nói thẳng, để người chơi không phải tự tính toán.
+
+🟡 HOẢNG SỢ
+Bạn đang chịu ảnh hưởng tâm lý do biến cố vừa xảy ra.
+Còn 3 lượt để điều trị. Nếu không đến Bệnh viện trong thời gian này, bạn sẽ mất 50%♥.
+
+🔴 VIÊM PHỔI
+Tình trạng sức khỏe của bạn đang diễn biến nghiêm trọng.
+Còn 1 lượt để điều trị. Nếu không đến Bệnh viện trong lượt tiếp theo, bạn sẽ mất 100%♥.
+
+Một hệ thống như vậy khiến Bệnh viện trở thành điểm đến chiến lược chứ không đơn thuần là một ô công trình: người chơi phải cân nhắc giữa tiếp tục nhiệm vụ, kiếm tiền, di chuyển đến mục tiêu và quay vào Bệnh viện trước khi trạng thái bất lợi làm mất điểm mạng.

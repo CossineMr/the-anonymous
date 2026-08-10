@@ -1,0 +1,21 @@
+ 20 món Fast Food và các thông số liên quan đến đói (D), khát (K), tiền ($)
+Hamburger		-19D	-3K	35$
+Hamburger phô mai	-18D	-4K	35$
+Gà rán			-20D	+2K	33$
+Gà viên chiên		-16D	0K	28$
+Cánh gà chiên		-18D	0K	32$
+Khoai tây chiên		-15D	-2K	27$
+Khoai tây lắc		-15D	-1K	26$
+Hot Dog			-18D	0K	29$
+Pizza			-20D	0K	37$
+Sandwich gà		-19D	0K	32$
+Wrap gà			-19D	0K	32$
+Xúc xích chiên		-16D	+1K	25$
+Xúc xích nướng		-16D	+1K	25$
+Hành tây chiên		-12D	0K	20$
+Phô mai que		-13D	-1K	21$
+Cá viên chiên		-15D	+1K	23$
+Mực viên chiên		-15D	0K	26$
+Bánh bao chiên		-18D	+2K	20$
+Mì Ý			-17D	-3K	35$
+Cơm gà			-20D	-2K	36$

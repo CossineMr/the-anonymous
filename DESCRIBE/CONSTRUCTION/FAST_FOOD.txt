@@ -253,12 +253,436 @@ Người chơi rời khỏi trạng thái làm việc và **tiếp tục hành t
 
 ### Tôi đặc biệt đề xuất một điểm về logic
 
-Với cơ chế này, **6 điểm nên là mức “đỉnh nghề” chứ không nên thưởng thêm tiền trực tiếp**. Phần thưởng lớn nhất của việc đạt và giữ 6/6 đến lượt 8 chính là **quyền được chủ quán đề nghị gia hạn 5 lượt**. Như vậy người chơi có một mục tiêu rất rõ:
+Với cơ chế này, **6 điểm nên là mức “đỉnh nghề” chứ không nên thưởng thêm tiền trực tiếp**. Phần thưởng lớn nhất của việc đạt và giữ 6/6 đến lượt 8 chính là **quyền được chủ quán đề nghị gia hạn 5 lượt và tăng lương lên 90$ kèm nhận thêm 30% tổng số tiền thu được từ các đơn hàng ở lượt trước đó**. Như vậy người chơi có một mục tiêu rất rõ:
 
 **3 điểm ban đầu → cố gắng lên 6 → giữ 6 đến hết lượt 8 → được đề nghị ở lại thêm 5 lượt.**
 
 Còn nếu điểm tụt xuống **0**, người chơi bị loại vĩnh viễn; nếu chỉ còn **1–2**, mức lương giảm 50%. Điều này tạo ra một hệ thống nghề nghiệp có rủi ro khá rõ ràng nhưng vẫn cho người chơi cơ hội sửa sai trong phần lớn thời gian làm việc.
+/////////////////
+////////////////
+---
 
+# Cơ chế làm việc của Nhân viên Fast Food
+
+Khi người chơi làm nghề **Nhân viên Fast Food**, cửa sổ làm việc sẽ thay thế cửa sổ bàn ô thông thường bằng giao diện gồm **4 khu vực** theo đúng bố cục hình minh họa.
+
+## 1. Chu kỳ đơn hàng giữa các lượt
+
+Đơn hàng Fast Food được xử lý theo cơ chế **trễ một lượt**.
+
+* Ở **lượt n-1**, những người chơi khác sử dụng ứng dụng **Ngon Go** để đặt món Fast Food.
+* Các đơn hàng được tạo trong lượt n-1 sẽ được chuyển đến hệ thống của nhà hàng.
+* Sang **lượt n**, người chơi đang làm nghề Nhân viên Fast Food mới nhận được những đơn hàng này và bắt đầu xử lý.
+* Nhiệm vụ của nhân viên trong lượt n là **hoàn thành và giao toàn bộ các đơn hàng đã được đặt từ lượt n-1**.
+
+Như vậy, khách hàng **đặt đơn trước một lượt**, còn nhân viên **xử lý đơn ở lượt kế tiếp**.
+
+Ví dụ:
+
+> **Lượt 10:** Người chơi A đặt Hamburger + Khoai tây chiên trên Ngon Go.
+> ↓
+> **Lượt 11:** Đơn hàng của A xuất hiện trong giao diện làm việc của nhân viên Fast Food.
+> ↓
+> Nhân viên xử lý, đóng gói và giao đơn hàng cho A trong lượt 11.
+
+---
+
+# 2. Giao diện làm việc gồm 4 khu vực
+
+### Khu vực 1 – Danh sách món ăn
+
+Đây là khu vực hiển thị toàn bộ các món Fast Food mà nhà hàng đang phục vụ.
+
+Người chơi lấy món ăn cần thiết từ khu vực này bằng thao tác **kéo – thả**.
+
+### Khu vực 2 – Tập hợp món
+
+Đây là nơi người chơi tập hợp các món cần có của **đơn hàng đang xử lý**.
+
+Mỗi đơn hàng Fast Food chỉ được phép có **tối đa 2 món**, vì vậy người chơi chỉ cần lấy đúng 1 hoặc 2 món theo yêu cầu của đơn.
+
+Sau khi lấy đủ món, người chơi chuyển sang bước đóng gói.
+
+### Khu vực 3 – Đóng gói
+
+Đây là khu vực thực hiện thao tác đóng gói.
+
+Sau khi các món được đưa vào khu vực 2, người chơi tiến hành đóng gói. Trong quá trình này, người chơi phải thực hiện **4 lần căn thanh điểm**. Mỗi lần đạt từ 0–100 điểm, tổng điểm tối đa của một lần đóng gói là **400 điểm**.
+
+Kết quả đóng gói được dùng để tính thay đổi **Điểm Uy tín Nghề nghiệp** của người chơi theo cơ chế đã thiết lập.
+
+Sau khi đóng gói hoàn tất, các món trở thành **một gói hàng hoàn chỉnh**. Người chơi có thể kéo gói hàng này xuống khu vực 4.
+
+### Khu vực 4 – Danh sách đơn hàng
+
+Đây là khu vực chứa **toàn bộ đơn hàng của khách hàng đang chờ được xử lý trong lượt hiện tại**.
+
+Mỗi đơn hàng được hiển thị thành một khung riêng, chứa thông tin cần thiết để người chơi xác định khách hàng và món đã đặt.
+
+Sau khi đóng gói xong, người chơi phải:
+
+> **Kéo gói hàng từ khu vực 3 → thả vào đúng đơn hàng tương ứng trong khu vực 4.**
+
+Khi thả đúng, đơn hàng được xác nhận là đã hoàn thành và hệ thống ghi nhận rằng nhân viên đã xử lý đơn đó.
+
+---
+
+# 3. Không giới hạn số lượng đơn hàng
+
+Khác với **Restaurant**, Fast Food **không giới hạn số lượng đơn hàng được tạo trong một lượt**.
+
+Trong lượt n-1, tùy theo số lượng người chơi đặt món, có thể xuất hiện:
+
+* 1 đơn;
+* 3 đơn;
+* 5–6 đơn;
+* 7 đơn;
+* hoặc **nhiều hơn nữa**.
+
+Tất cả những đơn hàng đó sẽ được chuyển sang danh sách chờ của nhân viên ở **lượt n**.
+
+Do đó, người chơi không có một con số cố định về số đơn phải xử lý.
+
+Ví dụ, nếu trong lượt 20 có 7 người chơi đặt Fast Food, thì sang lượt 21, nhân viên có thể phải xử lý **7 đơn hàng trong cùng một lượt**.
+
+Nếu có rất nhiều người chơi đặt hàng, số lượng đơn có thể tiếp tục tăng.
+
+---
+
+# 4. Mục tiêu của nhân viên trong lượt n
+
+Mục tiêu của người chơi trong **lượt n** là:
+
+> **Hoàn thành và gửi toàn bộ các đơn hàng được khách hàng đặt trong lượt n-1.**
+
+Người chơi phải lần lượt:
+
+**Chọn đơn → lấy món → tập hợp món → đóng gói → kéo gói hàng vào đúng đơn → hoàn thành đơn → tiếp tục đơn tiếp theo.**
+
+Người chơi không được chỉ hoàn thành một phần danh sách rồi mặc định kết thúc lượt. **Tất cả đơn hàng đang chờ đều là trách nhiệm của nhân viên trong lượt đó.**
+
+---
+
+# 5. Thời gian thực hiện đơn hàng
+
+Người chơi có một khoảng thời gian chính thức trong **lượt ra quyết định** để xử lý toàn bộ số đơn được giao.
+
+Nếu số lượng đơn nhiều, người chơi có thể phải thao tác liên tục để hoàn thành toàn bộ danh sách.
+
+Tuy nhiên, nếu đến cuối **lượt ra quyết định** mà người chơi vẫn chưa xử lý xong, hệ thống cho phép người chơi tiếp tục làm trong **lượt thực thi**.
+
+Thời gian làm thêm này có giới hạn:
+
+> **Tối đa 20 giây.**
+
+20 giây là **thời gian làm bù tối đa**, không phải 20 giây được cộng mặc định cho mọi lượt. Nếu người chơi hoàn thành toàn bộ đơn trước khi hết thời gian, quá trình làm việc kết thúc ngay.
+
+---
+
+# 6. Nếu không hoàn thành đơn đúng hạn
+
+Nếu người chơi **không hoàn thành toàn bộ các đơn hàng** trong thời gian của lượt ra quyết định **và cả 20 giây làm bù của lượt thực thi**, hệ thống sẽ tự động xử lý phần đơn còn lại.
+
+Các đơn chưa hoàn thành sẽ được hệ thống **tự động gửi đến khách hàng**, để khách hàng không bị mất đơn chỉ vì nhân viên xử lý không kịp.
+
+Tuy nhiên, hành động này được xem là **nhân viên không hoàn thành nhiệm vụ đúng hạn**.
+
+Kết quả:
+
+> **−1 Điểm Uy tín Nghề nghiệp.**
+
+Việc trừ điểm áp dụng cho **người chơi làm nghề Nhân viên Fast Food**, không phải khách hàng đặt món.
+
+Ví dụ:
+
+> Lượt 15 có 6 đơn được đặt từ lượt 14.
+>
+> Sang lượt 15, nhân viên xử lý được 5/6 đơn.
+>
+> Hết thời gian chính thức → nhân viên được làm thêm tối đa 20 giây.
+>
+> Sau 20 giây vẫn còn 1 đơn chưa hoàn thành.
+>
+> → Hệ thống tự động gửi đơn còn lại cho khách hàng.
+> → Người chơi bị **−1 Điểm Uy tín Nghề nghiệp**.
+
+---
+
+## 🔄 Vòng lặp hoàn chỉnh
+
+Cơ chế Fast Food vì vậy sẽ vận hành theo chuỗi:
+
+**Lượt n-1**
+→ Khách hàng đặt 1–2 món trên **Ngon Go**
+→ Đơn hàng được ghi nhận.
+
+**Lượt n**
+→ Đơn hàng từ lượt n-1 chuyển sang nhân viên Fast Food
+→ Có thể có **không giới hạn số lượng đơn**
+→ Nhân viên xử lý từng đơn
+→ Lấy món ở **Khu vực 1**
+→ Tập hợp ở **Khu vực 2**
+→ Đóng gói ở **Khu vực 3**
+→ Kéo gói hàng vào đúng đơn ở **Khu vực 4**
+→ Hoàn thành đơn.
+
+**Nếu hết thời gian:**
+→ Cho phép **làm bù tối đa 20 giây**.
+
+**Nếu vẫn còn đơn chưa hoàn thành:**
+→ Hệ thống tự động gửi các đơn còn lại cho khách hàng
+→ **−1 Điểm Uy tín Nghề nghiệp** của nhân viên.
+
+Cơ chế này khiến nghề Fast Food có một đặc trưng rất rõ: **không giới hạn số lượng đơn, nhưng giới hạn thời gian xử lý**, vì vậy áp lực của người chơi đến từ việc phải xử lý một hàng đợi đơn hàng có thể tăng rất lớn trong cùng một lượt.
+
+/////////////////
+Tôi hiểu phần bổ sung này. Điểm cần sửa quan trọng là **khu vực 3 không phải nơi người chơi chỉ “bấm đóng gói”**, mà đây là một **minigame căn vòng tròn**, tương tự cơ chế căn thanh lửa của Restaurant nhưng có cách thể hiện khác. Đồng thời, tôi sẽ cập nhật luôn cơ chế **uy tín, lương và tiền thưởng theo doanh thu đơn hàng** vào cùng một đặc tả để chatbot thiết kế game có thể hiểu thống nhất.
+
+---
+
+# CƠ CHẾ LÀM VIỆC – NHÂN VIÊN FAST FOOD (bổ sung)
+
+Khi người chơi chính thức trở thành **Nhân viên Fast Food**, cửa sổ Bàn Ô thông thường sẽ được thay thế bằng giao diện làm việc gồm **4 khu vực**:
+
+**Khu vực 1 – Danh sách món ăn**
+**Khu vực 2 – Tập hợp món để đóng gói**
+**Khu vực 3 – Đóng gói**
+**Khu vực 4 – Danh sách đơn hàng**
+
+## 1. Nhận và xử lý đơn hàng
+
+Các đơn hàng được tạo theo cơ chế lệch một lượt:
+
+* Ở **lượt n-1**, những người chơi khác đặt Fast Food trên ứng dụng **Ngon Go**.
+* Sang **lượt n**, các đơn hàng đó được chuyển đến nhân viên Fast Food để xử lý.
+* Số lượng đơn hàng trong một lượt **không bị giới hạn cố định**. Có thể có 3, 5, 6, 7 hoặc nhiều đơn hơn tùy vào số lượng người chơi đặt hàng.
+* Nhân viên phải cố gắng xử lý **toàn bộ các đơn hàng được chuyển đến trong lượt n**.
+
+Mỗi đơn hàng chỉ chứa **tối đa 2 món**, vì vậy công việc của nhân viên là xử lý từng đơn một cách nhanh chóng và chính xác.
+
+---
+
+# 2. Quy trình xử lý một đơn hàng
+
+### Bước 1 – Lấy món từ Khu vực 1
+
+Người chơi chọn một đơn hàng cần xử lý trong **Khu vực 4**.
+
+Sau đó, người chơi tìm những món mà khách đã đặt trong **Khu vực 1 – Danh sách món ăn**.
+
+Người chơi **kéo và thả từng món từ Khu vực 1 sang Khu vực 2**.
+
+Nếu khách đặt hai món, người chơi phải đưa đủ cả hai món vào Khu vực 2.
+
+---
+
+### Bước 2 – Chuyển sang đóng gói
+
+Sau khi đã đưa đầy đủ món ăn vào **Khu vực 2**, người chơi **nhấn vào Khu vực 2 một lần nữa**.
+
+Hệ thống xác nhận rằng người chơi đã hoàn tất việc tập hợp món và chuyển sang **Khu vực 3 – Đóng gói**.
+
+Lúc này, giao diện đóng gói xuất hiện.
+
+---
+
+# 3. Minigame đóng gói bằng vòng tròn
+
+Khác với Restaurant, nơi người chơi sử dụng **thanh căn điểm**, Fast Food sử dụng **một vòng tròn thu nhỏ dần**.
+
+Khi bắt đầu đóng gói, trên Khu vực 3 xuất hiện một vòng tròn lớn. Vòng tròn này liên tục **thu nhỏ từ ngoài vào tâm**.
+
+Các vùng kích thước khác nhau trên vòng tròn tương ứng với các mức điểm khác nhau:
+
+> **Vòng càng thu nhỏ và càng gần tâm → điểm càng cao.**
+
+Người chơi phải quan sát chuyển động của vòng tròn và **nhấn đúng thời điểm** để dừng nó ở vị trí có mức điểm mong muốn.
+
+Có nhiều vùng điểm khác nhau, trải từ:
+
+**0 → 100 điểm**
+
+Trong đó:
+
+* Vùng ngoài: điểm thấp.
+* Vùng giữa: điểm trung bình.
+* Vùng gần tâm: điểm cao.
+* **Tâm vòng tròn: mức điểm cao nhất, 100 điểm.**
+
+Người chơi sẽ thực hiện thao tác căn vòng tròn **4 lần liên tiếp** cho mỗi đơn hàng.
+
+Mỗi lần đạt tối đa 100 điểm, do đó:
+
+> **Tổng điểm đóng gói tối đa = 400 điểm.**
+
+Sau khi hoàn thành cả 4 lần, hệ thống cộng tổng điểm và xác định thay đổi đối với **Điểm Uy tín Nghề nghiệp**.
+
+---
+
+# 4. Quy đổi điểm đóng gói thành Uy tín Nghề nghiệp
+
+| Tổng điểm 4 lần | Thay đổi Uy tín Nghề nghiệp |
+| --------------- | --------------------------: |
+| **300–400**     |                      **+1** |
+| **200–299**     |                       **0** |
+| **100–199**     |                      **−1** |
+| **0–99**        |                      **−2** |
+
+Điểm Uy tín Nghề nghiệp là một chỉ số riêng của nghề **Nhân viên Fast Food**.
+
+Người chơi bắt đầu nghề với:
+
+> **⭐ 3/6 Điểm Uy tín Nghề nghiệp**
+
+Mức tối đa là:
+
+> **⭐ 6/6**
+
+---
+
+# 5. Ảnh hưởng của Điểm Uy tín Nghề nghiệp
+
+### ⭐ 3–6 điểm
+
+Người chơi tiếp tục làm việc bình thường và nhận mức lương tương ứng với trạng thái hiện tại của nghề.
+
+### ⭐ 1–2 điểm
+
+Người chơi vẫn được phép tiếp tục làm việc, nhưng bị đánh giá là nhân viên có uy tín nghề nghiệp thấp.
+
+**Lương của lượt tiếp theo bị giảm 50%.**
+
+### ⭐ 0 điểm
+
+Người chơi bị **đuổi khỏi Fast Food ngay lập tức**.
+
+Cửa sổ thông báo:
+
+> ### ❌ BẠN ĐÃ BỊ SA THẢI
+>
+> Điểm Uy tín Nghề nghiệp của bạn đã giảm xuống 0.
+> Chủ cửa hàng quyết định chấm dứt công việc của bạn.
+>
+> **Bạn sẽ không được phép quay lại làm việc tại Fast Food này trong tương lai.**
+
+Sau đó nghề **Nhân viên Fast Food** bị khóa vĩnh viễn đối với người chơi.
+
+---
+
+# 6. Thời gian xử lý và làm bù
+
+Trong mỗi lượt, người chơi phải xử lý các đơn hàng được giao trong thời gian của **lượt ra quyết định**.
+
+Nếu chưa hoàn thành hết đơn khi thời gian chính thức kết thúc, người chơi được tiếp tục xử lý trong **lượt thực thi** với thời gian làm bù tối đa:
+
+> **20 giây.**
+
+Nếu sau toàn bộ thời gian chính thức và **20 giây làm bù** vẫn còn đơn chưa được hoàn thành:
+
+* Hệ thống tự động gửi những đơn còn lại cho khách hàng.
+* Những đơn đó được xem là **không được nhân viên hoàn thành đúng hạn**.
+* Người chơi bị **−1 Điểm Uy tín Nghề nghiệp**.
+
+Như vậy, người chơi vừa phải đảm bảo **đúng món, đóng gói tốt**, vừa phải đảm bảo **tốc độ xử lý đủ nhanh để giải quyết toàn bộ hàng đợi**.
+
+---
+
+# 7. Đạt 6 điểm và giữ phong độ đến hết 8 lượt
+
+Người chơi có thể tăng Uy tín Nghề nghiệp lên tối đa **6/6**.
+
+Nếu người chơi đạt 6 điểm và **duy trì được 6/6 cho đến hết lượt làm việc thứ 8**, một sự kiện đặc biệt xuất hiện.
+
+### 🍔 LỜI ĐỀ NGHỊ TỪ CHỦ CỬA HÀNG
+
+> **“Tôi phải công nhận rằng cậu là một nhân viên rất có tay nghề.”**
+>
+> Trong suốt thời gian làm việc, cậu luôn hoàn thành các đơn hàng tốt và giữ được phong độ rất ổn định.
+>
+> Tôi rất muốn giữ một nhân viên có năng lực như cậu ở lại với cửa hàng thêm một thời gian nữa.
+>
+> **Cậu có muốn tiếp tục làm việc tại đây không?**
+
+Hai lựa chọn:
+
+**[ ĐỒNG Ý Ở LẠI ]**
+**[ TỪ CHỐI ]**
+
+---
+
+# 8. Nếu người chơi đồng ý ở lại
+
+Người chơi sẽ **tiếp tục đứng tại ô Fast Food thêm 5 lượt**.
+
+Trong 5 lượt này, **công việc và cơ chế xử lý đơn hàng không thay đổi**:
+
+> Nhận đơn → lấy món → tập hợp → đóng gói bằng vòng tròn → giao đơn → xử lý toàn bộ đơn trong lượt.
+
+Tuy nhiên, người chơi nhận được **mức lương cố định mới cao hơn**.
+
+### Lương cố định
+
+Trước khi được gia hạn:
+
+> **70 đô/lượt**
+
+Sau khi đồng ý ở lại:
+
+> **90 đô/lượt**
+
+Ngoài khoản lương cố định, người chơi còn nhận **30% tổng giá trị các đơn hàng được đặt trong lượt n**.
+
+Khoản tiền này được tính và trả vào **lượt n+1**.
+
+Ví dụ:
+
+> Trong lượt 20, các khách hàng đã đặt tổng cộng **100 đô** tiền Fast Food.
+>
+> Người chơi được hưởng:
+>
+> **90 đô lương cố định + 30% × 100 đô = 120 đô**
+>
+> Khoản thu nhập này được nhận ở **lượt 21**.
+
+Như vậy, cơ chế thu nhập sau khi được giữ lại sẽ là:
+
+> **Thu nhập lượt n+1 = 90 đô + 30% × Tổng giá trị các đơn hàng phát sinh ở lượt n**
+
+Điểm này cũng tạo ra một mối liên hệ trực tiếp giữa **nhu cầu Fast Food của những người chơi khác** và **thu nhập của người đang làm nhân viên**.
+
+---
+
+# 9. Nếu người chơi từ chối
+
+Nếu người chơi không muốn ở lại thêm 5 lượt, cửa sổ chia tay xuất hiện:
+
+> ### 🌆 TIẾP TỤC HÀNH TRÌNH
+>
+> “Cảm ơn chủ quán đã tin tưởng tôi. Tôi thật sự rất vui vì đã có cơ hội làm việc ở đây và học được rất nhiều điều.
+>
+> Nhưng hành trình của tôi vẫn còn dài. Tôi muốn tiếp tục lên đường, khám phá những nơi mới và gặp gỡ những người mới.
+>
+> Biết đâu một ngày nào đó tôi sẽ lại đi ngang qua nơi này. Khi ấy, tôi nhất định sẽ ghé thăm mọi người.”
+>
+> **Chúc cửa hàng lúc nào cũng đông khách!”
+
+Sau đó người chơi kết thúc công việc tại Fast Food và **tiếp tục hành trình trên bàn cờ**.
+
+---
+
+### Vòng lặp cốt lõi của nghề Fast Food
+
+**Lượt n-1:** Khách đặt món → tạo đơn hàng.
+
+**Lượt n:** Nhân viên nhận đơn → kéo món từ **Khu vực 1** → tập hợp ở **Khu vực 2** → nhấn Khu vực 2 → chuyển sang **Khu vực 3** → căn vòng tròn 4 lần → nhận điểm đóng gói → kéo gói hàng vào đúng đơn ở **Khu vực 4** → hoàn thành đơn.
+
+**Hết thời gian:** Có tối đa **20 giây làm bù**.
+
+**Vẫn còn đơn:** Hệ thống tự động gửi đơn → **−1 Uy tín Nghề nghiệp**.
+
+**Sau 8 lượt đạt và giữ 6/6:** Chủ quán đề nghị ở lại **5 lượt**, với **90 đô/lượt + 30% tổng giá trị đơn hàng của lượt trước**.
+
+Cách này khiến nghề Fast Food có ba áp lực song song rất rõ: **tốc độ xử lý đơn, độ chính xác khi đóng gói và khả năng duy trì Uy tín Nghề nghiệp**.
 
 
 

@@ -1,0 +1,230 @@
+Đã rõ. Tôi cập nhật lại **Rent House** với hai thay đổi chính:
+
+* Phạm vi quan sát tăng từ **3×3 → 5×5 ô**.
+* Khi hết lượt thuê và người chơi rời nhà trọ, **toàn bộ vùng bản đồ mà người chơi đã nhìn thấy nhờ Rent House sẽ bị ẩn lại**, trở về trạng thái **chưa khám phá**.
+
+## 🏠 Rent House — Cơ chế hoàn chỉnh sau khi cập nhật
+
+### 1. Thuê phòng
+
+Người chơi bước vào ô Rent House sẽ gặp một tình huống đời thường ngẫu nhiên.
+
+Dù gặp tình huống nào, nút:
+
+> **[ Thuê phòng trọ ]**
+
+luôn được hiển thị.
+
+Chi phí thuê:
+
+> **5$ / 1 lượt trú**
+
+Công thức:
+
+> **Tổng tiền thuê = Số lượt thuê × 5$**
+
+Ví dụ:
+
+* 1 lượt → 5$
+* 2 lượt → 10$
+* 3 lượt → 15$
+* 5 lượt → 25$
+
+Toàn bộ tiền thuê được trừ ngay khi người chơi xác nhận.
+
+---
+
+# 2. Trạng thái trú ẩn
+
+Sau khi thanh toán, người chơi chuyển sang trạng thái:
+
+> 🏠 **Đang trú tại Rent House**
+
+Trong trạng thái này:
+
+* Người chơi **không bị người chơi khác phát hiện**.
+* Người chơi **không nhìn thấy những người đang cùng trú trong Rent House**.
+* Không bị trừ **Đói**.
+* Không bị trừ **Khát**.
+* Được hồi **+2% pin điện thoại mỗi lượt**.
+* Có khả năng quan sát khu vực **5×5 ô** xung quanh Rent House.
+
+---
+
+# 3. Phạm vi quan sát 5×5
+
+Thay cho phạm vi 3×3 trước đây, người chơi đang trú được quan sát trong một **hình vuông 5×5 ô**.
+
+```text
+┌─────┬─────┬─────┬─────┬─────┐
+│ 👁️  │ 👁️  │ 👁️  │ 👁️  │ 👁️  │
+├─────┼─────┼─────┼─────┼─────┤
+│ 👁️  │ 👁️  │ 👁️  │ 👁️  │ 👁️  │
+├─────┼─────┼─────┼─────┼─────┤
+│ 👁️  │ 👁️  │ 🏠  │ 👁️  │ 👁️  │
+├─────┼─────┼─────┼─────┼─────┤
+│ 👁️  │ 👁️  │ 👁️  │ 👁️  │ 👁️  │
+├─────┼─────┼─────┼─────┼─────┤
+│ 👁️  │ 👁️  │ 👁️  │ 👁️  │ 👁️  │
+└─────┴─────┴─────┴─────┴─────┘
+```
+
+Rent House nằm ở **ô trung tâm**.
+
+Người chơi đang trú có thể quan sát các ô nằm trong phạm vi này, bao gồm cả những người chơi khác đang di chuyển trong khu vực.
+
+---
+
+# 4. Cơ chế khám phá bản đồ
+
+Việc quan sát từ Rent House không chỉ cho phép người chơi **nhìn thấy người chơi khác**, mà còn làm cho khu vực trong phạm vi **5×5** được xem là **đã khám phá** đối với người chơi đang trú.
+
+Điều này có nghĩa là:
+
+> Khi Rent House mở rộng tầm nhìn 5×5, các ô nằm trong phạm vi quan sát được chuyển từ trạng thái **chưa khám phá** sang trạng thái **đã khám phá/được nhìn thấy**.
+
+Người chơi có thể nhìn thấy thông tin của những ô đó theo đúng cơ chế bản đồ hiện tại.
+
+---
+
+# 5. Khi hết lượt thuê
+
+Khi số lượt thuê giảm xuống **0**, trạng thái trú kết thúc.
+
+Người chơi:
+
+> **Rời khỏi Rent House và trở lại bản đồ.**
+
+Các hiệu ứng của Rent House lập tức kết thúc:
+
+* ❌ Không còn ẩn khỏi người chơi khác.
+* ❌ Không còn miễn trừ Đói.
+* ❌ Không còn miễn trừ Khát.
+* ❌ Không còn tầm nhìn 5×5 đặc biệt.
+* ❌ Không còn hồi +2% pin/lượt.
+* ✅ Trở lại trạng thái người chơi bình thường.
+
+---
+
+# 6. Đặc biệt: vùng nhìn thấy phải bị ẩn lại
+
+Đây là điểm cần quy định rõ trong hệ thống bản đồ.
+
+**Những ô được khám phá nhờ tầm nhìn đặc biệt của Rent House không được lưu vĩnh viễn.**
+
+Khi người chơi rời Rent House:
+
+> **Tất cả những khu vực chỉ được nhìn thấy nhờ cơ chế quan sát 5×5 của Rent House sẽ trở lại trạng thái "chưa khám phá".**
+
+Ví dụ:
+
+A bước vào Rent House khi khu vực xung quanh chưa được khám phá.
+
+Trong thời gian trú:
+
+```text
+        5 × 5
+┌───────────────────┐
+│   ĐÃ KHÁM PHÁ     │
+│   ĐÃ KHÁM PHÁ     │
+│      🏠 A         │
+│   ĐÃ KHÁM PHÁ     │
+│   ĐÃ KHÁM PHÁ     │
+└───────────────────┘
+```
+
+A nhìn thấy toàn bộ khu vực 5×5.
+
+Sau khi hết lượt:
+
+```text
+┌───────────────────┐
+│   ?  ?  ?  ?  ?   │
+│   ?  ?  ?  ?  ?   │
+│   ?  ?  🏠 ?  ?   │
+│   ?  ?  ?  ?  ?   │
+│   ?  ?  ?  ?  ?   │
+└───────────────────┘
+```
+
+Các ô **chỉ được mở nhờ tầm nhìn Rent House** sẽ trở về trạng thái:
+
+> **🔒 Chưa khám phá**
+
+---
+
+## 7. Phân biệt "đã khám phá trước đó" và "được khám phá nhờ Rent House"
+
+Hệ thống **không được reset mù toàn bộ vùng 5×5**.
+
+Ví dụ:
+
+* Ô A đã được người chơi khám phá từ trước khi vào Rent House.
+* Ô B chưa từng được khám phá.
+* Người chơi vào Rent House và nhìn thấy cả A và B.
+
+Khi rời Rent House:
+
+**Ô A:** vẫn giữ trạng thái **đã khám phá**.
+
+**Ô B:** trở lại trạng thái **chưa khám phá**.
+
+Vì vậy hệ thống cần lưu được nguồn gốc của trạng thái khám phá:
+
+> **Ô đã được khám phá trước đó** ≠ **Ô chỉ được khám phá tạm thời nhờ Rent House.**
+
+Đây là điểm rất quan trọng khi triển khai bằng code.
+
+---
+
+# 8. Cơ chế nhiều người trú cùng lúc
+
+Cơ chế này vẫn giữ nguyên.
+
+Ví dụ:
+
+**A đang trú.**
+
+B đi vào Rent House.
+
+* A nhìn thấy B bước vào.
+* B chưa biết A đang trú bên trong.
+* B thuê phòng.
+* B chuyển sang trạng thái ẩn.
+* A không còn nhìn thấy B.
+* B không nhìn thấy A.
+
+Nếu C tiếp tục vào:
+
+* A không thấy C sau khi C thuê.
+* B không thấy C sau khi C thuê.
+* C không thấy A hoặc B.
+
+Mỗi người trú được xem như có **một trạng thái trú ẩn riêng biệt**, dù cùng nằm trên một ô Rent House.
+
+---
+
+# 9. Tổng hợp Rent House hiện tại
+
+| Thuộc tính                         | Cơ chế                                |
+| ---------------------------------- | ------------------------------------- |
+| Giá thuê                           | **5$ / lượt**                         |
+| Nhiều người cùng trú               | ✅                                     |
+| Người trú nhìn thấy nhau           | ❌                                     |
+| Người ngoài nhìn thấy người trú    | ❌                                     |
+| Người trú nhìn thấy bên ngoài      | ✅                                     |
+| Phạm vi quan sát                   | **5×5 ô**                             |
+| Khám phá bản đồ                    | ✅ Trong phạm vi 5×5                   |
+| Đói giảm                           | ❌                                     |
+| Khát giảm                          | ❌                                     |
+| Hồi pin                            | **+2% / lượt**                        |
+| Tình huống đời thường              | ✅                                     |
+| Nút thuê phòng                     | Luôn hiển thị                         |
+| Hết lượt                           | Rời Rent House                        |
+| Sau khi rời                        | Mất tầm nhìn 5×5 đặc biệt             |
+| Ô chỉ được khám phá nhờ Rent House | **Trở về chưa khám phá**              |
+| Ô đã khám phá từ trước             | **Giữ nguyên trạng thái đã khám phá** |
+
+Như vậy Rent House hiện tại có thể được xác định với **4 chức năng cốt lõi**: **trú ẩn → ẩn thân → quan sát 5×5 → khám phá tạm thời**, đồng thời cung cấp **miễn trừ Đói/Khát và hồi 2% pin mỗi lượt**.
+/////////////////////
+**Bổ sung cơ chế thuê Nhà trọ:** Sau khi người chơi thuê Nhà trọ và hợp đồng thuê vẫn còn hiệu lực trong số lượt đã đăng ký, người chơi không bắt buộc phải ở lại Nhà trọ trong suốt thời gian thuê. Người chơi có thể chủ động rời khỏi Nhà trọ để di chuyển đến các ô công trình khác, thực hiện các hoạt động, mua vật phẩm hoặc xử lý những nhiệm vụ khác trên bản đồ. Trong thời gian hợp đồng vẫn còn hiệu lực, nếu người chơi quay trở lại đúng ô Nhà trọ đã thuê thì hệ thống sẽ xác nhận người chơi vẫn đang trong thời gian thuê phòng, vì vậy **không yêu cầu thanh toán lại tiền thuê**. Người chơi có thể lập tức quay trở lại trạng thái ở trong Nhà trọ và tiếp tục sử dụng toàn bộ các chức năng, quyền lợi của phòng thuê. Chỉ khi hợp đồng thuê đã hết số lượt quy định thì quyền thuê mới kết thúc; nếu người chơi muốn tiếp tục sử dụng Nhà trọ sau thời điểm này, người chơi phải thực hiện một lần thuê mới và thanh toán lại tiền thuê theo mức giá hiện hành.

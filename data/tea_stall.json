@@ -1,0 +1,202 @@
+{
+  "_note": "Ô Quán nước Vỉa hè. Năm tình huống và phần mô tả nghề chép từ DESCRIBE/CONSTRUCTION/TEA_STALL.txt. Bảng đồ uống trong tệp gốc chỉ có tên và nhóm, còn giá, mức đổi đói khát, nguyên liệu và công thức thì chưa có — phần ấy tôi đặt, chờ bản của người viết thiết kế.",
+
+  "intro": "Mấy chiếc ghế nhựa vàng kê quanh bàn thấp, giàn hoa giấy rủ xuống mái bạt, thùng đá kêu lạo xạo mỗi lần chủ quán xúc. Tiếng xe ngoài đường hoà với tiếng gọi món. Bạn dừng lại trước quán, còn ghé hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "buoi_sang_ca_phe",
+      "title": "☕ Buổi sáng bên ly cà phê",
+      "text": "Người chơi bước đến một quán nước nhỏ bên vỉa hè vào một buổi sáng khá đông khách. Những chiếc ghế nhựa được đặt quanh các bàn thấp, trên bàn là những ly cà phê, trà đá và nhiều loại đồ uống quen thuộc. Một người đàn ông trung niên vừa nhâm nhi cà phê vừa đọc tin tức trên điện thoại, trong khi vài người lao động ngồi gần đó trò chuyện về công việc. Tiếng xe cộ chạy qua hòa cùng tiếng gọi món của chủ quán tạo nên không khí rất đời thường. Người chơi có thể gọi một món đồ uống rồi ngồi lại nghỉ ngơi trước khi tiếp tục hành trình. Không có sự kiện đặc biệt nào xảy ra tại đây, nhưng khung cảnh bình dị này giúp người chơi cảm nhận rõ hơn nhịp sống của khu phố và những sinh hoạt thường ngày của người dân."
+    },
+    {
+      "id": "chuyen_via_he",
+      "title": "🗣️ Cuộc trò chuyện bên vỉa hè",
+      "text": "Khi ghé vào quán nước, người chơi bắt gặp một nhóm khách đang ngồi quanh chiếc bàn nhỏ và trò chuyện vui vẻ. Sau khi người chơi gọi đồ uống và ngồi xuống, một người trong nhóm chủ động bắt chuyện. Họ hỏi người chơi đang đi đâu và cuộc trò chuyện nhanh chóng chuyển sang nhiều chủ đề khác nhau như công việc, cuộc sống, những con đường trong khu vực và các địa điểm thú vị gần đó. Một người còn giới thiệu cho người chơi một món đồ uống mà họ cho rằng rất đáng thử. Cuộc trò chuyện không mang lại nhiệm vụ hay phần thưởng đặc biệt nào, nhưng khiến địa điểm này trở nên sống động hơn. Người chơi có cảm giác mình đang hòa vào cuộc sống của những người dân bình thường, nơi một ly nước cũng có thể trở thành lý do để những người xa lạ ngồi lại và trò chuyện với nhau."
+    },
+    {
+      "id": "nghi_chan_tranh_nong",
+      "title": "🧊 Nghỉ chân tránh cái nóng",
+      "text": "Sau một quãng đường di chuyển dưới trời nắng, người chơi cảm thấy khá khát và nhận thấy thanh khát của mình đã giảm đáng kể. Phía trước là một quán nước nhỏ với vài chiếc bàn được đặt dưới tấm bạt che nắng. Người chơi quyết định ghé vào nghỉ chân và gọi một món đồ uống mát. Chủ quán nhanh chóng mang ra một ly nước có đá, giúp người chơi cảm thấy dễ chịu hơn. Xung quanh, một số khách cũng đang tranh thủ uống nước trước khi tiếp tục công việc. Một người lái xe dừng lại bên đường để nghỉ vài phút, trong khi một nhóm bạn trẻ vừa uống nước vừa trò chuyện. Người chơi có thể ngồi nghỉ, thưởng thức đồ uống và sau đó tiếp tục hành trình. Đây là một tình huống đơn giản, tập trung vào việc giải khát và nghỉ ngơi."
+    },
+    {
+      "id": "mua_bat_chot",
+      "title": "🌧️ Trận mưa bất chợt",
+      "text": "Người chơi vừa đi ngang qua quán nước thì một cơn mưa bất chợt đổ xuống. Những người đang đi trên đường nhanh chóng tìm chỗ trú, khiến quán nước trở thành nơi tránh mưa tạm thời cho nhiều người. Chủ quán kéo thêm tấm bạt và sắp xếp lại những chiếc ghế để có thêm chỗ cho khách. Người chơi ngồi xuống, gọi một ly nước và nhìn dòng xe bên ngoài chậm lại dưới màn mưa. Một vài khách khác tranh thủ trò chuyện hoặc kiểm tra điện thoại trong lúc chờ mưa ngớt. Tiếng mưa rơi trên mái che hòa cùng tiếng xe và tiếng nói chuyện tạo nên một khung cảnh rất đời thường. Người chơi có thể nghỉ lại trong quán một lúc, chờ thời tiết thuận lợi hơn rồi tiếp tục hành trình."
+    },
+    {
+      "id": "tuyen_dung",
+      "title": "🧾 Bảng thông báo tuyển dụng",
+      "text": "Khi người chơi đến quán nước, người chơi chú ý đến một bảng thông báo được đặt ngay cạnh khu vực phục vụ. Giữa những thông tin dành cho khách hàng, người chơi nhìn thấy một [b]thông báo tuyển dụng[/b]. Nội dung cho biết quán đang cần tuyển người hỗ trợ công việc hằng ngày, bao gồm chuẩn bị và phục vụ đồ uống, dọn dẹp bàn ghế, hỗ trợ khách hàng và giữ cho khu vực phục vụ luôn sạch sẽ. Người chơi có thể đọc thông tin trên bảng và lựa chọn đăng ký nếu muốn tìm một công việc mới. Nếu đáp ứng các điều kiện cần thiết, người chơi có thể nhận công việc và quay lại đây làm việc trong những lượt chơi phù hợp. Đây là một cơ hội nghề nghiệp xuất hiện ngẫu nhiên khi người chơi ghé địa điểm này.",
+      "recruit": true,
+      "needs": "recruit"
+    }
+  ],
+
+  "recruit": {
+    "title": "🧋 QUÁN NƯỚC TUYỂN NGƯỜI PHỤ QUÁN",
+    "notice": "Quán cần thêm một người phụ việc hằng ngày.\n\nCông việc gồm: chuẩn bị và phục vụ đồ uống, dọn dẹp bàn ghế, hỗ trợ khách hàng, giữ khu pha chế luôn sạch.\n\n[b]Kinh nghiệm:[/b] Không cần.\n[b]Học việc:[/b] Chủ quán chỉ tận tay hai lượt đầu.",
+    "confirm": "Nhận việc là từ lượt sau bạn đứng lại quán %d lượt liền, không rời ô này đi đâu được.\n\nHai lượt đầu là học việc, tám lượt sau làm chính thức. Lương [b]%d $ mỗi lượt[/b], tính cả lượt học việc — đi trọn hợp đồng là [b]%d $[/b].\n\nBạn nhận việc chứ?",
+    "hired": "[b]CHỦ QUÁN GẬT ĐẦU.[/b]\n\n“Mai ra sớm nhé, tầm này khách đông.”\n\nTừ lượt sau bạn đứng sau quầy pha chế. Hai lượt đầu chủ quán còn đứng cạnh chỉ việc, sau đó thì quầy là của bạn."
+  },
+
+  "work": {
+    "salary": 65,
+    "salary_extended": 90,
+    "revenue_share": 0.4,
+    "lock_turns": 10,
+    "training_turns": 2,
+    "extension_turns": 5,
+
+    "career_start": 3,
+    "career_max": 6,
+    "wage_cut_at": 2,
+    "wage_cut_ratio": 0.5,
+    "fired_reputation": 10,
+
+    "_orders": "Không có trần số đơn: khách vãng lai kéo tới bao nhiêu thì quầy ôm bấy nhiêu. Hai con số dưới đây chỉ là khoảng bốc của một lượt, càng về cuối hợp đồng quán càng đông.",
+    "npc_orders_min": 2,
+    "npc_orders_max": 5,
+    "orders_growth": 0.5,
+    "training_orders": 2,
+
+    "overtime_seconds": 20.0,
+    "overtime_penalty": 1,
+
+    "_order_colors": "Năm màu cố định của năm khung đơn, chép đúng mã màu trong TEA_STALL.txt.",
+    "order_colors": ["#E53935", "#1E88E5", "#43A047", "#FDD835", "#FB8C00"],
+
+    "score_bands": [
+      {"min": 100, "career": 1, "text": "Đơn nào cũng đúng ly, khách ngồi chưa nóng ghế đã có nước."},
+      {"min": 70, "career": 0, "text": "Pha được, giao được. Chủ quán không nói gì, tức là ổn."},
+      {"min": 40, "career": -1, "text": "Có ly bạn đưa nhầm bàn, khách phải đổi lại."},
+      {"min": 0, "career": -2, "text": "Quầy rối tung, khách chờ dài cổ mới có nước."}
+    ],
+
+    "customers": [
+      "Chú Bảy xe ôm", "Cô Tư bán vé số", "Anh shipper áo xanh", "Bà cụ hàng xóm",
+      "Hai bạn học sinh", "Chú thợ điện", "Cô nhân viên văn phòng", "Ông khách quen"
+    ],
+
+    "training": [
+      {
+        "title": "🧋 HỌC VIỆC LƯỢT 1/2 — Nhìn cho quen tay",
+        "text": "Chủ quán kéo ghế cho bạn ngồi sát quầy pha chế.\n\n“Nhìn trước đã. Khách gọi gì thì mình lấy nguyên liệu ở kệ, đưa vào đúng chỗ — trà thì pha, chanh thì vắt, trái cây thì xay, mía thì ép. Xong đổ ra ly, rồi mang đúng bàn cho người ta.”\n\nBà xoay người làm liền ba ly, tay không hề dừng: trà đá cho chú xe ôm, cà phê sữa cho ông khách quen, nước mía cho hai đứa nhỏ. Mỗi ly một kiểu, mà chỗ nào ra chỗ nấy.\n\n[b]HỌC VIỆC – LƯỢT 1/2[/b]\nLượt này bạn chỉ đứng nhìn.",
+        "watch": true,
+        "closing": "Xong lượt học việc 1/2.\nBạn đã nhớ được đường đi của một ly nước: kệ → chỗ làm → ly → bàn khách.\nLượt sau: tự tay pha.",
+        "start": "ĐỨNG XEM HẾT LƯỢT"
+      },
+      {
+        "title": "🥤 HỌC VIỆC LƯỢT 2/2 — Tự tay pha thử",
+        "text": "“Hôm nay cô đứng cạnh thôi, cháu làm.”\n\nChủ quán đẩy kệ nguyên liệu về phía bạn rồi lui ra một bước. Vài khách quen ngồi sẵn ngoài hiên, đơn không nhiều nhưng ai cũng nhìn về phía quầy.\n\nBà chỉ nhắc đúng một câu: “Chọn đơn nào thì làm dứt đơn đó. Đừng để ly của bàn này chạy sang bàn kia.”\n\n[b]HỌC VIỆC – LƯỢT 2/2[/b]\nÍt đơn thôi. Làm chậm cũng được, miễn đừng nhầm bàn.",
+        "watch": false,
+        "closing": "🎉 XONG HAI LƯỢT HỌC VIỆC!\nTừ lượt sau quầy pha chế là của bạn.",
+        "start": "RA QUẦY"
+      }
+    ],
+
+    "training_done": {
+      "title": "🧋 NGHỀ MỚI: NHÂN VIÊN QUÁN NƯỚC",
+      "text": "Bạn đã chính thức đứng quầy.\n\nQuán [b]không chối đơn nào[/b]: khách kéo tới bao nhiêu thì quầy ôm bấy nhiêu, càng về sau càng đông. Mỗi đơn một màu riêng — chọn đơn nào thì nguyên liệu của đơn ấy sáng lên đúng màu đó ở kệ, cứ theo màu mà kéo.\n\nHết giờ suy nghĩ mà quầy chưa cạn đơn thì bạn còn %d giây làm bù. Hết cả giờ ấy mà còn khách chưa có nước thì họ bỏ đi, và bạn mất %d điểm uy tín nghề."
+    },
+
+    "zones": {
+      "pantry": "KỆ NGUYÊN LIỆU",
+      "brew": "PHA",
+      "squeeze": "VẮT",
+      "blend": "XAY",
+      "press": "ÉP",
+      "cup": "LY",
+      "order": "ĐƠN CỦA KHÁCH"
+    },
+
+    "pantry_hint": "Chọn một đơn bên phải, rồi kéo nguyên liệu đang sáng cùng màu vào đúng ô thao tác.",
+    "station_idle": "Kéo nguyên liệu vào đây.",
+    "station_wrong": "Món này không làm ở đây.",
+    "station_ready": "Xong. Kéo thành phẩm sang ô LY.",
+    "cup_idle": "Kéo thành phẩm vào đây để ra ly.",
+    "cup_unstirred": "%s đã vào ly. Bấm KHUẤY rồi mới mang cho khách được.",
+    "cup_ready": "Ly %s đã khuấy xong. Kéo vào đúng thẻ đơn cùng màu.",
+    "cup_stir": "KHUẤY",
+    "cup_not_stirred": "⚠️ Ly chưa khuấy, khách chưa nhận",
+    "order_pick": "CHỌN ĐƠN NÀY",
+    "order_picked": "Đang làm đơn này",
+    "order_done": "Đã giao",
+    "order_mismatch": "⚠️ Ly này không phải của đơn đó",
+    "no_order": "Chưa chọn đơn nào.",
+
+    "wrap_title": "🧋 HẾT LƯỢT Ở QUÁN NƯỚC",
+    "idle_shift": "Bạn đứng yên suốt lượt, không pha ly nào cả.",
+    "served_note": "Giao đúng %d ly cho khách.",
+    "wrong_note": "Có %d ly bạn đưa nhầm bàn.",
+    "missed_note": "Còn %d khách chưa có nước, họ đứng dậy đi. Mất %d điểm uy tín nghề.",
+    "overtime_note": "Hết giờ suy nghĩ mà quầy còn đơn. Bạn được làm bù %d giây.",
+
+    "fired_title": "❌ CHỦ QUÁN CHO BẠN NGHỈ",
+    "fired": "Uy tín nghề của bạn đã cạn.\n\n“Cô xin lỗi, nhưng quán nhỏ, khách quen mà chờ mãi không có nước thì họ đi luôn. Cháu nghỉ đi.”\n\n[b]Quán nước này sẽ không nhận bạn lại nữa.[/b]",
+
+    "extend_title": "🧋 CHỦ QUÁN GIỮ NGƯỜI",
+    "extend_text": "Chủ quán rót cho bạn một ly trà đá rồi kéo ghế ngồi xuống bên cạnh.\n\n“Mười lượt vừa rồi cô để ý hết. Tay cháu nhanh, khách nào cũng có nước đúng lúc, mà chưa lần nào cô phải đổi ly cho ai cả.”\n\n“Ở lại thêm [b]%d lượt[/b] nữa với cô đi. Lương cô tăng cho, [b]%d $ mỗi lượt[/b], mà cháu còn được [b]%d%%[/b] tiền nước bán được của lượt trước nữa.”\n\n[b]Bạn có ở lại không?[/b]",
+    "extend_yes": "Ở LẠI THÊM",
+    "extend_no": "XIN PHÉP ĐI",
+    "extended": "[b]⭐ CHỦ QUÁN CƯỜI TƯƠI.[/b]\n\n“Vậy mai ra sớm nha.”\n\nBạn ở lại quán thêm %d lượt nữa, lương %d $ mỗi lượt cộng %d%% tiền nước bán được của lượt liền trước. Giữ tay nghề cho vững — uy tín tụt là vẫn mất việc như thường.",
+
+    "finished_title": "🌇 HẾT HỢP ĐỒNG Ở QUÁN NƯỚC",
+    "finished": "Chủ quán tháo tạp dề trên móc xuống, gấp lại đưa cho bạn.\n\n“Mười lượt rồi đó. Cầm lấy cái này làm kỉ niệm. Đi đâu thì đi, khát thì ghé lại, cô pha cho ly trà đá.”\n\nBạn được tự do đi lại trên bàn cờ. Tổng cộng bạn đã nhận [b]%d $[/b] tiền lương ở đây."
+  },
+
+  "_drinks_note": "Mười ba đồ uống, bốn nhóm, giá và mức đổi đói khát chép từ bảng trong TEA_STALL.txt. Dấu trong tệp gốc nói bar nào đi lên hay xuống: '-25K' là hạ khát 25 nên ở đây ghi thirst 25; '+1D' là đẩy đói lên 1 nên ghi hunger -1. Ô thao tác và công thức thì tệp gốc chưa có, phần ấy là do tôi đặt.",
+
+  "stations": [
+    {"id": "brew", "name": "Pha"},
+    {"id": "squeeze", "name": "Vắt"},
+    {"id": "blend", "name": "Xay"},
+    {"id": "press", "name": "Ép"}
+  ],
+
+  "ingredients": [
+    {"id": "tra", "name": "Lá trà"},
+    {"id": "da", "name": "Đá"},
+    {"id": "duong", "name": "Đường"},
+    {"id": "chanh", "name": "Chanh"},
+    {"id": "tac", "name": "Tắc"},
+    {"id": "ca_phe", "name": "Cà phê"},
+    {"id": "sua_dac", "name": "Sữa đặc"},
+    {"id": "nuoc_loc", "name": "Nước lọc"},
+    {"id": "mia", "name": "Mía"},
+    {"id": "rau_ma", "name": "Rau má"},
+    {"id": "bo", "name": "Bơ"},
+    {"id": "xoai", "name": "Xoài"},
+    {"id": "dau", "name": "Dâu"},
+    {"id": "sam", "name": "Sâm"}
+  ],
+
+  "drinks": [
+    {"id": "tra_da", "name": "Trà đá", "group": "Trà", "price": 11, "hunger": 0, "thirst": 25,
+      "station": "brew", "needs": ["tra", "da"]},
+    {"id": "tra_chanh", "name": "Trà chanh", "group": "Trà", "price": 12, "hunger": 0, "thirst": 26,
+      "station": "brew", "needs": ["tra", "chanh", "duong"]},
+    {"id": "tra_tac", "name": "Trà tắc", "group": "Trà", "price": 11, "hunger": 0, "thirst": 26,
+      "station": "brew", "needs": ["tra", "tac", "duong"]},
+    {"id": "ca_phe_den_da", "name": "Cà phê đen đá", "group": "Cà phê", "price": 22, "hunger": -1, "thirst": 15,
+      "station": "brew", "needs": ["ca_phe", "duong", "da"]},
+    {"id": "ca_phe_sua_da", "name": "Cà phê sữa đá", "group": "Cà phê", "price": 21, "hunger": 1, "thirst": 14,
+      "station": "brew", "needs": ["ca_phe", "sua_dac", "da"]},
+    {"id": "bac_xiu", "name": "Bạc xỉu", "group": "Cà phê", "price": 20, "hunger": 2, "thirst": 14,
+      "station": "brew", "needs": ["sua_dac", "ca_phe", "nuoc_loc"]},
+    {"id": "nuoc_chanh", "name": "Nước chanh", "group": "Nước giải khát", "price": 11, "hunger": 0, "thirst": 23,
+      "station": "squeeze", "needs": ["chanh", "duong", "da"]},
+    {"id": "nuoc_mia", "name": "Nước mía", "group": "Nước giải khát", "price": 13, "hunger": 1, "thirst": 24,
+      "station": "press", "needs": ["mia", "tac"]},
+    {"id": "nuoc_rau_ma", "name": "Nước rau má", "group": "Nước giải khát", "price": 14, "hunger": 0, "thirst": 25,
+      "station": "blend", "needs": ["rau_ma", "duong", "da"]},
+    {"id": "sinh_to_bo", "name": "Sinh tố bơ", "group": "Sinh tố", "price": 15, "hunger": 13, "thirst": 12,
+      "station": "blend", "needs": ["bo", "sua_dac", "da"]},
+    {"id": "sinh_to_xoai", "name": "Sinh tố xoài", "group": "Sinh tố", "price": 16, "hunger": 9, "thirst": 15,
+      "station": "blend", "needs": ["xoai", "sua_dac", "da"]},
+    {"id": "sinh_to_dau", "name": "Sinh tố dâu", "group": "Sinh tố", "price": 17, "hunger": 0, "thirst": 17,
+      "station": "blend", "needs": ["dau", "sua_dac", "da"]},
+    {"id": "nuoc_sam", "name": "Nước sâm", "group": "Nước giải khát", "price": 10, "hunger": 0, "thirst": 26,
+      "station": "brew", "needs": ["sam", "duong", "da"]}
+  ]
+}

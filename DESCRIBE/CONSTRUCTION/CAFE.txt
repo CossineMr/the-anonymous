@@ -1,0 +1,126 @@
+///////////Có áp dụng Bộ lọc tình huống cho các tình huống dưới đây để tăng xác suất người chơi gặp ngẫu nhiên tình huống thông báo tuyển dụng
+Tình huống 1 – Một buổi sáng yên tĩnh
+
+Bước vào quán cà phê, người chơi bắt gặp một buổi sáng khá yên bình. Một vài vị khách đang ngồi gần cửa sổ, vừa nhâm nhi cà phê vừa nhìn dòng người qua lại bên ngoài. Ở một góc khác, hai người bạn đang trò chuyện nhỏ nhẹ, thỉnh thoảng bật cười trước một câu chuyện thú vị. Nhân viên trong quán di chuyển chậm rãi giữa các bàn, mang đồ uống đến cho khách. Mùi cà phê mới pha thoang thoảng trong không khí, hòa cùng tiếng nhạc nhẹ khiến không gian trở nên thư giãn. Người chơi có thể quan sát một lúc rồi tiếp tục hành trình, không có sự kiện đặc biệt nào xảy ra.
+
+Tình huống 2 – Vị khách làm việc
+
+Khi bước vào quán, người chơi nhìn thấy một vị khách đang ngồi một mình ở chiếc bàn gần ổ cắm điện. Trước mặt người này là một chiếc máy tính xách tay, một cuốn sổ và một cốc cà phê còn đang bốc hơi. Vị khách liên tục gõ bàn phím, thỉnh thoảng dừng lại suy nghĩ rồi ghi nhanh vài dòng vào sổ. Bên cạnh đó, một chiếc điện thoại liên tục sáng màn hình vì có tin nhắn mới. Không gian xung quanh khá yên tĩnh nên nhiều người cũng chọn quán làm nơi học tập hoặc làm việc. Người chơi chỉ tình cờ chứng kiến khung cảnh quen thuộc này trước khi rời khỏi quán.
+
+Tình huống 3 – Cuộc gặp gỡ bất ngờ
+
+Người chơi vừa bước vào quán thì bắt gặp hai người bạn lâu ngày không gặp đang tình cờ ngồi ở hai bàn khác nhau. Sau vài giây nhận ra nhau, cả hai nhanh chóng kéo ghế lại và bắt đầu trò chuyện. Họ hỏi thăm công việc, cuộc sống rồi kể cho nhau nghe những chuyện đã xảy ra trong thời gian không gặp mặt. Một người còn gọi thêm hai cốc đồ uống để cùng ngồi nói chuyện lâu hơn. Không khí vốn yên tĩnh trong quán trở nên vui vẻ hơn bởi tiếng cười và những câu chuyện của họ. Người chơi chứng kiến khoảnh khắc thú vị này rồi tiếp tục hành trình.
+
+Tình huống 4 – Làm đổ cốc nước
+
+Trong lúc bước qua khu vực bàn khách, người chơi nhìn thấy một vị khách vô tình làm đổ cốc nước trên bàn. Nước nhanh chóng tràn ra mặt bàn và chảy xuống sàn. Vị khách vội vàng đứng dậy lấy khăn giấy lau dọn, đồng thời gọi nhân viên đến hỗ trợ. Nhân viên nhanh chóng mang khăn lau và dọn lại khu vực để tránh những người khác đi ngang bị trượt. Sau một lúc, chiếc bàn được lau sạch và mọi thứ trở lại bình thường. Vị khách ngượng ngùng xin lỗi nhân viên rồi tiếp tục ngồi thưởng thức đồ uống. Người chơi chỉ chứng kiến sự cố nhỏ này trước khi rời khỏi quán.
+
+Tình huống 5 – Thông báo tuyển dụng
+
+Khi bước vào quán cà phê, người chơi chú ý đến một bảng thông báo tuyển dụng được đặt ở khu vực gần quầy. Trên bảng có thông tin quán đang tìm nhân viên làm việc tại cửa hàng, kèm theo mô tả ngắn về công việc phục vụ và pha chế đồ uống. Bảng thông báo ghi rõ người được tuyển sẽ được hướng dẫn các thao tác cơ bản trước khi bắt đầu công việc chính thức. Bên dưới còn có thông tin về thời gian làm việc và mức lương theo lượt. Người chơi có thể đọc thông báo và lựa chọn đăng ký ứng tuyển nếu muốn. Đây là cơ hội để người chơi bắt đầu một công việc mới tại quán cà phê.
+
+//////////Giá tiền và mức cộng trừ đói(D)/khát(K)
+CAFE — Quán cà phê tiện nghi
+1. Espresso		0D	-11K	20$
+2. Americano		0D	-13K	21$	
+3. Cappuccino		-2D	-14K	24$
+4. Latte		-3D	-15K	26$
+5. Mocha		-4D	-15K	25$
+6. Cà phê sữa đá	0D	-15K	20$
+7. Trà đào		-1D	-17K	20$
+8. Trà vải		-1D	-17K	19$
+9. Trà chanh		0D	-19K	17$
+10. Trà hoa cúc		0D	-16K	22$
+11. Trà sữa		0D	-18K	18$
+12. Trà xanh		0D	-17K	15$
+13. Matcha Latte	0D	-17K	21$
+//////////////
+Quy trình pha chế 13 món CAFE
+1. Espresso
+
+Cà phê + Nước → PHA → Espresso → Cốc Espresso
+
+2. Americano
+
+Cà phê + Nước → PHA → Espresso → + Nước → Cốc Americano
+
+3. Cappuccino
+
+Cà phê + Nước → PHA → Espresso
+Sữa → ĐÁNH → Sữa bọt
+Espresso + Sữa bọt → Cốc Cappuccino
+
+4. Latte
+
+Cà phê + Nước → PHA → Espresso
+Sữa → ĐÁNH → Sữa bọt
+Espresso + Sữa bọt → Cốc Latte
+
+5. Mocha
+
+Cà phê + Nước → PHA → Espresso
+Sữa → ĐÁNH → Sữa bọt
+Espresso + Chocolate + Sữa bọt → Cốc Mocha
+
+6. Cà phê sữa đá
+
+Cà phê + Nước → PHA → Espresso
+Espresso + Sữa đặc → Cốc
++ Đá → Cốc Cà phê sữa đá
+
+7. Trà đào
+
+Trà + Nước → Ủ → Trà đã ủ
+Trà đã ủ + Đào → Cốc Trà đào
+
+8. Trà vải
+
+Trà + Nước → Ủ → Trà đã ủ
+Trà đã ủ + Vải → Cốc Trà vải
+
+9. Trà chanh
+
+Trà + Nước → Ủ → Trà đã ủ
+Trà đã ủ + Chanh + Đường → Cốc Trà chanh
+
+10. Trà hoa cúc
+
+Hoa cúc + Nước → Ủ → Trà hoa cúc đã ủ → Cốc Trà hoa cúc
+
+11. Trà sữa
+
+Trà + Nước → Ủ → Trà đã ủ
+Sữa → ĐÁNH → Sữa đã đánh
+Trà đã ủ + Sữa đã đánh + Đường → Cốc Trà sữa
+
+12. Trà xanh
+
+Trà xanh + Nước → Ủ → Trà xanh đã ủ → Cốc Trà xanh
+
+13. Matcha Latte
+
+Bột matcha + Nước → ĐÁNH → Matcha đã đánh
+Sữa → ĐÁNH → Sữa đã đánh
+Matcha đã đánh + Sữa đã đánh → Cốc Matcha Latte
+
+//////////////NGUYÊN LIỆU
+Cà phê
+Nước
+Sữa tươi
+Sữa đặc
+Trà
+Trà xanh
+Hoa cúc
+Bột matcha
+Chocolate
+Đào
+Vải
+Chanh
+Đường
+Đá
+
+//////////////Về cách thức tính điểm và uy tín nghề nghiệp thì tương tự với RESTAURANT
+Cơ chế thanh canh chỉnh
+
+Trong một số thao tác chế biến tại CAFE, hệ thống sử dụng một thanh canh chỉnh để tạo ra một minigame đơn giản. Thanh canh chỉnh là một thanh ngang, trên đó có một vạch chỉ thị di chuyển liên tục qua lại từ trái sang phải rồi từ phải sang trái. Chính giữa thanh là vùng mục tiêu, được xem là vị trí lý tưởng để người chơi thực hiện thao tác. Từ vùng trung tâm, thanh được chia thành các phạm vi điểm số mở rộng dần về hai phía. Càng gần chính giữa, điểm số càng cao và chất lượng thành phẩm càng tốt; càng lệch khỏi trung tâm, điểm số càng giảm. Người chơi cần nhấn hoặc thực hiện thao tác đúng thời điểm khi vạch di chuyển nằm trong vùng mục tiêu, với vị trí càng gần chính giữa thì kết quả càng tốt. Cơ chế này không yêu cầu phản xạ quá phức tạp, chỉ cần người chơi quan sát chuyển động của vạch và canh thời điểm phù hợp.
+//////////////Lương mỗi lượt

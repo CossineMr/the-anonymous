@@ -23,6 +23,12 @@ signal mail_answered(letter_id: String, act: String)
 ## Người chơi phản đối một bài trên BUBBLE.
 signal disliked(post_id: String)
 
+## Người chơi tán thành một bài.
+signal liked(post_id: String)
+
+## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
+signal show_place(at: Vector2i)
+
 const INBOX := "inbox"
 const BUBBLE := "bubble"
 
@@ -383,12 +389,38 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 		post.get("time", ""), post.get("date", "")], MUTED, 10))
 	column.add_child(head)
 
+	# Độ tin cậy ghì lại lúc bài được đăng, không đổi theo uy tín hiện giờ của
+	# người viết.
+	if post.has("credibility"):
+		var score := int(post["credibility"])
+		column.add_child(PhoneData.line(
+			tr("Độ tin cậy lúc đăng: %d") % score, _trust_color(score), 10))
+
 	var coord: Variant = post.get("coord", null)
 	if coord is Vector2i:
 		var at: Vector2i = coord
 		var place: String = post.get("place", "")
-		column.add_child(PhoneData.line("(%d, %d)%s" % [at.x, at.y,
-			"" if place.is_empty() else " · %s" % place], PLACE, 10))
+		# Bấm vào toạ độ là gập máy lại và ô ấy nháy sáng trên bản đồ: đọc xong
+		# muốn biết chỗ đó nằm đâu thì khỏi tự dò.
+		var jump := Button.new()
+		jump.text = "📍 (%d, %d)%s" % [at.x, at.y,
+			"" if place.is_empty() else " · %s" % place]
+		jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		jump.focus_mode = Control.FOCUS_NONE
+		jump.tooltip_text = tr("Gập máy lại và soi ô này trên bản đồ.")
+		jump.add_theme_font_size_override("font_size", 10)
+		jump.add_theme_color_override("font_color", PLACE)
+		jump.add_theme_color_override("font_hover_color", TEXT)
+		var flat := StyleBoxFlat.new()
+		flat.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+		flat.content_margin_left = 0.0
+		flat.content_margin_right = 0.0
+		flat.content_margin_top = 1.0
+		flat.content_margin_bottom = 1.0
+		for slot: String in ["normal", "hover", "pressed", "focus"]:
+			jump.add_theme_stylebox_override(slot, flat)
+		jump.pressed.connect(func() -> void: show_place.emit.call_deferred(at))
+		column.add_child(jump)
 
 	column.add_child(PhoneData.line(post.get("text", ""), TEXT, 12, true))
 
@@ -416,8 +448,11 @@ func _bubble_foot(post: Dictionary) -> HBoxContainer:
 	marks.add_theme_constant_override("separation", 6)
 	marks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var against: Array = post.get("dislikes", [])
+	var behind: Array = post.get("likes", [])
+	if not behind.is_empty():
+		marks.add_child(PhoneData.line(tr("%d tán thành") % behind.size(), REAL, 10))
 	if not against.is_empty():
-		marks.add_child(PhoneData.line(tr("%d lượt phản đối") % against.size(), FAKE, 10))
+		marks.add_child(PhoneData.line(tr("%d phản đối") % against.size(), FAKE, 10))
 	if post.get("flagged_by_communicator", false):
 		marks.add_child(PhoneData.line(tr("· có nhà truyền thông phản đối"), MUTED, 10))
 	foot.add_child(marks)
@@ -425,17 +460,44 @@ func _bubble_foot(post: Dictionary) -> HBoxContainer:
 	var id: String = post.get("id", "")
 	if player == null or id.is_empty():
 		return foot
-	# Bài của chính mình thì không có gì để phản đối, và đã bấm rồi thì thôi.
-	if post.get("author_id", "") == player.id or against.has(player.id):
+	if pending.has(id):
+		foot.add_child(PhoneData.line(tr("Đã bấm, gửi đi cuối lượt"), MUTED, 10))
 		return foot
 
-	var button := Button.new()
-	button.add_theme_font_size_override("font_size", 11)
-	if pending.has(id):
-		button.text = tr("Đã phản đối, gửi đi cuối lượt")
-		button.disabled = true
-	else:
-		button.text = tr("Phản đối")
-		button.pressed.connect(func() -> void: disliked.emit.call_deferred(id))
-	foot.add_child(button)
+	# Hai nút chỉ mở khi bài có toạ độ VÀ người bấm đã tự tới được ô ấy — chưa đặt
+	# chân tới thì lấy gì mà biết bài viết đúng hay sai. Bấm rồi thì thôi, và mỗi
+	# bài chỉ được bấm đúng một trong hai nút.
+	var gate := Game.may_vote(player, post)
+	if not gate["ok"]:
+		# Bài của chính mình thì chẳng cần nói gì thêm, im lặng là đủ — kể cả bài
+		# ẩn danh, thứ mà chỉ chính người viết mới nhận ra là của mình.
+		var mine: bool = post.get("author_id", "") == player.id \
+			or player.authored.has(id)
+		if not mine:
+			foot.add_child(PhoneData.line(gate["reason"], MUTED, 10, true))
+		return foot
+
+	foot.add_child(_vote_button(tr("👍 Tán thành"), REAL,
+		func() -> void: liked.emit.call_deferred(id)))
+	foot.add_child(_vote_button(tr("👎 Phản đối"), FAKE,
+		func() -> void: disliked.emit.call_deferred(id)))
 	return foot
+
+
+func _vote_button(label: String, tint: Color, hit: Callable) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_color_override("font_color", tint)
+	button.pressed.connect(hit)
+	return button
+
+
+## Màu của con số độ tin cậy: cao thì xanh, thấp thì đỏ.
+func _trust_color(score: int) -> Color:
+	if score >= 70:
+		return REAL
+	if score >= 40:
+		return Color("#e0a34f")
+	return FAKE

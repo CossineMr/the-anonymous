@@ -30,6 +30,11 @@ const SCENERY_FADE_SECONDS := 0.22
 ## chờ hết một nhịp chuyển cảnh sẽ thành ì ạch.
 const SCENERY_SNAP_SECONDS := 0.0
 
+## Gọi cấp cứu: màn hình tối dần chừng này giây, đứng yên trong bóng tối chừng
+## này, rồi sáng trở lại. Đủ chậm để cảm được là mình đã ngất đi một lúc.
+const BLACKOUT_SECONDS := 0.7
+const BLACKOUT_HOLD := 0.5
+
 ## Hai trang hỏi đăng bài, dùng chung cửa sổ sự kiện.
 const PAGE_POST_TILE := "post_tile"
 const PAGE_POST_LOG := "post_log"
@@ -42,6 +47,12 @@ const PICK_POST_ANON_WHERE := "post_anon_where"
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _work: RestaurantWork = %Work
+@onready var _fast_work: FastfoodWork = %FastWork
+@onready var _tea_work: TeaStallWork = %TeaWork
+@onready var _cafe_work: CafeWork = %CafeWork
+
+## Nút tạm dừng ở góc dưới, chỉ dựng khi ván chơi một mình.
+var _pause_button: Button
 @onready var _scenery: TextureRect = %Scenery
 @onready var _time: Label = %Time
 @onready var _self: Label = %Self
@@ -113,6 +124,11 @@ var _orders: Array[Dictionary] = []
 var _post_coord: Vector2i = Vector2i(-1, -1)
 var _post_entry: Dictionary = {}
 
+## Gói lượt thuê vừa bấm trên bảng giá nhà trọ, để bảng xác nhận biết đang hỏi
+## về gói nào. Chỉ sống giữa hai trang cửa sổ ấy; con số thật đi theo quyết định
+## của lượt (`TurnIntent.choice`) và được soát lại ở Giai đoạn Thực thi.
+var _rent_turns: int = 0
+
 
 ## Ô bảng thông tin đang tả, đổi khi bấm chuột. Con trỏ rê ngang qua bản đồ thì
 ## không đụng tới nó: ảnh và lời dẫn của một ô chỉ hiện khi người chơi bấm hẳn
@@ -166,8 +182,11 @@ func _ready() -> void:
 	_phone.ride_requested.connect(_on_ride_requested)
 	_phone.ordered.connect(_on_ordered)
 	_phone.claimed.connect(_on_claim)
+	_phone.emergency_called.connect(_on_emergency)
 	_phone.mail_answered.connect(_on_mail_answered)
 	_phone.disliked.connect(_on_disliked)
+	_phone.liked.connect(_on_liked)
+	_phone.show_place.connect(_on_show_place)
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
 	_pocket.post_entry.connect(_on_post_log)
@@ -181,6 +200,12 @@ func _ready() -> void:
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
+	_fast_work.shift_reported.connect(_on_shift_reported)
+	_fast_work.changed.connect(_refresh_side)
+	_tea_work.shift_reported.connect(_on_shift_reported)
+	_tea_work.changed.connect(_refresh_side)
+	_cafe_work.shift_reported.connect(_on_shift_reported)
+	_cafe_work.changed.connect(_refresh_side)
 
 	Game.round_started.connect(_on_round_started)
 	Game.intent_recorded.connect(_on_intent_recorded)
@@ -368,6 +393,46 @@ func _on_ordered(lines: Array) -> void:
 	_refresh()
 
 
+## Bấm nút gọi cấp cứu trong điện thoại.
+##
+## Xe tới thì người chơi ở bệnh viện, mà dời chỗ là chuyện cả bàn cùng thấy nên
+## nó phải chờ Giai đoạn Thực thi như mọi nước đi khác. Bấm xong là chốt luôn
+## lượt: đã nằm chờ xe thì còn tính toán gì nữa.
+func _on_emergency() -> void:
+	if not HospitalEvent.needs_care(_viewer):
+		_notice = HospitalEvent.say("sos_locked")
+		_refresh()
+		return
+	if not _queue_order_entry({"kind": Game.ORDER_SOS, "id": ""}):
+		return
+	_phone.close()
+	_path.clear()
+	_board_view.show_path([])
+	_open_result(HospitalEvent.say("sos_title"), HospitalEvent.say("sos"), true, "Chờ xe")
+	_submit(_with_orders(TurnIntent.wait_turn()))
+
+
+## Màn hình tối dần rồi sáng trở lại, và người chơi tỉnh dậy ở bệnh viện.
+func _play_blackout() -> void:
+	var veil := ColorRect.new()
+	veil.color = Color(0.0, 0.0, 0.0, 0.0)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(veil)
+	var fade := create_tween()
+	fade.tween_property(veil, "color:a", 1.0, BLACKOUT_SECONDS)
+	fade.tween_interval(BLACKOUT_HOLD)
+	# Màn hình còn đen thì dời bảng thông tin sang bệnh viện, để lúc sáng lại là
+	# người chơi đã thấy mình nằm trong đó rồi.
+	fade.tween_callback(func() -> void:
+		_pin(_viewer.coord)
+		_show_scenery(_viewer.coord, SCENERY_SNAP_SECONDS)
+		_refresh()
+	)
+	fade.tween_property(veil, "color:a", 0.0, BLACKOUT_SECONDS)
+	fade.tween_callback(veil.queue_free)
+
+
 ## Báo một đơn đã nhận là quán gửi sai món. Việc này ăn thua ngay chứ không chờ
 ## cuối lượt: nó chỉ động tới ví của chính mình và uy tín nghề của người đã gửi,
 ## nên bấm sớm hay muộn cũng vậy — giống như lấy đồ trong túi ra dùng.
@@ -437,6 +502,22 @@ func _on_disliked(post_id: String) -> void:
 	_refresh()
 
 
+## Tán thành một bài trên BUBBLE. Cũng là một việc của lượt như phản đối.
+func _on_liked(post_id: String) -> void:
+	if not _queue_order_entry({"kind": Game.ORDER_LIKE, "id": post_id}):
+		return
+	_notice = "Cuối lượt bạn sẽ tán thành bài đó (+%d uy tín của người đăng)." \
+		% Game.LIKE_WEIGHT
+	_refresh()
+
+
+## Bấm vào toạ độ trong một bài BUBBLE: máy đã tự gập lại, giờ ghim ô ấy trên
+## bảng thông tin và cho nó nháy lên để người đọc nhìn ra chỗ đó nằm đâu.
+func _on_show_place(at: Vector2i) -> void:
+	_pin(at)
+	_board_view.flash(at)
+
+
 ## Xếp thêm một việc vào lượt, nhưng chỉ khi nó vẫn hợp lệ khi đứng cùng những
 ## việc đã bấm trước đó — hết tiền hay hết đồ thì báo ngay chứ không để tới lúc
 ## thực thi mới hỏng cả đơn.
@@ -483,15 +564,10 @@ func _on_tile_reported(coord: Vector2i) -> void:
 		where += " · %s" % tile.display_name
 	_event.show_page({
 		"title": "Đăng lên BUBBLE",
-		"body": "%s\n\n%s\n\n%s" % [where, tile.description,
-			"Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì "
-			+ "kèm tên bạn, đăng ẩn danh thì không ai biết ai viết."],
+		"body": "%s\n\n%s\n\n%s" % [where, tile.description, _post_note()],
 		"typing": false,
-		"choices": [
-			{"id": PICK_POST_OPEN, "label": "Đăng công khai"},
-			{"id": PICK_POST_ANON, "label": "Đăng ẩn danh"},
-			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
-		],
+		# Bài kể về một ô thì toạ độ luôn đi kèm, không có đường giấu.
+		"choices": _post_choices(false),
 	})
 
 
@@ -506,21 +582,50 @@ func _on_post_log(entry: Dictionary) -> void:
 	_event_page = PAGE_POST_LOG
 	var coord: Variant = entry.get("coord", null)
 	var body: String = entry.get("text", "")
-	var choices: Array = []
 	if coord is Vector2i:
 		var at: Vector2i = coord
 		body += "\n\n[color=#e0b877](%d, %d)[/color]" % [at.x, at.y]
+	body += "\n\n%s" % _post_note()
+	_event.show_page({
+		"title": "Đăng lên BUBBLE",
+		"body": body,
+		"typing": false,
+		"choices": _post_choices(coord is Vector2i),
+	})
+
+
+## Nhà truyền thông đăng bài thì không có gì để chọn.
+##
+## Cả bàn đã biết họ là ai — đó là cái giá của quyền lên tiếng — nên bài của họ
+## không ẩn danh được, và tin của một người làm nghề đưa tin thì phải có chỗ để
+## người đọc tới tận nơi mà đối chiếu. Còn lại đúng một câu hỏi: đăng hay không.
+## `may_hide_place` là người đăng có được chọn giấu chỗ đi hay không. Bài kể về
+## một Ô thì toạ độ luôn đi kèm, chẳng có gì để giấu; bài chép từ nhật ký mà có
+## kèm chỗ thì mới có hai đường.
+func _post_choices(may_hide_place: bool) -> Array:
+	if NewsroomEvent.is_communicator(_viewer):
+		return [
+			{"id": PICK_POST_OPEN_WHERE if may_hide_place else PICK_POST_OPEN,
+				"label": "Đăng tin"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+		]
+	var choices: Array = []
+	if may_hide_place:
 		choices.append({"id": PICK_POST_OPEN_WHERE, "label": "Công khai · kèm vị trí"})
 		choices.append({"id": PICK_POST_ANON_WHERE, "label": "Ẩn danh · kèm vị trí"})
 	choices.append({"id": PICK_POST_OPEN, "label": "Công khai · giấu vị trí"})
 	choices.append({"id": PICK_POST_ANON, "label": "Ẩn danh · giấu vị trí"})
 	choices.append({"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"})
-	_event.show_page({
-		"title": "Đăng lên BUBBLE",
-		"body": body,
-		"typing": false,
-		"choices": choices,
-	})
+	return choices
+
+
+## Lời dặn dưới bài, khác nhau giữa người thường và nhà truyền thông.
+func _post_note() -> String:
+	if NewsroomEvent.is_communicator(_viewer):
+		return "Bạn là nhà truyền thông: tin lên mạng dưới tên bạn và kèm chỗ đã " \
+			+ "ghi, không đăng ẩn danh được. Bài lên vào cuối lượt."
+	return "Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì " \
+		+ "kèm tên bạn, đăng ẩn danh thì không ai biết ai viết."
 
 
 ## Chốt một lựa chọn trong cửa sổ hỏi đăng bài.
@@ -565,6 +670,16 @@ func _pending_cost() -> int:
 	return _goods_cost() + (Game.ride_fare(_path.size()) if _ride else 0)
 
 
+## Những đơn đã bấm đặt trong lượt này. Ứng dụng đồ ăn hiện chúng ở mục Đơn đã
+## đặt ngay khi bấm, chứ không bắt người chơi chờ hết lượt mới thấy đơn của mình.
+func _placed_lines() -> Array:
+	var out: Array = []
+	for entry: Dictionary in _orders:
+		if entry.get("kind", "") == Game.ORDER_BUY:
+			out.append({"id": entry.get("id", ""), "qty": maxi(int(entry.get("qty", 1)), 1)})
+	return out
+
+
 ## Những việc trên BUBBLE và trong hộp thư đã bấm trong lượt này nhưng chưa tới
 ## Giai đoạn Thực thi: mã thư hoặc mã bài -> việc đã chọn.
 func _pending_mail() -> Dictionary:
@@ -572,8 +687,9 @@ func _pending_mail() -> Dictionary:
 	for entry: Dictionary in _orders:
 		if entry.get("kind", "") == Game.ORDER_MAIL:
 			waiting[entry.get("id", "")] = entry.get("act", "")
-		elif entry.get("kind", "") == Game.ORDER_DISLIKE:
-			waiting[entry.get("id", "")] = Game.ORDER_DISLIKE
+		elif entry.get("kind", "") == Game.ORDER_DISLIKE \
+				or entry.get("kind", "") == Game.ORDER_LIKE:
+			waiting[entry.get("id", "")] = entry.get("kind", "")
 	return waiting
 
 
@@ -668,6 +784,56 @@ func _restaurant_rng() -> RandomNumberGenerator:
 	return Game.event_rng(Game.RESTAURANT_PURPOSE, _viewer.id)
 
 
+## Người chơi có đang đứng trên ô nhà hàng thức ăn nhanh không.
+func _at_fastfood() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == FastfoodEvent.BUILDING_ID
+
+
+func _fastfood_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.FASTFOOD_PURPOSE, _viewer.id)
+
+
+## Người chơi có đang đứng trên ô quán nước vỉa hè không.
+func _at_tea_stall() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == TeaStallEvent.BUILDING_ID
+
+
+func _tea_stall_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.TEA_STALL_PURPOSE, _viewer.id)
+
+
+## Người chơi có đang đứng trên ô quán cà phê không.
+func _at_cafe() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == CafeEvent.BUILDING_ID
+
+
+func _cafe_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.CAFE_PURPOSE, _viewer.id)
+
+
+## Người chơi có đang đứng trên ô bệnh viện không.
+func _at_hospital() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == HospitalEvent.BUILDING_ID
+
+
+func _hospital_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.HOSPITAL_PURPOSE, _viewer.id)
+
+
+## Người chơi có đang đứng trên ô nhà trọ không.
+func _at_rent_house() -> bool:
+	var tile := Game.board.tile_at(_viewer.coord)
+	return tile != null and tile.building_id() == RentHouseEvent.BUILDING_ID
+
+
+func _rent_rng() -> RandomNumberGenerator:
+	return Game.event_rng(Game.RENT_PURPOSE, _viewer.id)
+
+
 ## Lượt này có lời mời nào của công trình dưới chân để hiện ra hàng nút không.
 ##
 ## Lời mời chỉ hiện khi bảng thông tin đang tả đúng ô mình đứng: bấm sang ô khác
@@ -675,7 +841,9 @@ func _restaurant_rng() -> RandomNumberGenerator:
 func _building_offer() -> bool:
 	if _event_dismissed or _viewer.is_busy():
 		return false
-	return (_at_school() or _at_newsroom() or _at_sports() or _at_restaurant()) \
+	return (_at_school() or _at_newsroom() or _at_sports() or _at_restaurant()
+			or _at_fastfood() or _at_tea_stall() or _at_cafe() or _at_hospital()
+			or _at_rent_house()) \
 		and _pinned == _viewer.coord
 
 
@@ -687,6 +855,16 @@ func _building_intro() -> String:
 		return SportsEvent.data().get("intro", "")
 	if _at_restaurant():
 		return RestaurantEvent.data().get("intro", "")
+	if _at_fastfood():
+		return FastfoodEvent.data().get("intro", "")
+	if _at_tea_stall():
+		return TeaStallEvent.data().get("intro", "")
+	if _at_cafe():
+		return CafeEvent.data().get("intro", "")
+	if _at_hospital():
+		return HospitalEvent.data().get("intro", "")
+	if _at_rent_house():
+		return RentHouseEvent.data().get("intro", "")
 	return SchoolEvent.data().get("intro", "")
 
 
@@ -700,6 +878,21 @@ func _open_event(page_id: String) -> void:
 		return
 	if page_id.begins_with("eatery_"):
 		_event.show_page(RestaurantEvent.page(page_id, _viewer, _restaurant_rng()))
+		return
+	if page_id.begins_with("fast_"):
+		_event.show_page(FastfoodEvent.page(page_id, _viewer, _fastfood_rng()))
+		return
+	if page_id.begins_with("tea_"):
+		_event.show_page(TeaStallEvent.page(page_id, _viewer, _tea_stall_rng()))
+		return
+	if page_id.begins_with("cafe_"):
+		_event.show_page(CafeEvent.page(page_id, _viewer, _cafe_rng()))
+		return
+	if page_id.begins_with("hosp_"):
+		_event.show_page(HospitalEvent.page(page_id, _viewer, _hospital_rng()))
+		return
+	if page_id.begins_with("rent_"):
+		_event.show_page(RentHouseEvent.page(page_id, _viewer, _rent_rng(), _rent_turns))
 		return
 	_event.show_page(SchoolEvent.page(page_id, _viewer, _school_rng()))
 
@@ -754,6 +947,21 @@ func _on_event_choice(pick: String) -> void:
 		return
 	if _event_page.begins_with("eatery_"):
 		_on_restaurant_choice(pick)
+		return
+	if _event_page.begins_with("fast_"):
+		_on_fastfood_choice(pick)
+		return
+	if _event_page.begins_with("tea_"):
+		_on_tea_stall_choice(pick)
+		return
+	if _event_page.begins_with("cafe_"):
+		_on_cafe_choice(pick)
+		return
+	if _event_page.begins_with("hosp_"):
+		_on_hospital_choice(pick)
+		return
+	if _event_page.begins_with("rent_"):
+		_on_rent_house_choice(pick)
 		return
 
 	if pick.begins_with(SchoolEvent.PICK_TEACH_PREFIX):
@@ -935,30 +1143,194 @@ func _on_restaurant_choice(pick: String) -> void:
 			_close_event()
 
 
+## Lựa chọn trong cửa sổ sự kiện của bệnh viện.
+##
+## Người đang khoẻ thì chỉ có lối rời đi; người đang mang bệnh thì có thêm lối
+## nhập viện. Đang nằm viện rồi thì cửa sổ của lượt là một ngày nằm viện, đọc
+## xong là hết lượt.
+func _on_hospital_choice(pick: String) -> void:
+	match _event_page:
+		HospitalEvent.PAGE_INTRO:
+			if pick == HospitalEvent.PICK_ENTER:
+				_open_event(HospitalEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		HospitalEvent.PAGE_SITUATION:
+			if pick == HospitalEvent.PICK_TREAT:
+				_open_event(HospitalEvent.PAGE_TREAT_CONFIRM)
+			else:
+				_submit_event(TurnIntent.interact(HospitalEvent.ACT_LEAVE))
+
+		HospitalEvent.PAGE_TREAT_CONFIRM:
+			if pick == HospitalEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(HospitalEvent.ACT_TREAT))
+			else:
+				_submit_event(TurnIntent.interact(HospitalEvent.ACT_LEAVE))
+
+		HospitalEvent.PAGE_DAY:
+			# Một ngày nằm viện chiếm trọn lượt, đọc xong là hết lượt.
+			_submit_event(TurnIntent.wait_turn())
+
+		_:
+			_close_event()
+
+
+## Lựa chọn trong cửa sổ sự kiện của cửa hàng thức ăn nhanh. Cùng khuôn với ô
+## Quán ăn: vào làm rồi thì mọi thứ diễn ra trên màn hình làm việc, ở đây chỉ còn
+## Lựa chọn trong cửa sổ của ô quán nước vỉa hè: lời dẫn, tình huống của lượt,
+## rồi bảng tuyển dụng. Không có lời mời ở lại — hợp đồng ở đây đúng mười lượt.
+func _on_tea_stall_choice(pick: String) -> void:
+	match _event_page:
+		TeaStallEvent.PAGE_INTRO:
+			if pick == TeaStallEvent.PICK_ENTER:
+				_open_event(TeaStallEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		TeaStallEvent.PAGE_SITUATION:
+			if pick == TeaStallEvent.PICK_JOB:
+				_open_event(TeaStallEvent.PAGE_JOB)
+			else:
+				_submit_event(TurnIntent.interact(TeaStallEvent.ACT_LEAVE))
+
+		TeaStallEvent.PAGE_JOB:
+			if pick == TeaStallEvent.PICK_APPLY:
+				_open_event(TeaStallEvent.PAGE_APPLY_CONFIRM)
+			else:
+				_submit_event(TurnIntent.interact(TeaStallEvent.ACT_LEAVE))
+
+		TeaStallEvent.PAGE_APPLY_CONFIRM:
+			if pick == TeaStallEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(TeaStallEvent.ACT_APPLY))
+			else:
+				_open_event(TeaStallEvent.PAGE_JOB)
+
+		TeaStallEvent.PAGE_EXTEND:
+			_close_event()
+			Lobby.send_extend(pick == TeaStallEvent.PICK_YES)
+
+
+## Lựa chọn trong cửa sổ của ô quán cà phê.
+func _on_cafe_choice(pick: String) -> void:
+	match _event_page:
+		CafeEvent.PAGE_INTRO:
+			if pick == CafeEvent.PICK_ENTER:
+				_open_event(CafeEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		CafeEvent.PAGE_SITUATION:
+			if pick == CafeEvent.PICK_JOB:
+				_open_event(CafeEvent.PAGE_JOB)
+			else:
+				_submit_event(TurnIntent.interact(CafeEvent.ACT_LEAVE))
+
+		CafeEvent.PAGE_JOB:
+			if pick == CafeEvent.PICK_APPLY:
+				_open_event(CafeEvent.PAGE_APPLY_CONFIRM)
+			else:
+				_submit_event(TurnIntent.interact(CafeEvent.ACT_LEAVE))
+
+		CafeEvent.PAGE_APPLY_CONFIRM:
+			if pick == CafeEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(CafeEvent.ACT_APPLY))
+			else:
+				_open_event(CafeEvent.PAGE_JOB)
+
+		CafeEvent.PAGE_EXTEND:
+			_close_event()
+			Lobby.send_extend(pick == CafeEvent.PICK_YES)
+
+
+## phần trước cửa và lời mời ở lại sau ca thứ tám.
+func _on_fastfood_choice(pick: String) -> void:
+	match _event_page:
+		FastfoodEvent.PAGE_INTRO:
+			if pick == FastfoodEvent.PICK_ENTER:
+				_open_event(FastfoodEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		FastfoodEvent.PAGE_SITUATION:
+			if pick == FastfoodEvent.PICK_JOB:
+				_open_event(FastfoodEvent.PAGE_JOB)
+			else:
+				_submit_event(TurnIntent.interact(FastfoodEvent.ACT_LEAVE))
+
+		FastfoodEvent.PAGE_JOB:
+			if pick == FastfoodEvent.PICK_APPLY:
+				_open_event(FastfoodEvent.PAGE_APPLY_CONFIRM)
+			else:
+				_submit_event(TurnIntent.interact(FastfoodEvent.ACT_LEAVE))
+
+		FastfoodEvent.PAGE_APPLY_CONFIRM:
+			if pick == FastfoodEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(FastfoodEvent.ACT_APPLY))
+			else:
+				_open_event(FastfoodEvent.PAGE_JOB)
+
+		FastfoodEvent.PAGE_EXTEND:
+			_close_event()
+			Lobby.send_extend(pick == FastfoodEvent.PICK_YES)
+
+		_:
+			_close_event()
+
+
 # --- Ca làm ở quán ăn -------------------------------------------------------
 
 ## Mở màn hình làm việc của quán ăn. Nó chiếm hẳn chỗ của bàn ô: người đang trong
 ## hợp đồng với quán thì cả lượt của họ diễn ra trong bếp, không có nước đi nào
 ## trên bản đồ để mà nhìn.
 func _open_work() -> void:
-	if not RestaurantEvent.is_staff(_viewer) or not Game.shift_pending(_viewer.id):
+	if not Game.shift_pending(_viewer.id):
 		return
 	_close_event()
 	_phone.close()
-	if not _work.visible:
-		_work.begin(_viewer, Game.restaurant_order_queue(_viewer.id),
-			Game.restaurant_menu_task(_viewer.id))
+	if CafeEvent.is_staff(_viewer):
+		if not _cafe_work.visible:
+			_cafe_work.begin(_viewer, Game.cafe_order_queue(_viewer.id))
+		_cafe_work.visible = true
+	elif TeaStallEvent.is_staff(_viewer):
+		if not _tea_work.visible:
+			_tea_work.begin(_viewer, Game.tea_stall_order_queue(_viewer.id))
+		_tea_work.visible = true
+	elif FastfoodEvent.is_staff(_viewer):
+		if not _fast_work.visible:
+			_fast_work.begin(_viewer, Game.fastfood_order_queue(_viewer.id))
+		_fast_work.visible = true
+	else:
+		if not _work.visible:
+			_work.begin(_viewer, Game.restaurant_order_queue(_viewer.id),
+				Game.restaurant_menu_task(_viewer.id))
+		_work.visible = true
 	_board_view.visible = false
-	_work.visible = true
 	# Ba biểu tượng ở góc dưới bên trái đè đúng lên kệ kho nguyên liệu, nên chúng
 	# lui đi; đường vào túi, nhật ký và điện thoại chuyển sang cột bên phải.
 	_pocket.set_bar_visible(false)
 	_refresh()
 
 
+## Màn hình làm việc có đang chiếm chỗ bàn ô không.
+func _work_open() -> bool:
+	return _work.visible or _fast_work.visible or _tea_work.visible or _cafe_work.visible
+
+
 ## Đóng màn hình làm việc, trả chỗ lại cho bàn ô.
 func _close_work() -> void:
 	_work.visible = false
+	_fast_work.visible = false
+	_tea_work.visible = false
+	_cafe_work.visible = false
 	_board_view.visible = true
 	_pocket.set_bar_visible(true)
 	_refresh()
@@ -980,16 +1352,32 @@ func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 	if player_id != _viewer.id:
 		_refresh()
 		return
+	var at_fastfood: bool = result.get("job", "") == FastfoodEvent.JOB
+	var at_tea: bool = result.get("job", "") == TeaStallEvent.JOB
+	var at_cafe: bool = result.get("job", "") == CafeEvent.JOB
 	_close_work()
 	if result.get("offer", false):
-		_open_event(RestaurantEvent.PAGE_EXTEND)
+		if at_cafe:
+			_open_event(CafeEvent.PAGE_EXTEND)
+		elif at_tea:
+			_open_event(TeaStallEvent.PAGE_EXTEND)
+		else:
+			_open_event(FastfoodEvent.PAGE_EXTEND if at_fastfood
+				else RestaurantEvent.PAGE_EXTEND)
 		return
 	var told: String = result.get("text", "")
 	if told.is_empty():
 		return
 	if not result.get("done", false) and not result.get("fired", false):
+		var top := RestaurantEvent.career_max()
+		if at_cafe:
+			top = CafeEvent.career_max()
+		elif at_tea:
+			top = TeaStallEvent.career_max()
+		elif at_fastfood:
+			top = FastfoodEvent.career_max()
 		told += "\n\n[color=#8a8d94]Uy tín nghề nghiệp: %d/%d[/color]" % [
-			result.get("career", _viewer.career), RestaurantEvent.career_max()]
+			result.get("career", _viewer.career), top]
 	_open_result(result.get("title", "Sau ca làm"), told, false)
 
 
@@ -1072,6 +1460,67 @@ func _show_event_result(result: Dictionary) -> void:
 			_add_notice(result.get("text", ""))
 
 
+## Lựa chọn trong cửa sổ sự kiện của nhà trọ.
+##
+## Bốn trang nối nhau: lời dẫn ngoài sân, tình huống của lượt, bảng giá với từng
+## gói lượt thuê, rồi bảng xác nhận. Người đang còn hợp đồng thì tình huống mở
+## thẳng đường về phòng, không đi qua bảng giá lần nào nữa.
+##
+## Trang trong phòng thì khác hẳn: nó KHÔNG kết thúc lượt. Trú trong nhà trọ
+## không phải một việc giữ chân người chơi — đọc xong đóng lại, rồi vẫn còn
+## nguyên quyền vẽ đường đi ra khỏi đây.
+func _on_rent_house_choice(pick: String) -> void:
+	if pick.begins_with(RentHouseEvent.PICK_TURNS_PREFIX):
+		_rent_turns = int(pick.trim_prefix(RentHouseEvent.PICK_TURNS_PREFIX))
+		_open_event(RentHouseEvent.PAGE_CONFIRM)
+		return
+
+	match _event_page:
+		RentHouseEvent.PAGE_INTRO:
+			if pick == RentHouseEvent.PICK_ENTER:
+				_open_event(RentHouseEvent.PAGE_SITUATION)
+			else:
+				_close_event()
+				_event_dismissed = true
+				_rebuild_actions()
+
+		RentHouseEvent.PAGE_SITUATION:
+			match pick:
+				RentHouseEvent.PICK_TERMS:
+					_open_event(RentHouseEvent.PAGE_TERMS)
+				RentHouseEvent.PICK_STAY:
+					_submit_event(TurnIntent.interact(RentHouseEvent.ACT_STAY))
+				_:
+					_submit_event(TurnIntent.interact(RentHouseEvent.ACT_LEAVE))
+
+		RentHouseEvent.PAGE_TERMS:
+			# Mọi nút chọn số lượt đã được bắt ở đầu hàm; tới đây chỉ còn "Rời đi".
+			_submit_event(TurnIntent.interact(RentHouseEvent.ACT_LEAVE))
+
+		RentHouseEvent.PAGE_CONFIRM:
+			if pick == RentHouseEvent.PICK_YES:
+				_submit_event(TurnIntent.interact(RentHouseEvent.ACT_RENT, _rent_turns))
+			else:
+				# Huỷ bỏ thì quay lại bảng giá để chọn gói khác.
+				_open_event(RentHouseEvent.PAGE_TERMS)
+
+		_:
+			_close_event()
+
+
+## Kết quả một lượt ở nhà trọ. Vào được phòng — thuê mới hay quay về — là chuyện
+## đáng mở hẳn một cửa sổ, vì đó là lúc người chơi biến mất khỏi bàn ô.
+func _show_rent_result(result: Dictionary) -> void:
+	if not result.get("success", true):
+		_add_notice(result.get("text", ""))
+		return
+	if result.get("entered", false):
+		_open_result(result.get("title", "Nhà trọ"), result.get("text", ""), true,
+			"VÀO PHÒNG")
+		return
+	_add_notice(result.get("text", ""))
+
+
 ## Kết quả một lượt ở trung tâm thể thao. Ghi danh hỏng thì báo một câu; xong cả
 ## chương trình thì mở hẳn một cửa sổ tổng kết vì đó là lúc nhận thưởng.
 func _show_sports_result(result: Dictionary) -> void:
@@ -1091,10 +1540,32 @@ func _show_sports_result(result: Dictionary) -> void:
 ## mình vừa làm đúng hay sai bao nhiêu.
 func _show_restaurant_result(result: Dictionary) -> void:
 	match result.get("action", ""):
-		RestaurantEvent.ACT_LEAVE:
+		RestaurantEvent.ACT_LEAVE, FastfoodEvent.ACT_LEAVE, TeaStallEvent.ACT_LEAVE, \
+		CafeEvent.ACT_LEAVE:
 			_add_notice(result.get("text", ""))
 		RestaurantEvent.ACT_APPLY:
 			_open_result("Đăng kí làm việc", result.get("text", ""), true, "VÀO CA ĐẦU TIÊN")
+		FastfoodEvent.ACT_APPLY:
+			_open_result("Đăng ký làm việc", result.get("text", ""), true,
+				"BẮT ĐẦU TẬP SỰ")
+		TeaStallEvent.ACT_APPLY:
+			_open_result("Đăng ký phụ quán", result.get("text", ""), true,
+				"BẮT ĐẦU HỌC VIỆC")
+		CafeEvent.ACT_APPLY:
+			_open_result("Ứng tuyển pha chế", result.get("text", ""), true,
+				"BẮT ĐẦU HỌC VIỆC")
+
+
+## Kết quả một lượt ở bệnh viện: nhập viện, một ngày nằm viện trôi qua, hay lúc
+## xuất viện và trả tiền.
+func _show_hospital_result(result: Dictionary) -> void:
+	if not result.get("success", true):
+		_add_notice(result.get("text", ""))
+		return
+	if result.get("done", false):
+		_open_result(result.get("title", "Xuất viện"), result.get("text", ""), true)
+		return
+	_add_notice(result.get("text", ""))
 
 
 func _open_result(title: String, body: String, typing: bool, label: String = "Đóng") -> void:
@@ -1169,12 +1640,30 @@ func _on_round_executed(results: Array) -> void:
 			_show_event_result(result)
 		elif result.get("kind", "") == "sports":
 			_show_sports_result(result)
+		elif result.get("kind", "") == "sos":
+			# Xe cấp cứu tới: tối đen rồi sáng lại, và người chơi đã nằm trong
+			# bệnh viện. Không chạy hoạt ảnh đi từng ô — họ có tự bước đâu.
+			_play_blackout()
+			_add_notice(result.get("text", ""))
+		elif result.get("kind", "") == "hospital":
+			_show_hospital_result(result)
+		elif result.get("kind", "") == "rent":
+			_show_rent_result(result)
 		elif result.get("kind", "") == "eatery":
 			# Ca chưa xong lúc hết giờ suy nghĩ: người chơi được làm nốt ngay trong
 			# Giai đoạn Thực thi, chỉ khác là giờ có đồng hồ 20 giây trên đầu.
 			if result.get("overtime", false):
 				_open_work()
-				_work.start_overtime()
+				# Ba nghề ba màn hình khác nhau, đồng hồ làm bù phải chạy trên đúng
+				# cái đang mở.
+				if CafeEvent.is_staff(_viewer):
+					_cafe_work.start_overtime()
+				elif TeaStallEvent.is_staff(_viewer):
+					_tea_work.start_overtime()
+				elif FastfoodEvent.is_staff(_viewer):
+					_fast_work.start_overtime()
+				else:
+					_work.start_overtime()
 			else:
 				_show_restaurant_result(result)
 		elif result.get("kind", "") == "move":
@@ -1210,6 +1699,9 @@ func _on_round_started(round_number: int) -> void:
 	elif _viewer.has_job():
 		earned = "Bạn vừa nhận %d $ tiền lương." % Game.wage_of(_viewer)
 	_add_notice(earned)
+	# Hàng trái tim vừa vơi đi ngay trước mắt, nhưng nó không nói vì cái gì — câu
+	# này nói.
+	_add_notice(String(Game.life_notices.get(_viewer.id, "")))
 	# Thư nằm im trong điện thoại, không tự mở ra, nên phải nhắc một câu.
 	_add_notice(Inbox.arrival_notice(int(Game.mail_arrivals.get(_viewer.id, 0))))
 	# Việc giao thẳng tay cũng vậy: bảng nhiệm vụ nằm sau một cái nút.
@@ -1227,7 +1719,7 @@ func _on_round_started(round_number: int) -> void:
 	elif not notice.is_empty():
 		_open_result(notice.get("title", ""), notice.get("text", ""), false,
 			notice.get("label", "Đóng"))
-	elif RestaurantEvent.is_staff(_viewer) and not _event.is_open():
+	elif Game.has_work_screen(_viewer) and not _event.is_open():
 		# Còn hợp đồng với quán thì lượt này là của căn bếp: mở thẳng màn hình làm
 		# việc thay cho bàn ô, khỏi phải bấm thêm nút nào.
 		_open_work()
@@ -1251,6 +1743,7 @@ func _refresh_side() -> void:
 
 
 func _refresh() -> void:
+	_apply_lockout()
 	_refresh_phase()
 	_refresh_info()
 	_refresh_players()
@@ -1260,6 +1753,7 @@ func _refresh() -> void:
 	# máy đổi theo lượt, không đổi theo việc đang xem ô nào.
 	_phone.pending_cost = _pending_cost()
 	_phone.pending_mail = _pending_mail()
+	_phone.placed_lines = _placed_lines()
 	_phone.refresh()
 	_pocket.refresh()
 	# Bảng nhiệm vụ phải kể đúng trạng thái ván ngay khi có gì đó đổi: tiến độ
@@ -1268,6 +1762,34 @@ func _refresh() -> void:
 	_missions.locked = _is_locked()
 	_missions.refresh()
 	_refresh_board_button()
+
+
+## Người này còn tham gia ván được không. Mất trái tim cuối cùng là hết.
+func _locked_out() -> bool:
+	return _viewer != null and _viewer.is_dead()
+
+
+## Khoá cả bàn lại với người đã bị loại.
+##
+## Họ vẫn được ngồi xem bản đồ mình từng đi, nhưng không còn chạm được vào bất cứ
+## thứ gì của ván: không vẽ đường, không mở điện thoại, không mở túi, không mở
+## cửa sổ sự kiện. Đúng một nút còn sống là nút rời ván ở góc dưới.
+func _apply_lockout() -> void:
+	var out := _locked_out()
+	# Bản đồ thôi nhận chuột: không bấm xem ô, không kéo vẽ đường.
+	_board_view.mouse_filter = Control.MOUSE_FILTER_IGNORE if out \
+		else Control.MOUSE_FILTER_STOP
+	if not out:
+		return
+	_path.clear()
+	_ride = false
+	if _work_open():
+		_close_work()
+	if _event_page != "":
+		_close_event()
+	_phone.close()
+	_pocket.close_all()
+	_pocket.set_bar_visible(false)
 
 
 ## Quân cờ vừa đặt chân sang một ô mới trong lúc chạy hoạt ảnh. Ô đó giờ mới
@@ -1323,6 +1845,14 @@ func _refresh_clock() -> void:
 
 
 func _refresh_phase() -> void:
+	# Ván đã hết người chơi thì đồng hồ suy nghĩ cũng dừng, nên đừng đếm ngược một
+	# khoảng thời gian không còn ai dùng tới.
+	if Game.is_over():
+		_phase.text = tr("Ván đã kết thúc")
+		return
+	if Lobby.paused:
+		_phase.text = tr("⏸ ĐANG TẠM DỪNG · bấm nút tạm dừng lần nữa để chạy tiếp")
+		return
 	if Game.phase == Game.Phase.EXECUTING:
 		_phase.text = tr("Đang thực thi lượt...")
 		return
@@ -1352,6 +1882,15 @@ func _refresh_info() -> void:
 	_wallet.refresh()
 	_job.refresh()
 	_skills.refresh()
+
+	# Vùng nhìn ra từ ô cửa sổ nhà trọ, và những ai đang đi lại trong đó. Cả hai
+	# đều lấy từ `observe()` chứ không đọc thẳng bàn ô: bản đồ chỉ được vẽ đúng
+	# những gì người xem có quyền biết.
+	_board_view.watch_area = view.get("watch_area", [])
+	var watched := {}
+	for entry: Dictionary in view.get("watch", []):
+		watched[entry.get("coord", Vector2i.ZERO)] = entry.get("people", [])
+	_board_view.watch = watched
 
 	var coord := _pinned
 
@@ -1404,6 +1943,25 @@ func _show_here(view: Dictionary) -> void:
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color] %s" % [tr("Cùng ô với bạn:"), ", ".join(names)])
 
+	# Đang trú trong phòng trọ: nói rõ còn mấy lượt và ngoài kia đang có ai, vì
+	# đó là hai thứ duy nhất người ngồi trong phòng cần biết để quyết định lượt
+	# này ở lại hay bước ra.
+	var shelter: Dictionary = view["shelter"]
+	if shelter.get("inside", false):
+		var watching: PackedStringArray = []
+		for entry: Dictionary in view["watch"]:
+			for person: Dictionary in entry["people"]:
+				watching.append("[color=#%s]%s[/color]" % [
+					(person["color"] as Color).to_html(false), person["name"]])
+		lines.append("")
+		lines.append("[color=#8fd0ff]%s[/color]" % (tr("Bạn đang trú trong phòng trọ — còn %d lượt thuê.") % shelter["left"]))
+		lines.append("[color=#8a8d94]%s[/color]" % RentHouseEvent.watch_line(watching))
+	elif shelter.get("renting", false):
+		lines.append("")
+		lines.append("[color=#8fd0ff]%s[/color]"
+			% (tr("Bạn còn %d lượt thuê ở nhà trọ, quay lại là vào phòng được.")
+				% shelter["left"]))
+
 	var events: Array = view["events"]
 	if not events.is_empty():
 		lines.append("")
@@ -1424,10 +1982,16 @@ func _show_here(view: Dictionary) -> void:
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color]" % _building_intro())
 
-	var statuses: Array = view["self"]["statuses"]
-	if not statuses.is_empty():
+	# Mỗi trạng thái một dòng, đủ ba điều người chơi cần để quyết định có quay vào
+	# Bệnh viện hay không: nặng tới đâu (màu), còn mấy lượt, và không kịp thì mất
+	# bao nhiêu điểm mạng. Cái gấp nhất đã được xếp lên đầu từ observe().
+	var alerts: Array = view["self"]["status_alerts"]
+	if not alerts.is_empty():
 		lines.append("")
-		lines.append("[color=#d99a9a]%s[/color] %s" % [tr("Đang mang:"), ", ".join(statuses)])
+		lines.append("[color=#d99a9a]%s[/color]" % tr("Đang mang:"))
+		for alert: Dictionary in alerts:
+			lines.append("• [color=%s][b]%s[/b][/color] — %s" % [
+				alert["color"], alert["name"], alert["text"]])
 
 	_render(lines)
 
@@ -1455,7 +2019,12 @@ func _add_notice(text: String) -> void:
 ## không phải về ô đang xem, nên nằm hẳn trên đầu bảng và hiện dù đang xem ô nào.
 func _render(lines: PackedStringArray) -> void:
 	var full: PackedStringArray = []
-	if _viewer.is_busy():
+	# Đã bị loại thì không còn gì để bàn về lượt này nữa, nên câu ấy đứng trên tất
+	# cả — kể cả trên việc đang dở, vốn cũng đã được gỡ bỏ theo.
+	if _viewer.is_dead():
+		full.append("[color=#e0574f]%s[/color]" % tr("Bạn đã bị loại khỏi ván."))
+		full.append("")
+	elif _viewer.is_busy():
 		full.append("[color=#f0c674]%s[/color]" % Game.busy_reason(_viewer))
 		full.append("")
 	full.append_array(lines)
@@ -1474,6 +2043,16 @@ func _rebuild_actions() -> void:
 	for child in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
+
+	# Đã bị loại thì hàng nút trống hẳn: đường duy nhất còn lại là nút rời ván ở
+	# góc dưới bên phải.
+	if _locked_out():
+		var gone := Label.new()
+		gone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gone.add_theme_color_override("font_color", Color("#e0574f"))
+		gone.text = tr("Bạn đã hết điểm mạng. Ván này không còn nước đi nào cho bạn — bấm nút rời ván ở góc dưới để quay lại màn hình chính.")
+		_actions.add_child(gone)
+		return
 
 	if Game.phase != Game.Phase.PLANNING:
 		return
@@ -1611,15 +2190,16 @@ func _add_event_buttons() -> void:
 	# riêng chiếm chỗ bàn ô, và đây là cái nút bước vào đó. Nút này không theo ô
 	# đang xem như những nút khác — người trong ca thì lúc nào cũng phải quay lại
 	# bếp được, kể cả khi đang bấm xem một ô khác trên bản đồ.
-	if RestaurantEvent.is_staff(_viewer):
+	if Game.has_work_screen(_viewer):
 		if not Game.shift_pending(_viewer.id):
 			_actions.add_child(PhoneData.line(
 				tr("Ca hôm nay đã xong. Chờ lượt sau."), Color("#8a8d94"), 12, true))
 			return
+		var started := not _work.takes.is_empty() or not _fast_work.takes.is_empty() \
+			or not _tea_work.served.is_empty() or not _cafe_work.served.is_empty()
 		_actions.add_child(_text_button(
-			"Quay lại ca làm" if not _work.takes.is_empty() else "Vào ca làm hôm nay",
-			_open_work))
-		if _work.visible:
+			"Quay lại ca làm" if started else "Vào ca làm hôm nay", _open_work))
+		if _work_open():
 			_actions.add_child(_text_button("Tạm rời bếp (xem bản đồ)", _close_work))
 			# Hàng biểu tượng ở góc màn hình đang phải lui, nên mấy đường vào ấy
 			# chuyển hẳn sang đây.
@@ -1644,15 +2224,43 @@ func _add_event_buttons() -> void:
 			func() -> void: _open_event(_busy_page())))
 		return
 
+	# Đang trú trong phòng trọ thì đây không phải một lời mời nữa mà là chỗ ở của
+	# mình, nên nút vào phòng đứng trước cả `_building_offer()`: bấm "Không quan
+	# tâm" ở lượt trước cũng không được cắt đường về phòng.
+	#
+	# Nó cũng không chiếm lượt: đọc xong đóng lại thì người chơi vẫn còn nguyên
+	# quyền vẽ đường đi ra ngoài, hoặc bấm kết thúc lượt để ở lại thêm một lượt.
+	if RentHouseEvent.is_sheltered(_viewer):
+		_actions.add_child(_text_button("Xem trong phòng trọ",
+			func() -> void: _open_event(RentHouseEvent.PAGE_INSIDE)))
+		return
+
 	if not _building_offer():
+		return
+
+	if _at_rent_house():
+		# Còn hợp đồng thì lời mời đổi giọng: không phải "vào hỏi phòng" nữa mà là
+		# quay về chỗ mình đã trả tiền.
+		_actions.add_child(_text_button(
+			"Về phòng trọ" if RentHouseEvent.has_contract(_viewer) else "Vào hỏi phòng",
+			func() -> void: _open_event(RentHouseEvent.PAGE_SITUATION)))
+		_actions.add_child(_text_button("Không quan tâm", func() -> void:
+			_event_dismissed = true
+			_rebuild_actions()
+		))
 		return
 
 	# Tòa soạn, trung tâm thể thao và quán ăn đều chỉ có một lối vào: lời dẫn trước
 	# cửa rồi tình huống của lượt.
-	if _at_newsroom() or _at_sports() or _at_restaurant():
+	if _at_newsroom() or _at_sports() or _at_restaurant() or _at_fastfood() \
+			or _at_tea_stall() or _at_cafe() or _at_hospital():
 		var enter := NewsroomEvent.PAGE_SITUATION if _at_newsroom() \
 			else (SportsEvent.PAGE_SITUATION if _at_sports()
-				else RestaurantEvent.PAGE_SITUATION)
+				else (RestaurantEvent.PAGE_SITUATION if _at_restaurant()
+					else (FastfoodEvent.PAGE_SITUATION if _at_fastfood()
+						else (TeaStallEvent.PAGE_SITUATION if _at_tea_stall()
+							else (CafeEvent.PAGE_SITUATION if _at_cafe()
+								else HospitalEvent.PAGE_SITUATION)))))
 		_actions.add_child(_text_button("Vào tìm hiểu",
 			func() -> void: _open_event(enter)))
 		_actions.add_child(_text_button("Không quan tâm", func() -> void:
@@ -1684,12 +2292,16 @@ func _add_event_buttons() -> void:
 func _busy_page() -> String:
 	if _viewer.busy_kind == Player.BUSY_TRAINING:
 		return SportsEvent.PAGE_SESSION
+	if _viewer.busy_kind == Player.BUSY_TREATMENT:
+		return HospitalEvent.PAGE_DAY
 	return SchoolEvent.opening_page(_viewer)
 
 
 func _busy_label() -> String:
 	if _viewer.busy_kind == Player.BUSY_TRAINING:
 		return "Vào buổi tập hôm nay"
+	if _viewer.busy_kind == Player.BUSY_TREATMENT:
+		return "Xem hôm nay trong bệnh viện"
 	return "Vào buổi học hôm nay" if _viewer.busy_kind == Player.BUSY_COURSE \
 		else "Xem tình huống trên lớp"
 
@@ -1721,7 +2333,11 @@ func _refresh_players() -> void:
 
 	for avatar: PlayerAvatar in _players_box.get_children():
 		var id: String = avatar.player.id
-		if Lobby.is_online() and not still_here.has(id):
+		# Bị loại đứng trước mọi trạng thái khác: người đã hết điểm mạng thì có
+		# ngồi lại trong phòng hay không cũng không đổi được gì nữa.
+		if avatar.player.is_dead():
+			avatar.set_state(PlayerAvatar.State.OUT)
+		elif Lobby.is_online() and not still_here.has(id):
 			avatar.set_state(PlayerAvatar.State.GONE)
 		elif Game.has_confirmed(id):
 			avatar.set_state(PlayerAvatar.State.CONFIRMED)
@@ -1741,6 +2357,14 @@ func _bind_board_button() -> void:
 
 
 func _build_bottom_row() -> void:
+	# Nút tạm dừng chỉ có nghĩa khi chơi một mình: mỗi máy chạy đồng hồ riêng nên
+	# một người bấm dừng trong ván nhiều người là hai bên lệch nhau ngay.
+	if Lobby.may_pause():
+		_pause_button = IconButton.make("pause",
+			"Tạm dừng ván: đồng hồ suy nghĩ và đồng hồ thực thi cùng đứng lại.", 34.0)
+		_pause_button.pressed.connect(_on_pause_pressed)
+		_bottom.add_child(_pause_button)
+
 	var leave := IconButton.make("exit", "Rời ván và quay lại màn hình chính.", 34.0)
 	leave.pressed.connect(_on_leave_pressed)
 	_bottom.add_child(leave)
@@ -1775,6 +2399,15 @@ func _refresh_board_button() -> void:
 	# Có việc sắp hết hạn thì cả cái nút chuyển sang màu cảnh báo.
 	_board_button.modulate = Color("#e0b877") \
 		if not Missions.urgent(_viewer, Game.round_number).is_empty() else Color.WHITE
+
+
+## Bật tắt tạm dừng rồi vẽ lại: dòng trạng thái phải nói rõ ván đang đứng.
+func _on_pause_pressed() -> void:
+	Lobby.toggle_pause()
+	if is_instance_valid(_pause_button):
+		_pause_button.tooltip_text = "Chạy tiếp ván." if Lobby.paused \
+			else "Tạm dừng ván: đồng hồ suy nghĩ và đồng hồ thực thi cùng đứng lại."
+	_refresh_phase()
 
 
 ## Ô đã đi qua nhưng giờ không đứng ở đó: chỉ còn nhớ khung cảnh và công

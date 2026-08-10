@@ -30,6 +30,11 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			_fill(canvas, box, [Vector2(0.5, 0.5), Vector2(0.7, 0.76), Vector2(0.3, 0.76)], color)
 			_line(canvas, box, Vector2(0.26, 0.2), Vector2(0.74, 0.2), color, t)
 			_line(canvas, box, Vector2(0.26, 0.8), Vector2(0.74, 0.8), color, t)
+		"pause":
+			_fill(canvas, box, [Vector2(0.32, 0.24), Vector2(0.44, 0.24),
+				Vector2(0.44, 0.76), Vector2(0.32, 0.76)], color)
+			_fill(canvas, box, [Vector2(0.56, 0.24), Vector2(0.68, 0.24),
+				Vector2(0.68, 0.76), Vector2(0.56, 0.76)], color)
 		"exit":
 			_poly(canvas, box, [Vector2(0.6, 0.2), Vector2(0.24, 0.2), Vector2(0.24, 0.8),
 				Vector2(0.6, 0.8)], color, t)
@@ -181,6 +186,8 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			_line(canvas, box, Vector2(0.66, 0.12), Vector2(0.55, 0.44), color, t)
 			_ring(canvas, box, Vector2(0.5, 0.63), 0.24, color, t)
 			_dot(canvas, box, Vector2(0.5, 0.63), 0.07, color)
+		"heart":
+			_fill(canvas, box, heart_points(), color)
 		"people":
 			_dot(canvas, box, Vector2(0.33, 0.32), 0.11, color)
 			_arc(canvas, box, Vector2(0.33, 0.66), 0.18, PI, TAU, color, t)
@@ -188,6 +195,30 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			_arc(canvas, box, Vector2(0.67, 0.66), 0.18, PI, TAU, color, t)
 		_:
 			_dot(canvas, box, Vector2(0.5, 0.5), 0.16, color)
+
+
+## Đường viền một trái tim trong ô vuông đơn vị, chạy theo chiều kim đồng hồ.
+##
+## Trả về hẳn danh sách điểm chứ không vẽ luôn, vì hàng điểm mạng còn phải cắt
+## hình này theo chiều ngang để vẽ một trái tim mất 1/4 hay mất 1/2.
+const HEART_STEPS := 48
+
+## Khoảng giá trị của đường cong trái tim, để đưa nó về ô vuông 0..1. Đặt sẵn ở
+## đây chứ không dò lại mỗi lần vẽ.
+const HEART_SPAN := 32.0
+const HEART_TOP := 11.95
+const HEART_HEIGHT := 28.95
+
+
+static func heart_points() -> Array:
+	var points: Array = []
+	for i in HEART_STEPS:
+		var a := TAU * float(i) / float(HEART_STEPS)
+		var s := sin(a)
+		var x := 16.0 * s * s * s
+		var y := 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)
+		points.append(Vector2(x / HEART_SPAN + 0.5, (HEART_TOP - y) / HEART_HEIGHT))
+	return points
 
 
 # --- Hình khối cơ bản, toạ độ trong ô vuông đơn vị -------------------------

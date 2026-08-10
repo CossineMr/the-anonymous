@@ -31,6 +31,13 @@ func drain(amount: int = BATTERY_PER_ROUND) -> void:
 	battery = clampi(battery - amount, 0, BATTERY_FULL)
 
 
+## Sạc thêm pin sau một lượt. Cắm sạc thì lượt ấy KHÔNG hao: chỗ này thay hẳn
+## cho `drain()` chứ không cộng thêm vào sau nó, nên một lượt qua đêm trong nhà
+## trọ được đúng chừng này phần trăm chứ không phải chừng này trừ đi phần hao.
+func charge(amount: int) -> void:
+	battery = clampi(battery + amount, 0, BATTERY_FULL)
+
+
 func battery_low() -> bool:
 	return battery <= BATTERY_LOW
 

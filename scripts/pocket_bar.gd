@@ -85,6 +85,12 @@ func fold() -> void:
 	_sync()
 
 
+## Đóng hết những gì đang mở trong túi. Bàn đấu gọi khi người chơi bị loại: từ
+## lúc ấy họ không còn mở được cái gì của ván nữa.
+func close_all() -> void:
+	fold()
+
+
 ## Ba đường vào mà bàn đấu gọi hộ khi hàng biểu tượng đang phải lui đi.
 func open_bag() -> void:
 	_toggle(PocketWindow.VIEW_BAG)
@@ -111,6 +117,11 @@ func _waiting() -> int:
 var _last_waiting: int = 0
 
 
+## Bao nhiêu món vừa về túi mà chưa mở ra xem.
+func _fresh() -> int:
+	return player.fresh_goods if player != null else 0
+
+
 func refresh() -> void:
 	# Có thư mới hay vừa đọc xong một bức thì cái chấm trên vỏ máy phải đổi theo.
 	var waiting := _waiting()
@@ -120,9 +131,15 @@ func refresh() -> void:
 	# Đặt badge_count sau cùng: chính nút mới là chỗ quyết định có lắc liên tục
 	# hay không, cứ còn chờ (>0) là còn lắc, đọc hết mới thôi.
 	_phone_button.badge_count = waiting
+	# Có món vừa về túi mà chưa mở ra xem thì chấm báo trên vỏ túi cũng phải
+	# vẽ lại theo.
+	_bag.queue_redraw()
 	# Cửa sổ đang mở thì dựng lại cho khớp trạng thái mới của lượt.
 	match _window.view:
 		PocketWindow.VIEW_BAG:
+			# Túi đang mở thì hàng vừa về coi như đã xem luôn, khỏi báo lại.
+			if player != null:
+				player.clear_fresh_goods()
 			_window.show_bag()
 		PocketWindow.VIEW_HISTORY:
 			_window.show_history()
@@ -133,8 +150,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_window = PocketWindow.new()
+	# Dùng một món xong thì túi VẪN MỞ: người chơi thường lấy liền mấy thứ một
+	# lúc, đóng sập cửa sổ sau mỗi lần bấm thì phải mở đi mở lại.
 	_window.use_item.connect(func(id: String) -> void:
-		_window.close()
 		use_item.emit(id)
 	)
 	_window.post_entry.connect(func(entry: Dictionary) -> void:
@@ -155,6 +173,12 @@ func _ready() -> void:
 	_bag = ArtButton.make(Sticker.BAG, Sticker.BAG_TOUCH, ICON_HEIGHT,
 		"Túi đồ: xem và dùng những thứ đã mua.")
 	_bag.pressed.connect(func() -> void: _toggle(PocketWindow.VIEW_BAG))
+	# Chấm báo hàng mới về, cùng một kiểu với chấm báo thư mới trên vỏ điện thoại:
+	# nhìn góc màn hình là biết có gì vừa vào túi mà chưa mở ra xem.
+	_bag.draw.connect(func() -> void:
+		Badge.draw_on(_bag, Rect2(Vector2.ZERO, _bag.size),
+			_fresh(), get_theme_default_font())
+	)
 
 	_phone_button = ArtButton.make(Sticker.PHONE, Sticker.PHONE_TOUCH, ICON_HEIGHT,
 		"Mở điện thoại. Bấm lần nữa hoặc bấm Esc để gập lại.")
@@ -195,6 +219,10 @@ func _toggle(view: String) -> void:
 		return
 	if phone != null and phone.is_open():
 		phone.close()
+	# Mở túi ra là đã xem hàng mới, chấm báo tắt.
+	if view == PocketWindow.VIEW_BAG and player != null:
+		player.clear_fresh_goods()
+		_bag.queue_redraw()
 	_window.show_view(view)
 	_sync()
 

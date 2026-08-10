@@ -5,7 +5,10 @@
     "communicator": "Nhà truyền thông",
     "teacher": "Giáo viên",
     "student": "Học sinh",
-    "eatery_staff": "Nhân viên quán ăn"
+    "eatery_staff": "Nhân viên quán ăn",
+    "fastfood_staff": "Nhân viên Fast Food",
+    "tea_stall_staff": "Nhân viên quán nước",
+    "cafe_staff": "Nhân viên pha chế"
   },
   "skills": {
     "respectable": {
@@ -233,6 +236,26 @@
       "description": "Bệnh viện hiện đại, xanh mát với nhiều cây cối, nằm trong khu đô thị sinh thái. Nhân viên y tế và bệnh nhân đang tấp nập đi lại dưới sân.",
       "actions": [
         {
+          "id": "hosp_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi bệnh viện, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "hosp_treat",
+          "label": "Nhập viện điều trị",
+          "icon": "plus_circle",
+          "description": "Nằm viện chữa những trạng thái bất lợi đang mang, trả phí khi xuất viện.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": ["*"]
+        },
+        {
           "id": "medical_support",
           "label": "Nhận hỗ trợ y tế",
           "icon": "medical",
@@ -240,15 +263,6 @@
           "jobs": [],
           "requires_flags": [],
           "requires_statuses": []
-        },
-        {
-          "id": "treat_condition",
-          "label": "Điều trị trạng thái bất lợi",
-          "icon": "plus_circle",
-          "description": "Điều trị các trạng thái bất lợi mà bạn đang mang.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": ["*"]
         }
       ]
     },
@@ -325,30 +339,33 @@
       "description": "Con phố nhộn nhịp dường như chậm lại bên dãy nhà trọ khoác màu thời gian, nơi những mảng tường rêu phong, xe máy tấp nập và vạt nắng chiều dịu nhẹ đan dệt nên nhịp sống đô thị bình dị.",
       "actions": [
         {
+          "id": "rent_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi khu nhà trọ, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
           "id": "rent_room",
           "label": "Thuê phòng trọ",
           "icon": "home_plus",
-          "description": "Trả tiền thuê một chỗ ngả lưng, có nơi cất đồ và quay về giữa các lượt.",
+          "description": "Trả tiền theo số lượt để có một căn phòng: ẩn khỏi mọi người, không đói khát thêm, và nhìn ra được cả vùng quanh nhà trọ.",
           "jobs": [],
           "requires_flags": [],
+          "forbids_flags": ["rent_contract"],
           "requires_statuses": []
         },
         {
-          "id": "rest_here",
-          "label": "Nghỉ lấy sức",
-          "icon": "hourglass",
-          "description": "Ngả lưng một lát cho lại sức sau quãng đường vừa đi.",
+          "id": "rent_stay",
+          "label": "Vào phòng đã thuê",
+          "icon": "home_plus",
+          "description": "Quay lại căn phòng đang thuê. Hợp đồng còn hiệu lực thì không phải trả thêm đồng nào.",
           "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "ask_neighbours",
-          "label": "Hỏi chuyện hàng xóm",
-          "icon": "people",
-          "description": "Bắt chuyện với người ở trọ cùng dãy để nghe ngóng chuyện trong xóm.",
-          "jobs": [],
-          "requires_flags": [],
+          "requires_flags": ["rent_contract"],
+          "forbids_flags": ["rent_inside"],
           "requires_statuses": []
         }
       ]
@@ -433,6 +450,36 @@
       "description": "Không gian nhà hàng thức ăn nhanh hiện đại, nổi bật với tông màu đỏ, vàng và trắng. Các dãy bàn ghế xếp ngăn nắp trước quầy phục vụ có bảng thực đơn điện tử và các thiết bị chế biến tiện nghi.",
       "actions": [
         {
+          "id": "fast_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi cửa hàng, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "fast_apply",
+          "label": "Đăng ký làm việc",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên Fast Food, ở lại cửa hàng mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["fastfood_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "fast_shift",
+          "label": "Làm ca hôm nay",
+          "icon": "meal",
+          "description": "Xử lý hàng đợi đơn Ngon Go của ca làm hôm nay.",
+          "jobs": ["fastfood_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
           "id": "grab_fastfood",
           "label": "Gọi một suất ăn nhanh",
           "icon": "meal",
@@ -472,6 +519,36 @@
       "description": "Góc quán nước vỉa hè ấm cúng với tường vàng, giàn hoa giấy rực rỡ và đèn treo lung linh. Khoảng sân lát gạch bày nhiều bàn ghế nhựa vàng mộc mạc, tạo nét hoài cổ và gần gũi.",
       "actions": [
         {
+          "id": "tea_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi quán nước, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "tea_apply",
+          "label": "Đăng ký phụ quán",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên quán nước, đứng lại quán mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["tea_stall_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "tea_shift",
+          "label": "Đứng quầy lượt này",
+          "icon": "drop",
+          "description": "Pha đồ uống theo đơn của khách đang ngồi ngoài hiên.",
+          "jobs": ["tea_stall_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
           "id": "sip_iced_tea",
           "label": "Làm một ly trà đá",
           "icon": "drop",
@@ -501,6 +578,36 @@
       "image": "res://art/CONSTRUCTION/CAFE.png",
       "description": "Góc quán cà phê sân vườn được tô điểm bằng giàn hoa giấy đỏ rực rỡ và những chiếc đèn lồng treo cao. Không gian ngoài trời bày nhiều bàn ghế nhựa vàng mộc mạc, tạo cảm giác gần gũi và thư giãn.",
       "actions": [
+        {
+          "id": "cafe_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi quán cà phê, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
+          "id": "cafe_apply",
+          "label": "Ứng tuyển pha chế",
+          "icon": "report",
+          "description": "Ghi tên vào chỗ nhân viên pha chế, đứng quầy mười lượt.",
+          "jobs": ["citizen"],
+          "requires_flags": [],
+          "forbids_flags": ["cafe_former"],
+          "requires_statuses": []
+        },
+        {
+          "id": "cafe_shift",
+          "label": "Đứng quầy lượt này",
+          "icon": "drop",
+          "description": "Pha chế đồ uống theo đơn của khách trong quán.",
+          "jobs": ["cafe_staff"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
         {
           "id": "order_coffee",
           "label": "Gọi một ly cà phê",

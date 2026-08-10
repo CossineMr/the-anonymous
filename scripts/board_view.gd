@@ -89,6 +89,10 @@ const SPARKLE_MIN_CELL := 10.0
 
 ## Ô được chọn để đi tới trong lượt này. Chúng chỉ phát sáng nhẹ — nội dung ô
 ## vẫn giữ nguyên bí mật cho tới khi nhân vật thật sự đặt chân tới.
+## Ô được soi từ một bài BUBBLE nháy trong chừng này giây.
+const FLASH_SECONDS := 3.0
+const FLASH_LINE := Color("#8fd0ff")
+
 const PATH_GLOW := Color("#f0c674")
 const PATH_GLOW_FILL := Color(0.94, 0.78, 0.45, 0.16)
 
@@ -137,10 +141,23 @@ const COORD_COLOR := Color("#7a7d8a")
 ## Dưới cỡ ô này thì số toạ độ chi chít không đọc nổi, thà bỏ đi.
 const COORD_MIN_CELL := 18.0
 
+## Vùng người xem đang nhìn ra được từ ô cửa sổ nhà trọ. Viền của nó vẽ mảnh và
+## nhạt: đây là chỗ nhìn nhờ, không phải chỗ mình đang đứng.
+const WATCH_LINE := Color(0.56, 0.78, 0.98, 0.4)
+const WATCH_FILL := Color(0.56, 0.78, 0.98, 0.05)
+
 var board: Board
 var viewer: Player
 var selected: Vector2i = Vector2i(-1, -1)
 var path_preview: Array[Vector2i] = []
+
+## Những ô nằm trong tầm nhìn từ chỗ trú, và những ai đang đi lại trong đó:
+## `watch_area` là cả vùng, `watch` là coord -> mảng người (dạng observe()).
+##
+## Rỗng khi người xem không trú ở đâu cả — đứng ngoài đường thì bản đồ chỉ còn
+## thấy đúng ô mình đứng như mọi khi.
+var watch_area: Array[Vector2i] = []
+var watch: Dictionary = {}
 
 ## Số ô nhiều nhất được nối vào đường đi, -1 là không giới hạn. Chuyến xe dùng
 ## nó làm chỗ dừng bút: hết tiền là không vẽ thêm được ô nào nữa.
@@ -153,6 +170,11 @@ var route_note: String = ""
 var riding: bool = false
 
 var _hovered: Vector2i = Vector2i(-1, -1)
+
+## Ô đang nháy sáng và còn nháy bao lâu nữa. Bấm vào toạ độ trong một bài BUBBLE
+## thì máy gập lại và ô ấy nháy lên ở đây, để người đọc khỏi phải tự dò trên lưới.
+var _flash_at: Vector2i = Vector2i(-1, -1)
+var _flash_left: float = 0.0
 var _cell: float = 0.0
 var _origin: Vector2 = Vector2.ZERO
 
@@ -255,6 +277,9 @@ func _process(delta: float) -> void:
 	# chốt chặn này, nét vẽ sẽ còn bám theo con trỏ mãi sau khi người chơi đã buông.
 	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_finish_drag()
+	if _flash_left > 0.0:
+		_flash_left = maxf(_flash_left - delta, 0.0)
+		queue_redraw()
 	if _sparkling:
 		_sparkle_time += delta
 		queue_redraw()
@@ -543,6 +568,15 @@ func _coord_at(local_position: Vector2) -> Vector2i:
 	return Vector2i(floori(relative.x / _cell), floori(relative.y / _cell))
 
 
+## Nháy sáng một ô trong mấy giây để người chơi nhìn ra nó nằm đâu trên lưới.
+func flash(at: Vector2i) -> void:
+	if board == null or not board.in_bounds(at):
+		return
+	_flash_at = at
+	_flash_left = FLASH_SECONDS
+	queue_redraw()
+
+
 func _rect_of(coord: Vector2i) -> Rect2:
 	return Rect2(_origin + Vector2(coord) * _cell, Vector2(_cell, _cell))
 
@@ -604,7 +638,13 @@ func _draw() -> void:
 
 	_draw_route()
 
+	# Vùng nhìn từ cửa sổ nằm DƯỚI quân cờ: nó là một khoảng sáng trên nền bản đồ,
+	# không phải một thứ đè lên người.
+	_draw_watch_area()
+
 	_draw_tokens(font, here)
+
+	_draw_watched_people(font)
 
 	if board.in_bounds(here):
 		draw_rect(_rect_of(here), HERE_LINE, false, 2.0)
@@ -612,6 +652,13 @@ func _draw() -> void:
 		draw_rect(_rect_of(selected), _highlight_color(selected), false, SELECTED_WIDTH)
 	if board.in_bounds(_hovered) and _hovered != here and _hovered != selected:
 		draw_rect(_rect_of(_hovered), _highlight_color(_hovered), false, HOVER_WIDTH)
+
+	# Ô vừa được soi từ một bài BUBBLE: viền dày nhấp nháy rồi tắt dần.
+	if _flash_left > 0.0 and board.in_bounds(_flash_at):
+		var beat := 0.5 + 0.5 * sin(_flash_left * 12.0)
+		var tint := FLASH_LINE
+		tint.a = (0.35 + 0.65 * beat) * minf(_flash_left / FLASH_SECONDS * 2.0, 1.0)
+		draw_rect(_rect_of(_flash_at).grow(2.0), tint, false, 4.0)
 
 
 ## Lộ trình của lượt. Lúc đang chọn thì đó là đường người chơi vẽ ra; lúc chạy
@@ -763,17 +810,71 @@ func _scatter(coord: Vector2i, index: int, flash: int) -> float:
 	return mixed - floorf(mixed)
 
 
+## Khoảng sáng của vùng nhìn được từ ô cửa sổ nhà trọ.
+##
+## Vùng này cuộn qua mép bản đồ như mọi thứ khác nên nó không phải lúc nào cũng
+## là một hình vuông liền: nhà trọ nằm sát biên thì một phần vùng hiện ra ở mép
+## bên kia. Vẽ từng ô một chính là để chuyện đó tự đúng.
+func _draw_watch_area() -> void:
+	if watch_area.is_empty():
+		return
+	for coord: Vector2i in watch_area:
+		if not board.in_bounds(coord):
+			continue
+		var rect := _rect_of(coord).grow(-1.0)
+		draw_rect(rect, WATCH_FILL)
+		draw_rect(rect, WATCH_LINE, false, 1.0)
+
+
+## Quân cờ của những người đang đi lại trong tầm nhìn từ cửa sổ.
+##
+## Vẽ nhỏ hơn quân cờ thường một chút: đây là người nhìn thấy từ xa qua một ô
+## cửa, không phải người đang đứng ngay cạnh mình.
+func _draw_watched_people(font: Font) -> void:
+	if watch.is_empty() or _cell < ICON_MIN_CELL:
+		return
+	for coord: Vector2i in watch:
+		if not board.in_bounds(coord):
+			continue
+		var stack: Array = watch[coord]
+		var columns := 1 if stack.size() == 1 else 2
+		var slot := _cell / float(columns)
+		var radius := slot * 0.26
+		var cell_rect := _rect_of(coord)
+		for i in stack.size():
+			var person: Dictionary = stack[i]
+			var center := cell_rect.get_center()
+			if columns > 1:
+				center = cell_rect.position + Vector2(
+					(float(i % columns) + 0.5) * slot,
+					(floorf(float(i) / float(columns)) + 0.5) * slot)
+			draw_circle(center, radius, person.get("color", Color.WHITE))
+			draw_arc(center, radius, 0.0, TAU, 20, WATCH_LINE, 1.5)
+			var initial_size := int(clampf(radius * 1.1, 8.0, 14.0))
+			if initial_size >= 8:
+				var name_: String = person.get("name", "?")
+				var box := Rect2(center - Vector2(radius, radius),
+					Vector2(radius, radius) * 2.0)
+				_draw_centered(font, box, name_.substr(0, 1).to_upper(),
+					initial_size, LABEL_DIM)
+
+
 ## Chỉ vẽ người xem và những ai đang đứng cùng ô với người xem.
 func _draw_tokens(font: Font, here: Vector2i) -> void:
 	if viewer == null or not board.in_bounds(here):
 		return
 
-	# Trong lúc chạy hoạt ảnh chỉ vẽ quân của người xem đang di chuyển.
-	var stack: Array[Player] = [viewer]
+	# Trong lúc chạy hoạt ảnh chỉ vẽ quân của người xem đang di chuyển. Người đã bị
+	# loại thì quân cờ đã được nhấc khỏi bàn, kể cả quân của chính người xem.
+	var stack: Array[Player] = []
+	if viewer.is_playing():
+		stack.append(viewer)
 	if not _walking:
 		for other_id: String in board.tile_at(here).occupants:
 			if other_id != viewer.id and Game.players.has(other_id):
 				stack.append(Game.players[other_id])
+	if stack.is_empty():
+		return
 
 	var columns := 1 if stack.size() == 1 else 2
 	var slot := _cell / float(columns)
