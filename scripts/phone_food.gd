@@ -13,8 +13,11 @@ extends VBoxContainer
 ##
 ##   THỰC ĐƠN  — chọn món, bấm thêm vào giỏ;
 ##   GIỎ HÀNG  — món đã chọn kèm số lượng, một nút đặt cho cả giỏ;
-##   ĐƠN ĐÃ NHẬN — biên nhận của những đơn đã tới, kèm nút báo lỗi khi quán gửi
-##                 nhầm món.
+##   ĐƠN ĐÃ NHẬN — biên nhận của những đơn đã tới.
+
+## Mọi tên món và số tiền trong ứng dụng này đi qua `Readout` dưới cái tên ấy, để
+## cơ chế COS về sau chỉ tay được vào đúng một ô chữ của đúng ứng dụng này.
+const SCOPE := Readout.SCOPE_NGON_GO
 
 const CARD := Color("#181c24")
 const TEXT := Color("#dfe3ea")
@@ -37,9 +40,6 @@ const TAG_STEP := 48
 
 ## Người chơi đặt cả giỏ: mỗi phần tử { id, qty }.
 signal ordered(lines: Array)
-
-## Người chơi báo một đơn đã nhận là quán gửi sai món.
-signal claimed(order_id: String)
 
 const TAB_MENU := "menu"
 const TAB_CART := "cart"
@@ -307,10 +307,21 @@ func _left() -> int:
 	return maxi((player.money if player != null else 0) - pending_cost - _cart_cost(), 0)
 
 
+## Giá một suất NHƯ NGƯỜI CHƠI ĐỌC ĐƯỢC trên máy mình.
+##
+## Mọi con số tiền của ứng dụng này phải nhân lên từ đây, không được lấy thẳng từ
+## dữ liệu: người mua nhìn thấy 10 $ một suất rồi cộng nhẩm hai suất ra 40 $ là
+## biết ngay máy mình đang nói dối. Và đây cũng đúng là số tiền sẽ bị trừ khỏi ví
+## — họ trả đúng cái giá họ đọc được, xem `GameState._apply_orders()`.
+func _unit_price(item_id: String) -> int:
+	return Readout.amount(SCOPE, item_id, Readout.FIELD_PRICE,
+		int(PhoneData.goods(item_id).get("price", 0)))
+
+
 func _cart_cost() -> int:
 	var total := 0
 	for id: String in cart:
-		total += int(PhoneData.goods(id).get("price", 0)) * int(cart[id])
+		total += _unit_price(id) * int(cart[id])
 	return total
 
 
@@ -331,14 +342,19 @@ func _card(dish: Dictionary) -> PanelContainer:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	var name_line := PhoneData.line(dish.get("name", ""), TEXT, 12)
+	var id := String(dish.get("id", ""))
+	var name_line := PhoneData.line(
+		Readout.name_of(SCOPE, id, String(dish.get("name", ""))), TEXT, 12)
 	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_line)
-	# Món đắt hơn số tiền còn tiêu được thì giá viết mờ đi, nhìn là biết chưa
-	# với tới.
-	var price := int(dish.get("price", 0))
+	# Món đắt hơn số tiền còn tiêu được thì giá viết mờ đi, nhìn là biết chưa với
+	# tới. Phép so chạy trên GIÁ NGƯỜI CHƠI ĐỌC ĐƯỢC, vì đó cũng đúng là số tiền
+	# sẽ bị trừ khỏi ví: người mua trả cái giá họ nhìn thấy. Nhờ vậy màn hình của
+	# họ không bao giờ tự mâu thuẫn với chính nó — mâu thuẫn chỉ nổ ra ở phía quán.
+	var price := _unit_price(id)
 	var afford := _left() >= price
-	head.add_child(PhoneData.line("%d $" % price, PRICE if afford else MUTED, 12))
+	head.add_child(PhoneData.line(Readout.plain_money(price),
+		PRICE if afford else MUTED, 12))
 	column.add_child(head)
 
 	column.add_child(PhoneData.line(dish.get("shop", ""), MUTED, 10))
@@ -357,7 +373,6 @@ func _card(dish: Dictionary) -> PanelContainer:
 
 	column.add_child(PhoneData.line(dish.get("note", ""), MUTED, 10, true))
 
-	var id: String = dish.get("id", "")
 	var add := Button.new()
 	add.text = tr("Thêm vào giỏ")
 	add.disabled = not afford
@@ -423,10 +438,13 @@ func _cart_row(item_id: String, count: int) -> PanelContainer:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	var name_line := PhoneData.line(goods.get("name", ""), TEXT, 12)
+	# Thành tiền nhân lên từ giá một suất đã đọc được — xem chú thích ở `_unit_price()`.
+	var unit := _unit_price(item_id)
+	var name_line := PhoneData.line(
+		Readout.name_of(SCOPE, item_id, String(goods.get("name", ""))), TEXT, 12)
 	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_line)
-	head.add_child(PhoneData.line("%d $" % (int(goods.get("price", 0)) * count), PRICE, 12))
+	head.add_child(PhoneData.line(Readout.plain_money(unit * count), PRICE, 12))
 	column.add_child(head)
 	column.add_child(PhoneData.line(goods.get("shop", ""), MUTED, 10))
 
@@ -442,7 +460,7 @@ func _cart_row(item_id: String, count: int) -> PanelContainer:
 	row.add_child(amount)
 	var more := Button.new()
 	more.text = "+"
-	more.disabled = _left() < int(goods.get("price", 0))
+	more.disabled = _left() < unit
 	more.pressed.connect(func() -> void: _bump.call_deferred(item_id, 1))
 	row.add_child(more)
 	column.add_child(row)
@@ -496,10 +514,6 @@ func _build_orders() -> void:
 	for delivery: Dictionary in flying:
 		column.add_child(_flying_card(delivery))
 
-	if not arrived.is_empty():
-		column.add_child(PhoneData.line(
-			tr("Quán gửi nhầm món thì báo lỗi ở đây để được hoàn tiền. Báo bừa thì mất uy tín."),
-			MUTED, 10, true))
 	for receipt: Dictionary in arrived:
 		column.add_child(_receipt_card(receipt))
 
@@ -516,10 +530,13 @@ func _placed_card(line: Dictionary) -> PanelContainer:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	var name_line := PhoneData.line("%s ×%d" % [goods.get("name", ""), count], TEXT, 12)
+	var pending_id := String(goods.get("id", ""))
+	var name_line := PhoneData.line("%s ×%d" % [
+		Readout.name_of(SCOPE, pending_id, String(goods.get("name", ""))), count], TEXT, 12)
 	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_line)
-	head.add_child(PhoneData.line("%d $" % (int(goods.get("price", 0)) * count), PRICE, 12))
+	head.add_child(PhoneData.line(
+		Readout.plain_money(_unit_price(pending_id) * count), PRICE, 12))
 	column.add_child(head)
 	column.add_child(PhoneData.line(goods.get("shop", ""), MUTED, 10))
 	column.add_child(PhoneData.line(
@@ -540,10 +557,13 @@ func _flying_card(delivery: Dictionary) -> PanelContainer:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	var name_line := PhoneData.line("%s ×%d" % [goods.get("name", ""), count], TEXT, 12)
+	var flying_id := String(goods.get("id", ""))
+	var name_line := PhoneData.line("%s ×%d" % [
+		Readout.name_of(SCOPE, flying_id, String(goods.get("name", ""))), count], TEXT, 12)
 	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_line)
-	head.add_child(PhoneData.line("%d $" % int(delivery.get("paid", 0)), PRICE, 12))
+	head.add_child(PhoneData.line(Readout.money(SCOPE, flying_id, Readout.FIELD_PAID,
+		int(delivery.get("paid", 0))), PRICE, 12))
 	column.add_child(head)
 	column.add_child(PhoneData.line(goods.get("shop", ""), MUTED, 10))
 	column.add_child(PhoneData.line(
@@ -568,10 +588,12 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	var name_line := PhoneData.line("%s ×%d" % [
-		receipt.get("name", ""), int(receipt.get("count", 1))], TEXT, 12)
+		Readout.name_of(SCOPE, ordered_id, String(receipt.get("name", ""))),
+		int(receipt.get("count", 1))], TEXT, 12)
 	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_line)
-	head.add_child(PhoneData.line("%d $" % int(receipt.get("paid", 0)), PRICE, 12))
+	head.add_child(PhoneData.line(Readout.money(SCOPE, ordered_id, Readout.FIELD_PAID,
+		int(receipt.get("paid", 0))), PRICE, 12))
 	column.add_child(head)
 
 	# Lời báo "vừa giao" chỉ sống đúng cái lượt hàng về tới. Sang lượt sau nó biến
@@ -596,17 +618,4 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 	else:
 		column.add_child(PhoneData.line(tr("Đơn khớp với thứ bạn đặt."), GOOD, 11))
 
-	# Chỉ đơn của quán ăn mới báo lỗi được: hàng của mấy hàng cố định không qua
-	# tay ai cả nên chẳng có ai để mà khiếu nại.
-	var order_id: String = receipt.get("order_id", "")
-	if order_id.is_empty():
-		return card
-	if receipt.get("reported", false):
-		column.add_child(PhoneData.line(tr("Đã gửi báo lỗi cho đơn này."), MUTED, 10))
-		return card
-
-	var claim := Button.new()
-	claim.text = tr("BÁO LỖI ĐƠN HÀNG")
-	claim.pressed.connect(func() -> void: claimed.emit.call_deferred(order_id))
-	column.add_child(claim)
 	return card

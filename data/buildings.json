@@ -59,6 +59,16 @@
           "requires_statuses": []
         },
         {
+          "id": "news_quit",
+          "label": "Xin nghỉ việc",
+          "icon": "exit",
+          "description": "Trả thẻ tác nghiệp và thôi làm nhà truyền thông. Tòa soạn sẽ không nhận lại bạn.",
+          "jobs": ["communicator"],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
           "id": "verify_info",
           "label": "Kiểm chứng thông tin",
           "icon": "search",

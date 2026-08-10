@@ -40,6 +40,11 @@ const ACT_ACCEPT := "accept"
 const ACT_DECLINE := "decline"
 const ACT_CLAIM := "claim"
 
+## Mở đường dẫn kèm trong thư. Không phải một cách "trả lời" bức thư — nó không
+## đổi trạng thái lá thư — nhưng vẫn đi chung lối để nó cũng chỉ thành sự thật ở
+## Giai đoạn Thực thi như mọi việc bấm trong điện thoại.
+const ACT_LINK := "link"
+
 ## Các kiểu điều kiện hoàn thành. Chỉ bấy nhiêu kiểu này được nhận ra; thư mang
 ## kiểu lạ sẽ không bao giờ xong.
 const GOAL_VISIT := "visit"   ## có mặt ở một công trình
@@ -224,6 +229,13 @@ static func _open(actor: Player, entry: Dictionary, kind: String,
 		"decline_text": entry.get("decline_text", ""),
 		# Lời đáp lại của người gửi sau khi người chơi đã trả lời.
 		"reply": "",
+		# Đường dẫn kèm trong thư, rỗng khi thư không có cái nào. Bấm vào là một
+		# cú tung đồng xu: có bức mang COS, có bức không, và chỉ Trung tâm An toàn
+		# Mạng mới soi trước được. Xem `Cos.link_is_hostile()`.
+		"link": entry.get("link", ""),
+		"link_opened": false,
+		"link_checked": false,
+		"link_hostile": false,
 	}
 	return letter
 
@@ -496,11 +508,21 @@ static func progress_text(letter: Dictionary) -> String:
 	return "%d/%d" % [mini(int(letter.get("progress", 0)), count), count]
 
 
-static func reward_text(letter: Dictionary) -> String:
+## Phần thưởng của một bức thư, viết ra thành chữ.
+##
+## `reader` là người đang mở bức thư. Khoản TIỀN đi qua COS trước khi hiện lên:
+## máy nhiễm thì người ta đọc ra một con số khác, nhận việc vì con số ấy, rồi cuối
+## việc mới thấy về ví một con số khác hẳn. `_pay()` luôn trả đúng số thật —
+## dữ liệu gốc của bức thư không hề bị đụng tới.
+##
+## Uy tín thì không bị bẻ: COS chỉ đụng tiền và toạ độ.
+static func reward_text(letter: Dictionary, reader: Player = null) -> String:
 	var reward: Dictionary = letter.get("reward", {})
 	var parts: PackedStringArray = []
-	if int(reward.get("money", 0)) > 0:
-		parts.append("%d $" % int(reward["money"]))
+	var money := int(reward.get("money", 0))
+	if money > 0:
+		parts.append("%d $" % Cos.price_seen(reader,
+			Cos.reward_key(letter.get("id", "")), money))
 	if int(reward.get("reputation", 0)) != 0:
 		parts.append("%+d uy tín" % int(reward["reputation"]))
 	return " · ".join(parts)

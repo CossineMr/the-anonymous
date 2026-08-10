@@ -17,9 +17,6 @@ signal ride_requested()
 ## Người chơi vừa bấm đặt cả giỏ hàng trong ứng dụng đồ ăn. Mỗi dòng { id, qty }.
 signal ordered(lines: Array)
 
-## Người chơi báo một đơn đã nhận là quán gửi sai món.
-signal claimed(order_id: String)
-
 ## Người chơi bấm nút gọi cấp cứu.
 signal emergency_called()
 
@@ -655,7 +652,6 @@ func _page_node(page_id: String) -> Control:
 		"food":
 			var food := PhoneFood.new()
 			food.ordered.connect(func(lines: Array) -> void: ordered.emit(lines))
-			food.claimed.connect(func(order_id: String) -> void: claimed.emit(order_id))
 			page = food
 		"ride":
 			var ride := PhoneRide.new()

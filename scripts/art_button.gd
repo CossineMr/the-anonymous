@@ -12,6 +12,12 @@ extends Button
 ## hơn), nên nút đo sẵn một tỉ lệ vẽ chung từ tấm thường rồi vẽ cả hai bằng
 ## đúng tỉ lệ ấy. Nếu để mỗi tấm tự co cho vừa khung thì đưa chuột vào là cái
 ## vật trong tranh co bé lại, trông như nút bị thụt xuống.
+##
+## Nút KHÔNG nhận tiêu điểm. Nút thường của Godot bấm xong là giữ tiêu điểm lại,
+## mà bản trước coi "đang có tiêu điểm" cũng là một dạng chạm tay — nên bấm túi đồ
+## để đóng cửa sổ xong, tấm ảnh kẹt luôn ở trạng thái chạm tay dù chuột đã rời đi
+## từ lâu. Cả thanh biểu tượng này chỉ dùng bằng chuột, và khung viền tiêu điểm
+## cũng đã bị xoá đi rồi, nên bỏ hẳn tiêu điểm là gọn nhất.
 
 ## Đang mở thì tấm ảnh sáng lên chừng này.
 const ACTIVE_TINT := Color(1.35, 1.35, 1.35)
@@ -40,6 +46,7 @@ static func make(art_: String, touch: String, height: float, tooltip: String) ->
 	button.art_touch = touch
 	button.tooltip_text = tooltip
 	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
 
 	var normal := Sticker.ink(art_)
 	var lit := Sticker.ink(touch) if not touch.is_empty() else normal
@@ -55,11 +62,11 @@ func _ready() -> void:
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	mouse_entered.connect(queue_redraw)
 	mouse_exited.connect(queue_redraw)
-	focus_entered.connect(queue_redraw)
-	focus_exited.connect(queue_redraw)
 
 
+## Chỉ hai điều làm tấm ảnh đổi sang bản chạm tay: con trỏ đang chỉ vào nó, hoặc
+## cửa sổ của nó đang mở. Tiêu điểm KHÔNG tính — xem chú thích đầu tệp.
 func _draw() -> void:
-	var lit := active or is_hovered() or has_focus()
+	var lit := active or is_hovered()
 	Sticker.draw_scaled(self, art_touch if lit and not art_touch.is_empty() else art,
 		Rect2(Vector2.ZERO, size), _scale, ACTIVE_TINT if active else Color.WHITE)

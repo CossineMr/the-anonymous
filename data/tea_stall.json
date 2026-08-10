@@ -107,18 +107,22 @@
       "blend": "XAY",
       "press": "ÉP",
       "cup": "LY",
+      "recipe": "CÔNG THỨC",
       "order": "ĐƠN CỦA KHÁCH"
     },
 
-    "pantry_hint": "Chọn một đơn bên phải, rồi kéo nguyên liệu đang sáng cùng màu vào đúng ô thao tác.",
+    "pantry_hint": "Chọn một đơn bên phải để mở công thức của nó, rồi kéo nguyên liệu vào đúng ô thao tác. Nguyên liệu của đơn đang làm sáng lên cùng màu với đơn.",
     "station_idle": "Kéo nguyên liệu vào đây.",
     "station_wrong": "Món này không làm ở đây.",
-    "station_ready": "Xong. Kéo thành phẩm sang ô LY.",
-    "cup_idle": "Kéo thành phẩm vào đây để ra ly.",
-    "cup_unstirred": "%s đã vào ly. Bấm KHUẤY rồi mới mang cho khách được.",
-    "cup_ready": "Ly %s đã khuấy xong. Kéo vào đúng thẻ đơn cùng màu.",
-    "cup_stir": "KHUẤY",
-    "cup_not_stirred": "⚠️ Ly chưa khuấy, khách chưa nhận",
+    "station_ready": "Xong. Kéo thành phẩm xuống ô LY.",
+    "station_clear": "Chuột phải để đổ bỏ",
+    "cup_idle": "Kéo thành phẩm từ ô thao tác xuống đây, thêm nguyên liệu sống nếu công thức cần.",
+    "cup_building": "Trong ly: %s",
+    "cup_unknown": "chưa thành món nào",
+    "cup_ready": "Ly %s đã xong. Kéo vào đúng thẻ đơn.",
+    "cup_clear": "Chuột phải để đổ ly",
+    "recipe_hint": "Chọn một đơn bên phải để chỉ xem công thức của món ấy.",
+    "recipe_all": "Cả %d món của quán:",
     "order_pick": "CHỌN ĐƠN NÀY",
     "order_picked": "Đang làm đơn này",
     "order_done": "Đã giao",
@@ -145,13 +149,30 @@
     "finished": "Chủ quán tháo tạp dề trên móc xuống, gấp lại đưa cho bạn.\n\n“Mười lượt rồi đó. Cầm lấy cái này làm kỉ niệm. Đi đâu thì đi, khát thì ghé lại, cô pha cho ly trà đá.”\n\nBạn được tự do đi lại trên bàn cờ. Tổng cộng bạn đã nhận [b]%d $[/b] tiền lương ở đây."
   },
 
-  "_drinks_note": "Mười ba đồ uống, bốn nhóm, giá và mức đổi đói khát chép từ bảng trong TEA_STALL.txt. Dấu trong tệp gốc nói bar nào đi lên hay xuống: '-25K' là hạ khát 25 nên ở đây ghi thirst 25; '+1D' là đẩy đói lên 1 nên ghi hunger -1. Ô thao tác và công thức thì tệp gốc chưa có, phần ấy là do tôi đặt.",
+  "_drinks_note": "Mười ba đồ uống, bốn nhóm, giá và mức đổi đói khát chép từ bảng trong TEA_STALL.txt. Dấu trong tệp gốc nói bar nào đi lên hay xuống: '-25K' là hạ khát 25 nên ở đây ghi thirst 25; '+1D' là đẩy đói lên 1 nên ghi hunger -1.",
+
+  "_recipe_note": "Công thức chép từ mục 'Danh sách cách pha chế đồ uống TEA_STALL'. Tám món có sẵn công thức trong tệp gốc: Trà tắc, Trà chanh, Nước chanh, Nước mía, Nước rau má và ba món sinh tố (rau má lấy bản đã rút gọn mà tệp gốc tự đề xuất). Năm món còn lại của bảng giá — Trà đá, Cà phê đen đá, Cà phê sữa đá, Bạc xỉu, Nước sâm — tệp gốc chưa viết công thức nên tôi viết theo đúng lối ấy. Năm công thức trong tệp gốc mà bảng giá không có — Nước tắc, Nước cam, Nước ép dứa, Nước ép ổi, Nước ép dưa hấu — thì chưa dựng, vì chúng chưa có giá lẫn mức đổi đói khát để bán trên Ngon Go.",
 
   "stations": [
-    {"id": "brew", "name": "Pha"},
-    {"id": "squeeze", "name": "Vắt"},
-    {"id": "blend", "name": "Xay"},
-    {"id": "press", "name": "Ép"}
+    {"id": "brew", "name": "PHA"},
+    {"id": "squeeze", "name": "VẮT"},
+    {"id": "blend", "name": "XAY"},
+    {"id": "press", "name": "ÉP"}
+  ],
+
+  "_products_note": "Thành phẩm trung gian: nguyên liệu vào máy ra thứ này, rồi thứ này mới ráp vào ly. Mỗi ô thao tác không được có hai thành phẩm cùng một chỗ nguyên liệu, không thì làm xong không biết mình vừa ra cái gì.",
+
+  "products": [
+    {"id": "tra_pha", "name": "Trà đã pha", "station": "brew", "needs": ["tra", "nuoc_loc"]},
+    {"id": "ca_phe_den", "name": "Cà phê đen", "station": "brew", "needs": ["ca_phe", "nuoc_loc"]},
+    {"id": "sam_pha", "name": "Nước sâm đã nấu", "station": "brew", "needs": ["sam", "nuoc_loc"]},
+    {"id": "cot_chanh", "name": "Nước cốt chanh", "station": "squeeze", "needs": ["chanh"]},
+    {"id": "cot_tac", "name": "Nước cốt tắc", "station": "squeeze", "needs": ["tac"]},
+    {"id": "mia_ep", "name": "Nước mía", "station": "press", "needs": ["mia"]},
+    {"id": "rau_ma_xay", "name": "Nước rau má", "station": "blend", "needs": ["rau_ma", "nuoc_loc"]},
+    {"id": "st_bo", "name": "Sinh tố bơ", "station": "blend", "needs": ["bo", "sua_dac", "duong", "da"]},
+    {"id": "st_xoai", "name": "Sinh tố xoài", "station": "blend", "needs": ["xoai", "sua_dac", "duong", "da"]},
+    {"id": "st_dau", "name": "Sinh tố dâu", "station": "blend", "needs": ["dau", "sua_dac", "duong", "da"]}
   ],
 
   "ingredients": [
@@ -173,30 +194,30 @@
 
   "drinks": [
     {"id": "tra_da", "name": "Trà đá", "group": "Trà", "price": 11, "hunger": 0, "thirst": 25,
-      "station": "brew", "needs": ["tra", "da"]},
+      "cup": ["tra_pha", "da"]},
     {"id": "tra_chanh", "name": "Trà chanh", "group": "Trà", "price": 12, "hunger": 0, "thirst": 26,
-      "station": "brew", "needs": ["tra", "chanh", "duong"]},
+      "cup": ["tra_pha", "cot_chanh", "duong"]},
     {"id": "tra_tac", "name": "Trà tắc", "group": "Trà", "price": 11, "hunger": 0, "thirst": 26,
-      "station": "brew", "needs": ["tra", "tac", "duong"]},
+      "cup": ["tra_pha", "cot_tac", "duong"]},
     {"id": "ca_phe_den_da", "name": "Cà phê đen đá", "group": "Cà phê", "price": 22, "hunger": -1, "thirst": 15,
-      "station": "brew", "needs": ["ca_phe", "duong", "da"]},
+      "cup": ["ca_phe_den", "duong", "da"]},
     {"id": "ca_phe_sua_da", "name": "Cà phê sữa đá", "group": "Cà phê", "price": 21, "hunger": 1, "thirst": 14,
-      "station": "brew", "needs": ["ca_phe", "sua_dac", "da"]},
+      "cup": ["ca_phe_den", "sua_dac", "da"]},
     {"id": "bac_xiu", "name": "Bạc xỉu", "group": "Cà phê", "price": 20, "hunger": 2, "thirst": 14,
-      "station": "brew", "needs": ["sua_dac", "ca_phe", "nuoc_loc"]},
+      "cup": ["ca_phe_den", "sua_dac", "nuoc_loc", "da"]},
     {"id": "nuoc_chanh", "name": "Nước chanh", "group": "Nước giải khát", "price": 11, "hunger": 0, "thirst": 23,
-      "station": "squeeze", "needs": ["chanh", "duong", "da"]},
+      "cup": ["cot_chanh", "nuoc_loc", "duong"]},
     {"id": "nuoc_mia", "name": "Nước mía", "group": "Nước giải khát", "price": 13, "hunger": 1, "thirst": 24,
-      "station": "press", "needs": ["mia", "tac"]},
+      "cup": ["mia_ep", "da"]},
     {"id": "nuoc_rau_ma", "name": "Nước rau má", "group": "Nước giải khát", "price": 14, "hunger": 0, "thirst": 25,
-      "station": "blend", "needs": ["rau_ma", "duong", "da"]},
+      "cup": ["rau_ma_xay", "da"]},
     {"id": "sinh_to_bo", "name": "Sinh tố bơ", "group": "Sinh tố", "price": 15, "hunger": 13, "thirst": 12,
-      "station": "blend", "needs": ["bo", "sua_dac", "da"]},
+      "cup": ["st_bo"]},
     {"id": "sinh_to_xoai", "name": "Sinh tố xoài", "group": "Sinh tố", "price": 16, "hunger": 9, "thirst": 15,
-      "station": "blend", "needs": ["xoai", "sua_dac", "da"]},
+      "cup": ["st_xoai"]},
     {"id": "sinh_to_dau", "name": "Sinh tố dâu", "group": "Sinh tố", "price": 17, "hunger": 0, "thirst": 17,
-      "station": "blend", "needs": ["dau", "sua_dac", "da"]},
+      "cup": ["st_dau"]},
     {"id": "nuoc_sam", "name": "Nước sâm", "group": "Nước giải khát", "price": 10, "hunger": 0, "thirst": 26,
-      "station": "brew", "needs": ["sam", "duong", "da"]}
+      "cup": ["sam_pha", "da"]}
   ]
 }

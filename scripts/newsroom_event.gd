@@ -31,12 +31,14 @@ const SEEN_SITUATIONS := "newsroom_situations"
 ## Hành động kết thúc lượt, phải khớp với id trong buildings.json.
 const ACT_LEAVE := "news_leave"
 const ACT_APPLY := "news_apply"
+const ACT_QUIT := "news_quit"
 
 ## Trang cửa sổ. Giao diện chỉ hiểu bấy nhiêu tên này.
 const PAGE_INTRO := "news_intro"
 const PAGE_SITUATION := "news_situation"
 const PAGE_GOSSIP := "news_gossip"
 const PAGE_APPLY_CONFIRM := "news_apply_confirm"
+const PAGE_QUIT_CONFIRM := "news_quit_confirm"
 
 ## Mã lựa chọn của người chơi trong cửa sổ.
 const PICK_ENTER := "news_enter"
@@ -44,6 +46,7 @@ const PICK_IGNORE := "news_ignore"
 const PICK_LEAVE := "news_leave_pick"
 const PICK_APPLY := "news_apply_pick"
 const PICK_GOSSIP := "news_gossip_pick"
+const PICK_QUIT := "news_quit_pick"
 const PICK_YES := "news_yes"
 const PICK_NO := "news_no"
 
@@ -92,6 +95,29 @@ static func can_apply(actor: Player) -> bool:
 	return not actor.has_job() and not actor.has_flag(FORMER_FLAG)
 
 
+## Phải làm cho tòa soạn đủ chừng này lượt rồi mới xin thôi việc được.
+static func quit_after() -> int:
+	return maxi(int(work().get("quit_after", 5)), 0)
+
+
+## Đã làm cho tòa soạn được mấy lượt. `Player.job_turns` cộng một ở chỗ khép lượt
+## cho mọi người đang có nghề, nên nó chính là thâm niên ở đây.
+static func served_turns(actor: Player) -> int:
+	return actor.job_turns if is_communicator(actor) else 0
+
+
+## Còn mấy lượt nữa mới xin thôi việc được. 0 là đã đủ.
+static func quit_countdown(actor: Player) -> int:
+	return maxi(quit_after() - served_turns(actor), 0)
+
+
+## Người này xin thôi việc được chưa. Nghề này không có hợp đồng đếm lượt như mấy
+## quầy bếp — nó theo người chơi đi khắp bản đồ — nên chỗ giữ chân duy nhất là
+## quãng thâm niên tối thiểu này.
+static func may_quit(actor: Player) -> bool:
+	return is_communicator(actor) and quit_countdown(actor) <= 0
+
+
 # --- Cửa sổ nào đang mở ---------------------------------------------------
 
 ## Trang mở ra khi người chơi bấm xem ô tòa soạn mình đang đứng. Nghề này không
@@ -118,6 +144,18 @@ static func page(page_id: String, actor: Player, rng: RandomNumberGenerator) -> 
 			# Bảng tuyển dụng là một tình huống như mọi tình huống khác, chỉ khác ở
 			# chỗ nó mở thêm hai lối đi ngoài lối rời đi.
 			var choices: Array = []
+			if is_communicator(actor):
+				# Người của tòa soạn quay về đây thì không còn gì để tìm hiểu nữa:
+				# tòa soạn chỉ còn là chỗ trả lại thẻ tác nghiệp. Đúng hai lối, và
+				# lối rời đi đổi giọng — đi khỏi đây là vẫn còn làm nghề.
+				return {
+					"title": picked.get("title", "Tòa soạn Báo chí"),
+					"body": picked.get("text", ""),
+					"choices": [
+						{"id": PICK_QUIT, "label": "Xin thôi việc"},
+						{"id": PICK_LEAVE, "label": "Rời đi và tiếp tục làm việc"},
+					],
+				}
 			if picked.get("recruit", false):
 				choices.append({"id": PICK_APPLY, "label": "Đăng kí tuyển dụng"})
 				choices.append({"id": PICK_GOSSIP,
@@ -127,6 +165,29 @@ static func page(page_id: String, actor: Player, rng: RandomNumberGenerator) -> 
 				"title": picked.get("title", "Tòa soạn Báo chí"),
 				"body": picked.get("text", ""),
 				"choices": choices,
+			}
+
+		PAGE_QUIT_CONFIRM:
+			# Chưa đủ thâm niên thì trang này chỉ còn là lời từ chối: nêu rõ còn mấy
+			# lượt nữa rồi trả người chơi về đúng chỗ vừa đứng. Nút [Xin thôi việc]
+			# vẫn hiện chứ không bị giấu đi — có bấm vào mới biết luật là gì.
+			if not may_quit(actor):
+				return {
+					"title": String(work().get("quit_early_title", "Chưa thôi việc được")),
+					"body": String(work().get("quit_early", "")) % [
+						quit_after(), served_turns(actor), quit_countdown(actor)],
+					"choices": [
+						{"id": PICK_NO, "label": work().get("quit_early_back", "Quay lại")},
+					],
+				}
+			return {
+				"title": String(work().get("quit_title", "Xin thôi việc")),
+				"body": String(work().get("quit_notice", "")) % [
+					served_turns(actor), int(work().get("salary", 90))],
+				"choices": [
+					{"id": PICK_YES, "label": work().get("quit_yes", "Đồng ý")},
+					{"id": PICK_NO, "label": work().get("quit_no", "Thôi")},
+				],
 			}
 
 		PAGE_GOSSIP:
@@ -206,6 +267,40 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 
 
 # --- Nghề Nhà truyền thông -------------------------------------------------
+
+## Thôi làm nhà truyền thông theo ý mình.
+##
+## Khác mọi nghề khác trong ván ở chỗ nghề này không có hợp đồng đếm lượt: nó
+## theo người chơi đi khắp bản đồ cho tới khi chính họ trả lại. Vì vậy đây là lối
+## ra duy nhất, và nó là lối một chiều — cờ FORMER_FLAG đóng hẳn bảng tuyển dụng
+## lại, đúng như điều kiện đã khai cho ACT_APPLY trong buildings.json.
+##
+## Kĩ năng Người thạo tin đi theo nghề chứ không thuộc về người chơi, nên trả thẻ
+## là mất luôn: từ đây bảng tin lại là một mớ thật giả lẫn lộn như với mọi người.
+static func resolve_quit(actor: Player) -> Dictionary:
+	if not is_communicator(actor):
+		return {"ok": false, "text": "Bạn không làm ở tòa soạn này."}
+	# Luật thâm niên phải tự đứng được ở đây chứ không chỉ nằm trên màn hình: quyết
+	# định của lượt đi qua mạng, nên không tin được rằng nó tới từ đúng cái nút.
+	if not may_quit(actor):
+		return {"ok": false,
+			"text": String(work().get("quit_early_note", "")) % quit_countdown(actor)}
+	actor.job = Player.NO_JOB
+	actor.former_job = JOB
+	actor.job_level = 0
+	actor.job_turns = 0
+	actor.salary = 0
+	actor.career = 0
+	actor.remove_passive(Player.INFORMED)
+	actor.add_flag(FORMER_FLAG)
+	SituationFilter.reset(actor, SEEN_SITUATIONS)
+	return {
+		"ok": true,
+		"quit": true,
+		"title": String(work().get("quit_done_title", "Đã thôi việc")),
+		"text": String(work().get("quit_done", "")),
+	}
+
 
 ## Người này có đang làm nhà truyền thông không.
 static func is_communicator(actor: Player) -> bool:

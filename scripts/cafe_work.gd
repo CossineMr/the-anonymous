@@ -7,8 +7,9 @@ extends Control
 ##   ┌────────┬──────────────────────────────┬──────────┐
 ##   │        │   PHA   │  ĐÁNH  │    Ủ      │          │
 ##   │ KỆ     ├──────────────────────────────┤  ĐƠN CỦA │
-##   │ NGUYÊN │  THÀNH PHẨM  │     CỐC       │  KHÁCH   │
-##   │ LIỆU   │              │               │          │
+##   │ NGUYÊN │            CỐC               │  KHÁCH   │
+##   │ LIỆU   ├──────────────────────────────┤          │
+##   │        │         CÔNG THỨC            │          │
 ##   └────────┴──────────────────────────────┴──────────┘
 ##
 ## Khác ba quầy kia ở chỗ một ly đi qua HAI chặng: nguyên liệu vào máy ra thành
@@ -16,11 +17,23 @@ extends Control
 ## như đá, đường, đào. Mỗi lần chạy máy phải canh một thanh chỉnh: vạch chạy qua
 ## lại, bấm lúc nó sát tâm nhất thì mẻ ấy được điểm cao.
 ##
+## CỐC là chỗ duy nhất gom hàng: thành phẩm kéo THẲNG từ máy xuống cốc, nguyên
+## liệu sống kéo thẳng từ kệ xuống cốc. Bản trước còn một khay THÀNH PHẨM đứng
+## giữa hai chặng ấy, nhưng nó chỉ là một trạm trung chuyển không có luật gì của
+## riêng nó — người chơi phải kéo hai lần cho một thứ, và cái tên "khay" thì
+## chẳng chỉ vào đâu trên màn hình cả.
+##
+## Đổ bỏ thì bấm CHUỘT PHẢI. Chuột trái để dành hẳn cho việc kéo.
+##
 ## Màn hình này không tự ghi gì vào nhân vật; xong lượt thì gói lại thành một bản
 ## báo cáo rồi bắn `shift_reported`.
 
 signal shift_reported(report: Dictionary)
 signal changed()
+
+## Mọi tên đồ uống và số tiền trên màn này đi qua `Readout` dưới cái tên ấy, để cơ
+## chế COS về sau chỉ tay được vào đúng một ô chữ của đúng màn hình này.
+const SCOPE := Readout.SCOPE_CAFE
 
 const BG := Color("#12141a")
 const PANEL := Color("#1b1f28")
@@ -50,11 +63,8 @@ var current: String = ""
 ## Nguyên liệu đang nằm trong từng máy: mã máy -> mảng mã nguyên liệu.
 var bags: Dictionary = {}
 
-## Thành phẩm đã ra ở từng máy, chờ kéo sang khay: mã máy -> mã thành phẩm.
+## Thành phẩm đã ra ở từng máy, chờ kéo thẳng xuống cốc: mã máy -> mã thành phẩm.
 var made: Dictionary = {}
-
-## Khay thành phẩm đã làm xong.
-var tray: Array[String] = []
 
 ## Những thứ đang nằm trong cốc, gồm cả thành phẩm lẫn nguyên liệu sống.
 var cup: Array[String] = []
@@ -71,7 +81,6 @@ var overtime_left: float = 0.0
 
 var _pantry_box: VBoxContainer
 var _station_row: HBoxContainer
-var _tray_box: TrayBox
 var _cup_box: CupBox
 var _cup_note: Label
 var _recipe_box: VBoxContainer
@@ -93,7 +102,6 @@ func begin(player_: Player, orders_: Array) -> void:
 	current = ""
 	bags.clear()
 	made.clear()
-	tray.clear()
 	cup.clear()
 	served.clear()
 	bar_scores.clear()
@@ -255,23 +263,9 @@ func _bench() -> VBoxContainer:
 		_station_row.add_child(station)
 	column.add_child(top)
 
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 10)
-
-	var tray_panel := _frame()
-	tray_panel.custom_minimum_size = Vector2(220.0, 0.0)
-	var tray_col := VBoxContainer.new()
-	tray_col.add_theme_constant_override("separation", 6)
-	tray_panel.add_child(tray_col)
-	tray_col.add_child(_zone_title(CafeEvent.zone_title("tray")))
-	_tray_box = TrayBox.new()
-	_tray_box.dropped.connect(_on_tray_drop)
-	_tray_box.taken.connect(_on_tray_taken)
-	tray_col.add_child(_tray_box)
-	bottom.add_child(tray_panel)
-
+	# CỐC chiếm trọn bề ngang: nó là chỗ duy nhất gom hàng, cả thành phẩm từ máy
+	# lẫn nguyên liệu sống từ kệ.
 	var cup_panel := _frame()
-	cup_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cup_col := VBoxContainer.new()
 	cup_col.add_theme_constant_override("separation", 6)
 	cup_panel.add_child(cup_col)
@@ -285,11 +279,10 @@ func _bench() -> VBoxContainer:
 	_cup_note.add_theme_color_override("font_color", MUTED)
 	_cup_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cup_col.add_child(_cup_note)
-	bottom.add_child(cup_panel)
-	column.add_child(bottom)
+	column.add_child(cup_panel)
 
-	# Khung công thức nằm dưới cùng, ngay dưới THÀNH PHẨM và CỐC: mười ba món mà
-	# món nào cũng hai chặng thì không ai nhớ nổi, phải có chỗ tra.
+	# Khung công thức nằm dưới cùng, ngay dưới CỐC: mười ba món mà món nào cũng
+	# hai chặng thì không ai nhớ nổi, phải có chỗ tra.
 	var book := _frame()
 	book.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var book_col := VBoxContainer.new()
@@ -365,7 +358,6 @@ func _note(text: String) -> Label:
 func refresh() -> void:
 	_refresh_pantry()
 	_refresh_stations()
-	_refresh_tray()
 	_refresh_cup()
 	_refresh_recipe()
 	_refresh_orders()
@@ -385,7 +377,7 @@ func _refresh_recipe() -> void:
 		var drink: String = order.get("drink", "")
 		if not drink.is_empty():
 			var head := Label.new()
-			head.text = CafeEvent.drink_name(drink)
+			head.text = Readout.name_of(SCOPE, current, CafeEvent.drink_name(drink))
 			head.add_theme_font_size_override("font_size", FONT_BODY)
 			head.add_theme_color_override("font_color", _live_color())
 			_recipe_box.add_child(head)
@@ -468,11 +460,6 @@ func _refresh_stations() -> void:
 		station.queue_redraw()
 
 
-func _refresh_tray() -> void:
-	_tray_box.items = tray
-	_tray_box.queue_redraw()
-
-
 func _refresh_cup() -> void:
 	_cup_box.items = cup
 	_cup_box.drink = CafeEvent.cup_of(cup)
@@ -485,7 +472,8 @@ func _refresh_cup() -> void:
 		for item: String in cup:
 			names.append(CafeEvent.item_name(item))
 		_cup_note.text = "%s  ·  %s" % [
-			CafeEvent.say("cup_building") % ", ".join(names), CafeEvent.say("cup_unknown")]
+			String(CafeEvent.say("cup_building")) % ", ".join(names),
+			CafeEvent.say("cup_unknown")]
 	else:
 		_cup_note.text = CafeEvent.say("cup_ready") % CafeEvent.drink_name(_cup_box.drink)
 
@@ -578,32 +566,21 @@ func _on_bar_scored(station_id: String, score: int) -> void:
 	refresh()
 
 
-func _on_tray_drop(station_id: String) -> void:
-	if reported or not made.has(station_id):
-		return
-	tray.append(String(made[station_id]))
-	made.erase(station_id)
-	refresh()
-
-
-func _on_tray_taken(index: int) -> void:
-	if reported or index < 0 or index >= tray.size():
-		return
-	tray.remove_at(index)
-	refresh()
-
-
-## Thả một thứ vào cốc: thành phẩm lấy từ khay, hoặc nguyên liệu sống lấy thẳng
-## từ kệ như đá, đường, đào.
-func _on_cup_drop(item_id: String, from_tray: bool) -> void:
+## Thả một thứ vào cốc: thành phẩm kéo THẲNG từ máy xuống, hoặc nguyên liệu sống
+## lấy thẳng từ kệ như đá, đường, đào.
+##
+## `from_station` phân biệt hai đường ấy: đường thứ nhất mang mã MÁY chứ không
+## mang mã thành phẩm, vì thứ phải nhấc đi là mẻ đang nằm trong máy đó.
+func _on_cup_drop(item_id: String, from_station: bool) -> void:
 	if reported:
 		return
-	if from_tray:
-		var at := tray.find(item_id)
-		if at < 0:
+	if from_station:
+		if not made.has(item_id):
 			return
-		tray.remove_at(at)
-	cup.append(item_id)
+		cup.append(String(made[item_id]))
+		made.erase(item_id)
+	else:
+		cup.append(item_id)
 	refresh()
 
 
@@ -712,7 +689,16 @@ class StationBox extends Control:
 
 	func _gui_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
-		if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		if click == null or not click.pressed:
+			return
+		# Đổ bỏ đi lối chuột phải, để chuột trái còn nguyên cho hai việc của máy:
+		# chạy thanh canh chỉnh, và nhấc thành phẩm đã xong xuống cốc.
+		if click.button_index == MOUSE_BUTTON_RIGHT:
+			accept_event()
+			if not items.is_empty() or not product.is_empty():
+				cleared.emit(station_id)
+			return
+		if click.button_index != MOUSE_BUTTON_LEFT:
 			return
 		accept_event()
 		if running:
@@ -725,9 +711,6 @@ class StationBox extends Control:
 			running = true
 			at = 0.0
 			going = 1.0
-			return
-		if not items.is_empty():
-			cleared.emit(station_id)
 
 	func _can_drop_data(_at: Vector2, payload: Variant) -> bool:
 		return product.is_empty() and not running and payload is Dictionary \
@@ -760,7 +743,7 @@ class StationBox extends Control:
 		if done:
 			draw_string(font, Vector2(8.0, 44.0), CafeEvent.item_name(product),
 				HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 13, Color("#7fc97f"))
-			draw_string(font, Vector2(8.0, size.y - 10.0), tr("Kéo sang khay"),
+			draw_string(font, Vector2(8.0, size.y - 10.0), CafeEvent.say("station_done"),
 				HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 11, Color("#989daa"))
 			return
 
@@ -779,6 +762,9 @@ class StationBox extends Control:
 		elif items.is_empty():
 			draw_string(font, Vector2(8.0, 44.0), tr("trống"),
 				HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 12, Color("#6d7280"))
+		else:
+			draw_string(font, Vector2(8.0, size.y - 10.0), CafeEvent.say("station_clear"),
+				HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 11, Color("#6d7280"))
 
 	## Thanh ngang có vùng đích ở chính giữa, vạch chạy qua lại trên đó.
 	func _draw_bar() -> void:
@@ -798,72 +784,14 @@ class StationBox extends Control:
 			Color("#f2c531"), 2.0)
 
 
-# --- Khay thành phẩm --------------------------------------------------------
-
-class TrayBox extends Control:
-	signal dropped(station_id: String)
-	signal taken(index: int)
-
-	const SLOT := 28.0
-
-	var items: Array = []
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(0.0, 112.0)
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func _slot(index: int) -> Rect2:
-		return Rect2(6.0, 6.0 + float(index) * (SLOT + 4.0), maxf(size.x - 12.0, 40.0), SLOT)
-
-	func _gui_input(event: InputEvent) -> void:
-		var click := event as InputEventMouseButton
-		if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_RIGHT:
-			return
-		accept_event()
-		for i in items.size():
-			if _slot(i).has_point(click.position):
-				taken.emit(i)
-				return
-
-	func _can_drop_data(_at: Vector2, payload: Variant) -> bool:
-		return payload is Dictionary and (payload as Dictionary).has("cafe_made")
-
-	func _drop_data(_at: Vector2, payload: Variant) -> void:
-		dropped.emit(String((payload as Dictionary)["cafe_made"]))
-
-	func _get_drag_data(at: Vector2) -> Variant:
-		for i in items.size():
-			if not _slot(i).has_point(at):
-				continue
-			var ghost := Label.new()
-			ghost.text = CafeEvent.item_name(items[i])
-			ghost.add_theme_font_size_override("font_size", 13)
-			ghost.add_theme_color_override("font_color", Color("#7fc97f"))
-			set_drag_preview(ghost)
-			return {"cafe_tray": items[i]}
-		return null
-
-	func _draw() -> void:
-		var font := get_theme_default_font()
-		if items.is_empty():
-			draw_string(font, Vector2(8.0, 26.0), CafeEvent.say("tray_idle"),
-				HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 12, Color("#6d7280"))
-			return
-		for i in items.size():
-			var box := _slot(i)
-			draw_rect(box, Color("#222735"))
-			draw_rect(box, Color("#7fc97f"), false, 1.0)
-			draw_string(font, box.position + Vector2(10.0, SLOT * 0.68),
-				CafeEvent.item_name(items[i]),
-				HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 20.0, 13, Color("#e6eaf2"))
-
-
 # --- Cốc --------------------------------------------------------------------
 
-## Nhận thành phẩm từ khay và nguyên liệu sống từ kệ. Đủ đúng một công thức thì
-## thành ly và kéo được xuống thẻ đơn. Bấm vào cốc là đổ bỏ.
+## Chỗ duy nhất gom hàng: nhận thành phẩm kéo thẳng từ máy xuống, và nguyên liệu
+## sống kéo thẳng từ kệ. Đủ đúng một công thức thì thành ly và kéo được xuống thẻ
+## đơn. Đổ cốc đi làm lại thì bấm CHUỘT PHẢI — chuột trái để dành cho việc kéo,
+## nếu không thì vừa chạm vào ly đã xong là nó đổ đi mất.
 class CupBox extends Control:
-	signal dropped(item_id: String, from_tray: bool)
+	signal dropped(item_id: String, from_station: bool)
 	signal emptied()
 
 	var items: Array = []
@@ -876,7 +804,7 @@ class CupBox extends Control:
 
 	func _gui_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
-		if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_RIGHT:
 			return
 		accept_event()
 		if not items.is_empty():
@@ -889,12 +817,12 @@ class CupBox extends Control:
 		if not (payload is Dictionary):
 			return false
 		var bag := payload as Dictionary
-		return bag.has("cafe_tray") or bag.has("cafe_item")
+		return bag.has("cafe_made") or bag.has("cafe_item")
 
 	func _drop_data(_at: Vector2, payload: Variant) -> void:
 		var bag := payload as Dictionary
-		if bag.has("cafe_tray"):
-			dropped.emit(String(bag["cafe_tray"]), true)
+		if bag.has("cafe_made"):
+			dropped.emit(String(bag["cafe_made"]), true)
 		else:
 			dropped.emit(String(bag["cafe_item"]), false)
 
@@ -973,12 +901,16 @@ class OrderCard extends Control:
 		draw_string(font, Vector2(14.0, 24.0), String(order.get("customer", "Khách")),
 			HORIZONTAL_ALIGNMENT_LEFT, size.x - 28.0, 13,
 			Color("#6d7280") if done else Color("#e6eaf2"))
-		draw_string(font, Vector2(14.0, 46.0), CafeEvent.drink_name(order.get("drink", "")),
+		var id := String(order.get("id", ""))
+		draw_string(font, Vector2(14.0, 46.0),
+			Readout.name_of(Readout.SCOPE_CAFE, id,
+				CafeEvent.drink_name(order.get("drink", ""))),
 			HORIZONTAL_ALIGNMENT_LEFT, size.x - 90.0, 14,
 			Color("#6d7280") if done else tint)
 		var tail := CafeEvent.say("order_done") if done \
 			else (CafeEvent.say("order_picked") if picked
-				else "%d $" % int(order.get("price", 0)))
+				else Readout.money(Readout.SCOPE_CAFE, id, Readout.FIELD_TOTAL,
+					int(order.get("price", 0))))
 		draw_string(font, Vector2(14.0, size.y - 10.0), tail,
 			HORIZONTAL_ALIGNMENT_RIGHT, size.x - 28.0, 12,
 			Color("#7fc97f") if done else Color("#989daa"))

@@ -1,0 +1,55 @@
+{
+  "_note": "Ô Trung tâm An toàn Mạng: chỗ duy nhất trong thành phố nói thật về COS. Mọi con số ở đây (phí rà, phí gỡ, số lượt) là do trợ lý đặt, chờ bản của người dùng.",
+
+  "intro": "Sảnh kính cao, mát và im. Trên tường, một màn hình lớn chạy bản đồ thành phố với những chấm sáng nhấp nháy ở đâu đó ngoài kia. Nhân viên ngồi sau các trạm điều khiển, ai cũng đeo tai nghe. Một cô gái ở quầy lễ tân ngẩng lên nhìn bạn, chờ.",
+
+  "_situations_note": "Bốn tình huống dựng bối cảnh, bốc lại từ đầu mỗi lần ghé như bên Bệnh viện. Chúng không gieo và không gỡ COS.",
+
+  "situations": [
+    {
+      "id": "hang_dai_bao_mat",
+      "title": "Hàng người chờ rà máy",
+      "text": "Dãy ghế trước quầy tiếp nhận gần kín chỗ. Một người đàn ông trung niên đưa điện thoại cho nhân viên, giọng vẫn còn ấm ức: “Tôi chuyển đúng số nó hiện ra mà, sao bên kia bảo tôi trả thiếu?” Nhân viên gật đầu, cắm máy vào một cổng bên hông trạm rồi bảo anh ngồi chờ. Ở ghế bên, một bạn sinh viên ôm laptop, màn hình vẫn mở một trang mà bạn ấy bảo là “bấm nhầm từ trong hộp thư”. Không ai ở đây nói to. Chỉ có tiếng quạt tản nhiệt và tiếng bàn phím."
+    },
+    {
+      "id": "bang_canh_bao",
+      "title": "Bảng cảnh báo trong sảnh",
+      "text": "Tấm bảng điện tử giữa sảnh đổi dòng chữ mỗi vài giây. Không mở đường dẫn lạ trong hộp thư. Đối chiếu số tiền trước khi chuyển. Nghi ngờ thì mang máy tới đây. Một nhân viên đi ngang, dừng lại chỉnh cho tấm bảng ngay ngắn hơn rồi đi tiếp. Bạn đọc hết ba dòng ấy hai lần, và tự hỏi có bao nhiêu người đi qua đây mỗi ngày mà không đọc dòng nào."
+    },
+    {
+      "id": "ky_thuat_vien",
+      "title": "Phòng kỹ thuật sau lớp kính",
+      "text": "Qua vách kính, bạn thấy hai kỹ thuật viên đang cúi xuống một chiếc máy đã tháo vỏ. Trên màn hình của họ là những dòng chữ chạy quá nhanh để đọc kịp. Một người chỉ vào đâu đó giữa màn hình, người kia gật đầu rồi ghi vào sổ. Bạn không hiểu họ vừa tìm thấy gì, nhưng nhìn cách họ ghi chép thì hình như đó là thứ họ đã tìm thấy nhiều lần rồi."
+    },
+    {
+      "id": "buoi_huong_dan",
+      "title": "Buổi hướng dẫn cuối sảnh",
+      "text": "Ở góc cuối sảnh, chừng chục người ngồi nghe một nhân viên trẻ giảng. “Cái khó không phải là thông tin sai,” cô nói, “mà là nó sai một cách hợp lý. Nó vẫn đúng định dạng, vẫn đúng chỗ, chỉ có con số là khác.” Một người giơ tay hỏi làm sao biết được. Cô im một lúc rồi đáp: “Hỏi người bên cạnh xem họ thấy gì.”"
+    }
+  ],
+
+  "desk": {
+    "menu": "Cô lễ tân đẩy sang một tờ phiếu nhỏ. “Anh chị cần gì ạ?”",
+
+    "check_fee": 60,
+    "check_title": "Kết quả rà soát",
+    "check_clean": "Kỹ thuật viên cắm máy của bạn vào trạm, gõ một lúc rồi tháo ra trả lại.\n\n“Máy anh chị sạch. Không có dấu hiệu nào cả.”\n\nBạn cầm máy về, và trong một thoáng bạn nhận ra mình vừa hơi thất vọng — như thể một lời giải thích vừa bị lấy đi.",
+    "check_found": "Kỹ thuật viên cắm máy của bạn vào trạm. Gõ vài dòng. Rồi dừng tay, ngước lên nhìn bạn một cái, rồi lại cúi xuống gõ tiếp.\n\n“Có. Nó nằm trong máy anh chị được [b]%d lượt[/b] rồi.”\n\nAnh ta xoay màn hình cho bạn xem, dù bạn chẳng đọc được gì trong đó. “Nó không sửa dữ liệu của thành phố. Nó sửa cái anh chị đọc được. Giá tiền, toạ độ — mấy con số cụ thể ấy.”\n\n“Gỡ được không?”\n\n“Được. Nhưng phải làm ở phòng kỹ thuật, và mất tiền.”",
+    "check_paid": "Phí rà soát: [b]%d $[/b].",
+
+    "clean_fee": 120,
+    "clean_title": "Phòng kỹ thuật",
+    "clean_done": "Họ giữ máy của bạn chừng nửa buổi. Lúc trả lại, màn hình khởi động chậm hơn thường lệ một nhịp, rồi mọi thứ hiện ra như cũ.\n\n“Xong rồi. Từ giờ cái gì hiện lên là cái đó.”\n\nBạn cảm ơn, cầm máy đi ra. Ngoài sảnh, tấm bảng điện tử vẫn đang chạy ba dòng chữ ấy.",
+    "clean_none": "“Máy anh chị có gì đâu mà gỡ.” Kỹ thuật viên trả máy lại, không lấy tiền.",
+    "clean_short": "Phòng kỹ thuật báo phí [b]%d $[/b], mà bạn chỉ còn %d $. Họ hẹn bạn quay lại khi đủ tiền.",
+    "clean_locked": "Phòng kỹ thuật chỉ nhận máy đã qua rà soát ở quầy ngoài. Chưa có phiếu thì họ không biết phải bóc tách cái gì.",
+
+    "alerts_title": "Cảnh báo đang có hiệu lực",
+    "alerts": "Nhân viên in cho bạn một tờ giấy mỏng.\n\n· Đã ghi nhận nhiều trường hợp chênh lệch số tiền giữa hai bên trong cùng một giao dịch.\n· Đã ghi nhận các trường hợp toạ độ trong bài đăng hiển thị khác nhau giữa những người đọc.\n· Trung tâm không xác định được thiết bị nào đang nhiễm nếu thiết bị đó không được mang tới đây.\n\nCuối tờ giấy có một dòng in nhỏ hơn: [i]Sai lệch xảy ra theo từng lần truyền tin, không phải mọi lần.[/i]",
+
+    "verify_title": "Xác minh đường dẫn",
+    "verify_none": "“Anh chị đưa em đường dẫn nào ạ?” Bạn mở hộp thư ra tìm, nhưng chẳng có bức nào kèm đường dẫn cả.",
+    "verify_safe": "Nhân viên đối chiếu với danh sách rủi ro rồi trả lại: “Đường dẫn trong thư [b]%s[/b] sạch. Mở được.”",
+    "verify_hostile": "Nhân viên vừa dán đường dẫn vào ô tra cứu thì dòng chữ đỏ hiện ra ngay. “Cái này thì đừng mở. Thư [b]%s[/b] — anh chị xoá đi cho chắc.”"
+  }
+}
