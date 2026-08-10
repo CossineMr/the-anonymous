@@ -2971,11 +2971,19 @@ func _check_newsroom() -> void:
 	assert(not shut["ok"], "Chưa khám phá ô trong bài thì chưa bấm được")
 	stranger.discover(here)
 	assert(Game.may_vote(stranger, article)["ok"], "Tới rồi thì mở nút")
-	# Bài không kèm toạ độ thì không có gì để đối chiếu.
+	# Bài không kèm toạ độ thì chẳng có ô nào để đòi người đọc phải tới: cứ bấm.
 	var placeless := {"id": "x", "author_id": "p2", "coord": null,
 		"likes": [], "dislikes": []}
-	assert(not Game.may_vote(stranger, placeless)["ok"],
-		"Bài không kèm toạ độ thì không bấm được")
+	var open_post := Game.may_vote(stranger, placeless)
+	print("  bài không kèm toạ độ -> %s | %s" % [open_post["ok"], open_post["reason"]])
+	assert(open_post["ok"], "Bài không kèm toạ độ thì vẫn bấm được")
+	# Nhưng bài của chính mình và bài đã bấm rồi thì vẫn khoá như thường.
+	assert(not Game.may_vote(stranger,
+		{"id": "x", "author_id": "p9", "coord": null, "likes": [], "dislikes": []})["ok"],
+		"Bài không toạ độ của chính mình thì vẫn thôi")
+	assert(not Game.may_vote(stranger,
+		{"id": "x", "author_id": "p2", "coord": null, "likes": ["p9"], "dislikes": []})["ok"],
+		"Bấm rồi thì không bấm lại")
 	# Bài của chính mình thì không bấm.
 	assert(not Game.may_vote(writer, article)["ok"], "Bài của chính mình thì thôi")
 

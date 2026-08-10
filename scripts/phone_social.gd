@@ -440,9 +440,17 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 ##
 ## Nút này ai cũng có. Khác nhau ở sức nặng: phản đối của nhà truyền thông lấy đi
 ## nhiều uy tín hơn và người bị phản đối biết rõ nghề của người bấm.
-func _bubble_foot(post: Dictionary) -> HBoxContainer:
+##
+## Trả về một cột: hàng ngang là mấy con số và hai cái nút, còn lời giải thích khi
+## nút bị khoá thì nằm hẳn xuống dòng dưới. Nhét câu ấy vào hàng ngang thì nó bị
+## bóp lại còn một chữ mỗi dòng trên màn hình hẹp của điện thoại.
+func _bubble_foot(post: Dictionary) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
+	box.add_child(foot)
 
 	var marks := HBoxContainer.new()
 	marks.add_theme_constant_override("separation", 6)
@@ -459,14 +467,15 @@ func _bubble_foot(post: Dictionary) -> HBoxContainer:
 
 	var id: String = post.get("id", "")
 	if player == null or id.is_empty():
-		return foot
+		return box
 	if pending.has(id):
 		foot.add_child(PhoneData.line(tr("Đã bấm, gửi đi cuối lượt"), MUTED, 10))
-		return foot
+		return box
 
-	# Hai nút chỉ mở khi bài có toạ độ VÀ người bấm đã tự tới được ô ấy — chưa đặt
-	# chân tới thì lấy gì mà biết bài viết đúng hay sai. Bấm rồi thì thôi, và mỗi
-	# bài chỉ được bấm đúng một trong hai nút.
+	# Bài có kèm toạ độ thì hai nút chỉ mở khi người bấm đã tự tới được ô ấy —
+	# chưa đặt chân tới thì lấy gì mà biết bài viết đúng hay sai. Bài không kèm
+	# toạ độ — chuyện chép từ nhật ký, tin của người trong thành phố — thì cứ bấm.
+	# Bấm rồi thì thôi, và mỗi bài chỉ được bấm đúng một trong hai nút.
 	var gate := Game.may_vote(player, post)
 	if not gate["ok"]:
 		# Bài của chính mình thì chẳng cần nói gì thêm, im lặng là đủ — kể cả bài
@@ -474,14 +483,16 @@ func _bubble_foot(post: Dictionary) -> HBoxContainer:
 		var mine: bool = post.get("author_id", "") == player.id \
 			or player.authored.has(id)
 		if not mine:
-			foot.add_child(PhoneData.line(gate["reason"], MUTED, 10, true))
-		return foot
+			var why := PhoneData.line(gate["reason"], MUTED, 10, true)
+			why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			box.add_child(why)
+		return box
 
 	foot.add_child(_vote_button(tr("👍 Tán thành"), REAL,
 		func() -> void: liked.emit.call_deferred(id)))
 	foot.add_child(_vote_button(tr("👎 Phản đối"), FAKE,
 		func() -> void: disliked.emit.call_deferred(id)))
-	return foot
+	return box
 
 
 func _vote_button(label: String, tint: Color, hit: Callable) -> Button:

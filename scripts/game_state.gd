@@ -858,10 +858,13 @@ func has_voted(actor: Player, post: Dictionary) -> bool:
 
 ## Bài này có mở nút tán thành / phản đối cho người này không.
 ##
-## Phải có toạ độ, và người bấm phải TỰ MÌNH thấy ô ấy rồi: chưa thấy thì lấy gì
-## mà biết bài viết đúng hay sai. Nhìn ra từ ô cửa sổ nhà trọ cũng là thấy — vùng
-## 5×5 quanh nhà trọ được coi là đã khám phá chừng nào hợp đồng còn hiệu lực. Bài
-## của chính mình thì không bấm, và bấm rồi thì thôi.
+## Toạ độ KHÔNG bắt buộc: bài chép từ nhật ký và tin của người trong thành phố
+## vốn chẳng gắn với ô nào, mà vẫn là thứ người đọc có quyền tán thành hay phản
+## đối. Chỉ khi bài có kèm toạ độ thì mới đòi người bấm TỰ MÌNH thấy ô ấy rồi:
+## bài đã chỉ đích danh một chỗ thì chưa tới đó lấy gì mà biết nó đúng hay sai.
+## Nhìn ra từ ô cửa sổ nhà trọ cũng là thấy — vùng 5×5 quanh nhà trọ được coi là
+## đã khám phá chừng nào hợp đồng còn hiệu lực. Bài của chính mình thì không bấm,
+## và bấm rồi thì thôi.
 func may_vote(actor: Player, post: Dictionary) -> Dictionary:
 	if post.is_empty():
 		return {"ok": false, "reason": "Bài này không còn trên bảng tin."}
@@ -872,9 +875,7 @@ func may_vote(actor: Player, post: Dictionary) -> Dictionary:
 	if has_voted(actor, post):
 		return {"ok": false, "reason": "Bạn đã bấm cho bài này rồi."}
 	var at: Variant = post.get("coord", null)
-	if not (at is Vector2i):
-		return {"ok": false, "reason": "Bài này không kèm toạ độ nào để đối chiếu."}
-	if not actor.has_discovered(at):
+	if at is Vector2i and not actor.has_discovered(at):
 		return {"ok": false,
 			"reason": "Bạn chưa thấy ô %s nên chưa biết bài này đúng hay sai." % [at]}
 	return {"ok": true, "reason": ""}
