@@ -33,11 +33,16 @@ const UNKNOWN_LINE := Color(0.075, 0.078, 0.098, 0.5)
 const GRID_LINE := Color("#15161a")
 const HOVER_LINE := Color("#e8e8ec")
 
-## Ô đang rê chuột nhưng không nối được vào đường đi: chỉ đánh dấu mờ để biết
-## con trỏ đang ở đâu, không gợi ý sai rằng đi tới đó được.
-const HOVER_WEAK := Color("#3d3f47")
+## Rê chuột qua một ô thì viền mảnh; bấm chọn hẳn ô đó thì viền dày lên hẳn để
+## phân biệt hai mức: đang nhìn qua và đã chốt lại.
+const HOVER_WIDTH := 1.5
+const SELECTED_WIDTH := 3.0
+
 const HERE_LINE := Color("#f0c674")
-const SELECTED_LINE := Color("#9aa0aa")
+
+## Ô kề ngay người chơi — bước một bước chân là tới — dùng cùng màu vàng với ô
+## người chơi đang đứng, để phân biệt với những ô còn lại trên bản đồ.
+const NEAR_LINE := HERE_LINE
 const LABEL_DIM := Color("#0e0f12")
 
 ## Ô đã đi qua nhưng không còn đứng ở đó chỉ là trí nhớ, nên vẽ nhạt bớt.
@@ -486,18 +491,12 @@ func is_full() -> bool:
 	return max_steps >= 0 and path_preview.size() >= max_steps
 
 
-## Ô này có nối thêm được vào đường đi đang chọn không. Đi bộ thì bao nhiêu ô
-## cũng được nên chỉ còn xét ô có liền kề và chưa đi qua hay chưa; chuyến xe thì
-## còn phải xét ví có kham nổi thêm một ô nữa không.
-func _can_step_onto(coord: Vector2i) -> bool:
-	if viewer == null:
-		return false
-	if path_preview.has(coord):
-		return false
-	if is_full():
-		return false
-	var last: Vector2i = path_preview[-1] if not path_preview.is_empty() else viewer.coord
-	return board.is_adjacent(last, coord)
+## Viền của một ô đang được rê chuột hoặc đã chọn: vàng cho những ô kề ngay
+## người chơi, trắng cho mọi ô còn lại.
+func _highlight_color(coord: Vector2i) -> Color:
+	if viewer != null and board.is_adjacent(viewer.coord, coord):
+		return NEAR_LINE
+	return HOVER_LINE
 
 
 ## Bản đồ luôn vuông và nằm giữa vùng được cấp.
@@ -575,13 +574,12 @@ func _draw() -> void:
 
 	_draw_tokens(font, here)
 
-	if board.in_bounds(selected) and selected != here:
-		draw_rect(_rect_of(selected), SELECTED_LINE, false, 1.0)
 	if board.in_bounds(here):
 		draw_rect(_rect_of(here), HERE_LINE, false, 2.0)
-	if board.in_bounds(_hovered) and _hovered != here:
-		draw_rect(_rect_of(_hovered),
-			HOVER_LINE if _can_step_onto(_hovered) else HOVER_WEAK, false, 1.0)
+	if board.in_bounds(selected) and selected != here:
+		draw_rect(_rect_of(selected), _highlight_color(selected), false, SELECTED_WIDTH)
+	if board.in_bounds(_hovered) and _hovered != here and _hovered != selected:
+		draw_rect(_rect_of(_hovered), _highlight_color(_hovered), false, HOVER_WIDTH)
 
 
 ## Lộ trình của lượt. Lúc đang chọn thì đó là đường người chơi vẽ ra; lúc chạy

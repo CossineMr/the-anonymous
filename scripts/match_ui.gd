@@ -58,6 +58,16 @@ const PICK_POST_ANON_WHERE := "post_anon_where"
 @onready var _phone: PhoneUI = %Phone
 @onready var _pocket: PocketBar = %Pocket
 
+## Bảng nhiệm vụ, dựng bằng mã và đặt lên trên cùng: nó là một cửa sổ bật ra,
+## không phải một mảng của bàn đấu, nên nó phải nằm trên cả điện thoại lẫn hàng
+## vật dụng.
+var _missions: MissionBoard
+
+## Tấm bảng nhiệm vụ trong cột vật dụng ở góc dưới bên trái. Nút do PocketBar
+## dựng và xếp chỗ, còn chấm báo với màu cảnh báo trên nó thì bàn đấu vẽ, vì chỉ
+## bàn đấu mới biết trong ván đang có việc gì gấp.
+var _board_button: ArtButton
+
 var _viewer: Player
 
 ## Lời nhắc ở cuối bảng thông tin. Nó luôn nói về lượt đang chơi: bấm nhầm, đặt
@@ -151,6 +161,13 @@ func _ready() -> void:
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
 	_pocket.post_entry.connect(_on_post_log)
+	_pocket.toggle_missions.connect(_toggle_missions)
+
+	_missions = MissionBoard.new()
+	_missions.setup(_viewer)
+	_missions.answered.connect(_on_mission_answered)
+	_missions.closed.connect(_refresh)
+	add_child(_missions)
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
@@ -164,9 +181,14 @@ func _ready() -> void:
 	Lobby.roster_changed.connect(_on_roster_changed)
 
 	_build_player_avatars()
+	_bind_board_button()
 	_build_bottom_row()
 	_pin(_viewer.coord)
 	_refresh()
+
+	# Gắn sau cùng để không sót nút nào dựng ngay trong _ready(); nút dựng
+	# thêm sau đó (hàng nút hành động của lượt...) vẫn được Sfx tự theo dõi.
+	Sfx.attach_presses(self)
 
 
 func _exit_tree() -> void:
@@ -354,6 +376,28 @@ func _on_mail_answered(letter_id: String, act: String) -> void:
 	_refresh()
 
 
+## Trả lời một việc trên bảng nhiệm vụ. Cũng là một việc của lượt: bấm xong chưa
+## có gì đổi, tới Giai đoạn Thực thi bảng mới thật sự ghi lại.
+##
+## Bảng nhiệm vụ không tự cộng tiền hay tự đổi trạng thái việc: nó chỉ nói ra
+## người chơi muốn gì, còn xử lý là chuyện của Game.
+func _on_mission_answered(mission_id: String, act: String) -> void:
+	var mission := Missions.find(_viewer, mission_id)
+	if mission == null:
+		return
+	if not _queue_order_entry({"kind": Game.ORDER_MISSION, "id": mission_id, "act": act}):
+		_missions.refresh()
+		return
+	match act:
+		Game.MISSION_ACCEPT:
+			_notice = "Cuối lượt bạn sẽ nhận nhiệm vụ: %s." % mission.title
+		Game.MISSION_ABANDON:
+			_notice = "Cuối lượt bạn sẽ bỏ qua nhiệm vụ: %s." % mission.title
+		_:
+			_notice = "Cuối lượt bạn sẽ nhận thưởng của: %s." % mission.title
+	_refresh()
+
+
 ## Phản đối một bài trên BUBBLE. Cũng là một việc của lượt: bấm xong chưa có gì
 ## đổi, tới Giai đoạn Thực thi uy tín của người đăng mới thật sự vơi đi.
 func _on_disliked(post_id: String) -> void:
@@ -501,6 +545,16 @@ func _pending_mail() -> Dictionary:
 			waiting[entry.get("id", "")] = entry.get("act", "")
 		elif entry.get("kind", "") == Game.ORDER_DISLIKE:
 			waiting[entry.get("id", "")] = Game.ORDER_DISLIKE
+	return waiting
+
+
+## Những việc trên bảng nhiệm vụ đã trả lời trong lượt này nhưng chưa tới Giai
+## đoạn Thực thi: mã nhiệm vụ -> cách trả lời.
+func _pending_missions() -> Dictionary:
+	var waiting := {}
+	for entry: Dictionary in _orders:
+		if entry.get("kind", "") == Game.ORDER_MISSION:
+			waiting[entry.get("id", "")] = entry.get("act", "")
 	return waiting
 
 
@@ -1019,6 +1073,10 @@ func _on_round_executed(results: Array) -> void:
 			# Thư nằm trong điện thoại, không tự mở ra, nên chuyện của hộp thư phải
 			# được nhắc lại ở bảng thông tin.
 			_add_notice(result.get("text", ""))
+		elif result.get("kind", "") == "mission":
+			# Bảng nhiệm vụ cũng nằm sau một cái nút, nên việc vừa xong hay vừa nhận
+			# được phải nhắc ra tận đây.
+			_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "school":
 			_show_event_result(result)
 		elif result.get("kind", "") == "sports":
@@ -1065,6 +1123,13 @@ func _on_round_started(round_number: int) -> void:
 	_add_notice(earned)
 	# Thư nằm im trong điện thoại, không tự mở ra, nên phải nhắc một câu.
 	_add_notice(Inbox.arrival_notice(int(Game.mail_arrivals.get(_viewer.id, 0))))
+	# Việc giao thẳng tay cũng vậy: bảng nhiệm vụ nằm sau một cái nút.
+	_add_notice(Missions.arrival_notice(int(Game.mission_arrivals.get(_viewer.id, 0))))
+	# Còn ít lượt quá thì nhắc, đừng để người chơi lỡ hạn vì không mở bảng ra xem.
+	var pressing := Missions.urgent(_viewer, round_number)
+	if not pressing.is_empty():
+		_add_notice("Nhiệm vụ sắp hết hạn: %s (còn %d lượt)." % [pressing[0].title,
+			pressing[0].remaining_turns(round_number)])
 	# Quyết định thôi việc, ngày cuối ở trường... chờ sẵn ở đầu lượt.
 	var notice: Dictionary = Game.round_notices.get(_viewer.id, {})
 	if not notice.is_empty():
@@ -1105,6 +1170,12 @@ func _refresh() -> void:
 	_phone.pending_mail = _pending_mail()
 	_phone.refresh()
 	_pocket.refresh()
+	# Bảng nhiệm vụ phải kể đúng trạng thái ván ngay khi có gì đó đổi: tiến độ
+	# nhích một nấc là con số trên bảng đổi theo, không chờ mở lại mới thấy.
+	_missions.pending = _pending_missions()
+	_missions.locked = _is_locked()
+	_missions.refresh()
+	_refresh_board_button()
 
 
 ## Quân cờ vừa đặt chân sang một ô mới trong lúc chạy hoạt ảnh. Ô đó giờ mới
@@ -1253,9 +1324,9 @@ func _show_here(view: Dictionary) -> void:
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color]" % tr("Nhiệm vụ tại đây:"))
 		for quest: Dictionary in quests:
-			# Việc nhận qua hộp thư mang tên bức thư, và người nhờ việc mới là thứ
-			# người chơi nhớ chứ không phải mã nhiệm vụ.
-			lines.append("• %s — %s" % [quest.get("subject", ""), quest.get("from", "")])
+			# Tên việc và nơi giao việc mới là thứ người chơi nhớ, không phải mã
+			# nhiệm vụ.
+			lines.append("• %s — %s" % [quest.get("title", ""), quest.get("source", "")])
 
 	if _building_offer():
 		lines.append("")
@@ -1329,36 +1400,37 @@ func _rebuild_actions() -> void:
 		_add_ride_row()
 		return
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_actions.add_child(row)
+	# Cột dọc chứ không phải hàng ngang: mỗi việc một nút hình chữ nhật có tiêu
+	# đề và màu riêng, xếp chồng lên nhau cho dễ nhắm hơn ba biểu tượng nhỏ.
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_actions.add_child(column)
 
 	if not _path.is_empty():
-		var confirm := IconButton.make("flag",
+		var confirm := ActionButton.make("flag", "Xác nhận",
 			"Xác nhận đi theo đường đã chọn (%d ô).\nHết giờ mà chưa bấm thì vẫn đi theo đường này."
-				% _path.size())
+				% _path.size(), ActionButton.CONFIRM)
 		confirm.pressed.connect(func() -> void: _submit(_travel_intent()))
-		row.add_child(confirm)
+		column.add_child(confirm)
 
-		var clear := IconButton.make("cancel", "Bỏ đường đi đang chọn.")
+		var clear := ActionButton.make("cancel", "Huỷ bỏ", "Bỏ đường đi đang chọn.",
+			ActionButton.CANCEL)
 		clear.pressed.connect(func() -> void: _set_path([]))
-		row.add_child(clear)
-
-		row.add_child(VSeparator.new())
+		column.add_child(clear)
 
 	# Hàng nút tương tác của công trình tạm thời chưa dựng: phần hành động tại
 	# công trình còn đang chờ thiết kế. Dữ liệu và khâu kiểm tra hợp lệ vẫn giữ
 	# nguyên trong Game.observe()/validate(), chỉ chưa có nút để bấm.
 
-	var end_button := IconButton.make("hourglass",
+	var end_button := ActionButton.make("hourglass", "Đứng yên",
 		"Kết thúc lượt và đứng yên tại chỗ." if _path.is_empty()
-		else "Kết thúc lượt và đứng yên, bỏ đường đi đang chọn.")
+		else "Kết thúc lượt và đứng yên, bỏ đường đi đang chọn.", ActionButton.WAIT)
 	end_button.pressed.connect(func() -> void:
 		_board_view.show_path([])
 		_path.clear()
 		_submit(_with_orders(TurnIntent.wait_turn()))
 	)
-	row.add_child(end_button)
+	column.add_child(end_button)
 
 	_add_event_buttons()
 
@@ -1421,14 +1493,15 @@ func _add_event_buttons() -> void:
 			_open_work))
 		if _work.visible:
 			_actions.add_child(_text_button("Tạm rời bếp (xem bản đồ)", _close_work))
-			# Hàng biểu tượng ở góc màn hình đang phải lui, nên ba đường vào ấy
+			# Hàng biểu tượng ở góc màn hình đang phải lui, nên mấy đường vào ấy
 			# chuyển hẳn sang đây.
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 6)
 			for entry: Array in [
 					["Điện thoại", Callable(_pocket, "toggle_phone")],
 					["Túi đồ", Callable(_pocket, "open_bag")],
-					["Nhật ký", Callable(_pocket, "open_history")]]:
+					["Nhật ký", Callable(_pocket, "open_history")],
+					["Nhiệm vụ", Callable(self, "_toggle_missions")]]:
 				var button := _text_button(entry[0], entry[1])
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(button)
@@ -1532,10 +1605,44 @@ func _on_roster_changed(_roster: Array) -> void:
 	_refresh_players()
 
 
+## Chấm báo trên tấm bảng nhiệm vụ đếm những việc đang chờ người chơi động tay,
+## và cả tấm bảng đổi sang màu cảnh báo khi có việc sắp hết hạn — bảng nằm im
+## một chỗ trong cột vật dụng, không có dấu hiệu nào thì chẳng ai nhớ mà mở ra.
+func _bind_board_button() -> void:
+	_board_button = _pocket.task_button()
+	_board_button.draw.connect(func() -> void:
+		Badge.draw_on(_board_button, Rect2(Vector2.ZERO, _board_button.size),
+			Missions.attention_count(_viewer), get_theme_default_font())
+	)
+
+
 func _build_bottom_row() -> void:
 	var leave := IconButton.make("exit", "Rời ván và quay lại màn hình chính.", 34.0)
 	leave.pressed.connect(_on_leave_pressed)
 	_bottom.add_child(leave)
+
+
+## Mở bảng nhiệm vụ, bấm lần nữa thì đóng. Điện thoại và túi phải gập lại trước
+## — hai cửa sổ cùng bung ra thì chẳng đọc được cái nào.
+func _toggle_missions() -> void:
+	if _missions.is_open():
+		_missions.close()
+		return
+	_pocket.fold()
+	_missions.show_board()
+	_refresh()
+
+
+## Nút mở bảng nhiệm vụ, dựng lại chấm báo mỗi khi bảng đổi.
+func _refresh_board_button() -> void:
+	if not is_instance_valid(_board_button):
+		return
+	# Bảng đang mở thì tấm ảnh sáng lên, đúng như cái túi hay chiếc điện thoại.
+	_board_button.active = _missions.is_open()
+	_board_button.queue_redraw()
+	# Có việc sắp hết hạn thì cả cái nút chuyển sang màu cảnh báo.
+	_board_button.modulate = Color("#e0b877") \
+		if not Missions.urgent(_viewer, Game.round_number).is_empty() else Color.WHITE
 
 
 ## Ô đã đi qua nhưng giờ không đứng ở đó: chỉ còn nhớ khung cảnh và công

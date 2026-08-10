@@ -227,6 +227,40 @@ const EN := {
 	"...và %d dòng cũ hơn.": "...and %d older entries.",
 	"· cùng người khác": "· with someone else",
 
+	# Bảng nhiệm vụ
+	"BẢNG NHIỆM VỤ": "MISSION BOARD",
+	"NHIỆM VỤ": "MISSION",
+	"Bảng nhiệm vụ: những việc bạn đang được giao.":
+		"Mission board: the work you have been handed.",
+	"Tất cả": "All",
+	"Đang làm": "In progress",
+	"Sắp hết hạn": "Running out",
+	"Hoàn thành": "Done",
+	"Thất bại": "Failed",
+	"Lúc này bạn không mắc việc nào.": "You are not on the hook for anything right now.",
+	"Không có việc nào sắp hết hạn.": "Nothing is about to run out of time.",
+	"Chưa có việc nào hoàn thành.": "Nothing finished yet.",
+	"Chưa có việc nào thất bại.": "Nothing has failed yet.",
+	"Bảng còn trống. Việc sẽ tới từ hộp thư, từ nghề nghiệp và từ những gì xảy ra trong thành phố.":
+		"The board is empty. Work will come from your inbox, from your job, "
+		+ "and from whatever happens in the city.",
+	"BẮT BUỘC": "REQUIRED",
+	"· bắt buộc": "· required",
+	"Thưởng:": "Reward:",
+	"Chi tiết": "Details",
+	"← Về bảng": "← Back to the board",
+	"Điều kiện hoàn thành": "What finishes it",
+	"Thời hạn": "Deadline",
+	"Phần thưởng": "Reward",
+	"Nếu thất bại": "If it fails",
+	"Nhận nhiệm vụ": "Take the job",
+	"Bỏ qua": "Pass",
+	"Nhận thưởng": "Collect",
+	"Nhận thưởng · %s": "Collect · %s",
+	"Đã nhận, chờ hết lượt": "Taken, waiting for the turn to end",
+	"Đã bỏ qua, chờ hết lượt": "Passed, waiting for the turn to end",
+	"Đang chờ nhận thưởng cuối lượt": "Collecting at the end of the turn",
+
 	# Bảng điều khiển của bàn đấu
 	"Đã chơi": "Played",
 	"Đang thực thi lượt...": "Running the turn...",

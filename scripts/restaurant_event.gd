@@ -678,6 +678,9 @@ static func resolve_shift(actor: Player, orders: Array,
 		"text": "\n".join(lines),
 		"career": actor.career,
 		"career_delta": delta,
+		# Ca này gửi đi bao nhiêu đơn. Bảng nhiệm vụ đọc con số này để tính tiến độ
+		# cho những việc đếm đơn hàng.
+		"served": sent,
 	}
 
 	# Cạn uy tín nghề là đi ngay, không chờ hết hợp đồng.

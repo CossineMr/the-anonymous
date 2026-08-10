@@ -171,7 +171,7 @@ func _mail_card(letter: Dictionary) -> PanelContainer:
 	var state := Inbox.state_text(letter)
 	if not state.is_empty():
 		marks.add_child(PhoneData.line("· %s" % state, _state_color(letter), 10))
-	var progress := Inbox.progress_text(letter)
+	var progress := Inbox.progress_text(player, letter)
 	if not progress.is_empty() and letter.get("state", "") == Inbox.STATE_ACCEPTED:
 		marks.add_child(PhoneData.line(progress, MUTED, 10))
 	foot.add_child(marks)
@@ -279,21 +279,26 @@ func _quest_panel(letter: Dictionary) -> PanelContainer:
 	column.add_child(PhoneData.line(tr("Điều kiện hoàn thành"), MUTED, 10))
 	var goal := HBoxContainer.new()
 	goal.add_theme_constant_override("separation", 6)
-	var goal_line := PhoneData.line(Inbox.goal_text(letter), TEXT, 12, true)
+	var goal_line := PhoneData.line(Inbox.goal_text(player, letter), TEXT, 12, true)
 	goal_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	goal.add_child(goal_line)
-	var progress := Inbox.progress_text(letter)
+	var progress := Inbox.progress_text(player, letter)
 	if not progress.is_empty():
 		goal.add_child(PhoneData.line(progress,
 			READY if letter.get("state", "") == Inbox.STATE_DONE else MUTED, 12))
 	column.add_child(goal)
 
-	var reward := Inbox.reward_text(letter)
+	var reward := Inbox.reward_text(player, letter)
 	if not reward.is_empty():
 		column.add_child(PhoneData.line(tr("Phần thưởng"), MUTED, 10))
 		column.add_child(PhoneData.line(reward, PLACE, 12))
 
-	column.add_child(PhoneData.line(Inbox.deadline_text(letter, Game.round_number),
+	var penalty := Inbox.penalty_text(player, letter)
+	if not penalty.is_empty():
+		column.add_child(PhoneData.line(tr("Nếu thất bại"), MUTED, 10))
+		column.add_child(PhoneData.line(penalty, DEADLINE, 12))
+
+	column.add_child(PhoneData.line(Inbox.deadline_text(player, letter, Game.round_number),
 		DEADLINE if letter.get("state", "") == Inbox.STATE_EXPIRED else MUTED, 10))
 	return panel
 
@@ -326,11 +331,11 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 					letter.get("decline_label", tr("Bỏ qua")), id, Inbox.ACT_DECLINE))
 			elif not (letter.get("reward", {}) as Dictionary).is_empty():
 				buttons.append(_answer_button(
-					tr("Nhận quà · %s") % Inbox.reward_text(letter), id, Inbox.ACT_CLAIM))
+					tr("Nhận quà · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
 
 		Inbox.STATE_DONE:
 			buttons.append(_answer_button(
-				tr("Nhận thưởng · %s") % Inbox.reward_text(letter), id, Inbox.ACT_CLAIM))
+				tr("Nhận thưởng · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
 
 	return buttons
 

@@ -336,6 +336,7 @@ func _ready() -> void:
 	_check_history()
 	_check_feed()
 	_check_inbox()
+	await _check_missions()
 
 	print("\n=== HẾT GIỜ SUY NGHĨ THÌ TỰ CHỐT LƯỢT ===")
 	Game.start_game([{"id": "1", "name": "Một"}, {"id": "2", "name": "Hai"}], 999)
@@ -2096,10 +2097,10 @@ func _check_inbox() -> void:
 	assert(Game.round_number >= Inbox.FIRST_QUEST_ROUND,
 		"Người thuê việc không được tìm tới trước lượt %d" % Inbox.FIRST_QUEST_ROUND)
 	print("  lượt %d, %s viết: %s" % [Game.round_number, quest["from"], quest["subject"]])
-	print("  điều kiện: %s · thưởng %s · %s" % [Inbox.goal_text(quest),
-		Inbox.reward_text(quest), Inbox.deadline_text(quest, Game.round_number)])
-	assert(not Inbox.goal_text(quest).is_empty(), "Nhiệm vụ nào cũng phải nói rõ điều kiện")
-	assert(not Inbox.reward_text(quest).is_empty(), "Nhiệm vụ nào cũng phải có phần thưởng")
+	print("  điều kiện: %s · thưởng %s · %s" % [Inbox.goal_text(an, quest),
+		Inbox.reward_text(an, quest), Inbox.deadline_text(an, quest, Game.round_number)])
+	assert(not Inbox.goal_text(an, quest).is_empty(), "Nhiệm vụ nào cũng phải nói rõ điều kiện")
+	assert(not Inbox.reward_text(an, quest).is_empty(), "Nhiệm vụ nào cũng phải có phần thưởng")
 
 	print("\n=== INBOX: NHẬN VIỆC CŨNG PHẢI CHỜ TỚI CUỐI LƯỢT ===")
 	var accept := TurnIntent.wait_turn()
@@ -2115,14 +2116,15 @@ func _check_inbox() -> void:
 	assert(not clash["ok"])
 
 	Game.execute_round({"p1": accept.to_dict()})
-	print("  sau lượt: %s · %s" % [quest["state"], Inbox.deadline_text(quest, Game.round_number)])
+	print("  sau lượt: %s · %s" % [quest["state"], Inbox.deadline_text(an, quest, Game.round_number)])
 	assert(quest["state"] == Inbox.STATE_ACCEPTED, "Cuối lượt thư mới thật sự được trả lời")
 	assert(Inbox.active_quests(an).size() == 1, "Việc đã nhận phải nằm trong danh sách đang làm")
 
 	print("\n=== INBOX: LÀM XONG MỚI CÓ THƯỞNG, VÀ PHẢI TỰ ĐI NHẬN ===")
 	# Ép cho việc xong ngay, dù đó là việc gì: điều kiện của từng kiểu nhiệm vụ đã
 	# được luật riêng của nó lo, ở đây chỉ soát khâu trả công.
-	quest["progress"] = Inbox.target(quest)
+	var job := Inbox.mission_of(an, quest)
+	Missions.set_progress(an, job.id, job.target)
 	Game.phase = Game.Phase.PLANNING
 	var early := TurnIntent.wait_turn()
 	early.orders.append({"kind": Game.ORDER_MAIL, "id": quest["id"], "act": Inbox.ACT_CLAIM})
@@ -2194,6 +2196,374 @@ func _check_inbox() -> void:
 	assert(quiet.mail.size() >= 3, "Hộp thư im quá, cả ván không có gì để đọc")
 	for i in range(1, when.size()):
 		assert(int(when[i]) > int(when[i - 1]), "Hai bức thư không được rơi vào cùng một lượt")
+
+
+## Ba nhiệm vụ mẫu, mỗi cái soi một góc khác của bảng: một việc đếm nhiều lần có
+## cả thưởng lẫn phạt, một việc chỉ làm một lần, và một việc trả công bằng hai
+## thứ cùng lúc.
+##
+## Chúng được dựng ở đây chứ không nằm trong tệp dữ liệu của ván: đây là việc để
+## soi hệ thống, không phải nội dung để chơi.
+func _mock_missions() -> Array[Dictionary]:
+	return [
+		{
+			"title": "Hoàn thành đơn hàng",
+			"description": "Hoàn thành 3 đơn hàng trước khi hết thời hạn.",
+			"source": Mission.SRC_JOB, "source_id": "restaurant_staff",
+			"kind": Mission.KIND_JOB, "event": Missions.EV_ORDER,
+			"target": 3, "duration": 5,
+			"reward": {"money": 200}, "penalty": {"money": 100},
+		},
+		{
+			"title": "Đăng tin nóng",
+			"description": "Đăng một bản tin về sự kiện vừa xảy ra.",
+			"source": Mission.SRC_JOB, "source_id": "newsroom",
+			"kind": Mission.KIND_ACTION, "event": Missions.EV_POST,
+			"target": 1, "duration": 4,
+			"reward": {"money": 150},
+		},
+		{
+			"title": "Giúp đỡ người gặp nạn",
+			"description": "Thực hiện hành động giúp đỡ người gặp nạn.",
+			"source": Mission.SRC_EVENT, "source_id": "accident",
+			"kind": Mission.KIND_ACTION, "event": Missions.EV_ACTION, "tag": "help_victim",
+			"target": 1, "duration": 3,
+			"reward": {"money": 100, "reputation": 5},
+		},
+	]
+
+
+## Tiền tự vào ví khi một lượt vừa mở: trợ cấp của người chưa có việc, hoặc
+## lương của người đang đi làm. Gọi ngay sau `_idle_round()` để trừ khoản này ra
+## khi soi xem hình phạt đã lấy đi bao nhiêu.
+func _income_at(actor: Player) -> int:
+	if actor.has_job():
+		return Game.wage_of(actor)
+	return Player.SUBSIDY if Game.is_subsidy_round(Game.round_number) else 0
+
+
+## Chạy hết một lượt mà không ai làm gì, để đồng hồ của bảng nhiệm vụ nhích một
+## nấc.
+func _idle_round(ids: Array) -> void:
+	var intents := {}
+	for id: String in ids:
+		intents[id] = TurnIntent.wait_turn().to_dict()
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round(intents)
+	Game.begin_next_round()
+
+
+## Gom mọi dòng chữ đang hiện trên một tấm bảng lại thành một chuỗi, để soi xem
+## giao diện có đang kể đúng trạng thái ván không.
+func _board_text(node: Node) -> String:
+	var parts: PackedStringArray = []
+	if node is Label:
+		parts.append((node as Label).text)
+	elif node is Button:
+		parts.append((node as Button).text)
+	for child in node.get_children():
+		parts.append(_board_text(child))
+	return " | ".join(parts)
+
+
+func _check_missions() -> void:
+	print("\n=== BẢNG NHIỆM VỤ: GIAO VIỆC, NHẬN VIỆC, VÀ MỖI NGƯỜI MỘT BẢNG ===")
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260901, 15)
+	var an: Player = Game.players["p1"]
+	var binh: Player = Game.players["p2"]
+	var mocks := _mock_missions()
+
+	assert(Missions.all(an).is_empty(), "Đầu ván bảng nhiệm vụ phải trống")
+
+	# 1 & 2: tạo được nhiệm vụ, và nhiệm vụ biết nó của ai.
+	var orders := Game.give_mission("p1", mocks[0])
+	assert(orders != null, "Không tạo nổi nhiệm vụ mẫu")
+	print("  giao cho An: %s (%s · %s)" % [orders.title, Missions.goal_text(orders),
+		Missions.status_text(orders)])
+	assert(orders.player_id == "p1", "Nhiệm vụ phải nhớ nó thuộc về ai")
+	assert(orders.status == Mission.Status.AVAILABLE, "Việc mới giao thì còn chờ được nhận")
+	assert(Missions.all(binh).is_empty(), "Việc của An không được nằm trên bảng của Bình")
+
+	# Mã trùng thì không được đặt lên bảng lần nữa. Lời cảnh báo ngay dưới đây là
+	# cố ý: đây chính là chỗ đang soi.
+	print("  (thử đặt một việc trùng mã — lời cảnh báo dưới đây là cố ý)")
+	var twin := mocks[0].duplicate(true)
+	twin["id"] = orders.id
+	assert(Game.give_mission("p1", twin) == null, "Hai nhiệm vụ không được trùng mã")
+	assert(Missions.all(an).size() == 1, "Nhiệm vụ trùng mã vẫn lọt lên bảng")
+
+	# 3: nhận việc, và đồng hồ chỉ chạy từ lúc nhận.
+	var taken := Game.round_number
+	assert(Missions.accept(an, orders.id, taken)["ok"])
+	print("  nhận ở lượt %d, hạn %d lượt -> lượt cuối còn làm được là %d"
+		% [taken, orders.duration, orders.deadline_turn])
+	assert(orders.status == Mission.Status.ACTIVE)
+	assert(orders.deadline_turn == taken + orders.duration - 1,
+		"Nhận ở lượt %d với hạn %d lượt thì lượt cuối phải là %d"
+		% [taken, orders.duration, taken + orders.duration - 1])
+	assert(orders.remaining_turns(taken) == orders.duration,
+		"Ngay lượt nhận thì còn nguyên %d lượt" % orders.duration)
+	assert(not Missions.accept(an, orders.id, taken)["ok"], "Không nhận được hai lần")
+
+	print("\n=== BẢNG NHIỆM VỤ: TIẾN ĐỘ CHỈ NHÍCH TỚI ĐÍCH RỒI DỪNG ===")
+	# 4 & 5: tiến độ nhích từng nấc và không bao giờ vượt đích.
+	Missions.record(an, Missions.EV_ORDER, 1)
+	print("  gửi 1 đơn -> %s" % Missions.progress_text(orders))
+	assert(orders.progress == 1)
+	# Việc không cùng tên thì bảng đứng yên.
+	Missions.record(an, Missions.EV_POST, 5)
+	assert(orders.progress == 1, "Chuyện khác không được làm nhích việc này")
+	Missions.record(an, Missions.EV_ORDER, 99)
+	print("  gửi thêm 99 đơn -> %s" % Missions.progress_text(orders))
+	assert(orders.progress == orders.target, "Tiến độ vượt quá đích")
+
+	# 6 & 7: đủ đích thì xong, và xong rồi thì thôi không xong lần nữa.
+	var finished := Missions.settle(an)
+	print("  chốt cuối lượt -> %s" % Missions.status_text(orders))
+	assert(finished.size() == 1 and finished[0] == orders)
+	assert(orders.status == Mission.Status.COMPLETED)
+	assert(Missions.settle(an).is_empty(), "Một việc không được xong tới hai lần")
+
+	# 8: thưởng chỉ trao đúng một lần.
+	var purse := an.money
+	var paid := Missions.claim(an, orders.id)
+	print("  lấy thưởng: ví %d -> %d $ (%s)" % [purse, an.money, paid["text"]])
+	assert(paid["ok"] and orders.status == Mission.Status.CLAIMED)
+	assert(an.money == purse + int((orders.reward as Dictionary)["money"]),
+		"Tiền công phải vào ví đúng bằng phần thưởng đã hứa")
+	var again := Missions.claim(an, orders.id)
+	print("  lấy thưởng lần nữa -> %s | %s" % [again["ok"], again["reason"]])
+	assert(not again["ok"] and an.money == purse + 200, "Thưởng bị trao hai lần")
+	# Việc đã lấy thưởng thì không hỏng được nữa.
+	assert(not Missions.fail(an, orders.id)["ok"], "Việc đã xong mà vẫn hỏng được")
+
+	print("\n=== BẢNG NHIỆM VỤ: HẠN ĐẾM THEO LƯỢT, HẾT HẠN LÀ HỎNG ===")
+	# 9, 10, 11, 12: hạn đếm ngược đúng, hết hạn thì hỏng, và chỉ phạt một lần.
+	Game.start_game([{"id": "p1", "name": "An"}], 20260902, 15)
+	an = Game.players["p1"]
+	var start := Game.round_number
+	var late := Game.give_mission("p1", mocks[0])
+	Missions.accept(an, late.id, start)
+	var seen: Array = []
+	for i in late.duration:
+		seen.append(late.remaining_turns(Game.round_number))
+		assert(late.status == Mission.Status.ACTIVE,
+			"Lượt %d vẫn còn trong hạn mà việc đã hỏng" % Game.round_number)
+		_idle_round(["p1"])
+	print("  nhận ở lượt %d, số lượt còn lại qua từng lượt: %s" % [start, seen])
+	assert(seen == [5, 4, 3, 2, 1], "Đồng hồ đếm ngược sai nhịp")
+	print("  qua lượt %d -> %s · %s" % [Game.round_number, Missions.status_text(late),
+		Missions.deadline_text(late, Game.round_number)])
+	assert(late.status == Mission.Status.FAILED, "Quá hạn mà việc vẫn còn sống")
+	assert(late.remaining_turns(Game.round_number) == 0, "Số lượt còn lại không được âm")
+	# Chơi thêm mấy lượt nữa: con số vẫn là 0 chứ không tụt xuống dưới.
+	for i in 3:
+		_idle_round(["p1"])
+	assert(late.remaining_turns(Game.round_number) == 0, "Số lượt còn lại không được âm")
+
+	var wallet := an.money
+	var fined := Missions.fail(an, late.id)
+	print("  phạt lần nữa -> %s | %s (ví vẫn %d $)" % [fined["ok"], fined["reason"], an.money])
+	assert(not fined["ok"] and an.money == wallet, "Hình phạt bị giáng xuống hai lần")
+
+	print("\n=== BẢNG NHIỆM VỤ: THƯỞNG VÀ PHẠT NHIỀU THỨ CÙNG LÚC ===")
+	# 16, 17, 18: việc không có hình phạt vẫn hỏng bình thường; thưởng và phạt
+	# đều nhận được nhiều thứ một lúc.
+	Game.start_game([{"id": "p1", "name": "An"}], 20260903, 15)
+	an = Game.players["p1"]
+	var plain := Game.give_mission("p1", mocks[1])
+	Missions.accept(an, plain.id, Game.round_number)
+	var before := an.money
+	var income := 0
+	for i in plain.duration:
+		_idle_round(["p1"])
+		income += _income_at(an)
+	print("  việc không phạt gì: %s, ví %d -> %d $ (thu nhập trong quãng đó %d $)"
+		% [Missions.status_text(plain), before, an.money, income])
+	assert(plain.status == Mission.Status.FAILED, "Việc không có hình phạt vẫn phải hỏng được")
+	assert(Missions.penalty_text(plain).is_empty(), "Việc mẫu này lẽ ra không phạt gì")
+	assert(an.money == before + income, "Việc không định nghĩa hình phạt mà vẫn bị trừ tiền")
+
+	var rich := Game.give_mission("p1", {
+		"title": "Việc trả công hậu hĩnh",
+		"kind": Mission.KIND_ACTION, "event": Missions.EV_ACTION, "tag": "help_victim",
+		"reward": {"money": 100, "reputation": 5, "item": {"id": "medal", "name": "Kỷ niệm chương"}},
+		"penalty": {"money": 50, "reputation": 3, "status": "mệt mỏi"},
+	})
+	Missions.accept(an, rich.id, Game.round_number)
+	print("  thưởng: %s · phạt: %s"
+		% [Missions.reward_text(rich), Missions.penalty_text(rich)])
+	var cash := an.money
+	var fame := an.reputation
+	Missions.record(an, Missions.EV_ACTION, 1, "help_victim")
+	Missions.settle(an)
+	Missions.claim(an, rich.id)
+	print("  nhận thưởng: ví %d -> %d $, uy tín %d -> %d, túi có %d món"
+		% [cash, an.money, fame, an.reputation, an.item_count()])
+	assert(an.money == cash + 100 and an.reputation == fame + 5)
+	assert(not an.find_item("medal").is_empty(), "Vật phẩm thưởng không vào túi")
+
+	var punished := Game.give_mission("p1", {
+		"title": "Việc phạt nặng", "kind": Mission.KIND_COUNT, "event": Missions.EV_WALK,
+		"target": 9, "duration": 1,
+		"penalty": {"money": 50, "reputation": 3, "status": "mệt mỏi"},
+	})
+	Missions.accept(an, punished.id, Game.round_number)
+	cash = an.money
+	fame = an.reputation
+	_idle_round(["p1"])
+	var earned := _income_at(an)
+	print("  quá hạn: ví %d -> %d $ (thu nhập %d $), uy tín %d -> %d, đang mang %s"
+		% [cash, an.money, earned, fame, an.reputation, an.statuses])
+	assert(punished.status == Mission.Status.FAILED)
+	assert(an.money == cash + earned - 50 and an.reputation == fame - 3)
+	assert(an.has_status("mệt mỏi"), "Hình phạt trạng thái không được ghi vào nhân vật")
+
+	print("\n=== BẢNG NHIỆM VỤ: BỎ VIỆC THÌ NÓ RỜI KHỎI BẢNG ===")
+	# 19: việc đã gỡ thì không còn nằm trong danh sách nào nữa.
+	var dropped := Game.give_mission("p1", mocks[2])
+	Missions.accept(an, dropped.id, Game.round_number)
+	assert(Missions.find(an, dropped.id) != null)
+	assert(Missions.remove(an, dropped.id), "Không gỡ được việc khỏi bảng")
+	print("  gỡ xong: còn %d việc đang làm, tìm lại thì %s"
+		% [Missions.active(an).size(), Missions.find(an, dropped.id)])
+	assert(Missions.find(an, dropped.id) == null)
+	for mission: Mission in Missions.active(an):
+		assert(mission.id != dropped.id, "Việc đã gỡ vẫn còn trong danh sách đang làm")
+	assert(not Missions.remove(an, "khong-co-that"), "Gỡ một việc không có thật phải trả về false")
+
+	print("\n=== BẢNG NHIỆM VỤ: HAI NGƯỜI HAI BẢNG, KHÔNG AI LÀM HỘ AI ===")
+	# 14 & 15: mỗi người một bảng, và việc của người này không nhích cho người kia.
+	Game.start_game([{"id": "p1", "name": "An"}, {"id": "p2", "name": "Bình"}], 20260904, 15)
+	an = Game.players["p1"]
+	binh = Game.players["p2"]
+	var an_job := Game.give_mission("p1", mocks[1])
+	var binh_job := Game.give_mission("p2", mocks[1])
+	Missions.accept(an, an_job.id, Game.round_number)
+	Missions.accept(binh, binh_job.id, Game.round_number)
+	assert(an_job.id != binh_job.id, "Hai người phải có hai mã nhiệm vụ khác nhau")
+	assert(an_job.player_id == "p1" and binh_job.player_id == "p2")
+
+	# An đăng một bài; chỉ bảng của An được nhích.
+	var tell := TurnIntent.wait_turn()
+	tell.orders.append({"kind": Game.ORDER_POST, "post": Game.POST_LOG,
+		"text": "Vừa có chuyện xảy ra ở góc phố.", "where": false, "anon": false})
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"p1": tell.to_dict(), "p2": TurnIntent.wait_turn().to_dict()})
+	print("  An đăng bài -> An %s · %s, Bình %s · %s" % [
+		Missions.progress_text(an_job), Missions.status_text(an_job),
+		Missions.progress_text(binh_job), Missions.status_text(binh_job)])
+	assert(an_job.status == Mission.Status.COMPLETED, "Việc của An phải xong")
+	assert(binh_job.progress == 0 and binh_job.status == Mission.Status.ACTIVE,
+		"Việc của An làm nhích luôn cả việc của Bình")
+
+	print("\n=== BẢNG NHIỆM VỤ: CẤT ĐI RỒI DỰNG LẠI VẪN Y NGUYÊN ===")
+	# 13: ván này chưa có chỗ lưu, nhưng bảng đã sẵn sàng cho ngày có — cất thành
+	# dữ liệu thuần rồi dựng lại thì tiến độ, hạn và cả cái chốt chống trao thưởng
+	# hai lần đều phải trở về nguyên vẹn.
+	Missions.claim(an, an_job.id)
+	var kept := Game.mission_snapshot(an)
+	var restored: Array[Mission] = []
+	for row: Dictionary in kept:
+		restored.append(Mission.from_dict(row))
+	an.missions = restored
+	var back := Missions.find(an, an_job.id)
+	print("  dựng lại %d việc: %s · %s · %s" % [restored.size(), back.title,
+		Missions.status_text(back), Missions.progress_text(back)])
+	assert(back != null and back.status == Mission.Status.CLAIMED)
+	assert(back.progress == an_job.progress and back.deadline_turn == an_job.deadline_turn)
+	assert(back.rewarded, "Dựng lại mà quên mất là đã trả công rồi")
+	var kitty := an.money
+	assert(not Missions.claim(an, back.id)["ok"], "Dựng lại xong lại lấy thưởng được lần nữa")
+	assert(an.money == kitty, "Dựng lại xong thưởng bị trao thêm một lần")
+
+	print("\n=== BẢNG NHIỆM VỤ: NHẬN VIỆC CŨNG PHẢI CHỜ TỚI CUỐI LƯỢT ===")
+	Game.start_game([{"id": "p1", "name": "An"}], 20260905, 15)
+	an = Game.players["p1"]
+	var offer := Game.give_mission("p1", mocks[2])
+	Game.phase = Game.Phase.PLANNING
+	var take := TurnIntent.wait_turn()
+	take.orders.append({"kind": Game.ORDER_MISSION, "id": offer.id,
+		"act": Game.MISSION_ACCEPT})
+	assert(Game.validate("p1", take)["ok"])
+	assert(offer.status == Mission.Status.AVAILABLE, "Bấm nhận đã đổi trạng thái ngay")
+	# Nhận rồi lại bỏ trong cùng một lượt thì hai câu trả lời chọi nhau.
+	var clash := TurnIntent.wait_turn()
+	clash.orders.append({"kind": Game.ORDER_MISSION, "id": offer.id, "act": Game.MISSION_ACCEPT})
+	clash.orders.append({"kind": Game.ORDER_MISSION, "id": offer.id, "act": Game.MISSION_ABANDON})
+	var refused := Game.validate("p1", clash)
+	print("  vừa nhận vừa bỏ một việc -> %s | %s" % [refused["ok"], refused["reason"]])
+	assert(not refused["ok"])
+	# Đòi thưởng khi việc còn dở cũng không được.
+	var early := TurnIntent.wait_turn()
+	early.orders.append({"kind": Game.ORDER_MISSION, "id": offer.id, "act": Game.MISSION_CLAIM})
+	var too_soon := Game.validate("p1", early)
+	print("  đòi thưởng khi việc còn chưa nhận -> %s | %s"
+		% [too_soon["ok"], too_soon["reason"]])
+	assert(not too_soon["ok"])
+	# Việc không có thật thì cũng không làm ván sập.
+	var ghost := TurnIntent.wait_turn()
+	ghost.orders.append({"kind": Game.ORDER_MISSION, "id": "khong-co-that",
+		"act": Game.MISSION_ACCEPT})
+	assert(not Game.validate("p1", ghost)["ok"], "Việc không có thật mà vẫn nhận được")
+
+	Game.execute_round({"p1": take.to_dict()})
+	print("  sau lượt: %s · %s" % [Missions.status_text(offer),
+		Missions.deadline_text(offer, Game.round_number)])
+	assert(offer.status == Mission.Status.ACTIVE, "Cuối lượt việc mới thật sự được nhận")
+
+	print("\n=== BẢNG NHIỆM VỤ: MÀN HÌNH PHẢI THEO KỊP TRẠNG THÁI VÁN ===")
+	# 20: tiến độ đổi thì chữ trên bảng đổi theo ngay, không chờ mở lại mới thấy.
+	Game.start_game([{"id": "p1", "name": "An"}], 20260906, 15)
+	an = Game.players["p1"]
+	var watched := Game.give_mission("p1", mocks[0])
+	Missions.accept(an, watched.id, Game.round_number)
+
+	var screen := Control.new()
+	add_child(screen)
+	screen.size = Vector2(1600.0, 900.0)
+	var board := MissionBoard.new()
+	screen.add_child(board)
+	board.setup(an)
+	board.show_board()
+	await get_tree().process_frame
+	var shown := _board_text(board)
+	print("  bảng đang hiện: %s" % watched.title)
+	assert(shown.contains(watched.title), "Bảng không hiện việc đang làm")
+	assert(shown.contains("0/3"), "Bảng không hiện tiến độ 0/3")
+	assert(shown.contains("Còn 5 lượt"), "Bảng không hiện số lượt còn lại")
+
+	Missions.record(an, Missions.EV_ORDER, 2)
+	board.refresh()
+	await get_tree().process_frame
+	shown = _board_text(board)
+	print("  sau khi gửi 2 đơn, bảng hiện tiến độ mới")
+	assert(shown.contains("2/3"), "Tiến độ đổi mà bảng vẫn kể chuyện cũ")
+
+	# Bộ lọc: việc đang làm thì nằm ở mục đang làm, chưa nằm ở mục hoàn thành.
+	board.filter = MissionBoard.FILTER_DONE
+	board.refresh()
+	await get_tree().process_frame
+	assert(not _board_text(board).contains(watched.title),
+		"Việc còn dở mà đã lọt vào mục hoàn thành")
+	board.filter = MissionBoard.FILTER_ACTIVE
+	board.refresh()
+	await get_tree().process_frame
+	assert(_board_text(board).contains(watched.title), "Việc đang làm biến mất khỏi mục đang làm")
+
+	# Trang chi tiết phải nói đủ điều kiện, thưởng và phạt.
+	board.open_id = watched.id
+	board.refresh()
+	await get_tree().process_frame
+	var detail := _board_text(board)
+	print("  trang chi tiết nói đủ: điều kiện, thưởng, phạt, nguồn")
+	assert(detail.contains(watched.description), "Chi tiết thiếu lời mô tả")
+	assert(detail.contains(Missions.goal_text(watched)), "Chi tiết thiếu điều kiện hoàn thành")
+	assert(detail.contains("+200 $"), "Chi tiết thiếu phần thưởng")
+	assert(detail.contains("-100 $") or detail.contains("−100 $"),
+		"Chi tiết thiếu hình phạt")
+	assert(detail.contains(Missions.source_text(watched)), "Chi tiết thiếu nguồn giao việc")
+	screen.queue_free()
 
 
 func _teleport(player_id: String, to: Vector2i) -> void:

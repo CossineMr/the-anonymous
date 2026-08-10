@@ -18,6 +18,13 @@ const BAG := "res://art/UTILITIES/BAG.png"
 const BAG_TOUCH := "res://art/UTILITIES/BAG_TOUCH.png"
 const HISTORY := "res://art/UTILITIES/HISTORY.png"
 const HISTORY_TOUCH := "res://art/UTILITIES/HISTORY_TOUCH.png"
+## Bảng nhiệm vụ chỉ có một tấm, không có tấm chạm tay riêng.
+const TASK := "res://art/UTILITIES/TASK.png"
+
+## Tờ giấy mà bảng nhiệm vụ trải ra: có đinh ghim ở góc trên bên trái, kẹp giấy
+## ở góc trên bên phải và cây bút chì nằm chéo ở góc dưới bên phải. Chữ phải
+## tránh ba chỗ ấy ra, xem mấy hằng số INSET_* của MissionBoard.
+const TASK_BOARD := "res://art/UTILITIES/TASK_BOARD.png"
 const RIDE_CAR := "res://art/UTILITIES/GREEN_SM.png"
 
 static var _textures: Dictionary = {}

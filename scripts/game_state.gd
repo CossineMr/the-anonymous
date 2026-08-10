@@ -63,6 +63,13 @@ const ORDER_BUY := "buy"
 const ORDER_POST := "post"
 const ORDER_MAIL := "mail"         ## trả lời một bức thư trong hộp thư INBOX
 const ORDER_DISLIKE := "dislike"   ## phản đối một bài trên BUBBLE
+const ORDER_MISSION := "mission"   ## trả lời một việc trên bảng nhiệm vụ
+
+## Ba cách trả lời một việc trên bảng nhiệm vụ. Chúng đi kèm quyết định của lượt
+## chứ không chiếm chỗ của nó, và chỉ thành sự thật ở Giai đoạn Thực thi.
+const MISSION_ACCEPT := "accept"    ## nhận việc
+const MISSION_CLAIM := "claim"      ## tới lấy thưởng
+const MISSION_ABANDON := "abandon"  ## bỏ một việc chưa nhận
 
 ## Một lượt phản đối lấy đi bấy nhiêu uy tín của người đăng. Nhà truyền thông thì
 ## nặng hơn hẳn: cả bàn biết họ là ai và biết họ có nghề nhìn ra tin thật tin giả,
@@ -159,6 +166,11 @@ var round_notices: Dictionary = {}
 ## mỗi khi mở lượt.
 var mail_arrivals: Dictionary = {}
 
+## Lượt này ai được giao thẳng mấy việc mới: player_id -> số nhiệm vụ. Chỉ đếm
+## việc do các hệ thống trong ván giao tận tay; việc mời qua hộp thư thì đã có
+## lời nhắc của hộp thư rồi. Dọn sạch mỗi khi mở lượt.
+var mission_arrivals: Dictionary = {}
+
 ## Ca làm ở quán ăn của lượt này đã được chấm cho ai: player_id -> true.
 ##
 ## Ca làm là thứ duy nhất trong ván không dựng lại được từ hạt giống — kết quả
@@ -254,6 +266,7 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	pay_subsidy()
 	# Mở máy ra ở lượt đầu là đã có lời chào của FLOW nằm sẵn trong hộp thư.
 	round_notices.clear()
+	mission_arrivals.clear()
 	_deliver_mail()
 
 	game_started.emit(board)
@@ -329,6 +342,7 @@ func world_snapshot() -> Dictionary:
 			"statuses": p.statuses.duplicate(),
 			"inventory": p.inventory.size(),
 			"quests": p.quests().size(),
+			"missions": mission_snapshot(p),
 			"mail": p.mail.size(),
 			"discovered": p.discovered.size(),
 		}
@@ -361,7 +375,47 @@ func world_snapshot() -> Dictionary:
 		"buildings": building_states,
 		"events": active_events,
 		"occupied_tiles": occupied,
+		"mission_serials": _mission_serials(),
 	}
+
+
+## Cả bảng nhiệm vụ của một người dưới dạng thuần dữ liệu.
+##
+## Trò chơi chưa có chỗ lưu ván, nhưng bảng nhiệm vụ thì đã sẵn sàng cho ngày
+## có: cất mảng này đi rồi dựng lại bằng `Mission.from_dict()` là mọi tiến độ,
+## thời hạn và cả những cái chốt chống trao thưởng hai lần đều trở về nguyên vẹn.
+func mission_snapshot(actor: Player) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if actor == null:
+		return out
+	for mission: Mission in actor.missions:
+		out.append(mission.to_dict())
+	return out
+
+
+## Những việc đang làm của một người, viết gọn cho giao diện đọc.
+func _quest_rows(actor: Player) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for mission: Mission in Missions.active(actor):
+		out.append({
+			"id": mission.id,
+			"title": mission.title,
+			"source": Missions.source_text(mission),
+			"goal": Missions.goal_text(mission),
+			"progress": Missions.progress_text(mission),
+			"left": mission.remaining_turns(round_number),
+			"urgent": mission.is_urgent(round_number),
+		})
+	return out
+
+
+## Số việc đã từng giao cho mỗi người, phần còn lại của bảng nhiệm vụ cần cất đi
+## để mã nhiệm vụ dựng lại không đụng vào mã cũ.
+func _mission_serials() -> Dictionary:
+	var out := {}
+	for id: String in player_order:
+		out[id] = (players[id] as Player).mission_serial
+	return out
 
 
 # --- Bước 2 & 3: dữ liệu ô hiện tại và những gì được phép thấy -------------
@@ -421,10 +475,15 @@ func observe(player_id: String) -> Dictionary:
 			"reputation_max": Player.REPUTATION_MAX,
 			"statuses": actor.statuses,
 			"inventory": actor.inventory,
-			"quests": actor.quests(),
+			# Việc đang làm, dạng thuần dữ liệu: giao diện đọc từ đây chứ không
+			# cầm thẳng đối tượng nhiệm vụ của ván.
+			"quests": _quest_rows(actor),
 			"messages": actor.phone.messages.size(),
 			# Số thư đang chờ đọc, chờ trả lời hoặc chờ lấy thưởng.
 			"mail_waiting": Inbox.attention_count(actor),
+			# Số việc trên bảng đang chờ người chơi: chưa nhận, hoặc xong mà chưa
+			# lấy thưởng.
+			"missions_waiting": Missions.attention_count(actor),
 			# Nghề nghiệp và công việc đang làm — chỉ mình người chơi thấy.
 			"job": actor.job,
 			"job_name": catalog.job_name(actor.job) if actor.has_job() else "",
@@ -449,9 +508,9 @@ func observe(player_id: String) -> Dictionary:
 	}
 
 
-## Nhiệm vụ đang nhận mà việc phải làm nằm đúng ở ô này. Nhiệm vụ nhận qua hộp
-## thư INBOX phần lớn không gắn với một chỗ nào cả — chỉ những lá thư nhờ tới tận
-## một công trình mới hiện lên ở đây, và chỉ khi người chơi đang đứng tại đó.
+## Nhiệm vụ đang làm mà chỗ phải tới nằm đúng ở ô này. Phần lớn nhiệm vụ không
+## gắn với một chỗ nào cả — chỉ những việc nhờ tới tận một công trình mới hiện
+## lên ở đây, và chỉ khi người chơi đang đứng tại đó.
 func quests_available_at(player_id: String) -> Array:
 	var actor := player(player_id)
 	if actor == null:
@@ -460,12 +519,13 @@ func quests_available_at(player_id: String) -> Array:
 	if tile == null:
 		return []
 	var result: Array = []
-	for quest: Dictionary in actor.quests():
-		var goal: Dictionary = quest.get("goal", {})
-		if goal.get("kind", "") != Inbox.GOAL_VISIT:
-			continue
-		if goal.get("target", "") in tile.buildings:
-			result.append(quest)
+	for building_id: String in tile.buildings:
+		for mission: Mission in Missions.reaching(actor, building_id):
+			result.append({
+				"id": mission.id,
+				"title": mission.title,
+				"source": Missions.source_text(mission),
+			})
 	return result
 
 
@@ -534,6 +594,14 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
 				if not mail_check["ok"]:
 					return mail_check
+			ORDER_MISSION:
+				# Một nhiệm vụ cũng chỉ được trả lời một lần trong một lượt.
+				if answered.has(id):
+					return {"ok": false, "reason": "Nhiệm vụ này bạn đã trả lời trong lượt rồi."}
+				answered[id] = true
+				var mission_check := check_mission_act(actor, id, entry.get("act", ""))
+				if not mission_check["ok"]:
+					return mission_check
 			ORDER_DISLIKE:
 				if answered.has(id):
 					return {"ok": false, "reason": "Bài này bạn đã phản đối trong lượt rồi."}
@@ -552,6 +620,26 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				% [spend, fare, actor.money]}
 		return {"ok": false, "reason":
 			"Đơn hàng hết %d $, mà bạn chỉ còn %d $." % [spend, actor.money]}
+	return {"ok": true, "reason": ""}
+
+
+## Cách trả lời một việc trên bảng có hợp lệ không. Giao diện hỏi trước khi cho
+## bấm, Giai đoạn Thực thi hỏi lại lần nữa trước khi ghi.
+func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictionary:
+	var mission := Missions.find(actor, mission_id)
+	if mission == null:
+		return {"ok": false, "reason": "Không tìm thấy nhiệm vụ này trên bảng."}
+	match act:
+		MISSION_ACCEPT, MISSION_ABANDON:
+			if mission.status != Mission.Status.AVAILABLE:
+				return {"ok": false, "reason": "Nhiệm vụ này không còn chờ bạn nhận nữa."}
+		MISSION_CLAIM:
+			if mission.status == Mission.Status.CLAIMED:
+				return {"ok": false, "reason": "Phần thưởng của nhiệm vụ này bạn đã nhận rồi."}
+			if mission.status != Mission.Status.COMPLETED:
+				return {"ok": false, "reason": "Nhiệm vụ chưa xong nên chưa có gì để nhận."}
+		_:
+			return {"ok": false, "reason": "Cách trả lời nhiệm vụ không hợp lệ."}
 	return {"ok": true, "reason": ""}
 
 
@@ -862,6 +950,9 @@ func collect_intents() -> Dictionary:
 func execute_round(all_intents: Dictionary) -> Array:
 	phase = Phase.EXECUTING
 	var results: Array = []
+	# Việc giao trong lượt này và trong lúc mở lượt sau đều gom vào đây, rồi mới
+	# được nhắc một câu ở đầu lượt mới.
+	mission_arrivals.clear()
 
 	var parsed := {}
 	for id: String in player_order:
@@ -934,12 +1025,12 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in player_order:
 		_note_surroundings(id)
 
-	# Người thuê việc trong hộp thư cũng chỉ biết lượt đã khép lại thế nào, nên
-	# tiến độ nhiệm vụ tính sau cùng, từ chính những kết quả vừa ghi ra.
-	var quest_news: Array = []
+	# Bảng nhiệm vụ cũng chỉ biết lượt đã khép lại thế nào, nên tiến độ tính sau
+	# cùng, từ chính những kết quả vừa ghi ra.
+	var mission_news: Array = []
 	for id: String in player_order:
-		quest_news.append_array(_advance_quests(id, results))
-	results.append_array(quest_news)
+		mission_news.append_array(_advance_missions(id, results))
+	results.append_array(mission_news)
 
 	round_executed.emit(results)
 	return results
@@ -1104,6 +1195,8 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			done.append(_publish(player_id, entry, i))
 		elif entry.get("kind", "") == ORDER_MAIL:
 			done.append(_reply_mail(player_id, entry))
+		elif entry.get("kind", "") == ORDER_MISSION:
+			done.append(_answer_mission(player_id, entry))
 		elif entry.get("kind", "") == ORDER_DISLIKE:
 			done.append_array(_apply_dislike(player_id, id))
 	return done
@@ -1134,15 +1227,61 @@ func _reply_mail(player_id: String, entry: Dictionary) -> Dictionary:
 	}
 
 
-## Ghi những gì vừa xảy ra trong lượt vào các nhiệm vụ đang nhận, rồi chốt xem
-## nhiệm vụ nào vừa đủ điều kiện.
+## Trả lời một việc trên bảng nhiệm vụ: nhận việc, bỏ qua hay lấy thưởng.
+##
+## Cả ba đều đổi trạng thái nhân vật nên phải xảy ra ở Giai đoạn Thực thi như
+## mọi thứ khác — giao diện chỉ đặt việc này vào quyết định của lượt chứ không
+## tự cộng tiền hay tự đổi trạng thái nhiệm vụ.
+func _answer_mission(player_id: String, entry: Dictionary) -> Dictionary:
+	var actor: Player = players[player_id]
+	var mission_id: String = entry.get("id", "")
+	var act: String = entry.get("act", "")
+	var check := check_mission_act(actor, mission_id, act)
+	if not check["ok"]:
+		return {"player": player_id, "kind": "mission", "ok": false, "text": check["reason"]}
+
+	var mission := Missions.find(actor, mission_id)
+	var title := mission.title
+	var text := ""
+	match act:
+		MISSION_ACCEPT:
+			Missions.accept(actor, mission_id, round_number)
+			text = "Bạn đã nhận nhiệm vụ: %s." % title
+		MISSION_ABANDON:
+			Missions.remove(actor, mission_id)
+			text = "Bạn đã bỏ qua nhiệm vụ: %s." % title
+		MISSION_CLAIM:
+			var paid := Missions.claim(actor, mission_id)
+			if not paid["ok"]:
+				return {"player": player_id, "kind": "mission", "ok": false,
+					"text": paid["reason"]}
+			text = "Đã xong: %s.%s" % [title,
+				"" if String(paid["text"]).is_empty() else " %s" % paid["text"]]
+	# Việc này có thể là việc một bức thư đã nhờ, nên hộp thư phải nghe ngóng theo.
+	Inbox.sync(actor)
+	return {
+		"player": player_id,
+		"kind": "mission",
+		"ok": true,
+		"order": ORDER_MISSION,
+		"mission": mission_id,
+		"text": text,
+	}
+
+
+## Ghi những gì vừa xảy ra trong lượt lên bảng nhiệm vụ của một người, rồi chốt
+## xem việc nào vừa đủ điều kiện.
+##
+## Đây là chỗ duy nhất biến kết quả của một lượt thành tiến độ nhiệm vụ. Từng
+## nút bấm trong giao diện KHÔNG tự đi báo là mình vừa làm xong việc gì: nó chỉ
+## sinh ra một kết quả ở Giai đoạn Thực thi, rồi hàm này đọc kết quả ấy.
 ##
 ## Gọi sau khi cả bàn đã dời quân xong, nên "có mặt tại công trình" tính theo
 ## chỗ người chơi đứng lúc lượt khép lại. Mọi máy chạy hàm này với cùng một bộ
-## kết quả nên hộp thư của ai cũng giống nhau.
-func _advance_quests(player_id: String, results: Array) -> Array:
+## kết quả nên bảng nhiệm vụ của ai cũng giống nhau.
+func _advance_missions(player_id: String, results: Array) -> Array:
 	var actor: Player = players[player_id]
-	if Inbox.active_quests(actor).is_empty():
+	if Missions.active(actor).is_empty():
 		return []
 
 	for result: Dictionary in results:
@@ -1150,28 +1289,82 @@ func _advance_quests(player_id: String, results: Array) -> Array:
 			continue
 		match result.get("kind", ""):
 			"move":
-				Inbox.record(actor, Inbox.GOAL_WALK, (result.get("path", []) as Array).size())
+				Missions.record(actor, Missions.EV_WALK, (result.get("path", []) as Array).size())
 			"phone":
 				if result.get("order", "") == ORDER_BUY:
-					Inbox.record(actor, Inbox.GOAL_BUY)
+					Missions.record(actor, Missions.EV_BUY)
 				elif result.get("order", "") == ORDER_POST:
-					Inbox.record(actor, Inbox.GOAL_POST, 1,
-						Inbox.TAG_ANON if result.get("anon", false) else "")
+					Missions.record(actor, Missions.EV_POST, 1,
+						Missions.TAG_ANON if result.get("anon", false) else "")
+			"action", "school", "sports", "eatery":
+				# Việc làm tại một công trình: nghề nghiệp và công trình giao việc gì
+				# thì nghe đúng mã hành động ấy.
+				var action_id: String = result.get("action", "")
+				if not action_id.is_empty():
+					Missions.record(actor, Missions.EV_ACTION, 1, action_id)
 
 	var tile := board.tile_at(actor.coord)
 	if tile != null:
 		for building_id: String in tile.buildings:
-			Inbox.record(actor, Inbox.GOAL_VISIT, 1, building_id)
+			Missions.record(actor, Missions.EV_VISIT, 1, building_id)
 
 	var done: Array = []
-	for letter: Dictionary in Inbox.settle(actor):
+	for mission: Mission in Missions.settle(actor):
 		done.append({
 			"player": player_id,
-			"kind": "mail",
+			"kind": "mission",
 			"ok": true,
-			"text": "Xong việc %s nhờ. Mở FLOW để nhận thưởng." % letter.get("from", ""),
+			"mission": mission.id,
+			"text": "Nhiệm vụ hoàn thành: %s. Mở bảng nhiệm vụ để nhận thưởng."
+				% mission.title,
 		})
+	# Hộp thư là một trong những nơi giao việc, nên thư phải kể lại đúng chuyện mà
+	# bảng nhiệm vụ vừa chốt.
+	Inbox.sync(actor)
 	return done
+
+
+## Giao một việc mới cho một người chơi. Đây là cửa ngõ mà mọi hệ thống trong
+## ván — nghề nghiệp, biến cố, công trình, NPC — dùng để đưa nhiệm vụ lên bảng.
+##
+## Chỉ gọi ở Giai đoạn Thực thi hoặc lúc mở lượt, và gọi trên mọi máy với cùng
+## một bản mô tả: bảng nhiệm vụ không đi qua mạng, mỗi máy tự dựng lại.
+##
+## Xem `Missions.create()` để biết bản mô tả gồm những gì. Trả về nhiệm vụ vừa
+## dựng, hoặc null nếu bản mô tả không dùng được.
+func give_mission(player_id: String, spec: Dictionary) -> Mission:
+	var actor := player(player_id)
+	if actor == null:
+		push_warning("Không giao được nhiệm vụ: không có người chơi %s." % player_id)
+		return null
+	var mission := Missions.create(actor, spec, round_number)
+	if mission != null:
+		mission_arrivals[player_id] = int(mission_arrivals.get(player_id, 0)) + 1
+	return mission
+
+
+## Khép sổ bảng nhiệm vụ của lượt vừa mở: việc nào quá hạn thì hỏng, và hình
+## phạt của nó giáng xuống đúng một lần.
+##
+## Gọi ngay sau khi `round_number` đã nhảy, trước hộp thư — bức thư nào đã nhờ
+## một việc vừa hỏng thì `Inbox.expire()` mới có cái để báo lại.
+func _advance_mission_turn() -> void:
+	for id: String in player_order:
+		var actor: Player = players[id]
+		for mission: Mission in Missions.advance_turn(actor, round_number):
+			# Việc nhận qua hộp thư thì để chính người gửi nói lời cuối của họ.
+			if not Inbox.find(actor, mission.source_id).is_empty():
+				continue
+			if round_notices.has(id):
+				continue
+			var fined := Missions.penalty_text(mission)
+			round_notices[id] = {
+				"title": "Nhiệm vụ thất bại",
+				"text": "%s đã quá hạn.%s" % [mission.title,
+					"" if fined.is_empty() else "\n\nBạn chịu: %s" % fined],
+				"label": "Đóng",
+			}
+		Inbox.sync(actor)
 
 
 ## Gửi thư của lượt mới tới hộp thư của từng người, và khép lại những bức đã quá
@@ -1283,6 +1476,9 @@ func begin_next_round() -> void:
 	if is_subsidy_round(round_number):
 		pay_subsidy()
 	pay_wages()
+	# Bảng nhiệm vụ khép sổ trước hộp thư: việc quá hạn phải hỏng xong thì bức thư
+	# đã nhờ nó mới biết đường mà báo là người gửi đã thôi chờ.
+	_advance_mission_turn()
 	_deliver_mail()
 	# Hàng đặt hai lượt trước giờ mới tới tay, rồi máy đặt món của quán nạp hàng
 	# đơn cho lượt mới.
@@ -1563,6 +1759,10 @@ func apply_shift(player_id: String, report: Dictionary) -> void:
 	shifts_done[player_id] = true
 	shift_overtime.erase(player_id)
 	var outcome := RestaurantEvent.resolve_shift(actor, restaurant_orders, report)
+	# Gửi xong một đơn là một việc của nghề, và nghề nào cũng giao việc được: cứ
+	# báo lên bảng nhiệm vụ, ai đang cần thì tiến độ của người ấy nhích. Việc có
+	# xong hay không thì để cuối lượt chốt, như mọi nhiệm vụ khác.
+	Missions.record(actor, Missions.EV_ORDER, int(outcome.get("served", 0)))
 	actor.note_here({
 		"text": "Một ca làm tại quán ăn",
 		"kind": LOG_PLACE,
@@ -1722,8 +1922,11 @@ func _arrive_deliveries() -> void:
 				"hunger": int(swapped.get("hunger", 0)),
 				"thirst": int(swapped.get("thirst", 0)),
 			}
-		for i in int(delivery.get("count", 1)):
+		var count := int(delivery.get("count", 1))
+		for i in count:
 			actor.store_goods(goods)
+		# Hàng đã nằm trong túi là một món đã thu thập được.
+		Missions.record(actor, Missions.EV_ITEM, count)
 		actor.receipts.push_front({
 			"order_id": delivery.get("order_id", ""),
 			"ordered": delivery.get("ordered", ""),

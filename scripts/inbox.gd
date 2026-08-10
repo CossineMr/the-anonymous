@@ -3,6 +3,12 @@ extends RefCounted
 
 ## Hộp thư INBOX của ứng dụng FLOW: nội dung các bức thư và luật xử lý đi kèm.
 ##
+## Thư nhờ việc là cái phong bì, không phải bản thân công việc: mỗi lá thư như
+## vậy đặt một nhiệm vụ lên bảng nhiệm vụ của người nhận, rồi giao hết phần tiến
+## độ, thời hạn, thưởng và phạt cho `Missions`. Lớp này chỉ còn giữ chuyện của
+## một bức thư — ai gửi, gửi gì, người nhận trả lời ra sao — nên trong ván chỉ
+## có đúng một chỗ biết một nhiệm vụ đang đi tới đâu.
+##
 ## Hộp thư là chỗ nhận thư gửi riêng cho người chơi, khác hẳn mục BUBBLE — nơi
 ## cả bàn cùng đăng và cùng đọc. Có ba loại thư:
 ##
@@ -40,8 +46,8 @@ const ACT_ACCEPT := "accept"
 const ACT_DECLINE := "decline"
 const ACT_CLAIM := "claim"
 
-## Các kiểu điều kiện hoàn thành. Chỉ bấy nhiêu kiểu này được nhận ra; thư mang
-## kiểu lạ sẽ không bao giờ xong.
+## Các kiểu điều kiện hoàn thành ghi trong tệp dữ liệu. Chỉ bấy nhiêu kiểu này
+## được nhận ra; thư mang kiểu lạ sẽ không bao giờ xong.
 const GOAL_VISIT := "visit"   ## có mặt ở một công trình
 const GOAL_WALK := "walk"     ## đi qua đủ số ô
 const GOAL_BUY := "buy"       ## đặt đủ số món qua ứng dụng đồ ăn
@@ -50,7 +56,7 @@ const GOAL_MONEY := "money"   ## trong ví có đủ tiền
 const GOAL_JOB := "job"       ## đã xin được việc
 
 ## Dấu đi kèm một bài vừa đăng, để phân biệt bài ẩn danh với bài ký tên.
-const TAG_ANON := "anon"
+const TAG_ANON := Missions.TAG_ANON
 
 ## Danh sách nội dung có nhớ: thư đã gửi rồi thì không gửi lại.
 const SEEN_LETTERS := "inbox"
@@ -197,6 +203,10 @@ static func _quest_fits(entry: Dictionary, actor: Player, board: Board,
 
 
 ## Dựng một bức thư từ mẫu trong tệp dữ liệu và ghi nhớ là đã gửi.
+##
+## Thư nhờ việc đặt luôn một nhiệm vụ lên bảng, ở trạng thái chưa nhận. Bức thư
+## chỉ giữ lại mã của nhiệm vụ ấy: từ đây trở đi tiến độ và thời hạn nằm ở bảng
+## nhiệm vụ, không nằm trong phong bì.
 static func _open(actor: Player, entry: Dictionary, kind: String,
 		round_number: int) -> Dictionary:
 	actor.mark_seen(SEEN_LETTERS, entry.get("id", ""))
@@ -211,12 +221,9 @@ static func _open(actor: Player, entry: Dictionary, kind: String,
 		"date": "",
 		"time": "",
 		"read": false,
-		"progress": 0,
-		"goal": (entry.get("goal", {}) as Dictionary).duplicate(),
+		# Mã nhiệm vụ mà bức thư này đã đặt lên bảng, rỗng với thư không nhờ việc.
+		"mission": "",
 		"reward": (entry.get("reward", {}) as Dictionary).duplicate(),
-		"deadline": int(entry.get("deadline", 0)),
-		# Hạn chỉ bắt đầu đếm từ lúc nhận lời, nên bây giờ chưa có.
-		"due": 0,
 		"flag": entry.get("flag", ""),
 		"accept_label": entry.get("accept_label", ""),
 		"decline_label": entry.get("decline_label", ""),
@@ -225,7 +232,62 @@ static func _open(actor: Player, entry: Dictionary, kind: String,
 		# Lời đáp lại của người gửi sau khi người chơi đã trả lời.
 		"reply": "",
 	}
+	if kind == KIND_QUEST:
+		var mission := _post_mission(actor, entry, round_number)
+		if mission != null:
+			letter["mission"] = mission.id
 	return letter
+
+
+## Đặt việc mà một lá thư nhờ tới lên bảng nhiệm vụ, ở trạng thái chưa nhận.
+##
+## Người gửi là một người hay một tổ chức trong thành phố chứ không phải trò
+## chơi, nên nguồn của nhiệm vụ là NPC và mã nguồn chính là mã bức thư — sau này
+## lọc bảng theo nguồn thì mấy việc nhận qua hộp thư nằm chung một nhóm.
+static func _post_mission(actor: Player, entry: Dictionary,
+		round_number: int) -> Mission:
+	var goal: Dictionary = entry.get("goal", {})
+	var spec := Missions.from_goal(goal)
+	spec["title"] = entry.get("subject", "")
+	spec["description"] = entry.get("body", "")
+	spec["source"] = Mission.SRC_NPC
+	spec["source_id"] = entry.get("id", "")
+	spec["duration"] = int(entry.get("deadline", 0))
+	spec["reward"] = entry.get("reward", {})
+	spec["penalty"] = entry.get("penalty", {})
+	spec["mandatory"] = bool(entry.get("mandatory", false))
+	return Missions.create(actor, spec, round_number)
+
+
+## Nhiệm vụ mà một bức thư đã đặt lên bảng, null nếu thư không nhờ việc gì hoặc
+## việc ấy đã bị gỡ khỏi bảng.
+static func mission_of(actor: Player, letter: Dictionary) -> Mission:
+	return Missions.find(actor, letter.get("mission", ""))
+
+
+## Chép trạng thái của nhiệm vụ về bức thư đã giao nó, để hộp thư và bảng nhiệm
+## vụ không bao giờ kể hai câu chuyện khác nhau.
+##
+## Gọi sau mỗi lần bảng nhiệm vụ đổi trạng thái. Bảng mới là nơi giữ sự thật;
+## bức thư chỉ chép lại.
+static func sync(actor: Player) -> void:
+	if actor == null:
+		return
+	for letter: Dictionary in actor.mail:
+		if letter.get("kind", "") != KIND_QUEST:
+			continue
+		var mission := mission_of(actor, letter)
+		if mission == null:
+			continue
+		match mission.status:
+			Mission.Status.ACTIVE:
+				letter["state"] = STATE_ACCEPTED
+			Mission.Status.COMPLETED:
+				letter["state"] = STATE_DONE
+			Mission.Status.CLAIMED:
+				letter["state"] = STATE_CLAIMED
+			Mission.Status.FAILED:
+				letter["state"] = STATE_EXPIRED
 
 
 ## Thư nhờ việc khép lại ở đầu lượt khi bên kia đã thôi chờ: việc nhận rồi mà
@@ -243,10 +305,15 @@ static func expire(actor: Player, round_number: int) -> Array[Dictionary]:
 			STATE_NEW:
 				if round_number - int(letter.get("round", 0)) < OFFER_PATIENCE:
 					continue
+				# Lời mời không được trả lời thì rút luôn khỏi bảng nhiệm vụ: việc
+				# chưa nhận thì không có gì để thất bại, và cũng không ai bị phạt.
+				Missions.remove(actor, letter.get("mission", ""))
 				letter["reply"] = "Bạn không trả lời nên tôi đã nhờ người khác."
 			STATE_ACCEPTED:
-				var due := int(letter.get("due", 0))
-				if due <= 0 or round_number <= due:
+				# Việc đã nhận thì hạn nằm ở bảng nhiệm vụ, và chính bảng mới là chỗ
+				# tuyên bố nó hỏng — kèm theo hình phạt của nó.
+				var mission := mission_of(actor, letter)
+				if mission == null or mission.status != Mission.Status.FAILED:
 					continue
 				letter["reply"] = "Quá hạn rồi, việc này tôi không cần nữa."
 			_:
@@ -264,54 +331,6 @@ static func trim(actor: Player) -> void:
 		if is_closed(actor.mail[i]):
 			actor.mail.remove_at(i)
 		i -= 1
-
-
-# --- Tiến độ nhiệm vụ ------------------------------------------------------
-
-## Ghi nhận một việc vừa xảy ra vào mọi nhiệm vụ đang nhận.
-##
-## `tag` là chi tiết của việc: công trình vừa đặt chân tới, hay dấu ẩn danh của
-## bài vừa đăng. Việc không khớp thì nhiệm vụ đứng yên.
-static func record(actor: Player, kind: String, amount: int = 1, tag: String = "") -> void:
-	for letter: Dictionary in actor.mail:
-		if letter.get("state", "") != STATE_ACCEPTED:
-			continue
-		var goal: Dictionary = letter.get("goal", {})
-		if not _matches(goal, kind, tag):
-			continue
-		letter["progress"] = mini(int(letter.get("progress", 0)) + amount, target(letter))
-
-
-static func _matches(goal: Dictionary, kind: String, tag: String) -> bool:
-	if goal.get("kind", "") != kind:
-		return false
-	match kind:
-		GOAL_VISIT:
-			return goal.get("target", "") == tag
-		GOAL_POST:
-			# Thư đòi bài ẩn danh thì bài ký tên không tính; thư không đòi gì thì
-			# bài nào cũng được.
-			return not goal.get("anon", false) or tag == TAG_ANON
-	return true
-
-
-## Xét lại những điều kiện đo bằng trạng thái hiện tại — tiền trong ví, nghề
-## nghiệp — rồi chốt xem nhiệm vụ nào vừa xong. Trả về những bức vừa xong.
-static func settle(actor: Player) -> Array[Dictionary]:
-	var finished: Array[Dictionary] = []
-	for letter: Dictionary in actor.mail:
-		if letter.get("state", "") != STATE_ACCEPTED:
-			continue
-		var goal: Dictionary = letter.get("goal", {})
-		match goal.get("kind", ""):
-			GOAL_MONEY:
-				letter["progress"] = mini(actor.money, target(letter))
-			GOAL_JOB:
-				letter["progress"] = 1 if actor.has_job() else 0
-		if int(letter.get("progress", 0)) >= target(letter):
-			letter["state"] = STATE_DONE
-			finished.append(letter)
-	return finished
 
 
 # --- Trả lời một bức thư ---------------------------------------------------
@@ -349,6 +368,8 @@ static func answer(actor: Player, letter_id: String, act: String, round_number: 
 		ACT_DECLINE:
 			letter["state"] = STATE_DECLINED
 			letter["reply"] = letter.get("decline_text", "")
+			# Từ chối thì việc rời khỏi bảng nhiệm vụ ngay, không thưởng không phạt.
+			Missions.remove(actor, letter.get("mission", ""))
 			return "Bạn đã từ chối thư của %s." % letter.get("from", "")
 
 		ACT_ACCEPT:
@@ -360,42 +381,36 @@ static func answer(actor: Player, letter_id: String, act: String, round_number: 
 				var flag: String = letter.get("flag", "")
 				if not flag.is_empty():
 					actor.add_flag(flag)
-				var gift := _pay(actor, letter)
+				var gift := Missions.grant(actor, letter.get("reward", {}))
 				return "Bạn đã nhận lời %s.%s" % [letter.get("from", ""),
 					"" if gift.is_empty() else " %s" % gift]
+			# Việc thì để bảng nhiệm vụ nhận; hạn của nó cũng bắt đầu chạy ở đó.
+			var taken := Missions.accept(actor, letter.get("mission", ""), round_number)
+			if not taken["ok"]:
+				return taken["reason"]
 			letter["state"] = STATE_ACCEPTED
-			var deadline := int(letter.get("deadline", 0))
-			if deadline > 0:
-				letter["due"] = round_number + deadline
 			return "Bạn đã nhận nhiệm vụ: %s." % letter.get("subject", "")
 
 		ACT_CLAIM:
-			letter["state"] = STATE_CLAIMED
-			var paid := _pay(actor, letter)
 			var flag: String = letter.get("flag", "")
 			if not flag.is_empty():
 				actor.add_flag(flag)
+			# Thưởng của một bức thư nhờ việc do bảng nhiệm vụ trao, và bảng chỉ trao
+			# đúng một lần. Thư không nhờ việc thì quà nằm ngay trong phong bì.
+			var mission := mission_of(actor, letter)
+			var paid := ""
+			if mission != null:
+				var got := Missions.claim(actor, mission.id)
+				if not got["ok"]:
+					return got["reason"]
+				paid = got["text"]
+			elif letter.get("state", "") != STATE_CLAIMED:
+				paid = Missions.grant(actor, letter.get("reward", {}))
+			letter["state"] = STATE_CLAIMED
 			return "Đã xong: %s.%s" % [letter.get("subject", ""),
 				"" if paid.is_empty() else " %s" % paid]
 
 	return ""
-
-
-## Trả công cho một bức thư và kể lại đã nhận được gì.
-static func _pay(actor: Player, letter: Dictionary) -> String:
-	var reward: Dictionary = letter.get("reward", {})
-	var parts: PackedStringArray = []
-	var money := int(reward.get("money", 0))
-	if money > 0:
-		actor.earn(money)
-		parts.append("%d $" % money)
-	var respect := int(reward.get("reputation", 0))
-	if respect != 0:
-		actor.change_reputation(respect)
-		parts.append("%+d uy tín" % respect)
-	if parts.is_empty():
-		return ""
-	return "Bạn nhận được %s." % " và ".join(parts)
 
 
 # --- Tra cứu ---------------------------------------------------------------
@@ -460,75 +475,58 @@ static func is_waiting(letter: Dictionary) -> bool:
 	return letter.get("kind", "") != KIND_SYSTEM or not (letter.get("reward", {}) as Dictionary).is_empty()
 
 
-static func target(letter: Dictionary) -> int:
-	return maxi(int((letter.get("goal", {}) as Dictionary).get("count", 1)), 1)
+## Số lần phải làm để xong việc nhờ trong thư.
+static func target(actor: Player, letter: Dictionary) -> int:
+	var mission := mission_of(actor, letter)
+	return mission.target if mission != null else 1
 
 
 # --- Chữ nghĩa cho giao diện ------------------------------------------------
+#
+# Việc trong thư nằm ở bảng nhiệm vụ nên chữ nghĩa cũng lấy từ đó: hộp thư và
+# bảng nhiệm vụ phải nói y hệt nhau về cùng một công việc.
 
 ## Điều kiện hoàn thành, viết ra thành lời.
-static func goal_text(letter: Dictionary) -> String:
-	var goal: Dictionary = letter.get("goal", {})
-	var count := target(letter)
-	match goal.get("kind", ""):
-		GOAL_VISIT:
-			return "Có mặt tại %s" % Catalog.shared().building_name(goal.get("target", ""))
-		GOAL_WALK:
-			return "Đi qua %d ô phố" % count
-		GOAL_BUY:
-			return "Đặt %d món qua NgonGo" % count
-		GOAL_POST:
-			if goal.get("anon", false):
-				return "Đăng %d bài ẩn danh lên BUBBLE" % count
-			return "Đăng %d bài lên BUBBLE" % count
-		GOAL_MONEY:
-			return "Có %d $ trong ví" % count
-		GOAL_JOB:
-			return "Xin được một công việc"
-	return ""
+static func goal_text(actor: Player, letter: Dictionary) -> String:
+	return Missions.goal_text(mission_of(actor, letter))
 
 
 ## Tiến độ, dạng "3/8". Việc chỉ có làm hay không làm thì không đếm.
-static func progress_text(letter: Dictionary) -> String:
-	var count := target(letter)
-	if count <= 1:
-		return ""
-	return "%d/%d" % [mini(int(letter.get("progress", 0)), count), count]
+static func progress_text(actor: Player, letter: Dictionary) -> String:
+	return Missions.progress_text(mission_of(actor, letter))
 
 
-static func reward_text(letter: Dictionary) -> String:
-	var reward: Dictionary = letter.get("reward", {})
-	var parts: PackedStringArray = []
-	if int(reward.get("money", 0)) > 0:
-		parts.append("%d $" % int(reward["money"]))
-	if int(reward.get("reputation", 0)) != 0:
-		parts.append("%+d uy tín" % int(reward["reputation"]))
-	return " · ".join(parts)
+static func reward_text(actor: Player, letter: Dictionary) -> String:
+	var mission := mission_of(actor, letter)
+	if mission != null:
+		return Missions.reward_text(mission)
+	# Thư không nhờ việc — quà của thông báo hệ thống, lời cảm ơn của cốt truyện —
+	# thì phần thưởng nằm ngay trong phong bì.
+	return Missions.table_text(letter.get("reward", {}), false)
+
+
+## Hình phạt nếu để việc quá hạn, rỗng khi thư không phạt gì.
+static func penalty_text(actor: Player, letter: Dictionary) -> String:
+	return Missions.penalty_text(mission_of(actor, letter))
 
 
 ## Thời hạn còn lại, tính theo lượt.
 ##
 ## Thư chưa trả lời thì cái đang đếm ngược là sự kiên nhẫn của người gửi, không
 ## phải hạn làm việc — nói rõ ra để người chơi biết mình còn bao lâu mà cân nhắc.
-static func deadline_text(letter: Dictionary, round_number: int) -> String:
-	var deadline := int(letter.get("deadline", 0))
+static func deadline_text(actor: Player, letter: Dictionary, round_number: int) -> String:
+	var mission := mission_of(actor, letter)
 	if letter.get("state", "") == STATE_EXPIRED:
 		return "Đã quá hạn"
+	if mission == null:
+		return ""
 	if letter.get("state", "") == STATE_NEW and letter.get("kind", "") == KIND_QUEST:
 		var patience := maxi(OFFER_PATIENCE - (round_number - int(letter.get("round", 0))), 1)
 		var waiting := "Người gửi còn chờ %d lượt" % patience
-		if deadline <= 0:
+		if not mission.has_deadline():
 			return "%s · việc thì không có thời hạn" % waiting
-		return "%s · nhận rồi thì có %d lượt để làm" % [waiting, deadline]
-	if deadline <= 0:
-		return "Không có thời hạn"
-	var due := int(letter.get("due", 0))
-	if due <= 0:
-		return "Thời hạn %d lượt kể từ khi nhận" % deadline
-	var left := due - round_number
-	if left < 0:
-		return "Đã quá hạn"
-	return "Còn %d lượt" % (left + 1)
+		return "%s · nhận rồi thì có %d lượt để làm" % [waiting, mission.duration]
+	return Missions.deadline_text(mission, round_number)
 
 
 ## Nhãn ngắn nói bức thư đang ở đâu trong đời nó.

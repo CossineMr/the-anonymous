@@ -1,12 +1,12 @@
 class_name PocketBar
 extends Control
 
-## Hàng vật dụng ở góc dưới bên trái bàn đấu: nhật ký hoạt động, túi đồ và điện
-## thoại, xếp thành một cột thẳng từ trên xuống.
+## Hàng vật dụng ở góc dưới bên trái bàn đấu: bảng nhiệm vụ, nhật ký hoạt động,
+## túi đồ và điện thoại, xếp thành một cột thẳng từ trên xuống.
 ##
-## Điện thoại nằm dưới cùng sát góc, trên nó là túi, trên cùng là nhật ký. Cả
-## ba cùng một chiều cao và cùng canh giữa theo một trục dọc, cách nhau một
-## quãng cho khỏi dính nhau.
+## Điện thoại nằm dưới cùng sát góc, trên nó là túi, rồi tới nhật ký, trên cùng
+## là bảng nhiệm vụ. Cả bốn cùng một chiều cao và cùng canh giữa theo một trục
+## dọc, cách nhau một quãng cho khỏi dính nhau.
 ##
 ## Bấm một cái là mở, bấm lại là đóng, và cái nào đang mở thì tấm ảnh của nó
 ## sáng lên — nhìn hàng biểu tượng là biết trong tay đang cầm thứ gì.
@@ -21,6 +21,10 @@ signal use_item(item_id: String)
 ## Người chơi muốn đăng lại một chuyện trong nhật ký lên mạng.
 signal post_entry(entry: Dictionary)
 
+## Người chơi bấm tấm bảng nhiệm vụ. Bảng ấy là của bàn đấu, hàng vật dụng chỉ
+## đưa cái nút ra chứ không giữ nó.
+signal toggle_missions()
+
 const MARGIN := 16.0
 const GAP := 14.0
 
@@ -34,6 +38,7 @@ var _window: PocketWindow
 var _phone_button: ArtButton
 var _bag: ArtButton
 var _history: ArtButton
+var _task: ArtButton
 
 ## Cả cột chiếm chừng này chiều cao tính từ đáy màn hình, kể cả lề.
 var _stack_height: float = 0.0
@@ -58,9 +63,26 @@ func setup(player_: Player, phone_: PhoneUI) -> void:
 ## lui đi, còn đường vào túi, nhật ký và điện thoại thì bàn đấu mở hộ bằng nút
 ## chữ ở cột bên phải.
 func set_bar_visible(shown: bool) -> void:
+	_task.visible = shown
 	_history.visible = shown
 	_bag.visible = shown
 	_phone_button.visible = shown
+
+
+## Tấm bảng nhiệm vụ trong cột. Bàn đấu mượn cái nút này để vẽ chấm báo và để
+## thắp sáng nó lúc bảng đang mở — chuyện nhiệm vụ là của bàn đấu, hàng vật dụng
+## chỉ giữ chỗ đứng cho cái nút.
+func task_button() -> ArtButton:
+	return _task
+
+
+## Gập hết những gì đang bung ra từ cột này. Bàn đấu gọi trước khi mở bảng nhiệm
+## vụ: hai cửa sổ cùng bung ra thì chẳng đọc được cái nào.
+func fold() -> void:
+	_window.close()
+	if phone != null and phone.is_open():
+		phone.close()
+	_sync()
 
 
 ## Ba đường vào mà bàn đấu gọi hộ khi hàng biểu tượng đang phải lui đi.
@@ -110,6 +132,10 @@ func _ready() -> void:
 	_window.closed.connect(_sync)
 	add_child(_window)
 
+	_task = ArtButton.make(Sticker.TASK, "", ICON_HEIGHT,
+		"Bảng nhiệm vụ: những việc bạn đang được giao.")
+	_task.pressed.connect(func() -> void: toggle_missions.emit())
+
 	_history = ArtButton.make(Sticker.HISTORY, Sticker.HISTORY_TOUCH, ICON_HEIGHT,
 		"Nhật ký hoạt động: xem lại mình đã đi những đâu và gặp những gì.")
 	_history.pressed.connect(func() -> void: _toggle(PocketWindow.VIEW_HISTORY))
@@ -128,7 +154,7 @@ func _ready() -> void:
 			_waiting(), get_theme_default_font())
 	)
 
-	_stack([_history, _bag, _phone_button])
+	_stack([_task, _history, _bag, _phone_button])
 
 
 ## Xếp cả cột: phần tử cuối nằm sát đáy, các phần tử trước chồng dần lên trên.

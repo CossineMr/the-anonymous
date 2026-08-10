@@ -16,6 +16,10 @@ extends Button
 ## Đang mở thì tấm ảnh sáng lên chừng này.
 const ACTIVE_TINT := Color(1.35, 1.35, 1.35)
 
+## Nút nào không có tấm chạm tay riêng thì lúc con trỏ chỉ vào chỉ sáng lên chừng
+## này — nhạt hơn lúc đang mở, nhưng đủ để biết là bấm được.
+const HOVER_TINT := Color(1.18, 1.18, 1.18)
+
 var art: String = ""
 var art_touch: String = ""
 
@@ -61,5 +65,12 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var lit := active or is_hovered() or has_focus()
-	Sticker.draw_scaled(self, art_touch if lit and not art_touch.is_empty() else art,
-		Rect2(Vector2.ZERO, size), _scale, ACTIVE_TINT if active else Color.WHITE)
+	var has_touch := not art_touch.is_empty()
+	var tint := Color.WHITE
+	if active:
+		tint = ACTIVE_TINT
+	elif lit and not has_touch:
+		# Không có tấm thứ hai để đổi sang, nên tự sáng lên thay cho nó.
+		tint = HOVER_TINT
+	Sticker.draw_scaled(self, art_touch if lit and has_touch else art,
+		Rect2(Vector2.ZERO, size), _scale, tint)

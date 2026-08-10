@@ -154,6 +154,18 @@ var phone: Phone
 ## bấy nhiêu bức, không phải gửi gì qua mạng.
 var mail: Array[Dictionary] = []
 
+## Bảng nhiệm vụ của riêng người này: mọi việc đang được giao, đã xong hay đã
+## hỏng, xếp theo thứ tự được giao. Nghề nghiệp, biến cố, công trình và hộp thư
+## đều đưa việc vào đây, và `Missions` là lối duy nhất được ghi vào nó.
+##
+## Nhiệm vụ dựng ở Giai đoạn Thực thi từ những lời gọi giống nhau trên mọi máy
+## nên bảng của một người trông y hệt nhau ở mọi chỗ, không phải gửi qua mạng.
+var missions: Array[Mission] = []
+
+## Đếm số việc đã từng được giao cho người này, dùng để đánh mã nhiệm vụ. Đếm
+## chứ không bốc ngẫu nhiên, để mã trên mọi máy trùng nhau.
+var mission_serial: int = 0
+
 ## Biên nhận của những đơn Ngon Go đã tới tay, mới nhất nằm đầu. Mỗi tờ nhớ mình
 ## đặt món gì và thật ra nhận được món gì — quán gửi nhầm thì hai chỗ ấy lệch
 ## nhau, và đó là lúc nút báo lỗi đơn hàng trong ứng dụng có nghĩa lý.
@@ -383,9 +395,10 @@ func receive_letter(letter: Dictionary) -> void:
 	mail.push_front(letter)
 
 
-## Nhiệm vụ đang nhận, rút ra từ hộp thư.
-func quests() -> Array[Dictionary]:
-	return Inbox.active_quests(self)
+## Việc đang làm trên bảng nhiệm vụ. Hộp thư chỉ là một trong những nơi giao
+## việc, nên câu hỏi "tôi đang mắc việc gì" phải hỏi thẳng bảng nhiệm vụ.
+func quests() -> Array[Mission]:
+	return Missions.active(self)
 
 
 func add_item(item_id: String, name_: String, count: int = 1) -> void:
