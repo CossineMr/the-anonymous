@@ -64,6 +64,9 @@ const HOSPITAL_PURPOSE := "benhvien"
 ## Việc bốc nội dung của sự kiện nhà trọ.
 const RENT_PURPOSE := "nhatro"
 
+## Ô Trung tâm An toàn Mạng — chỗ duy nhất nói thật về COS.
+const CYBER_PURPOSE := "antoanmang"
+
 ## Việc bốc thư gửi tới hộp thư INBOX của một người.
 const MAIL_PURPOSE := "thu"
 
@@ -87,6 +90,7 @@ const ORDER_DISLIKE := "dislike"   ## phản đối một bài trên BUBBLE
 const ORDER_MISSION := "mission"   ## trả lời một việc trên bảng nhiệm vụ
 const ORDER_LIKE := "like"         ## tán thành một bài trên BUBBLE
 const ORDER_SOS := "sos"           ## gọi xe cấp cứu, tỉnh dậy ở bệnh viện
+const ORDER_LINK := "link"         ## mở một đường dẫn kèm trong thư INBOX
 
 ## Ba cách trả lời một việc trên bảng nhiệm vụ. Chúng đi kèm quyết định của lượt
 ## chứ không chiếm chỗ của nó, và chỉ thành sự thật ở Giai đoạn Thực thi.
@@ -295,6 +299,10 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 		board = Board.custom(board_size, board_seed, catalog)
 	else:
 		board = Board.for_players(player_defs.size(), board_seed, catalog)
+
+	# Mọi lệnh bẻ màn hình của ván trước. `Readout._bends` là static nên nó sống
+	# qua cả lần chơi, không dọn thì ván mới mở ra đã có sẵn mấy con số nói dối.
+	Readout.clear()
 
 	players.clear()
 	player_order.clear()
@@ -733,7 +741,12 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				var goods := PhoneData.goods(id)
 				if goods.is_empty():
 					return {"ok": false, "reason": "Ứng dụng không còn món hàng này."}
-				spend += int(goods["price"]) * maxi(int(entry.get("qty", 1)), 1)
+				# Soát ví theo GIÁ NGƯỜI MUA NHÌN THẤY, vì đó cũng là số tiền họ
+				# sẽ trả. Phép bốc của COS là tất định nên máy mình và máy chủ
+				# phòng cùng ra một con số, không sinh ra một lần từ chối lộ liễu
+				# ngay lúc bấm.
+				spend += Cos.price_seen(actor, Cos.goods_key(id), int(goods["price"])) \
+					* maxi(int(entry.get("qty", 1)), 1)
 			ORDER_POST:
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
@@ -764,6 +777,13 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				var post_check := may_vote(actor, find_post(id))
 				if not post_check["ok"]:
 					return post_check
+			ORDER_LINK:
+				# Bấm rồi thì thôi: một đường dẫn chỉ mở được đúng một lần.
+				var letter := Inbox.find(actor, id)
+				if letter.is_empty() or String(letter.get("link", "")).is_empty():
+					return {"ok": false, "reason": "Bức thư này không kèm đường dẫn nào."}
+				if letter.get("link_opened", false):
+					return {"ok": false, "reason": "Đường dẫn này bạn đã mở rồi."}
 			ORDER_SOS:
 				# Nút gọi cấp cứu chỉ sáng khi trong người đang có thương tích hoặc
 				# bệnh; và gọi xe rồi thì ngồi yên chờ, không tự đi đâu nữa.
@@ -875,9 +895,15 @@ func may_vote(actor: Player, post: Dictionary) -> Dictionary:
 	if has_voted(actor, post):
 		return {"ok": false, "reason": "Bạn đã bấm cho bài này rồi."}
 	var at: Variant = post.get("coord", null)
-	if at is Vector2i and not actor.has_discovered(at):
-		return {"ok": false,
-			"reason": "Bạn chưa thấy ô %s nên chưa biết bài này đúng hay sai." % [at]}
+	if at is Vector2i:
+		# Xét trên toạ độ NGƯỜI ẤY ĐỌC ĐƯỢC, không phải toạ độ thật của bài. Máy nhiễm
+		# COS thì người chơi lặn lội tới đúng cái ô mình đọc ra, thấy chẳng khớp gì với
+		# bài viết, rồi phản đối một bài hoàn toàn đúng — và bài ấy mất uy tín thật.
+		# Đó là cái bẫy, nên chỗ mở nút phải theo đúng thứ họ nhìn thấy.
+		var seen := Cos.coord_seen(actor, Cos.post_key(post.get("id", "")), at)
+		if not actor.has_discovered(seen):
+			return {"ok": false,
+				"reason": "Bạn chưa thấy ô %s nên chưa biết bài này đúng hay sai." % [seen]}
 	return {"ok": true, "reason": ""}
 
 
@@ -1507,7 +1533,13 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 		if entry.get("kind", "") == ORDER_BUY:
 			var goods := PhoneData.goods(id)
 			var count := maxi(int(entry.get("qty", 1)), 1)
-			var bill := int(goods["price"]) * count
+			# Người mua trả ĐÚNG CON SỐ HỌ NHÌN THẤY. Máy sạch thì đó là giá thật;
+			# máy nhiễm COS thì đó là con số đã bị bẻ, và chính nó đi vào đơn hàng
+			# dưới dạng "khách đã trả bấy nhiêu". Giá niêm yết của quán không hề
+			# suy suyển — chỗ lệch nằm giữa hai con số ấy, và đó là chỗ tranh chấp
+			# giữa người mua với người bán bắt đầu.
+			var unit := Cos.price_seen(actor, Cos.goods_key(id), int(goods["price"]))
+			var bill := unit * count
 			# Quán ăn mỗi lượt chỉ ôm được ba đơn. Bấm đặt chậm chân hơn người
 			# khác thì đơn không lọt vào bếp, và tiền cũng không bị trừ.
 			if not PhoneData.dish_of(id).is_empty() and shop_slots_left() <= 0:
@@ -1522,7 +1554,7 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			actor.spend(bill)
 			# Hàng không vào túi ngay nữa: đặt lượt này thì hai lượt sau mới cầm
 			# được. Món của quán ăn còn phải qua tay nhân viên quán trước đã.
-			_queue_delivery(player_id, goods, count, id)
+			_queue_delivery(player_id, goods, count, id, unit)
 			actor.remember({
 				"date": today,
 				"time": personal_stamp(player_id, "mua:%d" % i),
@@ -1549,9 +1581,44 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			done.append_array(_apply_dislike(player_id, id))
 		elif entry.get("kind", "") == ORDER_LIKE:
 			done.append_array(_apply_like(player_id, id))
+		elif entry.get("kind", "") == ORDER_LINK:
+			done.append(_open_link(player_id, id))
 		elif entry.get("kind", "") == ORDER_SOS:
 			done.append(_apply_sos(player_id))
 	return done
+
+
+## Người chơi bấm mở một đường dẫn kèm trong thư.
+##
+## Đây là đường lây thứ hai của COS, và là đường DUY NHẤT người chơi tự chọn.
+## Đường dẫn độc hay sạch bốc theo mã thư và hạt giống ván chứ không theo người
+## đọc: cùng một lá thư thì với ai nó cũng độc hoặc cũng sạch như nhau, nên hai
+## người chơi so thư với nhau là ra. Ai muốn biết trước thì mang tới Trung tâm An
+## toàn Mạng mà soi.
+##
+## Lời báo trả về giống hệt nhau trong cả hai trường hợp. Trang mở ra, và không
+## có gì để thấy — người vừa dính COS không được báo gì cả.
+func _open_link(player_id: String, letter_id: String) -> Dictionary:
+	var actor: Player = players[player_id]
+	var letter := Inbox.find(actor, letter_id)
+	if letter.is_empty() or letter.get("link_opened", false):
+		return {
+			"player": player_id,
+			"kind": "phone",
+			"ok": false,
+			"text": "Đường dẫn không mở được.",
+		}
+	letter["link_opened"] = true
+	if Cos.link_is_hostile(letter_id):
+		Cos.infect(actor, round_number)
+	return {
+		"player": player_id,
+		"kind": "phone",
+		"ok": true,
+		"order": ORDER_LINK,
+		"text": "Bạn mở đường dẫn trong thư \"%s\". Trang tải xong rồi để đó."
+			% letter.get("subject", ""),
+	}
 
 
 ## Lượt này người chơi có bấm gọi cấp cứu không. Gọi rồi thì họ không "đứng yên
@@ -1880,6 +1947,9 @@ func begin_next_round() -> void:
 	# Cái giá của một lượt trôi qua mà không lo cho thân mình: đồng hồ của mọi
 	# trạng thái bất lợi nhích một nấc, và ai để cả hai thanh cạn thì mất tim.
 	_settle_life()
+	# COS đi tìm máy mới. Không lời báo nào, không dấu nào trên màn hình — người
+	# vừa dính nó vẫn mở điện thoại ra như mọi lượt khác.
+	_spread_cos()
 	# Pin của lượt vừa khép lại: ai qua đêm trong phòng trọ thì máy được cắm sạc,
 	# còn lại thì hao như thường. Phải đọc trạng thái trú TRƯỚC `_settle_rent()`,
 	# vì chính hàm ấy có thể vừa kết thúc hợp đồng của họ.
@@ -2010,6 +2080,23 @@ func _eliminate(player_id: String) -> void:
 		"label": "Đành vậy",
 	}
 	player_eliminated.emit(player_id)
+
+
+## COS đi tìm máy mới trong lượt vừa khép lại.
+##
+## Bốc theo hạt giống ván nên máy nào cũng gieo trúng đúng những người ấy, không
+## phải gửi gì qua mạng. Người vừa dính KHÔNG được báo gì: không lời nhắn, không
+## dấu trên thanh trạng thái. Họ chỉ mở điện thoại ra và đọc phải một con số mà
+## người bên cạnh đọc ra khác.
+func _spread_cos() -> void:
+	if not Cos.seeding_on:
+		return
+	for id: String in living():
+		var actor: Player = players[id]
+		if Cos.infected(actor):
+			continue
+		if event_rng("cos:gieo", id).randf() < Cos.SEED_CHANCE:
+			Cos.infect(actor, round_number)
 
 
 ## Khép lại chuyện thuê trọ của lượt: mỗi hợp đồng nhích một lượt, ai hết hạn
@@ -2239,6 +2326,8 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 		return _apply_hospital_action(player_id, action_id)
 	if tile.building_id() == RentHouseEvent.BUILDING_ID:
 		return _apply_rent_house_action(player_id, action_id, choice)
+	if tile.building_id() == CyberEvent.BUILDING_ID:
+		return _apply_cyber_action(player_id, action_id)
 	return {
 		"player": player_id,
 		"kind": "action",
@@ -2272,9 +2361,11 @@ func _apply_school_action(player_id: String, action_id: String, choice: int) -> 
 
 ## Xử lý một lựa chọn trong cửa sổ sự kiện của tòa soạn.
 ##
-## Ô này chỉ có hai lối kết thúc lượt: rời đi, hoặc nộp hồ sơ. Trúng tuyển thì
-## người chơi đi khỏi đây với một cái nghề chứ không bị giữ lại lượt nào — việc
-## của nhà truyền thông nằm trên BUBBLE.
+## Ô này có ba lối kết thúc lượt, và người chơi chỉ gặp hai trong số đó cùng lúc:
+## người chưa có nghề thì rời đi hoặc nộp hồ sơ, còn người đang làm nhà truyền
+## thông thì rời đi hoặc xin nghỉ việc. Trúng tuyển thì người chơi đi khỏi đây với
+## một cái nghề chứ không bị giữ lại lượt nào — việc của nhà truyền thông nằm trên
+## BUBBLE, nên tòa soạn cũng là chỗ duy nhất trả lại được cái nghề ấy.
 func _apply_newsroom_action(player_id: String, action_id: String) -> Dictionary:
 	var actor: Player = players[player_id]
 	var rng := event_rng(NEWSROOM_PURPOSE, player_id)
@@ -2284,9 +2375,13 @@ func _apply_newsroom_action(player_id: String, action_id: String) -> Dictionary:
 			outcome = NewsroomEvent.resolve_leave(actor, rng)
 		NewsroomEvent.ACT_APPLY:
 			outcome = NewsroomEvent.resolve_apply(actor, rng)
+		NewsroomEvent.ACT_QUIT:
+			outcome = NewsroomEvent.resolve_quit(actor)
 	# Dùng chung dạng kết quả với trường học: giao diện đã biết vẽ quy trình
 	# tuyển dụng nhiều bước từ dạng này rồi.
-	return _school_result(player_id, action_id, outcome)
+	var packed := _school_result(player_id, action_id, outcome)
+	packed["title"] = outcome.get("title", "")
+	return packed
 
 
 ## Xử lý một lựa chọn trong cửa sổ sự kiện của trung tâm thể thao.
@@ -2498,8 +2593,12 @@ func restaurant_staff() -> Player:
 ## viên làm, rồi lượt sau nữa mới tới tay người mua. Món của mấy hàng cố định thì
 ## không qua bếp nào cả nhưng vẫn mất đúng ngần ấy thời gian chạy đường — để hai
 ## nơi mua cùng một luật, không ai lợi hơn ai vì chọn chỗ mua.
+## `unit_paid` là số tiền người mua THẬT SỰ trả cho một suất — bằng giá niêm yết
+## khi máy họ sạch, và lệch đi khi COS đã bẻ con số họ đọc được. Đơn mang theo con
+## số ấy để người đứng quầy đối chiếu với giá của quán; hai bên lệch nhau chính là
+## chỗ tranh chấp nổ ra.
 func _queue_delivery(player_id: String, goods: Dictionary, count: int,
-		goods_id: String) -> void:
+		goods_id: String, unit_paid: int) -> void:
 	var dish_id := PhoneData.dish_of(goods_id)
 	var fast_id := PhoneData.fast_dish_of(goods_id)
 	var delivery := {
@@ -2517,7 +2616,7 @@ func _queue_delivery(player_id: String, goods: Dictionary, count: int,
 		"sent": "" if dish_id.is_empty() else dish_id,
 		"through_shop": not dish_id.is_empty(),
 		"order_id": "",
-		"paid": int(goods["price"]) * count,
+		"paid": unit_paid * count,
 	}
 	if delivery["through_shop"]:
 		delivery["sent"] = ""
@@ -2528,6 +2627,7 @@ func _queue_delivery(player_id: String, goods: Dictionary, count: int,
 			"dish": dish_id,
 			"qty": count,
 			"buyer": player_id,
+			"paid": unit_paid * count,
 		})
 	elif not fast_id.is_empty():
 		# Món Fast Food cũng qua tay một người chơi, nhưng đơn ở đó gộp tối đa hai
@@ -2538,7 +2638,7 @@ func _queue_delivery(player_id: String, goods: Dictionary, count: int,
 			_order_serial += 1
 			var line := delivery.duplicate(true)
 			line["count"] = 1
-			line["paid"] = int(goods["price"])
+			line["paid"] = unit_paid
 			line["ordered"] = fast_id
 			line["sent"] = ""
 			line["order_id"] = "fl%d" % _order_serial
@@ -2547,6 +2647,7 @@ func _queue_delivery(player_id: String, goods: Dictionary, count: int,
 				"line": line["order_id"],
 				"dish": fast_id,
 				"buyer": player_id,
+				"paid": unit_paid,
 			})
 		return
 	deliveries.append(delivery)
@@ -2681,14 +2782,21 @@ func _build_fastfood_orders() -> void:
 			lines = lines.slice(FastfoodEvent.items_max())
 			var items: Array = []
 			var line_ids: Array = []
+			# Cộng số tiền khách THẬT SỰ đã trả cho từng suất. Máy khách sạch thì
+			# nó bằng giá niêm yết; máy nhiễm COS thì lệch, và chỗ lệch ấy hiện lên
+			# thẻ đơn của người đứng quầy.
+			var handed := 0
 			for entry: Dictionary in slice:
 				items.append(entry.get("dish", ""))
 				line_ids.append(entry.get("line", ""))
+				handed += int(entry.get("paid",
+					FastfoodEvent.dish_price(entry.get("dish", ""))))
 			_order_serial += 1
 			var order := FastfoodEvent.dress_order({
 				"id": "fd%d" % _order_serial,
 				"items": items,
 				"buyer": buyer,
+				"paid": handed,
 			}, rng)
 			# Mỗi món trong đơn ứng với đúng một dòng giao hàng, cùng thứ tự — nhờ
 			# vậy khép sổ mới biết suất nào nhận hộp nào.
@@ -2886,33 +2994,6 @@ func _arrive_deliveries() -> void:
 	deliveries = still
 
 
-## Người mua báo lỗi một đơn đã nhận: quán gửi sai món.
-##
-## Hoàn tiền cho người mua, và nếu đơn ấy do một nhân viên quán gửi đi thì người
-## ấy mất một điểm uy tín nghề. Báo sai — tức là quán gửi đúng — thì chính người
-## báo mất uy tín công dân, nên không ai bấm bừa được.
-func report_delivery(player_id: String, order_id: String) -> Dictionary:
-	var actor := player(player_id)
-	if actor == null:
-		return {"ok": false, "reason": "Không có người chơi %s." % player_id}
-	for receipt: Dictionary in actor.receipts:
-		if receipt.get("order_id", "") != order_id or receipt.get("reported", false):
-			continue
-		receipt["reported"] = true
-		var wrong: bool = receipt.get("sent", "") != receipt.get("ordered", "")
-		if not wrong:
-			actor.change_reputation(-RestaurantEvent.FALSE_REPORT_REPUTATION)
-			return {"ok": true, "wrong": false, "text": RestaurantEvent.say("claim_wrong")}
-		actor.earn(int(receipt.get("paid", 0)))
-		var sender: Player = players.get(receipt.get("sender", ""), null)
-		if sender != null and RestaurantEvent.is_staff(sender):
-			sender.career = clampi(sender.career - 1,
-				RestaurantEvent.career_floor(), RestaurantEvent.career_max())
-		return {"ok": true, "wrong": true, "text": RestaurantEvent.say("claim_right")
-			% int(receipt.get("paid", 0))}
-	return {"ok": false, "reason": "Đơn này không còn báo lỗi được nữa."}
-
-
 ## Xử lý một lựa chọn trong cửa sổ sự kiện của cửa hàng thức ăn nhanh. Ca làm thì
 ## đi lối riêng như bên Quán ăn, xem `apply_shift()`.
 func _apply_fastfood_action(player_id: String, action_id: String) -> Dictionary:
@@ -2986,6 +3067,35 @@ func _apply_rent_house_action(player_id: String, action_id: String,
 	if outcome.get("entered", false):
 		board.tile_at(actor.coord).remove_occupant(player_id)
 	return _rent_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn ở quầy Trung tâm An toàn Mạng.
+##
+## Đây là chỗ duy nhất trong ván trả lời thật về COS, nên không một con số nào ở
+## đây đi qua `Cos`: người chơi mang máy tới tận nơi chứ không đọc qua luồng tin.
+func _apply_cyber_action(player_id: String, action_id: String) -> Dictionary:
+	var actor: Player = players[player_id]
+	var outcome := {}
+	match action_id:
+		CyberEvent.ACT_CHECK:
+			outcome = CyberEvent.resolve_check(actor, round_number)
+		CyberEvent.ACT_CLEAN:
+			outcome = CyberEvent.resolve_clean(actor)
+		CyberEvent.ACT_ALERTS:
+			outcome = CyberEvent.resolve_alerts(actor)
+		CyberEvent.ACT_VERIFY:
+			outcome = CyberEvent.resolve_verify(actor)
+		_:
+			outcome = CyberEvent.resolve_leave(actor)
+	return {
+		"player": player_id,
+		"kind": "cyber",
+		"ok": true,
+		"action": action_id,
+		"success": outcome.get("ok", true),
+		"title": outcome.get("title", ""),
+		"text": outcome.get("text", ""),
+	}
 
 
 ## Gói kết quả của một sự kiện nhà trọ về đúng một dạng cho giao diện đọc.

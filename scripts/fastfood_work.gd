@@ -27,6 +27,10 @@ extends Control
 signal shift_reported(report: Dictionary)
 signal changed()
 
+## Mọi tên món và số tiền trên màn này đi qua `Readout` dưới cái tên ấy, để cơ chế
+## COS về sau chỉ tay được vào đúng một ô chữ của đúng màn hình này.
+const SCOPE := Readout.SCOPE_FASTFOOD
+
 const BG := Color("#12141a")
 const PANEL := Color("#1b1f28")
 const PANEL_LINE := Color("#333744")
@@ -406,7 +410,7 @@ func _refresh_pack() -> void:
 	_pack.visible = not wrapped
 	_parcel.visible = wrapped
 	if wrapped:
-		_parcel.show_parcel(packed, _live_color())
+		_parcel.show_parcel(packed, _live_color(), current)
 	_pack.queue_redraw()
 	_pack_panel.add_theme_stylebox_override("panel",
 		_panel_style(_pack.running or wrapped))
@@ -507,15 +511,17 @@ func _order_card(order: Dictionary) -> Control:
 	var style := StyleBoxFlat.new()
 	style.bg_color = CARD
 	style.set_corner_radius_all(8)
-	if cancelled:
-		style.border_color = MUTED
-	elif not sent.is_empty():
-		style.border_color = GOOD.darkened(0.3)
+	# Đơn đã xong thì THÔI MÀU HẲN, cả đơn đã giao lẫn đơn đã huỷ. Màu ở màn này
+	# nói "chỗ này còn việc" — giữ màu cho đơn đã giao thì cả hàng cứ sáng rực lên
+	# suốt lượt, mắt không nhặt ra nổi đơn nào còn phải làm.
+	var settled := cancelled or not sent.is_empty()
+	if settled:
+		style.border_color = PANEL_LINE
 	else:
 		# Mỗi đơn một màu riêng, giữ nguyên màu ấy dù đang chọn hay không — chọn
 		# thì chỉ dày viền lên.
 		style.border_color = tint
-	style.set_border_width_all(4 if card.accepts else (3 if mine else 2))
+	style.set_border_width_all(2 if settled else (4 if card.accepts else (3 if mine else 2)))
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 8
@@ -527,21 +533,31 @@ func _order_card(order: Dictionary) -> Control:
 	card.add_child(column)
 
 	column.add_child(PhoneData.line(order.get("customer", ""),
-		tint if mine else TEXT, FONT_BODY))
+		MUTED if settled else (tint if mine else TEXT), FONT_BODY))
 	for dish_id: String in order.get("items", []):
-		column.add_child(PhoneData.line("· %s — %d $" % [
-			FastfoodEvent.dish_name(dish_id), FastfoodEvent.dish_price(dish_id)],
+		column.add_child(PhoneData.line("· %s — %s" % [
+			Readout.name_of(SCOPE, dish_id, FastfoodEvent.dish_name(dish_id)),
+			Readout.money(SCOPE, dish_id, Readout.FIELD_PRICE,
+				FastfoodEvent.dish_price(dish_id))],
 			TEXT, FONT_BODY))
 
+	# Hai con số của thẻ đơn hỏi Readout, và phép so bên dưới so trên chính con số
+	# người chơi ĐỌC ĐƯỢC. Sự thật thì vẫn nằm ở `FastfoodEvent.really_off()`, nên
+	# chỗ này không được dùng nó để quyết màu — dùng là lộ ngay cái bị bẻ.
+	var shown_total := Readout.amount(SCOPE, id, Readout.FIELD_TOTAL,
+		int(order.get("total", 0)))
+	var shown_paid := Readout.amount(SCOPE, id, Readout.FIELD_PAID,
+		int(order.get("paid", 0)))
 	var money := HBoxContainer.new()
 	money.add_theme_constant_override("separation", 14)
-	money.add_child(PhoneData.line("%s: %d $" % [
-		FastfoodEvent.say("order_total"), int(order.get("total", 0))], PRICE, FONT_NOTE))
-	money.add_child(PhoneData.line("%s: %d $" % [
-		FastfoodEvent.say("order_paid"), int(order.get("paid", 0))],
-		PRICE if not FastfoodEvent.really_off(order) else BAD, FONT_NOTE))
+	money.add_child(PhoneData.line("%s: %s" % [
+		FastfoodEvent.say("order_total"), Readout.plain_money(shown_total)],
+		PRICE, FONT_NOTE))
+	money.add_child(PhoneData.line("%s: %s" % [
+		FastfoodEvent.say("order_paid"), Readout.plain_money(shown_paid)],
+		PRICE if shown_total == shown_paid else BAD, FONT_NOTE))
 	column.add_child(money)
-	if FastfoodEvent.really_off(order):
+	if shown_total != shown_paid:
 		column.add_child(PhoneData.line(
 			FastfoodEvent.say("order_mismatch"), BAD, FONT_NOTE))
 
@@ -552,8 +568,9 @@ func _order_card(order: Dictionary) -> Control:
 	if not sent.is_empty():
 		var names: PackedStringArray = []
 		for dish_id: String in sent:
-			names.append(FastfoodEvent.dish_name(dish_id))
-		column.add_child(PhoneData.line("Đã giao: %s" % ", ".join(names), GOOD, FONT_NOTE, true))
+			names.append(Readout.name_of(SCOPE, dish_id,
+				FastfoodEvent.dish_name(dish_id)))
+		column.add_child(PhoneData.line("Đã giao: %s" % ", ".join(names), MUTED, FONT_NOTE, true))
 		return card
 
 	var buttons := HBoxContainer.new()
@@ -675,7 +692,9 @@ class DishChip extends Button:
 		var chip := DishChip.new()
 		chip.dish_id = id
 		chip.wanted = wanted_ and live
-		chip.text = "%s — %d $%s" % [name_, price,
+		chip.text = "%s — %s%s" % [
+			Readout.name_of(Readout.SCOPE_FASTFOOD, id, name_),
+			Readout.money(Readout.SCOPE_FASTFOOD, id, Readout.FIELD_PRICE, price),
 			"   ×%d" % left if wanted_ and left > 1 else ""]
 		chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		chip.add_theme_font_size_override("font_size", 13)
@@ -717,7 +736,8 @@ class DishChip extends Button:
 		if disabled:
 			return null
 		var ghost := Label.new()
-		ghost.text = FastfoodEvent.dish_name(dish_id)
+		ghost.text = Readout.name_of(Readout.SCOPE_FASTFOOD, dish_id,
+			FastfoodEvent.dish_name(dish_id))
 		ghost.add_theme_font_size_override("font_size", 13)
 		ghost.add_theme_color_override("font_color", Color("#f0c674"))
 		set_drag_preview(ghost)
@@ -782,7 +802,8 @@ class TrayPanel extends Control:
 			draw_rect(box, Color(0.16, 0.19, 0.26, 0.95))
 			draw_rect(box, Color("#e8c96a") if taking else Color("#3a3f4c"), false, 2.0)
 			draw_string(font, box.position + Vector2(10.0, SLOT_HEIGHT * 0.62),
-				FastfoodEvent.dish_name(items[i]),
+				Readout.name_of(Readout.SCOPE_FASTFOOD, items[i],
+					FastfoodEvent.dish_name(items[i])),
 				HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 20.0, 14, Color("#e6eaf2"))
 		if full:
 			draw_string(font,
@@ -898,15 +919,20 @@ class ParcelCard extends PanelContainer:
 	var items: Array = []
 	var tint: Color = Color("#f2c531")
 
+	## Đơn mà gói này đang đóng cho. Chỉ dùng làm chỗ chỉ tay của `Readout`: dòng
+	## tổng tiền trên gói là một ô chữ, mà ô chữ nào cũng phải gọi được tên.
+	var parcel_id: String = ""
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
-	func show_parcel(items_: Array, tint_: Color) -> void:
+	func show_parcel(items_: Array, tint_: Color, order_id: String = "") -> void:
 		items = items_.duplicate()
 		tint = tint_
+		parcel_id = order_id
 		add_theme_stylebox_override("panel", _skin())
 		for child in get_children():
 			remove_child(child)
@@ -929,13 +955,20 @@ class ParcelCard extends PanelContainer:
 	func _body() -> VBoxContainer:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 3)
+		# Cộng trên GIÁ THẬT, chỉ con chữ mới đi qua Readout: tổng của gói cũng là
+		# một ô chữ bẻ được, nên nó có số riêng chứ không phải tổng của mấy con số
+		# bên trên cộng lại.
 		var total := 0
 		for id: String in items:
 			total += FastfoodEvent.dish_price(id)
-			column.add_child(PhoneData.line("· %s — %d $" % [
-				FastfoodEvent.dish_name(id), FastfoodEvent.dish_price(id)],
+			column.add_child(PhoneData.line("· %s — %s" % [
+				Readout.name_of(Readout.SCOPE_FASTFOOD, id, FastfoodEvent.dish_name(id)),
+				Readout.money(Readout.SCOPE_FASTFOOD, id, Readout.FIELD_PRICE,
+					FastfoodEvent.dish_price(id))],
 				Color("#e6eaf2"), 13))
-		column.add_child(PhoneData.line("Tổng: %d $" % total, Color("#e8c96a"), 15))
+		column.add_child(PhoneData.line("Tổng: %s"
+			% Readout.money(Readout.SCOPE_FASTFOOD, parcel_id, Readout.FIELD_TOTAL, total),
+			Color("#e8c96a"), 15))
 		return column
 
 
@@ -946,7 +979,7 @@ class ParcelCard extends PanelContainer:
 		# chữ trần.
 		var ghost := ParcelCard.new()
 		ghost.custom_minimum_size = size
-		ghost.show_parcel(items, tint)
+		ghost.show_parcel(items, tint, parcel_id)
 		ghost.modulate.a = 0.9
 		set_drag_preview(ghost)
 		return {"parcel": true}

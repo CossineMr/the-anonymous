@@ -65,16 +65,6 @@ const PHASE_COOK := "cook"       ## đủ nguyên liệu, đang canh lửa
 const PHASE_PLATE := "plate"     ## món đã ra lò, chờ gửi khách
 const PHASE_DONE := "done"       ## ca đã khép lại
 
-## COS bẻ cong thứ gì trên màn hình của phía nào.
-const COS_NONE := ""
-const COS_CUSTOMER := "customer"  ## khách nhìn thấy giá sai nên trả sai
-const COS_STAFF := "staff"        ## chính người chơi nhìn thấy giá sai
-const COS_DISH := "dish"          ## tên món trên đơn của người chơi bị đổi
-
-## Báo lỗi đơn hàng mà quán gửi đúng thì chính người báo mất chừng này uy tín
-## công dân — không ai bấm bừa được.
-const FALSE_REPORT_REPUTATION := 5
-
 ## Cách người chơi xử lý đơn.
 const TAKE_NONE := ""
 const TAKE_CONFIRM := "confirm"
@@ -377,24 +367,25 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
-## Khoác lên một đơn trần (chỉ có món, số lượng, người mua) đủ ba lớp giá và phần
-## COS có thể đã bẻ cong.
+## Khoác lên một đơn trần (chỉ có món, số lượng, người mua) đủ tên khách và tiền.
 ##
-## Ba lớp giá theo đúng thiết kế:
+## ĐƠN HÀNG CHỈ GIỮ SỰ THẬT, đúng nguyên tắc bảo toàn dữ liệu của COS. Hai con số
+## nằm đây đều là chuyện có thật, cả bàn đồng ý với nhau:
 ##
-##   official — giá quán thật sự đăng, không ai bẻ cong được;
-##   staff    — con số hiện trên đơn của người chơi;
-##   customer — con số khách nhìn thấy, cũng chính là số tiền khách trả.
+##   official — giá quán niêm yết cho một suất, không ai bẻ cong được;
+##   paid     — số tiền khách THẬT SỰ đã chuyển cho cả đơn.
 ##
-## Bình thường cả ba bằng nhau. COS chỉ đụng vào MỘT phía: đụng phía khách thì
-## tiền vào quán lệch thật; đụng phía nhân viên thì tiền vào quán đúng, chỉ có
-## màn hình của người chơi là nói dối. Người chơi nhìn thấy chênh lệch giống hệt
-## nhau trong cả hai trường hợp — chỗ phân biệt duy nhất là tấm menu ở khu 2, vì
-## COS không đụng tới nó.
+## Khách máy thì hai con số luôn khớp: `paid = official × qty`. Khách là người
+## chơi thì `paid` là số tiền họ đã trả — bằng giá niêm yết khi máy họ sạch, và
+## lệch đi khi COS bẻ con số họ đọc được lúc bấm đặt. Chênh lệch giữa hai con số
+## là một sự kiện có thật, không phải một ảo giác của riêng ai.
 ##
-## Kiểu thứ ba nguy hiểm hơn cả: COS đổi luôn TÊN MÓN trên đơn. Người chơi nấu
-## đúng thứ mình đọc được, gửi đi, và khách nhận về một món mình không hề đặt.
-static func dress_order(actor: Player, raw: Dictionary,
+## Lời nói dối thì không nằm ở đây mà nằm trọn trong lớp hiển thị: `Cos.rebend()`
+## ghi lệnh bẻ vào `Readout`, và màn hình của người đứng quầy đọc hai con số qua
+## đó. Nhờ vậy người đứng quầy đang nhiễm COS nhìn một đơn hoàn toàn sạch mà thấy
+## lệch — còn tấm menu ở khu 2 thì không đi qua `Readout`, nên nó là chỗ duy nhất
+## đối chiếu được.
+static func dress_order(_actor: Player, raw: Dictionary,
 		rng: RandomNumberGenerator) -> Dictionary:
 	var picked: String = raw.get("dish", "")
 	var qty := maxi(int(raw.get("qty", 1)), 1)
@@ -410,49 +401,17 @@ static func dress_order(actor: Player, raw: Dictionary,
 			who = "Khách"
 
 	var official := official_price(picked)
-	var touched := COS_NONE
-	var gap := 0
-	var shown := picked
-	# Ba chỗ COS không ra tay:
-	#
-	#   * hai lượt thử việc — để người chơi biết "bình thường" trông ra sao đã;
-	#   * những lượt quán không có ai làm — không có màn hình nhân viên nào để bẻ;
-	#   * và ĐƠN CỦA NGƯỜI CHƠI KHÁC.
-	#
-	# Chỗ thứ ba là chủ ý. COS chặn luồng tin giữa hai người rồi bẻ cong nó, nên
-	# thả nó vào một giao dịch giữa hai người chơi thật là gieo nghi ngờ giữa hai
-	# người mà không ai trong cuộc biết vì sao. Cơ chế ấy đáng để làm cho tử tế
-	# chứ không nên để nó lẫn vào đây; tạm thời COS chỉ đụng tới khách của máy.
-	if actor != null and not is_training(actor) \
-			and String(raw.get("buyer", "")).is_empty() \
-			and rng.randf() < float(work().get("cos_chance", 0.35)):
-		var roll := rng.randf()
-		if roll < float(work().get("cos_dish_share", 0.2)):
-			touched = COS_DISH
-			shown = pick_dishes([picked], 1, rng)[0]
-		elif roll < float(work().get("cos_dish_share", 0.2)) \
-				+ float(work().get("cos_staff_share", 0.3)):
-			touched = COS_STAFF
-		else:
-			touched = COS_CUSTOMER
-		if touched != COS_DISH:
-			var gaps: Array = work().get("cos_gaps", [-5, 5])
-			gap = int(gaps[rng.randi_range(0, gaps.size() - 1)])
-
-	var staff_price := official + (gap if touched == COS_STAFF else 0)
-	var customer_price := official + (gap if touched == COS_CUSTOMER else 0)
+	# Khách máy trả đúng giá. Khách là người chơi thì số tiền đã theo đơn tới đây
+	# từ lúc họ bấm đặt trong Ngon Go — xem `GameState._queue_delivery()`.
+	var paid := int(raw.get("paid", official * qty))
 	return {
 		"id": raw.get("id", ""),
 		"dish": picked,
-		"shown_dish": shown,
 		"qty": qty,
 		"buyer": raw.get("buyer", ""),
 		"customer": who,
-		"cos": touched,
 		"official": official,
-		"staff_price": maxi(staff_price, 1),
-		"customer_price": maxi(customer_price, 1),
-		"paid": maxi(customer_price, 1) * qty,
+		"paid": maxi(paid, 0),
 		# Nhân viên đã xử lý đơn này chưa, và đã bỏ món gì vào hộp.
 		"take": TAKE_NONE,
 		"served": "",
@@ -479,10 +438,20 @@ static func dish_for_ingredients(basket: Array) -> String:
 	return ""
 
 
-## Con số chênh lệch mà người chơi nhìn thấy trên đơn: có hay không.
+## Hai con số trên thẻ đơn NHƯ NGƯỜI CHƠI ĐỌC ĐƯỢC có lệch nhau không.
+##
+## Đây là câu hỏi của MÀN HÌNH, không phải một tính chất của đơn: nó đi qua
+## `Readout` đúng như chỗ vẽ, nên máy nhiễm COS đọc ra lệch mà máy sạch đọc ra
+## khớp, trên cùng một đơn. Đơn lệch thật hay không thì hỏi `really_off()` — và
+## người chơi không bao giờ được thấy câu trả lời ấy.
 static func looks_off(order: Dictionary) -> bool:
-	return int(order.get("staff_price", 0)) * int(order.get("qty", 1)) \
-		!= int(order.get("paid", 0))
+	var id: String = order.get("id", "")
+	var qty := maxi(int(order.get("qty", 1)), 1)
+	var shown_total := Readout.amount(Readout.SCOPE_RESTAURANT, id,
+		Readout.FIELD_TOTAL, int(order.get("official", 0)) * qty)
+	var shown_paid := Readout.amount(Readout.SCOPE_RESTAURANT, id,
+		Readout.FIELD_PAID, int(order.get("paid", 0)))
+	return shown_total != shown_paid
 
 
 ## Tiền vào quán có thật sự lệch so với giá chính thức không. Đây mới là sự thật,

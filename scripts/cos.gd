@@ -1,0 +1,271 @@
+class_name Cos
+extends RefCounted
+
+## COS — thực thể trú trong thiết bị của người chơi.
+##
+## COS chen vào giữa DỮ LIỆU GỐC và THÔNG TIN HIỂN THỊ. Nó không ghi đè dữ liệu
+## thật của ván bao giờ: giá thật của tô phở vẫn là 20 $ kể cả lúc người bị nhiễm
+## đọc ra 10 $, và toạ độ thật của bài đăng vẫn là ô người viết đã chọn kể cả lúc
+## người bị nhiễm đọc ra một ô khác.
+##
+## Mục tiêu không phải là "cho người chơi thấy số sai". Mục tiêu là mâu thuẫn giữa
+## những người chơi: B trả 10 $ vì máy B ghi 10 $, A nhìn vào thấy khách trả thiếu
+## và có quyền báo lỗi, và cả hai đều có lý do tin rằng mình đúng.
+##
+## BA ĐIỀU RÀNG BUỘC CÁCH DỰNG LỚP NÀY:
+##
+## 1. Ván chạy lockstep — mọi máy tự mô phỏng trọn ván từ một hạt giống, chỉ có
+##    `TurnIntent` đi qua mạng. Nên COS không thể là "máy chủ nói dối một máy
+##    khách": mức bẻ phải bốc TẤT ĐỊNH, để máy nào cũng tính ra đúng con số mà B
+##    nhìn thấy. Máy của B đem nó ra vẽ, máy khác thì không, và Giai đoạn Thực thi
+##    dựng lại được đúng cái B đã thấy lúc bấm — nhờ vậy không ai gửi lên một cái
+##    giá bịa được.
+##
+## 2. CHỈ THIẾT BỊ NHIỄM MỚI BỊ BẺ. Máy sạch thì số nào cũng thật, không có ngoại
+##    lệ nào. Nhờ vậy "bị COS" đúng nghĩa là "có nguy cơ nhận tin đã bị đổi", chứ
+##    không phải một thứ nhiễu nền mà ai cũng chịu.
+##
+## 3. MỖI LƯỢT BỐC LẠI. B thấy 72 lượt này, lượt sau có thể thấy 63. Đây là chủ ý:
+##    con số nhảy KHÔNG chứng minh được máy B nhiễm — có thể A mới là người nhiễm,
+##    và COS vốn chỉ chặn một phần các luồng tin nên tin đúng xen tin sai là chuyện
+##    thường. Trong cùng một lượt thì con số đứng yên, nếu không giao diện dựng lại
+##    chục lần là nó nhấp nháy ngay trước mắt.
+##
+## Người bị nhiễm KHÔNG được báo gì cả: không dấu trên thanh trạng thái, không khoá
+## nào trong `Game.observe()`. Đường duy nhất để biết là tự đối chiếu với người
+## khác, hoặc tới tận Trung tâm An toàn Mạng mà rà — xem `CyberEvent`.
+
+## Khả năng COS chặn một luồng tin và đổi nó. Mỗi mẩu tin thử riêng một lần, nên
+## người bị nhiễm vừa nhận được tin đúng vừa nhận được tin sai, và không thể phát
+## hiện ra COS chỉ bằng cách soi một mẩu tin duy nhất.
+const INTERCEPT_CHANCE := 0.5
+
+## Khả năng một máy sạch dính COS trong một lượt, không do ai ra tay cả.
+const SEED_CHANCE := 0.04
+
+## COS có tự đi tìm máy mới mỗi lượt không.
+##
+## Tắt cái này thì COS chỉ còn tới bằng đường người chơi tự bấm phải một đường
+## dẫn, và bằng tay người dựng ván. Hai chỗ dùng tới:
+##
+##   * kiểm thử — một phép thử về ví tiền hay về nút phản đối mà lại vướng một
+##     con COS gieo trúng giữa chừng thì nó không còn đo cái nó định đo nữa;
+##   * chơi thử — muốn xem ván chạy ra sao khi chưa có COS thì tắt ở đây.
+##
+## Nó KHÔNG tắt bản thân cơ chế: máy đã nhiễm rồi thì vẫn bị bẻ như thường.
+static var seeding_on: bool = true
+
+## Giá bị kéo lệch trong khoảng này, tính theo phần của giá thật. Không bao giờ
+## quá nửa: một con số vô lý thì ai cũng nhận ra ngay.
+const PRICE_SKEW_MIN := 0.2
+const PRICE_SKEW_MAX := 0.6
+
+## Toạ độ bị đẩy đi bấy nhiêu ô theo mỗi trục. Đủ xa để đi nhầm chỗ, đủ gần để
+## người đọc vẫn tin đó là một nơi có thật ở quanh đấy.
+const COORD_SKEW_MIN := 1
+const COORD_SKEW_MAX := 3
+
+## Một trục đứng yên với khả năng này, để hai trục không phải lúc nào cũng cùng
+## lệch — toạ độ sai một nửa trông thật hơn toạ độ sai cả hai bên.
+const COORD_HOLD_CHANCE := 0.3
+
+
+# --- Máy này có nhiễm không -------------------------------------------------
+
+## Thiết bị của người này có COS không.
+##
+## Nhận cả `null` vì giao diện gọi hàm này ở những chỗ chưa chắc đã có nhân vật:
+## lúc ván chưa mở, hoặc người xem đã bị loại.
+static func infected(actor: Player) -> bool:
+	return actor != null and actor.phone != null and actor.phone.cos_since > 0
+
+
+## Gieo COS vào máy của người này. Đã nhiễm rồi thì không ghi đè, để cái mốc lượt
+## nhiễm vẫn là lần đầu tiên.
+static func infect(actor: Player, round_number: int) -> void:
+	if actor == null or actor.phone == null or actor.phone.cos_since > 0:
+		return
+	actor.phone.cos_since = maxi(round_number, 1)
+
+
+## Gỡ COS khỏi máy. Chỉ Trung tâm An toàn Mạng gọi tới đây.
+static func cleanse(actor: Player) -> void:
+	if actor == null or actor.phone == null:
+		return
+	actor.phone.cos_since = 0
+
+
+## Đã nhiễm được mấy lượt rồi, 0 khi máy sạch. Chỉ Trung tâm An toàn Mạng đọc con
+## số này — nó không bao giờ đi ra giao diện của chính người bị nhiễm.
+static func age(actor: Player, round_number: int) -> int:
+	if not infected(actor):
+		return 0
+	return maxi(round_number - actor.phone.cos_since + 1, 1)
+
+
+# --- Bốc tất định -----------------------------------------------------------
+
+## Bộ sinh ngẫu nhiên của một luồng tin tới máy một người.
+##
+## Hạt giống gồm cả `Game.round_number`, nên mỗi lượt là một lần truyền tin mới —
+## xem điều 3 ở đầu tệp. Trong một lượt thì nó đứng yên.
+static func _rng(actor: Player, key: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("cos:%d:%s:%s:%d" % [
+		Game.match_seed, actor.id, key, Game.round_number])
+	return rng
+
+
+## Luồng tin này có bị chặn không. Máy sạch thì không bao giờ.
+##
+## Phép thử đứng tách khỏi phép bốc giá trị mới, và mang khoá riêng: có vậy đổi
+## biên lệch mới không kéo theo đổi luôn danh sách những luồng bị chặn.
+static func intercepts(actor: Player, key: String) -> bool:
+	if not infected(actor):
+		return false
+	return _rng(actor, "chan:%s" % key).randf() < INTERCEPT_CHANCE
+
+
+## Một phần lệch có dấu, nằm trong [low, high] rồi ngẫu nhiên âm hay dương.
+static func _skew(rng: RandomNumberGenerator, low: float, high: float) -> float:
+	var amount := rng.randf_range(low, high)
+	return -amount if rng.randf() < 0.5 else amount
+
+
+# --- Những giá trị bị bẻ ----------------------------------------------------
+
+## Một khoản tiền như người này nhìn thấy: giá món trên ứng dụng, tiền thưởng
+## trong thư, con số trên một đơn hàng.
+##
+## Trả về đúng `real` khi máy sạch hoặc khi COS không chặn lần này. Số đã bẻ thì
+## luôn từ 1 $ trở lên — một món 0 $ không lừa được ai.
+static func price_seen(actor: Player, key: String, real: int) -> int:
+	if real <= 0 or not intercepts(actor, key):
+		return real
+	var rng := _rng(actor, key)
+	var shown := int(round(float(real) * (1.0 + _skew(rng, PRICE_SKEW_MIN, PRICE_SKEW_MAX))))
+	return maxi(shown, 1)
+
+
+## Toạ độ mà một mẩu tin nhắc tới, như người này nhìn thấy.
+##
+## Toạ độ giả vẫn được cuộn về một ô CÓ THẬT trên bản đồ: người bị nhiễm phải tới
+## được chỗ mình đọc ra thì mới vỡ lẽ là nó không khớp với bài viết. Bản đồ thì
+## không bao giờ bị đụng tới — bẻ bàn ô là di chuyển vỡ.
+static func coord_seen(actor: Player, key: String, real: Vector2i) -> Vector2i:
+	if Game.board == null or not intercepts(actor, key):
+		return real
+	var rng := _rng(actor, key)
+	return Game.board.wrapped(real + Vector2i(_step(rng), _step(rng)))
+
+
+## Một bước đẩy trên một trục.
+static func _step(rng: RandomNumberGenerator) -> int:
+	if rng.randf() < COORD_HOLD_CHANCE:
+		return 0
+	var amount := rng.randi_range(COORD_SKEW_MIN, COORD_SKEW_MAX)
+	return -amount if rng.randf() < 0.5 else amount
+
+
+# --- Khoá của từng luồng tin ------------------------------------------------
+#
+# Gom về một chỗ vì cùng một khoá phải được dựng y hệt nhau ở hai nơi: chỗ giao
+# diện vẽ ra, và chỗ Giai đoạn Thực thi dựng lại xem người ấy đã thấy gì. Lệch một
+# ký tự là hai bên bốc ra hai con số khác nhau.
+
+## Giá một món trên ứng dụng Ngon Go.
+static func goods_key(goods_id: String) -> String:
+	return "gia:%s" % goods_id
+
+
+## Toạ độ một bài trên BUBBLE nhắc tới.
+static func post_key(post_id: String) -> String:
+	return "oo:%s" % post_id
+
+
+## Tiền thưởng của một bức thư trong hộp thư.
+static func reward_key(letter_id: String) -> String:
+	return "thu:%s" % letter_id
+
+
+## Hai con số trên thẻ một đơn hàng ở màn hình người đứng quầy.
+static func order_key(order_id: String, field: String) -> String:
+	return "don:%s:%s" % [order_id, field]
+
+
+# --- Đường dẫn đáng ngờ -----------------------------------------------------
+
+## Đường dẫn trong một bức thư có mang COS không.
+##
+## Bốc theo mã thư và hạt giống ván, KHÔNG theo người đọc: cùng một lá thư thì với
+## ai nó cũng độc hoặc cũng sạch như nhau, nên hai người chơi so thư với nhau là
+## ra. Đây là chỗ duy nhất trong lớp này không dính tới ai đang nhiễm — nó nói về
+## bức thư, không nói về cái máy.
+static func link_is_hostile(letter_id: String) -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("cos:link:%d:%s" % [Game.match_seed, letter_id])
+	return rng.randf() < 0.5
+
+
+# --- Ghi lệnh bẻ vào Readout ------------------------------------------------
+
+## Dựng lại toàn bộ lệnh bẻ màn hình cho người xem CỤC BỘ.
+##
+## `Readout` là cửa duy nhất mọi tên món và số tiền đi qua trước khi lên màn hình,
+## và `_bends` của nó là static — tức là trạng thái của MỘT MÁY, không phải một
+## tính chất của nhân vật. Đó đúng là chỗ COS sống: hai người cùng nhìn một đơn
+## vẫn đọc ra hai con số khác nhau.
+##
+## Gọi ở đầu mỗi lượt (xem `MatchUI._on_round_started`). Dọn sạch trước rồi ghi
+## lại, vì mỗi lượt là một lần truyền tin mới.
+##
+## Máy sạch thì hàm này chỉ dọn chứ không ghi gì — và đó chính là điều phải đúng.
+static func rebend(viewer: Player) -> void:
+	Readout.clear()
+	if not infected(viewer):
+		return
+	_bend_goods(viewer)
+	_bend_orders(viewer)
+
+
+## Giá từng món trên Ngon Go. Chỉ bẻ giá một đơn vị; mọi con số dẫn xuất — thành
+## tiền một dòng giỏ, tổng giỏ, tiền đã trả — đều phải nhân lên từ đây, nếu không
+## người mua cộng nhẩm là lộ ngay.
+static func _bend_goods(viewer: Player) -> void:
+	for item: Dictionary in PhoneData.listing():
+		var id: String = item.get("id", "")
+		var real := int(item.get("price", 0))
+		var shown := price_seen(viewer, goods_key(id), real)
+		if shown != real:
+			Readout.bend(Readout.SCOPE_NGON_GO, id, Readout.FIELD_PRICE, shown)
+
+
+## Hai con số trên thẻ đơn ở màn hình người đứng quầy: tiền theo giá niêm yết, và
+## tiền khách đã trả.
+##
+## Chỉ bẻ MỘT trong hai. Bẻ cả hai cùng lúc thì hai con số vẫn khớp nhau và chẳng
+## ai thấy gì; bẻ một cái thì đơn sạch hiện ra như đơn lệch, và người đứng quầy
+## bấm báo lỗi là báo oan.
+static func _bend_orders(viewer: Player) -> void:
+	_bend_order_list(viewer, Readout.SCOPE_RESTAURANT,
+		Game.restaurant_order_queue(viewer.id), "official", "paid")
+	_bend_order_list(viewer, Readout.SCOPE_FASTFOOD,
+		Game.fastfood_order_queue(viewer.id), "total", "paid")
+
+
+static func _bend_order_list(viewer: Player, scope: String, orders: Array,
+		total_field: String, paid_field: String) -> void:
+	for order: Dictionary in orders:
+		var id: String = order.get("id", "")
+		if id.is_empty():
+			continue
+		var qty := maxi(int(order.get("qty", 1)), 1)
+		var total := int(order.get(total_field, 0)) * (qty if total_field == "official" else 1)
+		var paid := int(order.get(paid_field, 0))
+		# Con số nào bị đụng thì bốc riêng, nhưng chỉ một cái được đụng.
+		var field := Readout.FIELD_TOTAL if _rng(viewer, order_key(id, "ben")).randf() < 0.5 \
+			else Readout.FIELD_PAID
+		var real := total if field == Readout.FIELD_TOTAL else paid
+		var shown := price_seen(viewer, order_key(id, field), real)
+		if shown != real:
+			Readout.bend(scope, id, field, shown)

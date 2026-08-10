@@ -46,6 +46,11 @@ const ACT_ACCEPT := "accept"
 const ACT_DECLINE := "decline"
 const ACT_CLAIM := "claim"
 
+## Mở đường dẫn kèm trong thư. Không phải một cách "trả lời" bức thư — nó không
+## đổi trạng thái lá thư — nhưng vẫn đi chung lối để nó cũng chỉ thành sự thật ở
+## Giai đoạn Thực thi như mọi việc bấm trong điện thoại.
+const ACT_LINK := "link"
+
 ## Các kiểu điều kiện hoàn thành ghi trong tệp dữ liệu. Chỉ bấy nhiêu kiểu này
 ## được nhận ra; thư mang kiểu lạ sẽ không bao giờ xong.
 const GOAL_VISIT := "visit"   ## có mặt ở một công trình
@@ -231,6 +236,13 @@ static func _open(actor: Player, entry: Dictionary, kind: String,
 		"decline_text": entry.get("decline_text", ""),
 		# Lời đáp lại của người gửi sau khi người chơi đã trả lời.
 		"reply": "",
+		# Đường dẫn kèm trong thư, rỗng khi thư không có cái nào. Bấm vào là một
+		# cú tung đồng xu: có bức mang COS, có bức không, và chỉ Trung tâm An toàn
+		# Mạng mới soi trước được. Xem `Cos.link_is_hostile()`.
+		"link": entry.get("link", ""),
+		"link_opened": false,
+		"link_checked": false,
+		"link_hostile": false,
 	}
 	if kind == KIND_QUEST:
 		var mission := _post_mission(actor, entry, round_number)
@@ -496,13 +508,36 @@ static func progress_text(actor: Player, letter: Dictionary) -> String:
 	return Missions.progress_text(mission_of(actor, letter))
 
 
+## Phần thưởng của một bức thư, viết ra thành chữ.
+##
+## `actor` vừa là người nhận việc vừa là người đang đọc bức thư. Khoản TIỀN đi qua
+## COS trước khi hiện lên: máy nhiễm thì người ta đọc ra một con số khác, nhận việc
+## vì con số ấy, rồi cuối việc mới thấy về ví một con số khác hẳn. Chỗ trao thưởng
+## luôn trả đúng số thật — dữ liệu gốc của bức thư lẫn của việc trong bảng nhiệm vụ
+## không hề bị đụng tới.
+##
+## Uy tín thì không bị bẻ: COS chỉ đụng tiền và toạ độ.
 static func reward_text(actor: Player, letter: Dictionary) -> String:
 	var mission := mission_of(actor, letter)
-	if mission != null:
-		return Missions.reward_text(mission)
 	# Thư không nhờ việc — quà của thông báo hệ thống, lời cảm ơn của cốt truyện —
 	# thì phần thưởng nằm ngay trong phong bì.
-	return Missions.table_text(letter.get("reward", {}), false)
+	var reward: Dictionary = mission.reward if mission != null else letter.get("reward", {})
+	return Missions.table_text(_reward_seen(actor, letter, reward), false)
+
+
+## Bảng thưởng như người này đọc ra: chỉ khoản tiền bị COS bẻ, mọi thứ còn lại giữ
+## nguyên. Không có gì phải bẻ thì trả về chính bảng gốc, để mỗi lần vẽ lại giao
+## diện không sinh thêm một bản sao thừa.
+static func _reward_seen(reader: Player, letter: Dictionary, reward: Dictionary) -> Dictionary:
+	var money := int(reward.get("money", 0))
+	if money <= 0:
+		return reward
+	var shown := Cos.price_seen(reader, Cos.reward_key(letter.get("id", "")), money)
+	if shown == money:
+		return reward
+	var bent := reward.duplicate(true)
+	bent["money"] = shown
+	return bent
 
 
 ## Hình phạt nếu để việc quá hạn, rỗng khi thư không phạt gì.

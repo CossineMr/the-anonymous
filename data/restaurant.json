@@ -69,13 +69,12 @@
 
     "orders_max": 3,
 
+    "_cos_note": "COS tạm tắt, chờ bàn lại cơ chế. Bộ khung ba lớp giá và ba kiểu bẻ cong vẫn nằm nguyên trong RestaurantEvent.dress_order(); bật lại chỉ là đổi cos_enabled thành true.",
+    "cos_enabled": false,
     "cos_chance": 0.35,
     "cos_dish_share": 0.2,
     "cos_staff_share": 0.3,
     "cos_gaps": [-10, -5, 5, 10],
-
-    "claim_right": "Bạn báo lỗi đơn hàng. Đối chiếu lại thì quán đúng là đã gửi nhầm món, và %d $ được hoàn về ví bạn.",
-    "claim_wrong": "Bạn báo lỗi đơn hàng, nhưng quán gửi đúng thứ bạn đặt. Lời phàn nàn vô cớ được ghi lại, và uy tín công dân của bạn giảm xuống.",
 
     "overtime_seconds": 20.0,
     "overtime_penalty": 1,
@@ -93,19 +92,14 @@
       "plate": "THÀNH PHẨM"
     },
 
-    "pantry_hint": "Kéo từng nguyên liệu thả vào bếp. Đọc đơn ở dưới rồi tra cẩm nang mà lấy cho đủ.",
+    "pantry_hint": "Bấm từng nguyên liệu để cho vào bếp, bấm lại để lấy ra. Đọc đơn ở dưới rồi tra cẩm nang mà lấy cho đủ.",
     "menu_hint": "Menu khách đang nhìn thấy trong lượt này.",
-    "menu_task_hint": "Quán cần menu mới. Bấm vào đây để chọn món.",
     "menu_locked_hint": "Lượt này không phải lượt đổi menu.",
     "stove_idle": "Thả nguyên liệu vào đây",
     "stove_ready": "Đủ nguyên liệu. Bấm để nhóm lửa.",
     "stove_hint": "Bấm để dừng vạch. Canh %d lần.",
     "plate_empty": "Chưa có món nào ra lò.",
     "plate_hint": "Kiểm lại rồi gửi cho khách.",
-
-    "menu_picker_title": "CẬP NHẬT MENU CHO LƯỢT TIẾP THEO",
-    "menu_picker_hint": "Quán yêu cầu đúng %d món dưới đây. Tìm trong danh sách rồi chọn cho đủ, sau đó bấm xác nhận.\n\nMenu mới chưa công khai ngay: khách vẫn thấy menu cũ trong lượt này, sang lượt sau mới đổi.",
-    "menu_picker_done": "Xác nhận và đăng menu",
 
     "order_paid": "Khách đã thanh toán",
     "order_menu_price": "Giá theo menu quán",

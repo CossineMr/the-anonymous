@@ -24,6 +24,16 @@ var contacts: Array[Dictionary] = []
 ## Id các ứng dụng đã cài.
 var apps: Array[String] = []
 
+## Lượt mà COS bắt đầu trú trong máy này, 0 khi máy còn sạch.
+##
+## Nằm ở điện thoại chứ không ở nhân vật vì COS trú trong THIẾT BỊ, không phải
+## trong người. Nó là một phần của mô phỏng nên máy nào cũng dựng ra như nhau,
+## không phải gửi gì qua mạng.
+##
+## Con số này KHÔNG bao giờ được đi ra giao diện của chính chủ máy: người bị nhiễm
+## không được báo gì cả. Xem `Cos`.
+var cos_since: int = 0
+
 
 ## Hao pin sau một lượt. Gọi trong Giai đoạn Thực thi nên máy nào cũng ra cùng
 ## một con số.

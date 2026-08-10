@@ -23,6 +23,22 @@
       "reward": {"money": 60}
     },
     {
+      "id": "sys_promo",
+      "round": 7,
+      "from": "Ngon Go",
+      "subject": "Mã giảm giá dành riêng cho bạn",
+      "body": "Bạn nằm trong nhóm khách hàng được nhận ưu đãi tháng này. Bấm vào đường dẫn bên dưới để nhận mã giảm giá và áp dụng cho đơn hàng kế tiếp.\n\nƯu đãi có hạn, và mỗi tài khoản chỉ nhận được một lần.",
+      "link": "ngon-go.uu-dai/nhan-ma"
+    },
+    {
+      "id": "sys_login",
+      "round": 13,
+      "from": "Bảo mật FLOW",
+      "subject": "Có thiết bị lạ vừa đăng nhập",
+      "body": "Chúng tôi ghi nhận một lần đăng nhập từ thiết bị không quen thuộc vào tài khoản của bạn. Nếu đây không phải bạn, hãy mở đường dẫn bên dưới để xem lại phiên đăng nhập và thu hồi quyền truy cập.\n\nNếu đây đúng là bạn thì bỏ qua thư này.",
+      "link": "flow-baomat.xac-minh/phien-dang-nhap"
+    },
+    {
       "id": "sys_event",
       "round": 24,
       "from": "Ban Truyền thông Thành phố",

@@ -15,9 +15,15 @@ extends RefCounted
 ##   * KHÔNG có trần số đơn: khách kéo tới bao nhiêu thì quầy ôm bấy nhiêu, và
 ##     hết giờ mà còn khách chưa có nước thì mất uy tín nghề.
 ##
-## Việc của một lượt là pha đồ uống theo đơn — kéo nguyên liệu từ kệ vào đúng ô
-## thao tác, ra thành phẩm, đổ ra ly, rồi mang ly tới đúng thẻ đơn. Lớp này giữ
-## LUẬT của việc ấy; màn hình nằm ở `TeaStallWork`.
+## Việc của một lượt là pha đồ uống theo đơn, và một ly đi qua HAI CHẶNG đúng như
+## danh sách công thức trong TEA_STALL.txt: nguyên liệu sống vào ô thao tác (PHA,
+## VẮT, XAY, ÉP) ra THÀNH PHẨM — trà đã pha, nước cốt chanh, nước mía — rồi thành
+## phẩm mới ráp vào ly, có món còn ráp thêm nguyên liệu sống như đá và đường.
+##
+## Ví dụ Trà tắc: Lá trà + Nước → PHA → Trà đã pha; Tắc → VẮT → Nước cốt tắc; rồi
+## Trà đã pha + Nước cốt tắc + Đường mới thành ly.
+##
+## Lớp này giữ LUẬT của việc ấy; màn hình nằm ở `TeaStallWork`.
 
 const DATA_PATH := "res://data/tea_stall.json"
 
@@ -121,14 +127,9 @@ static func drink_price(drink_id: String) -> int:
 	return int(drink(drink_id).get("price", 0))
 
 
-## Ô thao tác làm ra món này: brew / squeeze / blend / press.
-static func drink_station(drink_id: String) -> String:
-	return drink(drink_id).get("station", "")
-
-
-## Những nguyên liệu món này cần, không kể thứ tự.
-static func drink_needs(drink_id: String) -> Array:
-	return (drink(drink_id).get("needs", []) as Array).duplicate()
+## Những thứ phải có mặt trong ly để ra món này: thành phẩm lẫn nguyên liệu sống.
+static func drink_cup(drink_id: String) -> Array:
+	return (drink(drink_id).get("cup", []) as Array).duplicate()
 
 
 static func stations() -> Array:
@@ -153,15 +154,89 @@ static func ingredient_name(item_id: String) -> String:
 	return item_id
 
 
-## Món duy nhất làm được từ đúng chỗ nguyên liệu này ở ô thao tác này. Rỗng nếu
-## chưa khớp công thức nào — người chơi bỏ thiếu, bỏ thừa, hoặc bỏ nhầm ô.
-static func brewed(station: String, put: Array) -> String:
-	for entry: Dictionary in drinks():
+## Thành phẩm trung gian: trà đã pha, nước cốt chanh, nước mía đã ép…
+static func products() -> Array:
+	return data().get("products", [])
+
+
+static func product(product_id: String) -> Dictionary:
+	for entry: Dictionary in products():
+		if entry.get("id", "") == product_id:
+			return entry
+	return {}
+
+
+## Tên hiện trên màn hình của một thứ, dù nó là nguyên liệu sống hay thành phẩm.
+static func item_name(item_id: String) -> String:
+	for entry: Dictionary in ingredients():
+		if entry.get("id", "") == item_id:
+			return entry.get("name", item_id)
+	var made := product(item_id)
+	return made.get("name", item_id) if not made.is_empty() else item_id
+
+
+## Thành phẩm duy nhất làm được từ đúng chỗ nguyên liệu này ở ô thao tác này.
+## Rỗng nếu chưa khớp công thức nào — bỏ thiếu, bỏ thừa, hoặc bỏ nhầm ô.
+static func made_from(station: String, put: Array) -> String:
+	for entry: Dictionary in products():
 		if entry.get("station", "") != station:
 			continue
 		if _same_bag(entry.get("needs", []), put):
 			return entry.get("id", "")
 	return ""
+
+
+## Ly duy nhất ráp được từ đúng chỗ này trong ly. Rỗng nếu chưa thành ly nào.
+static func cup_of(put: Array) -> String:
+	for entry: Dictionary in drinks():
+		if _same_bag(entry.get("cup", []), put):
+			return entry.get("id", "")
+	return ""
+
+
+## Công thức một món viết thành mấy dòng cho người chơi đọc, đúng thứ tự phải
+## làm: mấy bước chạy ô thao tác trước, rồi tới bước ráp ly.
+##
+## Ví dụ Trà tắc ra ba dòng:
+##   Lá trà + Nước lọc → PHA → Trà đã pha
+##   Tắc → VẮT → Nước cốt tắc
+##   Trà đã pha + Nước cốt tắc + Đường → LY
+static func recipe_lines(drink_id: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var cup := drink_cup(drink_id)
+	if cup.is_empty():
+		return out
+	# Mỗi thành phẩm có mặt trong ly kéo theo đúng một bước chạy ô thao tác.
+	for item: String in cup:
+		var made := product(item)
+		if made.is_empty():
+			continue
+		var parts: PackedStringArray = []
+		for raw: String in made.get("needs", []):
+			parts.append(item_name(raw))
+		out.append("%s → %s → %s" % [" + ".join(parts),
+			station_name(made.get("station", "")), item_name(item)])
+	var into: PackedStringArray = []
+	for item: String in cup:
+		into.append(item_name(item))
+	out.append("%s → LY" % " + ".join(into))
+	return out
+
+
+## Mọi nguyên liệu SỐNG cần cho một món, kể cả thứ nằm sâu trong thành phẩm. Kệ
+## dùng danh sách này để biết chấm màu nào sáng cho đơn nào.
+static func raw_needs(drink_id: String) -> Array:
+	var out: Array = []
+	for item: String in drink_cup(drink_id):
+		var made := product(item)
+		if made.is_empty():
+			if not out.has(item):
+				out.append(item)
+			continue
+		for raw: String in made.get("needs", []):
+			if not out.has(raw):
+				out.append(raw)
+	return out
 
 
 ## Chỗ nguyên liệu đang có đã đủ một công thức nào ở ô này chưa, hay còn thiếu.

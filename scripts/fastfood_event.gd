@@ -285,9 +285,12 @@ static func npc_orders(rng: RandomNumberGenerator) -> Array:
 
 ## Khoác lên một đơn trần đủ tên khách và số tiền.
 ##
-## Không có COS ở đây: cửa hàng này chưa dính vào tuyến COS, nên giá gói hàng và
-## số tiền khách trả luôn khớp nhau, trừ khi chính hệ thống dựng ra một đơn lệch
-## cho người chơi tập nhìn.
+## Đơn chỉ giữ SỰ THẬT: `total` là tiền theo giá niêm yết, `paid` là số tiền khách
+## thật sự đã chuyển. Khách máy thì hai con số bằng nhau. Khách là người chơi thì
+## `paid` theo đơn tới đây từ lúc họ bấm đặt trong Ngon Go — bằng giá niêm yết khi
+## máy họ sạch, và lệch đi khi COS bẻ con số họ đọc được.
+##
+## COS không đụng gì tới cái từ điển này. Nó bẻ ở lớp hiển thị, qua `Readout`.
 static func dress_order(raw: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var items: Array = raw.get("items", [])
 	var total := 0
@@ -310,7 +313,7 @@ static func dress_order(raw: Dictionary, rng: RandomNumberGenerator) -> Dictiona
 		"buyer": raw.get("buyer", ""),
 		"customer": who,
 		"total": total,
-		"paid": total,
+		"paid": int(raw.get("paid", total)),
 		"take": TAKE_NONE,
 		"served": [],
 	}

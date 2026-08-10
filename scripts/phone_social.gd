@@ -325,6 +325,14 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 		buttons.append(waiting)
 		return buttons
 
+	# Đường dẫn kèm trong thư. Cái nút này không nói gì về chuyện nó dẫn tới đâu,
+	# và bấm xong cũng vậy — đó là chỗ COS chờ sẵn. Đã mang tới Trung tâm An toàn
+	# Mạng soi thì mới có một dòng chữ nói rõ nó sạch hay độc.
+	if not String(letter.get("link", "")).is_empty() and not letter.get("link_opened", false):
+		var link := _link_button(letter)
+		if link != null:
+			buttons.append(link)
+
 	match letter.get("state", ""):
 		Inbox.STATE_NEW:
 			if letter.get("kind", "") == Inbox.KIND_QUEST:
@@ -344,6 +352,26 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 				tr("Nhận thưởng · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
 
 	return buttons
+
+
+## Nút mở đường dẫn của một bức thư.
+##
+## Thư đã mang đi soi rồi thì nhãn nói thẳng kết quả — đó chính là thứ người chơi
+## đã bỏ một lượt và một khoản tiền ra mua. Chưa soi thì cái nút không hé lộ gì.
+func _link_button(letter: Dictionary) -> Button:
+	var id: String = letter.get("id", "")
+	var button := Button.new()
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if letter.get("link_checked", false):
+		var hostile: bool = letter.get("link_hostile", false)
+		button.text = tr("Mở đường dẫn · %s") % (
+			tr("Trung tâm đã báo: ĐỘC") if hostile else tr("Trung tâm đã báo: sạch"))
+		button.add_theme_color_override("font_color", FAKE if hostile else REAL)
+	else:
+		button.text = tr("Mở đường dẫn · %s") % letter.get("link", "")
+	button.pressed.connect(func() -> void:
+		mail_answered.emit.call_deferred(id, Inbox.ACT_LINK))
+	return button
 
 
 func _pending_text(act: String) -> String:
@@ -398,7 +426,11 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 
 	var coord: Variant = post.get("coord", null)
 	if coord is Vector2i:
-		var at: Vector2i = coord
+		# Toạ độ NHƯ MÁY NÀY ĐỌC ĐƯỢC. Bài đăng vẫn giữ nguyên toạ độ thật của nó,
+		# và người viết không hề sai; chỉ máy đang nhiễm COS mới đọc ra một ô khác.
+		# Tên nơi chốn và nội dung bài thì không bị đụng tới — chính chỗ tên khớp mà
+		# toạ độ lệch mới đẻ ra cãi vã giữa hai người chơi.
+		var at := Cos.coord_seen(player, Cos.post_key(post.get("id", "")), coord)
 		var place: String = post.get("place", "")
 		# Bấm vào toạ độ là gập máy lại và ô ấy nháy sáng trên bản đồ: đọc xong
 		# muốn biết chỗ đó nằm đâu thì khỏi tự dò.

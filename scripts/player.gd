@@ -559,6 +559,13 @@ func add_passive(passive: String) -> void:
 		passives.append(passive)
 
 
+## Gỡ một kĩ năng bị động. Dùng cho những kĩ năng do NGHỀ cấp: thôi nghề là thôi
+## kĩ năng. Kĩ năng rèn được ở trung tâm thể thao thì không đi lối này — cái đó
+## là của thân thể người chơi, mất việc cũng không mất đi.
+func remove_passive(passive: String) -> void:
+	passives.erase(passive)
+
+
 ## Đang bị một việc giữ chân tại chỗ hay không.
 func is_busy() -> bool:
 	return busy_left > 0

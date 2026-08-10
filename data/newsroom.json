@@ -73,6 +73,20 @@
 
   "work": {
     "salary": 90,
-    "public_note": "Nghề của bạn được công khai với cả bàn."
+    "public_note": "Nghề của bạn được công khai với cả bàn.",
+
+    "quit_after": 5,
+
+    "quit_title": "XIN THÔI VIỆC",
+    "quit_notice": "Bạn quay lại tòa soạn, lần này không phải để đưa tin.\n\nTổng biên tập lật sổ công tác của bạn ra xem: [b]%d lượt[/b] đã qua kể từ ngày nhận thẻ. Ông gật đầu, không hỏi thêm câu nào. Ở đây người ta hiểu vì sao có người muốn thôi: cái nghề này bắt bạn phơi mặt ra giữa bàn dân thiên hạ, mà không phải ai cũng chịu nổi lâu.\n\nThôi việc rồi thì:\n\n· Bạn thôi làm Nhà truyền thông, nghề nghiệp trở lại là chuyện riêng của bạn — cả bàn không còn biết bạn là ai nữa.\n· Bạn MẤT kĩ năng [b]Người thạo tin[/b]: mở BUBBLE ra sẽ không còn phân biệt được tin thật tin giả.\n· Bạn thôi nhận [b]%d $[/b] tiền lương mỗi lượt, nhưng được nhận lại trợ cấp thất nghiệp.\n· [b]Tòa soạn sẽ không nhận bạn lại lần nữa.[/b]\n\nBạn vẫn muốn thôi chứ?",
+    "quit_yes": "Trả thẻ tác nghiệp",
+    "quit_no": "Thôi, để làm tiếp",
+
+    "quit_early_title": "CHƯA HẾT KÌ CAM KẾT",
+    "quit_early": "Tổng biên tập lật sổ công tác của bạn ra, rồi đẩy lại qua bàn.\n\n\"Thẻ tác nghiệp không phải thứ nhận hôm nay trả mai được. Ai vào đây cũng cam kết [b]%d lượt[/b] đã — bằng ấy thời gian mới đủ để một người đi hết một vụ việc từ lúc nhận tin tới lúc bài lên trang.\"\n\nÔng chỉ vào dòng cuối trong sổ: bạn mới làm được [b]%d lượt[/b].\n\n\"Còn [b]%d lượt[/b] nữa. Lúc ấy cậu muốn đi thì tôi ký, không giữ.\"",
+    "quit_early_back": "Quay lại làm việc",
+    "quit_early_note": "Bạn chưa hết kì cam kết với tòa soạn: còn %d lượt nữa mới xin thôi việc được.",
+    "quit_done_title": "ĐÃ THÔI VIỆC Ở TÒA SOẠN",
+    "quit_done": "Bạn đặt thẻ tác nghiệp lên bàn. Dấu Nhà truyền thông trên tài khoản Bubble của bạn được gỡ ngay trong chiều nay.\n\nTừ mai không ai còn biết bạn làm gì nữa — và bạn cũng không còn nhìn ra bài nào trên bảng tin là thật, bài nào là giả. Bạn lại là một người đọc như mọi người đọc khác."
   }
 }

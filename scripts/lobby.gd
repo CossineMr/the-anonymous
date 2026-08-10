@@ -265,19 +265,6 @@ func use_item(item_id: String) -> Dictionary:
 	return result
 
 
-## Báo một đơn Ngon Go đã nhận là quán gửi sai món.
-##
-## Ăn thua ngay như việc lấy đồ trong túi ra dùng, không chờ cuối lượt: nó chỉ
-## động tới ví của chính người báo và uy tín nghề của người đã gửi, nên bấm sớm
-## hay muộn cũng không ai được lợi.
-func claim_delivery(order_id: String) -> Dictionary:
-	var id := local_player_id()
-	var result := Game.report_delivery(id, order_id)
-	if result.get("ok", false) and is_online():
-		_claim_delivery.rpc(id, order_id)
-	return result
-
-
 ## Gửi một câu thoại dựng sẵn. Không làm thay đổi trạng thái thế giới nên vẫn
 ## dùng được khi đã chốt lượt và đang chờ người khác.
 func say(line_id: String) -> void:
@@ -459,13 +446,6 @@ func _submit_draft(data: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _use_item(player_id: String, item_id: String) -> void:
 	Game.consume_item(player_id, item_id)
-
-
-## Báo lỗi một đơn đã nhận. Biên nhận tự đánh dấu đã báo nên tin tới hai lần cũng
-## chỉ hoàn tiền một lần.
-@rpc("any_peer", "call_remote", "reliable")
-func _claim_delivery(player_id: String, order_id: String) -> void:
-	Game.report_delivery(player_id, order_id)
 
 
 ## Câu thoại dựng sẵn.

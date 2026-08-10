@@ -16,10 +16,11 @@ extends Control
 ##
 ## Một ca đi như sau: khu 4 xếp các đơn đang chờ thành từng thẻ, cuộn ngang bằng
 ## con lăn chuột. Với mỗi đơn, người chơi quyết định nhận hay báo sai thanh toán,
-## rồi tra cẩm nang mà kéo nguyên liệu từ khu 1 thả vào chảo ở khu 3 — nguyên
-## liệu thả vào thì trôi nổi trong chảo. Đủ khít một công thức thì nhóm lửa, canh
-## bốn lần, món hiện ra ở khu 5. Rồi kéo chính món ấy thả vào thẻ đơn nào muốn
-## gửi. Thả nhầm thẻ là gửi nhầm món — và đó chính là chỗ COS ra tay.
+## rồi tra cẩm nang mà bấm nguyên liệu ở khu 1 cho vào chảo ở khu 3 — nguyên liệu
+## bấm vào thì trôi nổi trong chảo, bấm lại đúng nguyên liệu ấy thì lấy nó ra. Đủ
+## khít một công thức thì nhóm lửa, canh bốn lần, món hiện ra ở khu 5. Rồi kéo
+## chính món ấy thả vào thẻ đơn nào muốn gửi. Thả nhầm thẻ là gửi nhầm món — và đó
+## chính là chỗ COS ra tay.
 ##
 ## Màn hình này KHÔNG tự ghi gì vào nhân vật. Làm xong nó gói cả ca thành một bản
 ## báo cáo rồi bắn `shift_reported`; bàn đấu đem bản ấy phát cho cả bàn, và mọi
@@ -50,6 +51,10 @@ const FONT_NOTE := 12
 const FONT_BIG := 19
 
 const PANTRY_WIDTH := 268.0
+## Mọi tên món và số tiền trên màn này đi qua `Readout` dưới cái tên ấy, để cơ chế
+## COS về sau chỉ tay được vào đúng một ô chữ của đúng màn hình này.
+const SCOPE := Readout.SCOPE_RESTAURANT
+
 const MENU_HEIGHT := 132.0
 const ORDER_HEIGHT := 218.0
 const ORDER_CARD_WIDTH := 268.0
@@ -95,11 +100,9 @@ var cook_scores: Array[int] = []
 ## Món đang nằm trên khay thành phẩm, rỗng nếu bếp chưa ra món nào.
 var plated: String = ""
 
-## Menu vừa đăng trong ca này, rỗng nếu lượt này không phải lượt đổi menu.
+## Menu vừa đăng trong ca này, rỗng nếu lượt này không phải lượt đổi menu. Do
+## máy tự bốc và đăng thẳng lúc vào ca, xem `begin()`.
 var new_menu: Array[String] = []
-
-## Năm món quán yêu cầu cho menu mới.
-var wanted: Array[String] = []
 
 ## Ca đã gửi báo cáo đi chưa.
 var reported: bool = false
@@ -120,11 +123,6 @@ var _order_panel: PanelContainer
 var _order_strip: HBoxContainer
 var _order_scroll: ScrollContainer
 var _clock: Label
-var _picker: PanelContainer
-var _picker_grid: HFlowContainer
-var _picker_asked: Label
-var _picker_done: Button
-var _picker_chosen: Array[String] = []
 var _flash: Label
 var _flash_timer: float = 0.0
 
@@ -136,12 +134,13 @@ func _ready() -> void:
 
 
 ## Mở một ca mới. Gọi mỗi khi người chơi bước vào ca của lượt.
+##
+## `wanted_` là menu mới do máy tự bốc cho ca này, rỗng nếu lượt này không phải
+## lượt đổi menu. Đăng thẳng vào `new_menu` ngay đây — quán tự lo chuyện menu,
+## người chơi không phải lục danh sách chọn lại đúng những món đã bốc sẵn.
 func begin(player_: Player, orders_: Array, wanted_: Array) -> void:
 	player = player_
 	orders = orders_
-	wanted.clear()
-	for id: String in wanted_:
-		wanted.append(id)
 	basket.clear()
 	fumbles = 0
 	takes.clear()
@@ -149,6 +148,8 @@ func begin(player_: Player, orders_: Array, wanted_: Array) -> void:
 	cook_scores.clear()
 	plated = ""
 	new_menu.clear()
+	for id: String in wanted_:
+		new_menu.append(id)
 	reported = false
 	overtime = false
 	overtime_left = 0.0
@@ -171,9 +172,10 @@ func pending_orders() -> int:
 	return left
 
 
-## Ca này đã xong việc chưa: gửi hết đơn, và nếu có nhiệm vụ menu thì đã đăng.
+## Ca này đã xong việc chưa: gửi hết đơn. Menu (nếu ca này có đổi) đã được
+## `begin()` đăng thẳng, không còn là việc phải chờ người chơi làm nốt.
 func is_done() -> bool:
-	return pending_orders() == 0 and (wanted.is_empty() or not new_menu.is_empty())
+	return pending_orders() == 0
 
 
 ## Bản báo cáo của ca để gửi cho cả bàn.
@@ -263,9 +265,6 @@ func _build() -> void:
 
 	right.add_child(_build_order())
 
-	_picker = _build_picker()
-	add_child(_picker)
-
 
 ## Khung một khu: viền, tiêu đề, rồi phần ruột do bên gọi nhét vào.
 func _zone(title: String) -> Array:
@@ -340,8 +339,7 @@ func _wanted_colors() -> Dictionary:
 		if not _order_live(order) or served.has(id):
 			continue
 		var tint := order_color(i)
-		for item: String in RestaurantEvent.recipe(
-				order.get("shown_dish", order.get("dish", ""))):
+		for item: String in RestaurantEvent.recipe(order.get("dish", "")):
 			if not out.has(item):
 				out[item] = []
 			(out[item] as Array).append(tint)
@@ -356,7 +354,7 @@ func _colors_for(dish_id: String) -> Array:
 		var id: String = order.get("id", "")
 		if not _order_live(order) or served.has(id):
 			continue
-		if order.get("shown_dish", order.get("dish", "")) == dish_id:
+		if order.get("dish", "") == dish_id:
 			out.append(order_color(i))
 	return out
 
@@ -386,8 +384,9 @@ func _fill_pantry() -> void:
 		_pantry.add_child(shelf)
 		for item: Dictionary in group.get("items", []):
 			var id: String = item.get("id", "")
-			shelf.add_child(Chip.make(id, item.get("name", ""), live, basket.has(id),
-				glow.get(id, [])))
+			var chip := Chip.make(item.get("name", ""), live, basket.has(id), glow.get(id, []))
+			chip.pressed.connect(func() -> void: _on_ingredient_dropped.call_deferred(id))
+			shelf.add_child(chip)
 
 
 # --- Khu 2: menu ------------------------------------------------------------
@@ -403,33 +402,33 @@ func _build_menu() -> Control:
 func _fill_menu() -> void:
 	_clear_after(_menu_box, 1)
 
-	var due := not wanted.is_empty() and new_menu.is_empty()
-	_menu_panel.add_theme_stylebox_override("panel", _panel_style(due))
+	# Menu mới (nếu ca này quán cần đổi) do máy tự bốc và đăng thẳng lúc vào ca —
+	# xem `begin()`. Khu này chỉ còn việc trưng ra, không đợi người chơi chọn gì.
+	var updated := not new_menu.is_empty()
+	_menu_panel.add_theme_stylebox_override("panel", _panel_style(updated))
 
-	var board: Array = new_menu if not new_menu.is_empty() else RestaurantEvent.menu()
+	var board: Array = new_menu if updated else RestaurantEvent.menu()
 	var grid := HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 2)
 	for id: String in board:
-		grid.add_child(PhoneData.line("%s — %d $" % [
-			RestaurantEvent.dish_name(id), RestaurantEvent.official_price(id)],
+		# Tấm menu ở khu 2 là chỗ đối chiếu cuối cùng của người chơi, nên nó vẫn đi
+		# qua Readout như mọi chỗ khác — có đối chiếu được hay không là chuyện của
+		# cơ chế bẻ, không phải của chỗ vẽ.
+		grid.add_child(PhoneData.line("%s — %s" % [
+			Readout.name_of(SCOPE, id, RestaurantEvent.dish_name(id)),
+			Readout.money(SCOPE, id, Readout.FIELD_PRICE,
+				RestaurantEvent.official_price(id))],
 			TEXT, FONT_BODY))
 	_menu_box.add_child(grid)
 
-	if not new_menu.is_empty():
+	if updated:
 		_menu_box.add_child(PhoneData.line(
-			"Menu mới đã đăng, khách sẽ thấy từ lượt sau.", GOOD, FONT_NOTE, true))
+			"Quán vừa tự động đổi menu cho ca này, khách sẽ thấy từ lượt sau.",
+			GOOD, FONT_NOTE, true))
 		return
-	if not due:
-		_menu_box.add_child(PhoneData.line(
-			RestaurantEvent.say("menu_locked_hint"), MUTED, FONT_NOTE, true))
-		return
-
-	var open := Button.new()
-	open.text = RestaurantEvent.say("menu_task_hint")
-	open.add_theme_font_size_override("font_size", FONT_BODY)
-	open.pressed.connect(_open_picker)
-	_menu_box.add_child(open)
+	_menu_box.add_child(PhoneData.line(
+		RestaurantEvent.say("menu_locked_hint"), MUTED, FONT_NOTE, true))
 
 
 # --- Khu 3: bếp -------------------------------------------------------------
@@ -442,7 +441,6 @@ func _build_stove() -> Control:
 
 	_stove = StovePanel.new()
 	_stove.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stove.dropped.connect(_on_ingredient_dropped)
 	_stove.struck.connect(_on_stove_struck)
 	_stove.lit_up.connect(_on_stove_lit)
 	column.add_child(_stove)
@@ -456,7 +454,6 @@ func _refresh_stove() -> void:
 	var cooking := _stove.running or not cook_scores.is_empty()
 	_stove_panel.add_theme_stylebox_override("panel",
 		_panel_style(plated.is_empty() and (not basket.is_empty() or cooking)))
-	_stove.taking = plated.is_empty() and not _stove.running
 	_stove.ready_dish = RestaurantEvent.dish_for_ingredients(basket)
 	_stove.rounds_left = RestaurantEvent.cook_rounds() - _stove.done_rounds
 	_stove.queue_redraw()
@@ -466,7 +463,9 @@ func _refresh_stove() -> void:
 	elif _stove.running:
 		_stove_note.text = RestaurantEvent.say("stove_hint") % _stove.rounds_left
 	elif not _stove.ready_dish.is_empty():
-		_stove_note.text = "%s — %s" % [RestaurantEvent.dish_name(_stove.ready_dish),
+		_stove_note.text = "%s — %s" % [
+			Readout.name_of(SCOPE, _stove.ready_dish,
+				RestaurantEvent.dish_name(_stove.ready_dish)),
 			RestaurantEvent.say("stove_ready")]
 	elif basket.is_empty():
 		_stove_note.text = RestaurantEvent.say("stove_idle")
@@ -604,9 +603,9 @@ func _fill_orders() -> void:
 ## trên những nguyên liệu của món này.
 func _order_card(order: Dictionary, index: int) -> Control:
 	var id: String = order.get("id", "")
-	var shown: String = order.get("shown_dish", order.get("dish", ""))
+	var shown: String = order.get("dish", "")
 	var qty := int(order.get("qty", 1))
-	var staff := int(order.get("staff_price", 0)) * qty
+	var staff := int(order.get("official", 0)) * qty
 	var paid := int(order.get("paid", 0))
 	var take: String = takes.get(id, RestaurantEvent.TAKE_NONE)
 	var sent: String = served.get(id, "")
@@ -621,10 +620,11 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	var style := StyleBoxFlat.new()
 	style.bg_color = CARD
 	style.set_corner_radius_all(8)
-	if cancelled:
-		style.border_color = MUTED
-	elif not sent.is_empty():
-		style.border_color = tint.darkened(0.35)
+	# Đơn đã xong thì THÔI MÀU HẲN, cả đơn đã giao lẫn đơn đã huỷ: màu ở màn này
+	# nói "chỗ này còn việc", giữ màu cho đơn đã xong thì mắt không nhặt ra nổi đơn
+	# nào còn phải làm.
+	if cancelled or not sent.is_empty():
+		style.border_color = PANEL_LINE
 	elif card.accepts:
 		style.border_color = tint
 	else:
@@ -640,17 +640,25 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	column.add_theme_constant_override("separation", 3)
 	card.add_child(column)
 
-	column.add_child(PhoneData.line("%s ×%d" % [
-		RestaurantEvent.dish_name(shown), qty],
+	# Ba ô chữ của thẻ đơn — tên món, thành tiền theo menu, số khách đã trả — đều
+	# hỏi Readout. Con số đọc về mới là con số người chơi thấy VÀ là con số họ đối
+	# chiếu với nhau, nên phép so bên dưới cũng phải so trên số ấy: đó chính là chỗ
+	# người chơi bị đánh lừa, còn sự thật thì nằm ở `RestaurantEvent.really_off()`.
+	var shown_name := Readout.name_of(SCOPE, id, RestaurantEvent.dish_name(shown))
+	var shown_staff := Readout.amount(SCOPE, id, Readout.FIELD_TOTAL, staff)
+	var shown_paid := Readout.amount(SCOPE, id, Readout.FIELD_PAID, paid)
+
+	column.add_child(PhoneData.line("%s ×%d" % [shown_name, qty],
 		tint if card.accepts else TEXT, FONT_BIG))
 	column.add_child(PhoneData.line(order.get("customer", ""), MUTED, FONT_NOTE))
 
-	column.add_child(PhoneData.line("%s: %d $" % [
-		RestaurantEvent.say("order_menu_price"), staff], PRICE, FONT_BODY))
-	column.add_child(PhoneData.line("%s: %d $" % [
-		RestaurantEvent.say("order_paid"), paid],
-		PRICE if staff == paid else BAD, FONT_BODY))
-	if staff != paid:
+	column.add_child(PhoneData.line("%s: %s" % [
+		RestaurantEvent.say("order_menu_price"),
+		Readout.plain_money(shown_staff)], PRICE, FONT_BODY))
+	column.add_child(PhoneData.line("%s: %s" % [
+		RestaurantEvent.say("order_paid"), Readout.plain_money(shown_paid)],
+		PRICE if shown_staff == shown_paid else BAD, FONT_BODY))
+	if shown_staff != shown_paid:
 		column.add_child(PhoneData.line(
 			RestaurantEvent.say("order_mismatch"), BAD, FONT_BODY))
 
@@ -662,8 +670,9 @@ func _order_card(order: Dictionary, index: int) -> Control:
 		return card
 
 	if not sent.is_empty():
-		column.add_child(PhoneData.line("Đã gửi: %s" % RestaurantEvent.dish_name(sent),
-			GOOD, FONT_BODY))
+		column.add_child(PhoneData.line("Đã gửi: %s"
+			% Readout.name_of(SCOPE, sent, RestaurantEvent.dish_name(sent)),
+			MUTED, FONT_BODY))
 		return card
 
 	if take == RestaurantEvent.TAKE_NONE:
@@ -734,114 +743,6 @@ func _on_dish_served(order_id: String) -> void:
 		finish()
 
 
-# --- Cửa sổ chọn menu -------------------------------------------------------
-
-func _build_picker() -> PanelContainer:
-	var holder := PanelContainer.new()
-	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
-	holder.visible = false
-	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(0.02, 0.02, 0.03, 0.78)
-	holder.add_theme_stylebox_override("panel", dim)
-	return holder
-
-
-func _open_picker() -> void:
-	for child in _picker.get_children():
-		_picker.remove_child(child)
-		child.queue_free()
-	_picker_chosen.clear()
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_picker.add_child(center)
-	var board := PanelContainer.new()
-	board.add_theme_stylebox_override("panel", _panel_style(true))
-	board.custom_minimum_size = Vector2(680.0, 0.0)
-	center.add_child(board)
-
-	var pad := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_%s" % side, 16)
-	board.add_child(pad)
-
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	pad.add_child(column)
-	column.add_child(PhoneData.line(RestaurantEvent.say("menu_picker_title"), ACCENT, 18))
-	column.add_child(PhoneData.line(
-		RestaurantEvent.say("menu_picker_hint") % wanted.size(), MUTED, FONT_NOTE, true))
-
-	_picker_asked = PhoneData.line("", TEXT, FONT_BODY, true)
-	column.add_child(_picker_asked)
-
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(0.0, 320.0)
-	column.add_child(scroll)
-	_picker_grid = HFlowContainer.new()
-	_picker_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_picker_grid.add_theme_constant_override("h_separation", 6)
-	_picker_grid.add_theme_constant_override("v_separation", 6)
-	scroll.add_child(_picker_grid)
-
-	_picker_done = Button.new()
-	_picker_done.text = RestaurantEvent.say("menu_picker_done")
-	_picker_done.add_theme_font_size_override("font_size", FONT_BODY)
-	_picker_done.pressed.connect(_on_menu_posted)
-	column.add_child(_picker_done)
-
-	_redraw_picker()
-	_picker.visible = true
-
-
-## Vẽ lại ô yêu cầu và lưới món. Mỗi lần bấm một món là dựng lại cả lưới, nên nút
-## vừa bấm tự xoá chính mình — vì thế mọi cú bấm đều đẩy sang khung hình sau.
-func _redraw_picker() -> void:
-	if not is_instance_valid(_picker_grid):
-		return
-	var asks: PackedStringArray = []
-	for id: String in wanted:
-		asks.append("%s %s" % ["✔" if _picker_chosen.has(id) else "☐",
-			RestaurantEvent.dish_name(id)])
-	_picker_asked.text = "Quán yêu cầu: %s" % "   ".join(asks)
-	_picker_done.disabled = _picker_chosen.size() != wanted.size()
-
-	for child in _picker_grid.get_children():
-		_picker_grid.remove_child(child)
-		child.queue_free()
-	for entry: Dictionary in RestaurantEvent.dishes():
-		var id: String = entry.get("id", "")
-		var button := Button.new()
-		button.toggle_mode = true
-		button.button_pressed = _picker_chosen.has(id)
-		button.text = "%s — %d $" % [entry.get("name", ""), int(entry.get("price", 0))]
-		button.add_theme_font_size_override("font_size", FONT_NOTE)
-		button.custom_minimum_size = Vector2(210.0, 0.0)
-		button.pressed.connect(func() -> void: _toggle_dish.call_deferred(id))
-		_picker_grid.add_child(button)
-
-
-func _toggle_dish(dish_id: String) -> void:
-	if _picker_chosen.has(dish_id):
-		_picker_chosen.erase(dish_id)
-	elif _picker_chosen.size() < wanted.size():
-		_picker_chosen.append(dish_id)
-	_redraw_picker()
-
-
-## Đăng menu vừa chọn. Menu này chưa thay bảng ngay — nó chỉ được ghi vào bản báo
-## cáo, và tới lúc ca khép lại mới thành menu công khai của lượt sau.
-func _on_menu_posted() -> void:
-	new_menu.clear()
-	for id: String in _picker_chosen:
-		new_menu.append(id)
-	_picker.visible = false
-	refresh()
-	if is_done():
-		finish()
-
-
 # --- Vẽ lại ------------------------------------------------------------------
 
 ## Xoá mọi con từ vị trí `keep` trở đi, giữ lại phần đầu đã dựng sẵn.
@@ -890,10 +791,11 @@ func _flash_note(text: String, color: Color) -> void:
 	_flash_timer = 3.5
 
 
-# --- Viên nguyên liệu kéo được ----------------------------------------------
+# --- Viên nguyên liệu bấm được -----------------------------------------------
 
-## Một viên nguyên liệu trên kệ kho. Kéo nó thả vào bếp là cách duy nhất đưa
-## nguyên liệu vào chảo.
+## Một viên nguyên liệu trên kệ kho. Bấm vào nó là cách duy nhất đưa nguyên
+## liệu vào chảo; bấm lại đúng viên đang ở trong chảo thì lấy nó ra, kể cả khi
+## đó là một lần bấm nhầm.
 class Chip extends Button:
 	## Vòng sáng nở ra rồi tắt trong chừng này giây. Chậm vừa đủ để mắt bắt kịp
 	## chứ không nhấp nháy loạn lên.
@@ -903,21 +805,19 @@ class Chip extends Button:
 	const RING_WIDTH := 2.0
 	const RING_GAP := 3.0
 
-	var ingredient_id: String = ""
-
 	## Màu của những đơn đang cần thứ này. Rỗng thì viên nằm im.
 	var tints: Array = []
 
 	var _time: float = 0.0
 
-	static func make(id: String, name_: String, live: bool, used: bool,
-			tints_: Array) -> Chip:
+	static func make(name_: String, live: bool, used: bool, tints_: Array) -> Chip:
 		var chip := Chip.new()
-		chip.ingredient_id = id
 		chip.text = name_
 		chip.tints = tints_
 		chip.add_theme_font_size_override("font_size", 13)
-		chip.disabled = not live or used
+		# Viên đã ở trong chảo vẫn phải bấm được: đó là đường duy nhất để lấy một
+		# nguyên liệu bấm nhầm ra khỏi nồi.
+		chip.disabled = not live
 		if used:
 			chip.modulate = Color(0.55, 0.8, 0.55)
 		if not tints_.is_empty():
@@ -970,16 +870,6 @@ class Chip extends Button:
 			tint.a = 0.35 + 0.65 * swell
 			draw_rect(ring, tint, false, RING_WIDTH)
 
-	func _get_drag_data(_at: Vector2) -> Variant:
-		if disabled:
-			return null
-		var ghost := Label.new()
-		ghost.text = text
-		ghost.add_theme_font_size_override("font_size", 13)
-		ghost.add_theme_color_override("font_color", Color("#f0c674"))
-		set_drag_preview(ghost)
-		return {"ingredient": ingredient_id}
-
 
 ## Khay thành phẩm: kéo được, và chỗ thả là một thẻ đơn ở khu 4.
 class DishTray extends PanelContainer:
@@ -1013,7 +903,8 @@ class DishTray extends PanelContainer:
 
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 2)
-		column.add_child(PhoneData.line(RestaurantEvent.dish_name(id),
+		column.add_child(PhoneData.line(
+			Readout.name_of(Readout.SCOPE_RESTAURANT, id, RestaurantEvent.dish_name(id)),
 			Color("#e6eaf2"), 19))
 		column.add_child(PhoneData.line(
 			"Kéo thả vào thẻ đơn cùng màu để gửi" if not tints_.is_empty()
@@ -1043,7 +934,8 @@ class DishTray extends PanelContainer:
 
 	func _get_drag_data(_at: Vector2) -> Variant:
 		var ghost := Label.new()
-		ghost.text = RestaurantEvent.dish_name(dish_id)
+		ghost.text = Readout.name_of(Readout.SCOPE_RESTAURANT, dish_id,
+			RestaurantEvent.dish_name(dish_id))
 		ghost.add_theme_font_size_override("font_size", 17)
 		ghost.add_theme_color_override("font_color",
 			tints[0] if not tints.is_empty() else Color("#f0c674"))
@@ -1094,7 +986,6 @@ class OrderStrip extends ScrollContainer:
 ## dềnh quanh miệng chảo — chứ không xếp thành danh sách. Nhìn cái chảo là thấy
 ## ngay mình đã bỏ vào những gì.
 class StovePanel extends Control:
-	signal dropped(ingredient_id: String)
 	signal struck(offset: float)
 	signal lit_up()
 
@@ -1102,7 +993,6 @@ class StovePanel extends Control:
 	const BAR_MARGIN := 16.0
 	const FLOAT_FONT := 13
 
-	var taking: bool = false        ## đang nhận nguyên liệu thả vào
 	var running: bool = false       ## vạch đang chạy
 	var ready_dish: String = ""     ## chảo đang khít công thức nào
 	var done_rounds: int = 0        ## đã canh xong mấy lần cho nồi này
@@ -1186,12 +1076,6 @@ class StovePanel extends Control:
 			struck.emit(absf(marker - target))
 			return
 		lit_up.emit()
-
-	func _can_drop_data(_at: Vector2, payload: Variant) -> bool:
-		return taking and payload is Dictionary and (payload as Dictionary).has("ingredient")
-
-	func _drop_data(_at: Vector2, payload: Variant) -> void:
-		dropped.emit(String((payload as Dictionary)["ingredient"]))
 
 	func _draw() -> void:
 		var middle := Vector2(size.x * 0.5, size.y * 0.5)
