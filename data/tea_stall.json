@@ -41,8 +41,9 @@
   },
 
   "work": {
-    "salary": 75,
-    "salary_extended": 95,
+    "salary": 65,
+    "salary_extended": 90,
+    "revenue_share": 0.4,
     "lock_turns": 10,
     "training_turns": 2,
     "extension_turns": 5,
@@ -135,10 +136,10 @@
     "fired": "Uy tín nghề của bạn đã cạn.\n\n“Cô xin lỗi, nhưng quán nhỏ, khách quen mà chờ mãi không có nước thì họ đi luôn. Cháu nghỉ đi.”\n\n[b]Quán nước này sẽ không nhận bạn lại nữa.[/b]",
 
     "extend_title": "🧋 CHỦ QUÁN GIỮ NGƯỜI",
-    "extend_text": "Chủ quán rót cho bạn một ly trà đá rồi kéo ghế ngồi xuống bên cạnh.\n\n“Mười lượt vừa rồi cô để ý hết. Tay cháu nhanh, khách nào cũng có nước đúng lúc, mà chưa lần nào cô phải đổi ly cho ai cả.”\n\n“Ở lại thêm [b]%d lượt[/b] nữa với cô đi. Lương cô tăng cho, [b]%d $ mỗi lượt[/b].”\n\n[b]Bạn có ở lại không?[/b]",
+    "extend_text": "Chủ quán rót cho bạn một ly trà đá rồi kéo ghế ngồi xuống bên cạnh.\n\n“Mười lượt vừa rồi cô để ý hết. Tay cháu nhanh, khách nào cũng có nước đúng lúc, mà chưa lần nào cô phải đổi ly cho ai cả.”\n\n“Ở lại thêm [b]%d lượt[/b] nữa với cô đi. Lương cô tăng cho, [b]%d $ mỗi lượt[/b], mà cháu còn được [b]%d%%[/b] tiền nước bán được của lượt trước nữa.”\n\n[b]Bạn có ở lại không?[/b]",
     "extend_yes": "Ở LẠI THÊM",
     "extend_no": "XIN PHÉP ĐI",
-    "extended": "[b]⭐ CHỦ QUÁN CƯỜI TƯƠI.[/b]\n\n“Vậy mai ra sớm nha.”\n\nBạn ở lại quán thêm %d lượt nữa, lương %d $ mỗi lượt. Giữ tay nghề cho vững — uy tín tụt là vẫn mất việc như thường.",
+    "extended": "[b]⭐ CHỦ QUÁN CƯỜI TƯƠI.[/b]\n\n“Vậy mai ra sớm nha.”\n\nBạn ở lại quán thêm %d lượt nữa, lương %d $ mỗi lượt cộng %d%% tiền nước bán được của lượt liền trước. Giữ tay nghề cho vững — uy tín tụt là vẫn mất việc như thường.",
 
     "finished_title": "🌇 HẾT HỢP ĐỒNG Ở QUÁN NƯỚC",
     "finished": "Chủ quán tháo tạp dề trên móc xuống, gấp lại đưa cho bạn.\n\n“Mười lượt rồi đó. Cầm lấy cái này làm kỉ niệm. Đi đâu thì đi, khát thì ghé lại, cô pha cho ly trà đá.”\n\nBạn được tự do đi lại trên bàn cờ. Tổng cộng bạn đã nhận [b]%d $[/b] tiền lương ở đây."

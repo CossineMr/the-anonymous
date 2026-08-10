@@ -10,6 +10,9 @@
     "_sections": "Ứng dụng chia hàng theo công trình bán hàng. Chỉ Quán ăn (restaurant1) là đã dựng xong trong game — menu của nó do chính người chơi làm nhân viên quán đăng lên, nên không nằm trong tệp này. Ba chỗ còn lại mới có thực đơn, chưa có gameplay riêng.",
     "sections": ["restaurant1", "restaurant2", "tea_stall", "cafe"],
     "pending_note": "Hàng quán này chưa có gian bếp riêng trong game — đặt món ở đây thì shipper giao thẳng, không qua tay người chơi nào.",
+    "direct_note": "Quầy ở đây có người đứng thật, nhưng đơn đặt qua app thì shipper chạy thẳng chứ không xếp vào quầy của họ.",
+
+    "_menu": "Chỉ còn món của mấy hàng quán chưa có gian bếp riêng. Quán ăn, Fast Food, Quán nước và Quán Cà phê đều có thực đơn chính thức của mình nên app đọc thẳng từ đó — không chép lại ở đây, khỏi hai bảng giá lệch nhau.",
 
     "menu": [
       {
@@ -56,33 +59,6 @@
         "hunger": 18,
         "thirst": 8,
         "note": "Cứu đói lúc túi cạn tiền."
-      },
-      {
-        "name": "Trà đá",
-        "shop": "Quán Nước Vỉa Hè",
-        "place": "tea_stall",
-        "price": 5,
-        "hunger": 0,
-        "thirst": 25,
-        "note": "Rẻ nhất bảng, hạ khát là chính."
-      },
-      {
-        "name": "Nước mía tắc",
-        "shop": "Xe Nước Mía",
-        "place": "tea_stall",
-        "price": 15,
-        "hunger": 5,
-        "thirst": 40,
-        "note": "Ngọt mát, uống xong đi bộ tiếp được một quãng."
-      },
-      {
-        "name": "Cà phê sữa đá",
-        "shop": "Cà Phê Cóc",
-        "place": "cafe",
-        "price": 20,
-        "hunger": 0,
-        "thirst": 20,
-        "note": "Tỉnh táo, nhưng đừng uống lúc đang đói."
       }
     ]
   }

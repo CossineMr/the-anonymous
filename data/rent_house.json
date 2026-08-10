@@ -1,0 +1,69 @@
+{
+  "intro": "Dãy nhà trọ nằm lùi vào sau một khoảng sân xi măng, cửa phòng nào cũng he hé. Có một tấm bảng gỗ treo ở đầu hồi ghi giá thuê theo lượt, chữ viết tay đã phai. Bạn dừng lại trước sân, còn vào hỏi hay không thì tuỳ bạn.",
+
+  "situations": [
+    {
+      "id": "chu_tro",
+      "title": "CHỦ TRỌ NGỒI TRƯỚC CỬA",
+      "text": "Bà chủ trọ ngồi trên chiếc ghế nhựa kê ngay lối vào, trước mặt là quyển sổ kẻ ô đã sờn gáy. Bà ghi tên người thuê, số phòng và số lượt đã trả vào từng dòng, thỉnh thoảng lại ngẩng lên nhìn ra sân xem có ai vừa về.\n\nThấy bạn đứng đọc tấm bảng giá, bà nói luôn rằng phòng trên tầng vẫn còn trống, thuê bao nhiêu lượt thì trả tiền bấy nhiêu, không đặt cọc, không giấy tờ gì hết. Bà chỉ ghi vào sổ, và bà nhớ mặt.\n\n\"Ở đây không ai hỏi cô cậu làm gì, đi đâu về\", bà nói, tay vẫn không rời quyển sổ. \"Trả tiền phòng đủ thì cứ ở, thế thôi.\""
+    },
+    {
+      "id": "hanh_lang_chieu",
+      "title": "HÀNH LANG BUỔI CHIỀU",
+      "text": "Hành lang hẹp, hai bên là cửa sắt sơn xanh đã bong từng mảng. Quần áo phơi trên dây giăng ngang đầu vẫn còn nhỏ nước xuống nền xi măng. Từ một phòng nào đó vọng ra tiếng nồi cơm điện lách cách nhảy nút, và mùi thức ăn len qua khe cửa ra tới ngoài sân.\n\nMột người thuê trọ đi ngang, gật đầu chào bạn rồi đi tiếp, không hỏi gì thêm. Ở dãy trọ này người ta quen với chuyện có mặt lạ đứng ngoài hành lang: nay người này dọn tới, mai người kia dọn đi, chẳng ai để tâm được lâu.\n\nCuối hành lang có một ô cửa sổ nhỏ nhìn thẳng ra khu phố xung quanh. Đứng ở đó một lúc là thấy được khá nhiều thứ đang diễn ra bên ngoài."
+    },
+    {
+      "id": "mat_nuoc",
+      "title": "TẦNG TRÊN MẤT NƯỚC",
+      "text": "Trên tầng có tiếng vòi nước bị vặn tới vặn lui mà không ra giọt nào. Vài người thuê trọ đứng túm tụm ở đầu cầu thang bàn xem bể ngầm đã cạn từ lúc nào, có người đoán tại cái máy bơm cũ, có người bảo cả khu bị cắt nước từ sáng.\n\nBà chủ trọ đi lên xem rồi đi xuống, nói gọn một câu là chiều thợ tới. Mọi người tản ra, ai về phòng nấy, có người xách can nhựa đi ra đầu ngõ.\n\nChuyện này không ảnh hưởng gì tới việc thuê phòng: giá vẫn thế, và phòng trống thì vẫn còn."
+    },
+    {
+      "id": "don_di",
+      "title": "MỘT NGƯỜI VỪA DỌN ĐI",
+      "text": "Trước cửa một phòng ở tầng trệt có mấy thùng các-tông xếp chồng, một chiếc quạt máy tháo cánh và một cái chiếu cuộn tròn dựng vào tường. Người thuê phòng ấy vừa hết lượt thuê cuối cùng và không thuê tiếp.\n\nHọ khoá cửa, trả chìa cho bà chủ trọ, rồi ngồi xuống bậc thềm chờ xe. Bà chủ gạch tên trong sổ bằng một nét bút, rồi lật sang trang mới để trống.\n\nPhòng đó sẽ được dọn trong hôm nay. Bạn nhìn theo và tự nhớ rằng ở đây, hết lượt là hết, không có ai giữ chỗ cho ai."
+    },
+    {
+      "id": "dem_mua",
+      "title": "MƯA TRÊN MÁI TÔN",
+      "text": "Mưa đổ xuống mái tôn nghe rào rào, nước từ máng xối chảy thành một vệt dài xuống sân. Đèn ngoài hành lang chỉ còn hai bóng còn sáng, hắt xuống nền xi măng ướt.\n\nMấy người thuê trọ kéo ghế ra ngồi ngay trước cửa phòng mình, không ai nói với ai, chỉ nhìn ra màn mưa. Từ chỗ này nhìn ra được cả khoảng phố phía trước, và trong mưa thì tiếng bước chân ngoài kia nghe rõ hơn hẳn ngày thường.\n\nBà chủ trọ đi dọc hành lang thu mấy cái chậu hứng nước dột, ngang qua thì nhắc bạn rằng phòng còn trống, thuê thì vào sổ ngay kẻo đêm nay mưa lâu."
+    }
+  ],
+
+  "rent": {
+    "fee_per_turn": 5,
+    "options": [1, 2, 3, 5],
+    "vision": 5,
+    "battery": 2,
+
+    "title": "BẢNG GIÁ PHÒNG TRỌ",
+    "notice": "Bà chủ trọ lật quyển sổ sang trang trống, hỏi bạn thuê mấy lượt.\n\nGiá phòng là %d $ cho một lượt trú, tính thẳng: thuê bao nhiêu lượt thì nhân lên bấy nhiêu, không đặt cọc, không phụ phí. Toàn bộ tiền được trả ngay khi bạn chốt.\n\nTrong những lượt còn hợp đồng, bạn vào phòng lúc nào cũng được và không phải trả thêm lần nào nữa. Ở trong phòng thì không ai ngoài kia thấy bạn, bạn không đói không khát thêm, điện thoại được cắm sạc, và từ ô cửa sổ bạn nhìn ra được cả vùng %d×%d ô quanh nhà trọ.\n\nCó điều những gì nhìn thấy từ cửa sổ chỉ là nhìn nhờ: hết hợp đồng là vùng ấy tối lại như chưa từng biết tới, trừ những ô chính chân bạn đã đặt lên.",
+
+    "confirm": "Bạn thuê %d lượt, trả %d $ ngay bây giờ.\n\nHết %d lượt ấy là hết quyền thuê. Muốn ở tiếp thì phải thuê lại từ đầu và trả lại tiền theo giá đang niêm yết.",
+    "yes": "Trả tiền và vào sổ",
+    "no": "Để nghĩ thêm",
+
+    "signed_title": "ĐÃ VÀO SỔ",
+    "signed": "Bà chủ trọ ghi tên bạn vào dòng còn trống, đếm lại tiền rồi đưa cho bạn một chiếc chìa khoá buộc dây nhựa. Phòng nằm cuối hành lang, cửa sổ nhìn thẳng ra phố.\n\nBạn khép cửa lại. Từ lúc này bạn đã ở trong nhà trọ: %d lượt thuê, %d $ đã trả.",
+
+    "poor": "Thuê %d lượt hết %d $, mà bạn chỉ còn %d $.",
+    "no_room": "Bạn đang còn hợp đồng thuê ở đây, không phải thuê lại.",
+    "no_contract": "Bạn không có hợp đồng thuê nào ở nhà trọ này.",
+
+    "inside_title": "TRONG PHÒNG TRỌ",
+    "inside": "Cửa đóng, chốt cài. Ngoài hành lang có tiếng bước chân đi qua rồi xa dần, không ai dừng lại trước phòng bạn.\n\nBạn ngồi xuống cạnh cửa sổ. Từ đây nhìn ra được cả khoảng phố quanh nhà trọ, ai đi ngang qua cũng thấy, mà chẳng ai ngẩng lên nhìn vào ô cửa này.\n\nCòn %d lượt thuê nữa.",
+    "inside_last": "Cửa đóng, chốt cài. Đây là lượt cuối cùng trong hợp đồng của bạn — hết lượt này là phải trả chìa khoá.\n\nBạn ngồi bên cửa sổ nhìn ra phố thêm một lần nữa, cố nhớ lấy đường ngang lối dọc ngoài kia. Nhưng nhớ bằng mắt qua một ô cửa thì không phải là nhớ đường: mai ra khỏi đây, những chỗ chưa từng đặt chân tới sẽ lại thành một vùng trắng như cũ.",
+
+    "back_title": "VỀ PHÒNG",
+    "back": "Bà chủ trọ ngẩng lên nhìn bạn một cái rồi cúi xuống quyển sổ: tên bạn vẫn còn ở đó, hợp đồng vẫn còn %d lượt. Không ai hỏi thêm câu nào, cũng không ai đòi thêm đồng nào.\n\nBạn tra chìa vào ổ, đẩy cửa bước vào và cài chốt lại sau lưng.",
+
+    "out_title": "RA KHỎI PHÒNG",
+    "out": "Bạn khoá cửa phòng rồi bước ra sân. Từ lúc này bạn lại là một người đi ngoài đường như mọi người: ai đi ngang cũng thấy bạn, và ô cửa sổ kia không còn nhìn hộ bạn được nữa. Hợp đồng thì vẫn còn %d lượt, cứ quay lại là vào được.",
+
+    "expired_title": "HẾT LƯỢT THUÊ",
+    "expired": "Bà chủ trọ gõ cửa, nhận lại chiếc chìa khoá buộc dây nhựa và gạch một nét ngang qua tên bạn trong sổ. Hợp đồng thuê đã hết.\n\nBạn xách đồ ra sân. Từ đây bạn lại đói, lại khát, lại bị nhìn thấy như mọi người đi ngoài đường, và điện thoại thì không còn chỗ cắm sạc nữa.",
+    "expired_dark": "\n\nCòn ô cửa sổ ấy: %d ô mà bạn chỉ nhìn thấy qua nó, chưa từng đặt chân lên, giờ tối trở lại trên bản đồ của bạn. Nhìn nhờ thì không thành đường của mình được.",
+
+    "watch_none": "Từ cửa sổ nhìn ra, quanh nhà trọ lúc này không có bóng người nào.",
+    "watch_some": "Từ cửa sổ nhìn ra, bạn thấy quanh nhà trọ có: %s."
+  }
+}

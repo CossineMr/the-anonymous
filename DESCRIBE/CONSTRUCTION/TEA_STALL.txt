@@ -74,6 +74,76 @@ TEA_STALL — Quán nước vỉa hè
 | 12 | **Sinh tố dâu**  | Sinh tố        |0D	-17K	17$
 | 13 | Nước sâm         | Nước giải khát |0D	-26K	10$	
 ///////////////
+Danh sách cách pha chế đồ uống TEA_STALL
+1. Trà tắc
+
+Trà + Nước → PHA → Trà đã pha
+Tắc → VẮT → Nước cốt tắc
+Trà đã pha + Nước cốt tắc + Đường → Cốc Trà tắc
+
+2. Trà chanh
+
+Trà + Nước → PHA → Trà đã pha
+Chanh → VẮT → Nước cốt chanh
+Trà đã pha + Nước cốt chanh + Đường → Cốc Trà chanh
+
+3. Nước chanh
+
+Chanh → VẮT → Nước cốt chanh
+Nước cốt chanh + Nước + Đường → Cốc Nước chanh
+
+4. Nước tắc
+
+Tắc → VẮT → Nước cốt tắc
+Nước cốt tắc + Nước + Đường → Cốc Nước tắc
+
+5. Nước cam
+
+Cam → VẮT → Nước cam
+Nước cam + Đá → Cốc Nước cam
+
+6. Nước ép dứa
+
+Dứa → ÉP → Nước ép dứa
+Nước ép dứa + Đá → Cốc Nước ép dứa
+
+7. Nước ép ổi
+
+Ổi → ÉP → Nước ép ổi
+Nước ép ổi + Đá → Cốc Nước ép ổi
+
+8. Nước ép dưa hấu
+
+Dưa hấu → ÉP → Nước ép dưa hấu
+Nước ép dưa hấu + Đá → Cốc Nước ép dưa hấu
+
+9. Nước mía
+
+Mía → ÉP → Nước mía
+Nước mía + Đá → Cốc Nước mía
+
+10. Nước rau má
+
+Rau má + Nước → XAY → Rau má đã xay
+Rau má đã xay → LỌC → Nước rau má
+
+Tuy nhiên, vì chúng ta đã thống nhất không muốn thêm quá nhiều ô thao tác, tôi đề xuất đơn giản hóa thành:
+
+Rau má + Nước → XAY → Nước rau má
+Nước rau má + Đá → Cốc Nước rau má
+
+11. Sinh tố bơ
+
+Bơ + Sữa + Đường + Đá → XAY → Sinh tố bơ → Cốc Sinh tố bơ
+
+12. Sinh tố xoài
+
+Xoài + Sữa + Đường + Đá → XAY → Sinh tố xoài → Cốc Sinh tố xoài
+
+13. Sinh tố dâu
+
+Dâu + Sữa + Đường + Đá → XAY → Sinh tố dâu → Cốc Sinh tố dâu
+///////////////
 ## Hệ thống pha chế kéo thả theo đơn hàng – TEA_STALL
 
 Khi người chơi làm việc tại công trình **TEA_STALL**, gameplay chính của người chơi là một hệ thống **pha chế đồ uống bằng cơ chế kéo và thả nguyên liệu theo từng đơn hàng của khách**. Người chơi nhận tối đa **5 đơn hàng cùng lúc**. Mỗi đơn hàng được hiển thị trong **khu vực số 7** và mỗi đơn hàng phải có một màu đại diện riêng để người chơi dễ dàng phân biệt. Sử dụng 5 màu cố định, dễ nhìn và có độ tương phản cao: **Đỏ `#E53935`, Xanh dương `#1E88E5`, Xanh lá `#43A047`, Vàng `#FDD835`, Cam `#FB8C00`**. Mỗi khung đơn hàng có viền và hiệu ứng ánh sáng nhẹ theo màu tương ứng.

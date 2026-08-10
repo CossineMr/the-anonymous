@@ -339,30 +339,33 @@
       "description": "Con phố nhộn nhịp dường như chậm lại bên dãy nhà trọ khoác màu thời gian, nơi những mảng tường rêu phong, xe máy tấp nập và vạt nắng chiều dịu nhẹ đan dệt nên nhịp sống đô thị bình dị.",
       "actions": [
         {
+          "id": "rent_leave",
+          "label": "Rời đi",
+          "icon": "exit",
+          "description": "Rời khỏi khu nhà trọ, kết thúc lượt tại đây.",
+          "jobs": [],
+          "requires_flags": [],
+          "forbids_flags": [],
+          "requires_statuses": []
+        },
+        {
           "id": "rent_room",
           "label": "Thuê phòng trọ",
           "icon": "home_plus",
-          "description": "Trả tiền thuê một chỗ ngả lưng, có nơi cất đồ và quay về giữa các lượt.",
+          "description": "Trả tiền theo số lượt để có một căn phòng: ẩn khỏi mọi người, không đói khát thêm, và nhìn ra được cả vùng quanh nhà trọ.",
           "jobs": [],
           "requires_flags": [],
+          "forbids_flags": ["rent_contract"],
           "requires_statuses": []
         },
         {
-          "id": "rest_here",
-          "label": "Nghỉ lấy sức",
-          "icon": "hourglass",
-          "description": "Ngả lưng một lát cho lại sức sau quãng đường vừa đi.",
+          "id": "rent_stay",
+          "label": "Vào phòng đã thuê",
+          "icon": "home_plus",
+          "description": "Quay lại căn phòng đang thuê. Hợp đồng còn hiệu lực thì không phải trả thêm đồng nào.",
           "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "ask_neighbours",
-          "label": "Hỏi chuyện hàng xóm",
-          "icon": "people",
-          "description": "Bắt chuyện với người ở trọ cùng dãy để nghe ngóng chuyện trong xóm.",
-          "jobs": [],
-          "requires_flags": [],
+          "requires_flags": ["rent_contract"],
+          "forbids_flags": ["rent_inside"],
           "requires_statuses": []
         }
       ]

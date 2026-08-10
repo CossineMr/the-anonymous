@@ -30,6 +30,12 @@ signal mail_answered(letter_id: String, act: String)
 ## Người chơi vừa phản đối một bài trên BUBBLE.
 signal disliked(post_id: String)
 
+## Người chơi tán thành một bài trên BUBBLE.
+signal liked(post_id: String)
+
+## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
+signal show_place(at: Vector2i)
+
 ## Máy vừa bung ra hoặc vừa gập lại. Hàng vật dụng nghe hai tín hiệu này để tô
 ## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
 signal opened()
@@ -639,6 +645,12 @@ func _page_node(page_id: String) -> Control:
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
 			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))
+			social.liked.connect(func(post_id: String) -> void: liked.emit(post_id))
+			social.show_place.connect(func(at: Vector2i) -> void:
+				# Gập máy lại trước rồi mới soi ô: người chơi phải nhìn thấy bản đồ.
+				close()
+				show_place.emit(at)
+			)
 			page = social
 		"food":
 			var food := PhoneFood.new()

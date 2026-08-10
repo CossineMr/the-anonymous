@@ -156,6 +156,17 @@ var reputation: int = START_REPUTATION
 ## mua qua điện thoại mang thêm "hunger"/"thirst" là tác dụng lúc đem ra dùng.
 var inventory: Array[Dictionary] = []
 
+## Bao nhiêu món vừa về túi mà chưa mở ra xem. Chấm báo trên biểu tượng túi đọc
+## con số này; mở túi ra là về 0.
+var fresh_goods: int = 0
+
+## Những bài trên BUBBLE do chính người này viết: mã bài -> true.
+##
+## Nằm ở đây chứ không nằm trong bài, vì bài ẩn danh thì trên bảng tin không được
+## có một dấu vết nào của tác giả. Dùng để chặn người viết bấm tán thành hay phản
+## đối chính bài mình — kể cả bài ẩn danh, nơi bảng tin không biết ai viết.
+var authored: Dictionary = {}
+
 ## Nhật ký hoạt động, mới nhất nằm đầu. Mỗi dòng:
 ## { "date": String, "time": String, "coord": Vector2i, "kind": String,
 ##   "text": String, "shared": bool }
@@ -201,6 +212,22 @@ var flags: Array[String] = []
 ## chơi không được thấy gì.
 var discovered: Dictionary = {}
 
+## Những ô mới chỉ NHÌN THẤY chứ chưa từng đặt chân lên: vùng quanh nhà trọ mà
+## người đang trú nhìn ra được từ cửa sổ. Đây là trí nhớ đi mượn — hết hợp đồng
+## thuê là trả lại, những ô này tối trở lại như chưa từng biết tới.
+##
+## Nằm riêng khỏi `discovered` chính là để chỗ mượn và chỗ của mình không lẫn
+## vào nhau: ô đã tự đặt chân tới thì hết hợp đồng vẫn còn đó.
+var glimpsed: Dictionary = {}
+
+## Hợp đồng thuê phòng ở Nhà trọ đang còn hiệu lực, rỗng khi không thuê gì:
+## { "coord": Vector2i, "left": int, "inside": bool }.
+##
+## `left` đếm xuống mỗi lượt kể cả những lượt đi vắng — thuê là thuê một quãng
+## thời gian. `inside` mới là chỗ nói người chơi có đang ở trong phòng lúc này
+## hay không, và mọi quyền lợi của nhà trọ đều gắn vào nó. Xem `RentHouseEvent`.
+var rent: Dictionary = {}
+
 ## Màu quân cờ, gán theo thứ tự tham gia.
 var color: Color = Color.WHITE
 
@@ -221,12 +248,31 @@ func initial() -> String:
 	return display_name.substr(0, 1).to_upper() if not display_name.is_empty() else "?"
 
 
+## Đặt chân lên một ô. Ô nào từng chỉ nhìn nhờ qua cửa sổ nhà trọ thì tới đây
+## thành của mình hẳn: đã tự đi tới rồi thì hết hợp đồng cũng không mất nữa.
 func discover(at: Vector2i) -> void:
 	discovered[at] = true
+	glimpsed.erase(at)
+
+
+## Nhìn thấy một ô từ xa mà chưa đặt chân lên. Trả về true nếu đây là lần đầu ô
+## ấy hiện ra — ô đã biết rồi thì không có gì để mượn.
+func glimpse(at: Vector2i) -> bool:
+	if discovered.has(at) or glimpsed.has(at):
+		return false
+	glimpsed[at] = true
+	return true
+
+
+## Trả lại toàn bộ chỗ nhìn nhờ. Trả về số ô vừa tối trở lại.
+func forget_glimpses() -> int:
+	var count := glimpsed.size()
+	glimpsed.clear()
+	return count
 
 
 func has_discovered(at: Vector2i) -> bool:
-	return discovered.has(at)
+	return discovered.has(at) or glimpsed.has(at)
 
 
 # --- Đói và khát ----------------------------------------------------------
@@ -315,6 +361,18 @@ func is_exhausted() -> bool:
 	return is_starving() and is_parched()
 
 
+## Trả giá xong thì hai thanh về lại vạch xuất phát.
+##
+## Không có bước này thì người chạm đỉnh sẽ đứng nguyên ở 100/100 và mất tim đều
+## đặn mỗi lượt cho tới lúc bị loại, chẳng còn đường nào gỡ. Mất một trái tim là
+## đủ đắt rồi; đổi lại người chơi được làm lại từ đầu.
+##
+## Hạ khát trước rồi mới hạ đói: sàn của thanh đói chính là thanh khát.
+func recover_from_exhaustion() -> void:
+	set_thirst(0)
+	set_hunger(0)
+
+
 # --- Điểm mạng -------------------------------------------------------------
 
 ## Còn mấy trái tim hiện trên màn hình. Một trái tim sứt mẻ vẫn là một trái tim,
@@ -367,6 +425,9 @@ func eliminate() -> void:
 	career = 0
 	work_state.clear()
 	clear_statuses()
+	# Cả căn phòng đang thuê lẫn vùng nhìn nhờ từ cửa sổ của nó: người đã rời ván
+	# thì không còn giữ chỗ của ai, mà bản đồ của họ cũng thôi cần vùng mượn ấy.
+	RentHouseEvent.clear(self)
 
 
 # --- Đồng hồ của trạng thái bất lợi ----------------------------------------
@@ -529,6 +590,9 @@ func add_item(item_id: String, name_: String, count: int = 1) -> void:
 ## đem ra dùng không phải dò lại bảng giá — đồ đã nằm trong túi thì cái bụng
 ## của người chơi mới là chỗ quyết định, không phải thực đơn ngoài hàng.
 func store_goods(goods: Dictionary) -> void:
+	# Hàng vừa về thì đếm thêm một món chưa xem. Chấm báo trên túi đọc con số này,
+	# y như chấm báo thư mới trên vỏ điện thoại.
+	fresh_goods += 1
 	for item: Dictionary in inventory:
 		if item["id"] == goods.get("id", ""):
 			item["count"] += 1
@@ -536,6 +600,11 @@ func store_goods(goods: Dictionary) -> void:
 	var entry := goods.duplicate()
 	entry["count"] = 1
 	inventory.append(entry)
+
+
+## Đã mở túi ra xem: chấm báo tắt đi.
+func clear_fresh_goods() -> void:
+	fresh_goods = 0
 
 
 func find_item(item_id: String) -> Dictionary:

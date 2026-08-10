@@ -74,6 +74,7 @@ var _station_row: HBoxContainer
 var _tray_box: TrayBox
 var _cup_box: CupBox
 var _cup_note: Label
+var _recipe_box: VBoxContainer
 var _order_box: VBoxContainer
 var _clock: Label
 var _flash: Label
@@ -285,11 +286,26 @@ func _bench() -> VBoxContainer:
 	_cup_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cup_col.add_child(_cup_note)
 	bottom.add_child(cup_panel)
-
 	column.add_child(bottom)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(spacer)
+
+	# Khung công thức nằm dưới cùng, ngay dưới THÀNH PHẨM và CỐC: mười ba món mà
+	# món nào cũng hai chặng thì không ai nhớ nổi, phải có chỗ tra.
+	var book := _frame()
+	book.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var book_col := VBoxContainer.new()
+	book_col.add_theme_constant_override("separation", 6)
+	book.add_child(book_col)
+	book_col.add_child(_zone_title(CafeEvent.zone_title("recipe")))
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	book_col.add_child(scroll)
+	_recipe_box = VBoxContainer.new()
+	_recipe_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_recipe_box.add_theme_constant_override("separation", 3)
+	scroll.add_child(_recipe_box)
+	column.add_child(book)
 	return column
 
 
@@ -351,9 +367,52 @@ func refresh() -> void:
 	_refresh_stations()
 	_refresh_tray()
 	_refresh_cup()
+	_refresh_recipe()
 	_refresh_orders()
 	_refresh_clock()
 	changed.emit()
+
+
+## Khung công thức: đang làm đơn nào thì mở đúng công thức của món ấy, chưa chọn
+## đơn nào thì trải hết mười ba món ra cho người chơi đọc trước.
+func _refresh_recipe() -> void:
+	for child in _recipe_box.get_children():
+		_recipe_box.remove_child(child)
+		child.queue_free()
+
+	if not current.is_empty():
+		var order := _order(current)
+		var drink: String = order.get("drink", "")
+		if not drink.is_empty():
+			var head := Label.new()
+			head.text = CafeEvent.drink_name(drink)
+			head.add_theme_font_size_override("font_size", FONT_BODY)
+			head.add_theme_color_override("font_color", _live_color())
+			_recipe_box.add_child(head)
+			for line: String in CafeEvent.recipe_lines(drink):
+				_recipe_box.add_child(_step(line, TEXT))
+			return
+
+	_recipe_box.add_child(_note(CafeEvent.say("recipe_hint")))
+	_recipe_box.add_child(_note(CafeEvent.say("recipe_all") % CafeEvent.drinks().size()))
+	for entry: Dictionary in CafeEvent.drinks():
+		var name_line := Label.new()
+		name_line.text = entry.get("name", "")
+		name_line.add_theme_font_size_override("font_size", FONT_NOTE)
+		name_line.add_theme_color_override("font_color", ACCENT)
+		_recipe_box.add_child(name_line)
+		for line: String in CafeEvent.recipe_lines(entry.get("id", "")):
+			_recipe_box.add_child(_step(line, MUTED))
+
+
+## Một dòng của công thức, thụt vào cho dễ đọc.
+func _step(text: String, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = "   %s" % text
+	label.add_theme_font_size_override("font_size", FONT_NOTE)
+	label.add_theme_color_override("font_color", tint)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
 
 
 ## Nguyên liệu nào đang được đơn nào cần: mã nguyên liệu -> mảng màu. Tính cả
@@ -898,15 +957,19 @@ class OrderCard extends Control:
 
 	func _draw() -> void:
 		var font := get_theme_default_font()
-		var box := Rect2(Vector2.ZERO, size)
+		# Lùi vào một chút rồi mới vẽ: nét viền vẽ đúng mép thì một nửa bề dày nằm
+		# ngoài khung, và cạnh trên cạnh dưới bị thẻ bên cạnh với mép vùng cuộn ăn
+		# mất — nhìn ra thành thẻ hở viền.
+		var pad := 2.0
+		var box := Rect2(pad, pad, size.x - pad * 2.0, size.y - pad * 2.0)
 		var tint := Color(String(order.get("color", "#b5744f")))
 		draw_rect(box, Color("#222735"))
 		if done:
 			draw_rect(box, Color("#3a3f4c"), false, 1.0)
 		else:
-			draw_rect(box, tint, false, 3.0 if picked else 1.0)
+			draw_rect(box, tint, false, 3.0 if picked else 2.0)
 			if picked:
-				draw_rect(Rect2(0.0, 0.0, 5.0, size.y), tint)
+				draw_rect(Rect2(box.position, Vector2(5.0, box.size.y)), tint)
 		draw_string(font, Vector2(14.0, 24.0), String(order.get("customer", "Khách")),
 			HORIZONTAL_ALIGNMENT_LEFT, size.x - 28.0, 13,
 			Color("#6d7280") if done else Color("#e6eaf2"))

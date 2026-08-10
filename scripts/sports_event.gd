@@ -92,12 +92,28 @@ static func situation(actor: Player, rng: RandomNumberGenerator) -> Dictionary:
 
 
 ## Buổi tập của lượt này, tính theo số lượt còn lại của chương trình đang theo.
+## Buổi tập của lượt này.
+##
+## Đếm theo ĐỘ DÀI KHOÁ chứ không theo số buổi. Khoá rèn luyện dài bốn lượt mà
+## chỉ có ba buổi tập — lượt thứ tư là ngày tổng kết — nên lấy số buổi làm mốc là
+## lệch mất một nhịp: bản trước cho ra buổi 1 ở cả lượt đầu lẫn lượt hai, người
+## chơi đọc lại đúng một bài "làm quen với thể lực" hai lần.
 static func session(actor: Player) -> Dictionary:
-	var sessions: Array = program(actor.busy_program).get("sessions", [])
+	var kind := actor.busy_program
+	var sessions: Array = program(kind).get("sessions", [])
 	if sessions.is_empty():
 		return {}
-	# Còn `busy_left` lượt nữa, nên buổi đang tới là buổi thứ (tổng - còn lại).
-	var index := sessions.size() - actor.busy_left
+	var index := int(program(kind).get("lock_turns", sessions.size())) - actor.busy_left
+	if index >= sessions.size():
+		# Hết buổi tập mà khoá chưa hết: lượt còn lại là ngày tổng kết. Lời tổng
+		# kết nào có chỗ điền số thì để dành cho cửa sổ trao thưởng, đừng in ra
+		# đây kèm nguyên cái "%d".
+		var closing: String = program(kind).get("closing", "")
+		return {
+			"id": "tong_ket",
+			"title": program(kind).get("closing_title", ""),
+			"text": "" if closing.find("%d") >= 0 else closing,
+		}
 	return sessions[clampi(index, 0, sessions.size() - 1)]
 
 

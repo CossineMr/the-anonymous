@@ -1,8 +1,9 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1_menu"]
 [ext_resource type="Texture2D" path="res://art/main_menu.png" id="2_city"]
 [ext_resource type="Script" path="res://scripts/menu_particles.gd" id="5_dust"]
+[ext_resource type="Script" path="res://scripts/menu_background.gd" id="10_bg"]
 [ext_resource type="Script" path="res://scripts/hex_button.gd" id="6_hex"]
 [ext_resource type="Script" path="res://scripts/toggle_switch.gd" id="7_toggle"]
 
@@ -126,6 +127,17 @@ mouse_filter = 2
 texture = ExtResource("2_city")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="VideoBackground" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_bg")
+fallback = NodePath("../Background")
 
 [node name="Particles" type="Control" parent="."]
 layout_mode = 1

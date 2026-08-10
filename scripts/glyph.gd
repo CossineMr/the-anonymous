@@ -30,6 +30,11 @@ static func draw_glyph(canvas: CanvasItem, name: String, rect: Rect2, color: Col
 			_fill(canvas, box, [Vector2(0.5, 0.5), Vector2(0.7, 0.76), Vector2(0.3, 0.76)], color)
 			_line(canvas, box, Vector2(0.26, 0.2), Vector2(0.74, 0.2), color, t)
 			_line(canvas, box, Vector2(0.26, 0.8), Vector2(0.74, 0.8), color, t)
+		"pause":
+			_fill(canvas, box, [Vector2(0.32, 0.24), Vector2(0.44, 0.24),
+				Vector2(0.44, 0.76), Vector2(0.32, 0.76)], color)
+			_fill(canvas, box, [Vector2(0.56, 0.24), Vector2(0.68, 0.24),
+				Vector2(0.68, 0.76), Vector2(0.56, 0.76)], color)
 		"exit":
 			_poly(canvas, box, [Vector2(0.6, 0.2), Vector2(0.24, 0.2), Vector2(0.24, 0.8),
 				Vector2(0.6, 0.8)], color, t)

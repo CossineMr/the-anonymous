@@ -115,8 +115,12 @@
       "steep": "Ủ",
       "tray": "THÀNH PHẨM",
       "cup": "CỐC",
-      "order": "ĐƠN CỦA KHÁCH"
+      "order": "ĐƠN CỦA KHÁCH",
+      "recipe": "CÔNG THỨC"
     },
+
+    "recipe_hint": "Chọn một đơn bên phải để xem công thức của món ấy.",
+    "recipe_all": "Cả %d món của quán:",
 
     "pantry_hint": "Chọn một đơn bên phải, rồi kéo nguyên liệu đang sáng cùng màu vào đúng máy.",
     "station_idle": "Kéo nguyên liệu vào đây.",

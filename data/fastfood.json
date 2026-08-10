@@ -74,6 +74,9 @@
     "overtime_seconds": 20.0,
     "overtime_penalty": 1,
 
+    "_order_colors": "Năm màu khung đơn, dùng chung bảng màu với quán nước và quán cà phê. Hàng đợi ở đây không có trần nên màu xoay vòng khi quá năm đơn.",
+    "order_colors": ["#E53935", "#1E88E5", "#43A047", "#FDD835", "#FB8C00"],
+
     "customers": [
       "N.T.Hà", "L.M.Quân", "T.V.An", "P.H.Dũng",
       "Đ.K.Linh", "V.T.Mai", "H.N.Bảo", "B.Q.Trung"

@@ -39,7 +39,9 @@
   },
 
   "work": {
-    "salary": 70,
+    "salary": 80,
+    "salary_extended": 105,
+    "revenue_share": 0.3,
     "lock_turns": 10,
     "training_turns": 2,
     "extension_turns": 5,
@@ -130,10 +132,10 @@
     "wrap_title": "HẾT CA",
 
     "extend_title": "CHỦ QUÁN MUỐN GIỮ BẠN LẠI",
-    "extend_text": "Chủ quán gọi bạn ra bàn cuối, rót một ly trà rồi mới nói: “Tám lượt vừa rồi cậu làm không sai một đơn nào. Tôi tìm người như cậu mãi không ra.”\n\nÔng đề nghị bạn ở lại quán thêm [b]%d lượt[/b] nữa, giữ nguyên mức lương %d $ mỗi lượt. Vẫn là bị khoá chân tại quán như cũ, và uy tín nghề vẫn tính như cũ.\n\nBạn có nhận không?",
+    "extend_text": "Chủ quán gọi bạn ra bàn cuối, rót một ly trà rồi mới nói: “Tám lượt vừa rồi cậu làm không sai một đơn nào. Tôi tìm người như cậu mãi không ra.”\n\nÔng đề nghị bạn ở lại quán thêm [b]%d lượt[/b] nữa, lương lên [b]%d $ mỗi lượt[/b], và cậu còn được hưởng [b]%d%%[/b] doanh thu của ca trước đó. Vẫn là bị khoá chân tại quán như cũ, và uy tín nghề vẫn tính như cũ.\n\nBạn có nhận không?",
     "extend_yes": "Tiếp tục làm việc",
     "extend_no": "Từ chối",
-    "extended": "Bạn ở lại. Chủ quán treo thêm một cái tạp dề mới lên móc của bạn.",
+    "extended": "Bạn ở lại. Chủ quán treo thêm một cái tạp dề mới lên móc của bạn.\n\nThêm %d lượt nữa, lương %d $ mỗi lượt, cộng %d%% doanh thu của ca liền trước.",
 
     "finished_title": "Hết hợp đồng ở quán",
     "finished": "Chủ quán rút phong bì cuối cùng đưa cho bạn, vỗ vai một cái: “Xong rồi đấy. Cảm ơn cậu.” Bạn trả lại tạp dề, bước ra khỏi quán và lại tự do đi đâu tuỳ ý. Chặng đường ở quán ăn đến đây là khép lại.",

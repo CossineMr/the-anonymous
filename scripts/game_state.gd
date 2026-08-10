@@ -61,6 +61,9 @@ const CAFE_PURPOSE := "caphe"
 ## Việc bốc nội dung của sự kiện bệnh viện.
 const HOSPITAL_PURPOSE := "benhvien"
 
+## Việc bốc nội dung của sự kiện nhà trọ.
+const RENT_PURPOSE := "nhatro"
+
 ## Việc bốc thư gửi tới hộp thư INBOX của một người.
 const MAIL_PURPOSE := "thu"
 
@@ -81,13 +84,16 @@ const ORDER_BUY := "buy"
 const ORDER_POST := "post"
 const ORDER_MAIL := "mail"         ## trả lời một bức thư trong hộp thư INBOX
 const ORDER_DISLIKE := "dislike"   ## phản đối một bài trên BUBBLE
+const ORDER_LIKE := "like"         ## tán thành một bài trên BUBBLE
 const ORDER_SOS := "sos"           ## gọi xe cấp cứu, tỉnh dậy ở bệnh viện
 
-## Một lượt phản đối lấy đi bấy nhiêu uy tín của người đăng. Nhà truyền thông thì
-## nặng hơn hẳn: cả bàn biết họ là ai và biết họ có nghề nhìn ra tin thật tin giả,
-## nên tiếng nói của họ có sức nặng khác.
-const DISLIKE_WEIGHT := 1
-const DISLIKE_WEIGHT_COMMUNICATOR := 3
+## Một lượt tán thành hay phản đối đổi bấy nhiêu uy tín của người đăng. Nhà
+## truyền thông phản đối thì nặng hơn hẳn: cả bàn biết họ là ai và biết họ có
+## nghề nhìn ra tin thật tin giả, nên tiếng nói của họ có sức nặng khác.
+const LIKE_WEIGHT := 5
+const DISLIKE_WEIGHT := 5
+## Giữ đúng tỉ lệ gấp ba của bản trước (1 và 3) sau khi mức nền lên 5.
+const DISLIKE_WEIGHT_COMMUNICATOR := 15
 
 ## Hai kiểu bài người chơi đăng lên mục BUBBLE.
 const POST_TILE := "tile"   ## vị trí và những gì thấy được ở một ô
@@ -487,7 +493,9 @@ func observe(player_id: String) -> Dictionary:
 			"description": catalog.building(building_id).get("description", ""),
 		})
 
-	# Chỉ thấy người đứng cùng ô với mình.
+	# Chỉ thấy người đứng cùng ô với mình — và người đang trú trong nhà trọ đã
+	# được nhấc khỏi `Tile.occupants`, nên họ không lọt vào danh sách này của bất
+	# kỳ ai, kể cả người đang đứng ngay tại sân nhà trọ.
 	var people_here: Array[Dictionary] = []
 	for other_id: String in tile.occupants:
 		if other_id == player_id:
@@ -554,6 +562,16 @@ func observe(player_id: String) -> Dictionary:
 		"empty": tile.is_empty_place(),
 		"buildings": buildings_here,
 		"people": people_here,
+		# Chỗ trọ đang thuê và vùng nhìn ra được từ cửa sổ của nó. Ngoài lúc đang
+		# trú thì `watch` rỗng: đứng ngoài sân thì cửa sổ không nhìn hộ ai cả.
+		"shelter": {
+			"renting": RentHouseEvent.has_contract(actor),
+			"inside": RentHouseEvent.is_sheltered(actor),
+			"left": RentHouseEvent.turns_left(actor),
+			"coord": RentHouseEvent.rented_at(actor),
+		},
+		"watch": rent_watch(player_id),
+		"watch_area": rent_watch_area(player_id),
 		"events": tile.events,
 		"quests_here": quests_available_at(player_id),
 		"exits": exits,
@@ -660,11 +678,13 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
 				if not mail_check["ok"]:
 					return mail_check
-			ORDER_DISLIKE:
+			ORDER_DISLIKE, ORDER_LIKE:
+				# Một bài chỉ bấm ĐÚNG MỘT nút, kể cả trong cùng một lượt: bấm tán
+				# thành rồi lại bấm phản đối thì hai lượt bấm chọi nhau.
 				if answered.has(id):
-					return {"ok": false, "reason": "Bài này bạn đã phản đối trong lượt rồi."}
+					return {"ok": false, "reason": "Bài này bạn đã bấm trong lượt rồi."}
 				answered[id] = true
-				var post_check := _check_dislike(actor, id)
+				var post_check := may_vote(actor, find_post(id))
 				if not post_check["ok"]:
 					return post_check
 			ORDER_SOS:
@@ -697,9 +717,12 @@ func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
 			var at := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
 			if not board.in_bounds(at):
 				return {"ok": false, "reason": "Ô này không nằm trong thành phố."}
+			# "Đã thấy" tính cả vùng nhìn ra từ ô cửa sổ nhà trọ: thiết kế của ô ấy
+			# nói rõ vùng 5×5 được coi là đã khám phá, nên kể lại chỗ mình vừa nhìn
+			# thấy cũng là kể chuyện có thật.
 			if not actor.has_discovered(at):
 				return {"ok": false, "reason":
-					"Bạn chưa từng đặt chân tới ô đó nên không kể được gì về nó."}
+					"Bạn chưa từng thấy ô đó nên không kể được gì về nó."}
 		POST_LOG:
 			if String(entry.get("text", "")).strip_edges().is_empty():
 				return {"ok": false, "reason": "Bài đăng không có nội dung."}
@@ -719,20 +742,45 @@ func find_post(post_id: String) -> Dictionary:
 ## Soát một lượt phản đối: bài phải có thật, không phải bài của chính mình, và
 ## mỗi người chỉ phản đối một bài đúng một lần.
 func _check_dislike(actor: Player, post_id: String) -> Dictionary:
-	var post := find_post(post_id)
-	if post.is_empty():
-		return {"ok": false, "reason": "Bài này không còn trên bảng tin."}
-	if post.get("author_id", "") == actor.id:
-		return {"ok": false, "reason": "Bài của chính bạn thì phản đối làm gì."}
-	if (post.get("dislikes", []) as Array).has(actor.id):
-		return {"ok": false, "reason": "Bạn đã phản đối bài này rồi."}
-	return {"ok": true, "reason": ""}
+	return may_vote(actor, find_post(post_id))
 
 
-## Uy tín mà một lượt phản đối của người này lấy đi.
+## Uy tín mà một lượt phản đối của người này lấy đi. Nhà truyền thông nặng tay
+## hơn — đó là quyền của nghề ấy.
 func dislike_weight(actor: Player) -> int:
 	return DISLIKE_WEIGHT_COMMUNICATOR if NewsroomEvent.is_communicator(actor) \
 		else DISLIKE_WEIGHT
+
+
+## Người này đã bấm tán thành hay phản đối bài ấy chưa. Một bài chỉ được bấm ĐÚNG
+## MỘT trong hai nút, và chỉ một lần.
+func has_voted(actor: Player, post: Dictionary) -> bool:
+	return (post.get("dislikes", []) as Array).has(actor.id) \
+		or (post.get("likes", []) as Array).has(actor.id)
+
+
+## Bài này có mở nút tán thành / phản đối cho người này không.
+##
+## Phải có toạ độ, và người bấm phải TỰ MÌNH thấy ô ấy rồi: chưa thấy thì lấy gì
+## mà biết bài viết đúng hay sai. Nhìn ra từ ô cửa sổ nhà trọ cũng là thấy — vùng
+## 5×5 quanh nhà trọ được coi là đã khám phá chừng nào hợp đồng còn hiệu lực. Bài
+## của chính mình thì không bấm, và bấm rồi thì thôi.
+func may_vote(actor: Player, post: Dictionary) -> Dictionary:
+	if post.is_empty():
+		return {"ok": false, "reason": "Bài này không còn trên bảng tin."}
+	# Bài của chính mình thì không đụng vào được, kể cả bài ẩn danh — bảng tin
+	# không biết ai viết, nhưng người viết thì tự nhớ bài của mình.
+	if post.get("author_id", "") == actor.id or actor.authored.has(post.get("id", "")):
+		return {"ok": false, "reason": "Bài của chính bạn thì bấm làm gì."}
+	if has_voted(actor, post):
+		return {"ok": false, "reason": "Bạn đã bấm cho bài này rồi."}
+	var at: Variant = post.get("coord", null)
+	if not (at is Vector2i):
+		return {"ok": false, "reason": "Bài này không kèm toạ độ nào để đối chiếu."}
+	if not actor.has_discovered(at):
+		return {"ok": false,
+			"reason": "Bạn chưa thấy ô %s nên chưa biết bài này đúng hay sai." % [at]}
+	return {"ok": true, "reason": ""}
 
 
 ## Ghi một lượt phản đối lên bảng tin.
@@ -773,6 +821,44 @@ func _apply_dislike(player_id: String, post_id: String) -> Array:
 		"text": "%s %s đã phản đối bài của bạn trên BUBBLE (−%d uy tín)." % [
 			catalog.job_name(actor.job) if professional else "Người chơi",
 			actor.display_name, weight],
+	})
+	return done
+
+
+## Ghi một lượt tán thành lên bảng tin.
+##
+## Đối xứng với phản đối: bài ký tên thì người đăng được cộng uy tín và biết ai
+## vừa tán thành mình; bài ẩn danh thì lượt bấm vẫn được đếm nhưng không rơi vào
+## ai cả.
+func _apply_like(player_id: String, post_id: String) -> Array:
+	var actor: Player = players[player_id]
+	var post := find_post(post_id)
+	if post.is_empty():
+		return []
+	if not post.has("likes"):
+		post["likes"] = []
+	(post["likes"] as Array).append(player_id)
+
+	var done: Array = [{
+		"player": player_id,
+		"kind": "bubble",
+		"ok": true,
+		"order": ORDER_LIKE,
+		"text": "Bạn đã tán thành một bài trên BUBBLE.",
+	}]
+
+	var author_id: String = post.get("author_id", "")
+	if author_id.is_empty() or not players.has(author_id):
+		return done
+
+	var author: Player = players[author_id]
+	author.change_reputation(LIKE_WEIGHT)
+	done.append({
+		"player": author_id,
+		"kind": "bubble",
+		"ok": true,
+		"text": "Người chơi %s đã tán thành bài của bạn trên BUBBLE (+%d uy tín)." % [
+			actor.display_name, LIKE_WEIGHT],
 	})
 	return done
 
@@ -1082,6 +1168,11 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in active:
 		_note_surroundings(id)
 
+	# Ai đang ngồi sau ô cửa sổ nhà trọ thì lúc này mới nhìn ra: cả bàn đã dời
+	# quân xong, nên vùng 5×5 quanh nhà trọ đúng là cảnh cuối lượt.
+	for id: String in active:
+		_watch_from_shelter(id)
+
 	# Người thuê việc trong hộp thư cũng chỉ biết lượt đã khép lại thế nào, nên
 	# tiến độ nhiệm vụ tính sau cùng, từ chính những kết quả vừa ghi ra.
 	var quest_news: Array = []
@@ -1101,7 +1192,11 @@ func execute_round(all_intents: Dictionary) -> Array:
 ## dạng nào — có ghi kèm rồi giấu đi thì máy nào cũng đọc ra được.
 func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 	var actor: Player = players[player_id]
-	var anonymous: bool = entry.get("anon", false)
+	# Nhà truyền thông không có cửa ẩn danh. Cả bàn biết họ là ai — đó là cái giá
+	# của quyền lên tiếng — nên chặn ngay ở đây chứ không chỉ giấu nút trên giao
+	# diện: một bộ quyết định dựng bằng tay vẫn phải chịu đúng luật này.
+	var anonymous: bool = entry.get("anon", false) \
+		and not NewsroomEvent.is_communicator(actor)
 	_feed_serial += 1
 	var post := {
 		# Mã bài đếm theo thứ tự lên bảng chứ không dựng từ tên người đăng: mã mà
@@ -1117,6 +1212,12 @@ func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 		# giả của giai đoạn sau.
 		"fake": false,
 		"dislikes": [],
+		"likes": [],
+		# Uy tín công dân của người đăng ĐÚNG LÚC bấm đăng, ghì lại tại đây và
+		# không đổi nữa. Sau này uy tín của họ lên hay xuống thì bài cũ vẫn mang
+		# con số của cái ngày nó được viết ra — người đọc đang cân một bài viết,
+		# không phải cân con người ở thời điểm hiện tại.
+		"credibility": actor.reputation,
 		"date": world.date_text(),
 		"time": shared_stamp("bai:%d:%s" % [index, player_id], player_order),
 		"coord": null,
@@ -1138,6 +1239,11 @@ func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 			if board.in_bounds(at):
 				post["coord"] = at
 				post["place"] = board.tile_at(at).display_name
+
+	# Người viết tự nhớ bài của mình, ghi bên NGƯỜI CHƠI chứ không ghi vào bài.
+	# Nhờ vậy bài ẩn danh vẫn không mang dấu vết tác giả trên bảng tin, mà chủ
+	# nhân của nó vẫn không tự bấm được vào chính bài mình viết.
+	actor.authored[post["id"]] = true
 
 	feed.push_front(post)
 	if feed.size() > FEED_LIMIT:
@@ -1195,6 +1301,63 @@ func _note_surroundings(player_id: String) -> void:
 			"time": shared_stamp("gapmat", [player_id, other_id]),
 			"shared": true,
 		})
+
+
+## Vùng quanh nhà trọ hiện ra trên bản đồ của người đang trú.
+##
+## Đây là trí nhớ ĐI MƯỢN: nó vào `Player.glimpsed` chứ không vào `discovered`,
+## nên hết hợp đồng là trả lại. Ô nào người chơi đã tự đặt chân tới thì `glimpse()`
+## bỏ qua, và đó chính là chỗ "đã khám phá từ trước" không bị reset.
+func _watch_from_shelter(player_id: String) -> void:
+	var actor: Player = players[player_id]
+	if not RentHouseEvent.is_sheltered(actor):
+		return
+	for at: Vector2i in RentHouseEvent.vision_tiles(board, actor.coord):
+		actor.glimpse(at)
+
+
+## Vùng nhìn ra được từ chỗ trú lúc này, rỗng khi người chơi không trú ở đâu.
+##
+## Kiểu trả về khai hẳn `Array[Vector2i]` để cả hai nhánh cùng ra một kiểu: bàn ô
+## giữ vùng này trong một biến có kiểu, mà một mảng rỗng không kiểu thì không gán
+## vào đó được.
+func rent_watch_area(player_id: String) -> Array[Vector2i]:
+	var actor := player(player_id)
+	if not RentHouseEvent.is_sheltered(actor):
+		return []
+	return RentHouseEvent.vision_tiles(board, actor.coord)
+
+
+## Những người đang đi lại trong vùng nhìn thấy từ cửa sổ nhà trọ, xếp theo ô:
+## [{ "coord": Vector2i, "people": [{ id, name, color, job_name }] }].
+##
+## Chỉ người đang trú mới đọc được danh sách này, và trong đó KHÔNG có ai đang
+## cùng trú: người trú đã được nhấc khỏi `Tile.occupants` nên hai người trong hai
+## căn phòng cạnh nhau vẫn không biết gì về nhau.
+func rent_watch(player_id: String) -> Array:
+	var actor := player(player_id)
+	if not RentHouseEvent.is_sheltered(actor):
+		return []
+	var out: Array = []
+	for at: Vector2i in RentHouseEvent.vision_tiles(board, actor.coord):
+		var tile := board.tile_at(at)
+		if tile == null:
+			continue
+		var seen: Array[Dictionary] = []
+		for other_id: String in tile.occupants:
+			if other_id == player_id or not players.has(other_id):
+				continue
+			var other: Player = players[other_id]
+			seen.append({
+				"id": other.id,
+				"name": other.display_name,
+				"color": other.color,
+				"job_name": catalog.job_name(other.job)
+					if NewsroomEvent.is_public_job(other) else "",
+			})
+		if not seen.is_empty():
+			out.append({"coord": at, "people": seen})
+	return out
 
 
 ## Chốt lại mọi chuyện đã gặp ở ô vừa rời khỏi và đưa chúng vào nhật ký.
@@ -1265,6 +1428,8 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			done.append(_reply_mail(player_id, entry))
 		elif entry.get("kind", "") == ORDER_DISLIKE:
 			done.append_array(_apply_dislike(player_id, id))
+		elif entry.get("kind", "") == ORDER_LIKE:
+			done.append_array(_apply_like(player_id, id))
 		elif entry.get("kind", "") == ORDER_SOS:
 			done.append(_apply_sos(player_id))
 	return done
@@ -1288,6 +1453,8 @@ func _apply_sos(player_id: String) -> Dictionary:
 	var actor: Player = players[player_id]
 	var to := board.coord_of_building(HospitalEvent.BUILDING_ID)
 	var from := actor.coord
+	# Xe cấp cứu chở đi thì cũng là ra khỏi căn phòng đang trú, y như tự bước ra.
+	RentHouseEvent.step_out(actor)
 	if from != to:
 		board.tile_at(from).remove_occupant(player_id)
 		actor.coord = to
@@ -1478,6 +1645,17 @@ func begin_next_round() -> void:
 	# Cái giá của một lượt trôi qua mà không lo cho thân mình: đồng hồ của mọi
 	# trạng thái bất lợi nhích một nấc, và ai để cả hai thanh cạn thì mất tim.
 	_settle_life()
+	# Pin của lượt vừa khép lại: ai qua đêm trong phòng trọ thì máy được cắm sạc,
+	# còn lại thì hao như thường. Phải đọc trạng thái trú TRƯỚC `_settle_rent()`,
+	# vì chính hàm ấy có thể vừa kết thúc hợp đồng của họ.
+	for id: String in player_order:
+		if RentHouseEvent.is_sheltered(players[id]):
+			players[id].phone.charge(RentHouseEvent.battery_gain())
+		else:
+			players[id].phone.drain()
+	# Rồi hợp đồng thuê phòng mới nhích một lượt. Chạy sau `_settle_life()` để
+	# người vừa bị loại không còn nằm trong danh sách.
+	_settle_rent()
 	# Đơn nào nhân viên chưa kịp gửi thì hệ thống gửi hộ, đơn nào bị huỷ thì hoàn
 	# tiền và báo cho khách. Phải chạy sau khi dọn bảng lời báo, nếu không lời báo
 	# huỷ đơn vừa ghi ra đã bị xoá ngay.
@@ -1505,8 +1683,6 @@ func begin_next_round() -> void:
 	_build_fastfood_orders()
 	_build_tea_stall_orders()
 	_build_cafe_orders()
-	for id: String in player_order:
-		players[id].phone.drain()
 	intents.clear()
 	drafts.clear()
 	confirmed.clear()
@@ -1563,7 +1739,10 @@ func _settle_life() -> void:
 
 		if actor.is_exhausted():
 			lost += actor.lose_life(Player.STARVATION_DAMAGE)
-			told.append("Đói và khát cùng chạm đỉnh, bạn mất trọn 1♥.")
+			# Mất tim xong thì hai thanh về 0: trả giá một lần rồi làm lại từ đầu,
+			# chứ không nằm mãi ở đỉnh mà mất tim đều đặn từng lượt.
+			actor.recover_from_exhaustion()
+			told.append("Đói và khát cùng chạm đỉnh, bạn mất trọn 1♥. Hai thanh về lại 0.")
 
 		if lost <= 0:
 			continue
@@ -1595,6 +1774,39 @@ func _eliminate(player_id: String) -> void:
 	player_eliminated.emit(player_id)
 
 
+## Khép lại chuyện thuê trọ của lượt: mỗi hợp đồng nhích một lượt, ai hết hạn
+## thì phải trả phòng.
+##
+## Hết hạn kéo theo ba việc cùng lúc, và cả ba đều phải xảy ra tại đây chứ không
+## chờ người chơi bấm gì:
+##
+##   * quyền lợi của việc trú tắt — hết ẩn thân, hết miễn đói khát, hết sạc pin;
+##   * quân cờ được đặt lại lên bàn ô, vì từ giờ ai đi ngang cũng thấy họ;
+##   * vùng nhìn nhờ qua cửa sổ tối trở lại, trừ những ô họ đã tự đi tới.
+func _settle_rent() -> void:
+	for id: String in living():
+		var actor: Player = players[id]
+		if not RentHouseEvent.has_contract(actor):
+			continue
+		# Hỏi trước khi vặn đồng hồ: hợp đồng cạn lượt là `is_sheltered()` trả lời
+		# false ngay, nên hỏi sau thì người vừa hết hạn nào cũng hoá ra "đang ở
+		# ngoài" và quân cờ của họ không bao giờ được đặt lại lên bàn ô.
+		var was_inside := RentHouseEvent.is_sheltered(actor)
+		if RentHouseEvent.tick(actor) > 0:
+			continue
+		var forgotten := RentHouseEvent.expire(actor)
+		if was_inside:
+			board.tile_at(actor.coord).add_occupant(id)
+		var told: String = RentHouseEvent.say("expired")
+		if forgotten > 0:
+			told = "%s%s" % [told, String(RentHouseEvent.say("expired_dark")) % forgotten]
+		round_notices[id] = {
+			"title": RentHouseEvent.say("expired_title"),
+			"text": told,
+			"label": "Ra khỏi phòng",
+		}
+
+
 ## Khép lại chuyện nghề nghiệp của lượt: ai cạn uy tín nghề thì nhận quyết định
 ## thôi việc, ai đi hết nhiệm kỳ thì tự rời đi. Lời báo để dành cho họ đọc ở đầu
 ## lượt mới.
@@ -1622,6 +1834,10 @@ func _settle_careers() -> void:
 func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictionary:
 	var actor: Player = players[player_id]
 	var from := actor.coord
+	# Bước chân ra khỏi ô cũng là bước ra khỏi căn phòng đang trú: quyền lợi của
+	# nhà trọ tắt ngay tại đây, còn hợp đồng thì vẫn nằm trong túi. Quân cờ không
+	# phải đặt lại lên bàn ô cũ — nó sẽ được đặt thẳng vào ô đích ngay dưới đây.
+	RentHouseEvent.step_out(actor)
 	board.tile_at(from).remove_occupant(player_id)
 	for step: Vector2i in path:
 		actor.discover(step)
@@ -1765,6 +1981,8 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 		return _apply_cafe_action(player_id, action_id)
 	if tile.building_id() == HospitalEvent.BUILDING_ID:
 		return _apply_hospital_action(player_id, action_id)
+	if tile.building_id() == RentHouseEvent.BUILDING_ID:
+		return _apply_rent_house_action(player_id, action_id, choice)
 	return {
 		"player": player_id,
 		"kind": "action",
@@ -2185,6 +2403,7 @@ func fastfood_order_queue(player_id: String) -> Array:
 func _build_fastfood_orders() -> void:
 	fastfood_orders.clear()
 	var rng := event_rng("fastfood:don", "")
+	# Màu khung đơn gán ở cuối hàm này, sau khi cả hàng đợi đã dựng xong.
 
 	var by_buyer: Dictionary = {}
 	var order_of_buyer: Array[String] = []
@@ -2222,6 +2441,12 @@ func _build_fastfood_orders() -> void:
 			_order_serial += 1
 			raw["id"] = "fd%d" % _order_serial
 			fastfood_orders.append(FastfoodEvent.dress_order(raw, rng))
+
+	# Mỗi đơn một màu riêng, gán theo chỗ đứng trong hàng đợi. Màu đi cùng đơn ra
+	# tới màn hình: thẻ đơn mang màu ấy, và món của đơn ấy trên kệ mang một chấm
+	# tròn cùng màu.
+	for i in fastfood_orders.size():
+		fastfood_orders[i]["color"] = FastfoodEvent.index_color(i)
 
 
 ## Khép lại hàng đơn Fast Food của lượt vừa qua.
@@ -2475,6 +2700,46 @@ func _apply_hospital_action(player_id: String, action_id: String) -> Dictionary:
 		HospitalEvent.ACT_TREAT:
 			outcome = HospitalEvent.resolve_admit(actor)
 	return _hospital_result(player_id, action_id, outcome)
+
+
+## Xử lý một lựa chọn trong cửa sổ sự kiện của nhà trọ.
+##
+## `choice` chỉ có nghĩa với việc thuê phòng: đó là số lượt người chơi đã chọn
+## trên bảng giá. Số ấy được soát lại trong `resolve_rent()` chứ không tin sẵn.
+func _apply_rent_house_action(player_id: String, action_id: String,
+		choice: int) -> Dictionary:
+	var actor: Player = players[player_id]
+	var rng := event_rng(RENT_PURPOSE, player_id)
+	var outcome := {}
+	match action_id:
+		RentHouseEvent.ACT_LEAVE:
+			outcome = RentHouseEvent.resolve_leave(actor, rng)
+		RentHouseEvent.ACT_RENT:
+			outcome = RentHouseEvent.resolve_rent(actor, choice, rng)
+		RentHouseEvent.ACT_STAY:
+			outcome = RentHouseEvent.resolve_stay(actor)
+	# Vào được phòng rồi thì quân cờ được nhấc khỏi bàn ô: từ lúc này không ai
+	# ngoài kia thấy người này đứng đâu nữa, kể cả người đang đứng ngay tại sân.
+	if outcome.get("entered", false):
+		board.tile_at(actor.coord).remove_occupant(player_id)
+	return _rent_result(player_id, action_id, outcome)
+
+
+## Gói kết quả của một sự kiện nhà trọ về đúng một dạng cho giao diện đọc.
+func _rent_result(player_id: String, action_id: String,
+		outcome: Dictionary) -> Dictionary:
+	return {
+		"player": player_id,
+		"kind": "rent",
+		"ok": true,
+		"action": action_id,
+		"success": outcome.get("ok", true),
+		"entered": outcome.get("entered", false),
+		"title": outcome.get("title", ""),
+		"text": outcome.get("text", ""),
+		"turns": outcome.get("turns", 0),
+		"paid": outcome.get("paid", 0),
+	}
 
 
 ## Gói kết quả của một sự kiện bệnh viện về đúng một dạng cho giao diện đọc.

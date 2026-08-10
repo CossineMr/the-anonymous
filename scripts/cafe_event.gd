@@ -184,6 +184,35 @@ static func _same_bag(want: Array, put: Array) -> bool:
 	return true
 
 
+## Công thức một món viết thành mấy dòng cho người chơi đọc, đúng thứ tự phải
+## làm: mấy bước chạy máy trước, rồi tới bước ráp cốc.
+##
+## Ví dụ Cappuccino ra ba dòng:
+##   Cà phê + Nước → PHA → Espresso
+##   Sữa tươi → ĐÁNH → Sữa bọt
+##   Espresso + Sữa bọt → CỐC
+static func recipe_lines(drink_id: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var cup := drink_cup(drink_id)
+	if cup.is_empty():
+		return out
+	# Mỗi thành phẩm có mặt trong cốc kéo theo đúng một bước chạy máy.
+	for item: String in cup:
+		var made := product(item)
+		if made.is_empty():
+			continue
+		var parts: PackedStringArray = []
+		for raw: String in made.get("needs", []):
+			parts.append(item_name(raw))
+		out.append("%s → %s → %s" % [" + ".join(parts),
+			station_name(made.get("station", "")), item_name(item)])
+	var into: PackedStringArray = []
+	for item: String in cup:
+		into.append(item_name(item))
+	out.append("%s → CỐC" % " + ".join(into))
+	return out
+
+
 ## Mọi thứ cần cho một món, kể cả nguyên liệu nằm sâu trong thành phẩm. Kệ dùng
 ## danh sách này để biết chấm màu nào sáng cho đơn nào.
 static func raw_needs(drink_id: String) -> Array:

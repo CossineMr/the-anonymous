@@ -198,6 +198,18 @@ static func items_max() -> int:
 	return int(work().get("order_items_max", 2))
 
 
+## Năm màu khung đơn. Hàng đợi không có trần nên màu xoay vòng khi quá năm đơn.
+static func order_colors() -> Array:
+	return work().get("order_colors", [])
+
+
+static func index_color(index: int) -> String:
+	var list := order_colors()
+	if list.is_empty():
+		return "#f2c531"
+	return String(list[index % list.size()])
+
+
 static func shift_index(actor: Player) -> int:
 	return int(work_state(actor).get(KEY_SHIFT, 0))
 

@@ -64,6 +64,9 @@ const KEY_PERFECT := "perfect"     ## chạm đỉnh rồi có giữ nguyên t�
 const KEY_EXTENDED := "extended"   ## đã nhận lời mời ở lại chưa
 const KEY_OFFER := "offer"         ## lời mời ở lại đang chờ trả lời
 
+## Doanh thu của lượt vừa rồi, để lượt sau trả phần trăm cho người đã ở lại.
+const KEY_REVENUE := "revenue"
+
 static var _data: Dictionary
 
 
@@ -283,9 +286,18 @@ static func wage(actor: Player) -> int:
 		return 0
 	if not is_staff(actor):
 		return actor.salary
+	var pay := actor.salary + revenue_bonus(actor)
 	if actor.career <= int(work().get("wage_cut_at", 2)):
-		return int(round(float(actor.salary) * float(work().get("wage_cut_ratio", 0.5))))
-	return actor.salary
+		return int(round(float(pay) * float(work().get("wage_cut_ratio", 0.5))))
+	return pay
+
+
+## Phần trăm doanh thu lượt trước, chỉ trả cho người đã nhận lời ở lại.
+static func revenue_bonus(actor: Player) -> int:
+	if not work_state(actor).get(KEY_EXTENDED, false):
+		return 0
+	return int(round(float(work_state(actor).get(KEY_REVENUE, 0))
+		* float(work().get("revenue_share", 0.4))))
 
 
 ## Người này có đủ điều kiện nhận lời mời ở lại không: uy tín nghề đầy vạch và
@@ -323,8 +335,14 @@ static func resolve_extend(actor: Player, accept: bool) -> Dictionary:
 	return {
 		"ok": true,
 		"title": say("extend_title"),
-		"text": String(say("extended")) % [extension_turns(), salary_extended()],
+		"text": String(say("extended")) % [extension_turns(), salary_extended(),
+			revenue_percent()],
 	}
+
+
+## Phần trăm doanh thu viết ra cho người chơi đọc.
+static func revenue_percent() -> int:
+	return int(round(float(work().get("revenue_share", 0.4)) * 100.0))
 
 
 ## Bao nhiêu đơn quán ôm trong một lượt.
@@ -435,6 +453,7 @@ static func resolve_shift(actor: Player, orders: Array, report: Dictionary) -> D
 	var served: Dictionary = report.get("served", {})
 	var right := 0
 	var wrong := 0
+	var takings := 0
 	for order: Dictionary in orders:
 		var cup: String = served.get(order.get("id", ""), "")
 		if cup.is_empty():
@@ -442,6 +461,9 @@ static func resolve_shift(actor: Player, orders: Array, report: Dictionary) -> D
 		order["served"] = cup
 		if cup_matches(order, cup):
 			right += 1
+			# Doanh thu chỉ tính ly giao trót lọt: khách bỏ đi hay ly đưa nhầm bàn
+			# thì quán không thu được đồng nào.
+			takings += int(order.get("price", 0))
 		else:
 			wrong += 1
 
@@ -477,8 +499,12 @@ static func resolve_shift(actor: Player, orders: Array, report: Dictionary) -> D
 	elif state.get(KEY_PEAKED, false):
 		state[KEY_PERFECT] = false
 	state[KEY_SHIFT] = int(state.get(KEY_SHIFT, 0)) + 1
+	# Doanh thu phải ghi TRƯỚC khi tính lương: `pay_wages()` của lượt sau trả theo
+	# doanh thu của chính lượt này.
+	state[KEY_REVENUE] = takings
+	actor.work_state = state
 	# Ghi đúng số tiền lượt này SẼ được trả: `pay_wages()` của lượt sau đọc uy tín
-	# nghề vừa cập nhật xong ở trên, nên tính ngay tại đây là ra cùng con số.
+	# nghề và doanh thu vừa cập nhật xong, nên tính ngay tại đây là ra cùng con số.
 	state[KEY_EARNED] = int(state.get(KEY_EARNED, 0)) + wage(actor)
 	actor.work_state = state
 
@@ -603,7 +629,8 @@ static func page(page_id: String, actor: Player, rng: RandomNumberGenerator) -> 
 		PAGE_EXTEND:
 			return {
 				"title": say("extend_title"),
-				"body": String(say("extend_text")) % [extension_turns(), salary_extended()],
+				"body": String(say("extend_text")) % [extension_turns(), salary_extended(),
+					revenue_percent()],
 				"choices": [
 					{"id": PICK_YES, "label": say("extend_yes")},
 					{"id": PICK_NO, "label": say("extend_no")},

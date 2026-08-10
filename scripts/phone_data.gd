@@ -51,6 +51,11 @@ const SHOP_PREFIX := "shop:"
 ## người chơi — nhân viên Fast Food — nên phải phân biệt được với hàng thường.
 const FAST_PREFIX := "fast:"
 
+## Đầu mã của đồ uống quán nước vỉa hè và quán cà phê. Hai chỗ này có thực đơn
+## chính thức của riêng mình, app đọc thẳng từ đó chứ không chép lại.
+const TEA_PREFIX := "tea:"
+const CAFE_PREFIX := "cafe:"
+
 
 static func shop_goods_id(dish_id: String) -> String:
 	return "%s%s" % [SHOP_PREFIX, dish_id]
@@ -115,6 +120,28 @@ static func sections() -> Array:
 					"thirst": int(entry.get("thirst", 0)),
 					"note": "Nhân viên tại quầy sẽ đóng gói đơn của bạn ở lượt sau.",
 				})
+		elif place == TeaStallEvent.BUILDING_ID:
+			for entry: Dictionary in TeaStallEvent.drinks():
+				items.append({
+					"id": "%s%s" % [TEA_PREFIX, entry.get("id", "")],
+					"name": entry.get("name", ""),
+					"shop": catalog.building_name(place),
+					"price": int(entry.get("price", 0)),
+					"hunger": int(entry.get("hunger", 0)),
+					"thirst": int(entry.get("thirst", 0)),
+					"note": String(entry.get("group", "")),
+				})
+		elif place == CafeEvent.BUILDING_ID:
+			for entry: Dictionary in CafeEvent.drinks():
+				items.append({
+					"id": "%s%s" % [CAFE_PREFIX, entry.get("id", "")],
+					"name": entry.get("name", ""),
+					"shop": catalog.building_name(place),
+					"price": int(entry.get("price", 0)),
+					"hunger": int(entry.get("hunger", 0)),
+					"thirst": int(entry.get("thirst", 0)),
+					"note": "",
+				})
 		else:
 			var menu: Array = food().get("menu", [])
 			for i in menu.size():
@@ -131,12 +158,22 @@ static func sections() -> Array:
 					"note": dish.get("note", ""),
 				})
 		var ready := place == RestaurantEvent.BUILDING_ID \
-			or place == FastfoodEvent.BUILDING_ID
+			or place == FastfoodEvent.BUILDING_ID \
+			or place == TeaStallEvent.BUILDING_ID \
+			or place == CafeEvent.BUILDING_ID
+		# Quán nước và quán cà phê đã có quầy thật, nhưng đơn đặt qua app thì
+		# shipper vẫn chạy thẳng chứ không xếp vào quầy của người đứng ca — nói rõ
+		# ra để người mua khỏi tưởng mình đang đặt cho bạn cùng bàn.
+		var note := ""
+		if not ready:
+			note = String(food().get("pending_note", ""))
+		elif place == TeaStallEvent.BUILDING_ID or place == CafeEvent.BUILDING_ID:
+			note = String(food().get("direct_note", ""))
 		out.append({
 			"id": place,
 			"name": catalog.building_name(place),
 			"ready": ready,
-			"note": "" if ready else String(food().get("pending_note", "")),
+			"note": note,
 			"items": items,
 		})
 	return out
@@ -148,6 +185,10 @@ static func place_of(goods_id_: String) -> String:
 		return RestaurantEvent.BUILDING_ID
 	if goods_id_.begins_with(FAST_PREFIX):
 		return FastfoodEvent.BUILDING_ID
+	if goods_id_.begins_with(TEA_PREFIX):
+		return TeaStallEvent.BUILDING_ID
+	if goods_id_.begins_with(CAFE_PREFIX):
+		return CafeEvent.BUILDING_ID
 	if not goods_id_.begins_with(GOODS_PREFIX):
 		return ""
 	var menu: Array = food().get("menu", [])
@@ -166,6 +207,30 @@ static func listing() -> Array:
 ## Món hàng theo mã, dạng đã gọn lại để bỏ vào túi: chỉ còn tên, giá và tác
 ## dụng. Mã lạ thì trả về rỗng.
 static func goods(item_id: String) -> Dictionary:
+	if item_id.begins_with(TEA_PREFIX):
+		var sip := TeaStallEvent.drink(item_id.trim_prefix(TEA_PREFIX))
+		if sip.is_empty():
+			return {}
+		return {
+			"id": item_id,
+			"name": sip.get("name", ""),
+			"shop": Catalog.shared().building_name(TeaStallEvent.BUILDING_ID),
+			"price": int(sip.get("price", 0)),
+			"hunger": int(sip.get("hunger", 0)),
+			"thirst": int(sip.get("thirst", 0)),
+		}
+	if item_id.begins_with(CAFE_PREFIX):
+		var cup := CafeEvent.drink(item_id.trim_prefix(CAFE_PREFIX))
+		if cup.is_empty():
+			return {}
+		return {
+			"id": item_id,
+			"name": cup.get("name", ""),
+			"shop": Catalog.shared().building_name(CafeEvent.BUILDING_ID),
+			"price": int(cup.get("price", 0)),
+			"hunger": int(cup.get("hunger", 0)),
+			"thirst": int(cup.get("thirst", 0)),
+		}
 	if item_id.begins_with(FAST_PREFIX):
 		var fast := FastfoodEvent.dish(item_id.trim_prefix(FAST_PREFIX))
 		if fast.is_empty():

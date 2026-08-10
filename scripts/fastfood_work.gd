@@ -83,6 +83,7 @@ var _tray: TrayPanel
 var _tray_note: Label
 var _pack_panel: PanelContainer
 var _pack: PackPanel
+var _parcel: ParcelCard
 var _pack_note: Label
 var _order_panel: PanelContainer
 var _order_strip: HBoxContainer
@@ -262,6 +263,24 @@ func _build_menu() -> Control:
 	return panel
 
 
+## Món nào đang được đơn nào cần: mã món -> mảng màu. Một món nhiều đơn cùng gọi
+## thì mang nhiều chấm nhỏ, y như kệ nguyên liệu bên quán cà phê.
+func _wanted_marks() -> Dictionary:
+	var marks: Dictionary = {}
+	for order: Dictionary in orders:
+		var id: String = order.get("id", "")
+		if served.has(id) or takes.get(id, FastfoodEvent.TAKE_NONE) == FastfoodEvent.TAKE_REPORT:
+			continue
+		var tint := String(order.get("color", "#f2c531"))
+		for dish_id: String in order.get("items", []):
+			if not marks.has(dish_id):
+				marks[dish_id] = []
+			var list: Array = marks[dish_id]
+			if not list.has(tint):
+				list.append(tint)
+	return marks
+
+
 func _fill_menu() -> void:
 	for child in _menu_box.get_children():
 		_menu_box.remove_child(child)
@@ -270,11 +289,22 @@ func _fill_menu() -> void:
 	# Món của đơn đang làm thì sáng lên, khỏi phải dò tên trong hai mươi ô.
 	var wanted: Array = _order_of(current).get("items", [])
 	var live := not current.is_empty() and packed.is_empty() and not _pack.running
+	var marks := _wanted_marks()
+	var tint := _live_color()
 	for entry: Dictionary in FastfoodEvent.dishes():
 		var id: String = entry.get("id", "")
 		var need := wanted.count(id) - tray.count(id)
-		_menu_box.add_child(DishChip.make(id, entry.get("name", ""),
-			int(entry.get("price", 0)), live, need > 0, need))
+		var chip := DishChip.make(id, entry.get("name", ""),
+			int(entry.get("price", 0)), live, need > 0, need)
+		chip.marks = marks.get(id, [])
+		chip.tint = tint
+		_menu_box.add_child(chip)
+
+
+## Màu của đơn đang làm dở, dùng cho viền sáng và cho cái gói hàng.
+func _live_color() -> Color:
+	var order := _order_of(current)
+	return Color(String(order.get("color", "#f2c531"))) if not order.is_empty() else PICKED
 
 
 # --- Khu 2: khay tập hợp món ------------------------------------------------
@@ -358,16 +388,28 @@ func _build_pack() -> Control:
 	_pack.struck.connect(_on_pack_struck)
 	column.add_child(_pack)
 
+	# Gói hàng đóng xong là một cái khung THẬT chứ không phải hình vẽ trong khu
+	# đóng gói: có khung mới cầm cả khung mà kéo xuống thẻ đơn được, và cái người
+	# chơi kéo theo tay cũng là chính cái khung ấy chứ không phải mỗi dòng chữ.
+	_parcel = ParcelCard.new()
+	_parcel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_parcel.visible = false
+	column.add_child(_parcel)
+
 	_pack_note = PhoneData.line("", MUTED, FONT_NOTE, true)
 	column.add_child(_pack_note)
 	return _pack_panel
 
 
 func _refresh_pack() -> void:
-	_pack.parcel = packed
+	var wrapped := not packed.is_empty()
+	_pack.visible = not wrapped
+	_parcel.visible = wrapped
+	if wrapped:
+		_parcel.show_parcel(packed, _live_color())
 	_pack.queue_redraw()
 	_pack_panel.add_theme_stylebox_override("panel",
-		_panel_style(_pack.running or not packed.is_empty()))
+		_panel_style(_pack.running or wrapped))
 
 	if _pack.running:
 		_pack_note.text = FastfoodEvent.say("pack_hint") % (
@@ -451,10 +493,14 @@ func _order_card(order: Dictionary) -> Control:
 	var sent: Array = served.get(id, [])
 	var cancelled := take == FastfoodEvent.TAKE_REPORT
 	var mine := current == id
+	var tint := Color(String(order.get("color", "#f2c531")))
 
-	var card := RestaurantWork.OrderCard.new()
+	var card := OrderCard.new()
 	card.order_id = id
-	card.accepts = sent.is_empty() and not cancelled and not packed.is_empty()
+	# CHỈ thẻ của đơn đang làm mới nhận gói. Bản trước thiếu vế `mine` nên hễ có
+	# gói trên tay là mọi thẻ chưa giao đều sáng lên và đều nhận — người chơi mới
+	# đóng xong đơn thứ nhất mà cả hàng cùng sáng.
+	card.accepts = mine and sent.is_empty() and not cancelled and not packed.is_empty()
 	card.dropped.connect(_on_parcel_dropped)
 	card.custom_minimum_size = Vector2(ORDER_CARD_WIDTH, 0.0)
 
@@ -465,11 +511,11 @@ func _order_card(order: Dictionary) -> Control:
 		style.border_color = MUTED
 	elif not sent.is_empty():
 		style.border_color = GOOD.darkened(0.3)
-	elif card.accepts or mine:
-		style.border_color = PICKED
 	else:
-		style.border_color = PANEL_LINE
-	style.set_border_width_all(4 if card.accepts else 2)
+		# Mỗi đơn một màu riêng, giữ nguyên màu ấy dù đang chọn hay không — chọn
+		# thì chỉ dày viền lên.
+		style.border_color = tint
+	style.set_border_width_all(4 if card.accepts else (3 if mine else 2))
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 8
@@ -481,7 +527,7 @@ func _order_card(order: Dictionary) -> Control:
 	card.add_child(column)
 
 	column.add_child(PhoneData.line(order.get("customer", ""),
-		PICKED if mine else TEXT, FONT_BODY))
+		tint if mine else TEXT, FONT_BODY))
 	for dish_id: String in order.get("items", []):
 		column.add_child(PhoneData.line("· %s — %d $" % [
 			FastfoodEvent.dish_name(dish_id), FastfoodEvent.dish_price(dish_id)],
@@ -513,7 +559,7 @@ func _order_card(order: Dictionary) -> Control:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	if mine:
-		buttons.add_child(PhoneData.line(FastfoodEvent.say("order_picked"), PICKED, FONT_NOTE))
+		buttons.add_child(PhoneData.line(FastfoodEvent.say("order_picked"), tint, FONT_NOTE))
 	else:
 		var pick := Button.new()
 		pick.text = FastfoodEvent.say("order_pick")
@@ -614,8 +660,13 @@ class DishChip extends Button:
 
 	var dish_id: String = ""
 
-	## Đơn đang làm còn thiếu thứ này không. Thiếu thì viên nhấp nháy viền vàng.
+	## Đơn đang làm còn thiếu thứ này không. Thiếu thì viên nhấp nháy viền màu của
+	## chính đơn ấy.
 	var wanted: bool = false
+
+	## Màu của những đơn đang cần món này, và màu của đơn đang làm dở.
+	var marks: Array = []
+	var tint: Color = Color("#f2c531")
 
 	var _time: float = 0.0
 
@@ -650,12 +701,17 @@ class DishChip extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
+		# Chấm màu của những đơn đang cần món này, xếp từ phải sang — một món hai
+		# đơn cùng gọi thì hai chấm, chứ không phủ hai màu lên cả viên.
+		for i in marks.size():
+			var at := Vector2(size.x - 12.0 - float(i) * 13.0, size.y * 0.5)
+			draw_circle(at, 5.0, Color(String(marks[i])))
 		if not wanted:
 			return
 		var swell := sin(fmod(_time, PULSE_SECONDS) / PULSE_SECONDS * PI)
-		var tint := Color("#f2c531")
-		tint.a = 0.35 + 0.65 * swell
-		draw_rect(Rect2(Vector2(1.5, 1.5), size - Vector2(3.0, 3.0)), tint, false, 3.0)
+		var glow := tint
+		glow.a = 0.35 + 0.65 * swell
+		draw_rect(Rect2(Vector2(1.5, 1.5), size - Vector2(3.0, 3.0)), glow, false, 3.0)
 
 	func _get_drag_data(_at: Vector2) -> Variant:
 		if disabled:
@@ -748,9 +804,6 @@ class PackPanel extends Control:
 	var running: bool = false
 	var done_rounds: int = 0
 
-	## Gói đã đóng xong đang nằm chờ kéo đi.
-	var parcel: Array[String] = []
-
 	## Bán kính còn lại, 1.0 là vành ngoài và 0.0 là tâm.
 	var radius: float = 1.0
 	var speed: float = 0.5
@@ -795,24 +848,11 @@ class PackPanel extends Control:
 			running = false
 			struck.emit(radius)
 
-	func _get_drag_data(_at: Vector2) -> Variant:
-		if parcel.is_empty():
-			return null
-		var ghost := Label.new()
-		ghost.text = "Gói %d món" % parcel.size()
-		ghost.add_theme_font_size_override("font_size", 15)
-		ghost.add_theme_color_override("font_color", Color("#f2c531"))
-		set_drag_preview(ghost)
-		return {"parcel": true}
-
 	func _draw() -> void:
 		var font := get_theme_default_font()
 		var middle := size * 0.5
 		var span := minf(size.x, size.y) * 0.42
 
-		if not parcel.is_empty():
-			_draw_parcel(middle, span, font)
-			return
 		if not running:
 			draw_arc(middle, span, 0.0, TAU, 48, Color("#3a3f4c"), 2.0)
 			return
@@ -832,19 +872,81 @@ class PackPanel extends Control:
 			"%d điểm" % FastfoodEvent.pack_score(radius),
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#f2d9a8"))
 
-	func _draw_parcel(middle: Vector2, span: float, font: Font) -> void:
-		var box := Rect2(middle - Vector2(span, span * 0.7), Vector2(span * 2.0, span * 1.4))
-		draw_rect(box, Color("#2b3242"))
-		draw_rect(box, Color("#f2c531"), false, 3.0)
-		var y := box.position.y + 24.0
-		for id: String in parcel:
-			draw_string(font, Vector2(box.position.x + 12.0, y),
-				"· %s — %d $" % [FastfoodEvent.dish_name(id), FastfoodEvent.dish_price(id)],
-				HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 24.0, 13, Color("#e6eaf2"))
-			y += 20.0
+
+## Thẻ đơn của Fast Food. Khác thẻ của Quán ăn ở chỗ nó nhận GÓI HÀNG chứ không
+## nhận một hộp món lẻ — trước đây ô này mượn thẳng thẻ của Quán ăn, mà thẻ ấy chỉ
+## nhận payload "dish", nên gói hàng kéo xuống bao nhiêu lần cũng không thả được.
+class OrderCard extends PanelContainer:
+	signal dropped(order_id: String)
+
+	var order_id: String = ""
+	var accepts: bool = false
+
+	func _can_drop_data(_at: Vector2, payload: Variant) -> bool:
+		return accepts and payload is Dictionary and (payload as Dictionary).has("parcel")
+
+	func _drop_data(_at: Vector2, _payload: Variant) -> void:
+		dropped.emit(order_id)
+
+
+## Gói hàng đã đóng xong: một cái khung thật, cầm cả khung mà kéo xuống thẻ đơn.
+##
+## Trước đây gói chỉ là hình vẽ bên trong khu đóng gói, và khu ấy gửi đi một gói
+## dữ liệu mà thẻ đơn không nhận — kéo bao nhiêu cũng không thả được. Giờ chính
+## cái khung này là chỗ cầm, và cái chạy theo tay cũng là bản sao của nó.
+class ParcelCard extends PanelContainer:
+	var items: Array = []
+	var tint: Color = Color("#f2c531")
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+	func show_parcel(items_: Array, tint_: Color) -> void:
+		items = items_.duplicate()
+		tint = tint_
+		add_theme_stylebox_override("panel", _skin())
+		for child in get_children():
+			remove_child(child)
+			child.queue_free()
+		add_child(_body())
+		tooltip_text = "Kéo cả gói này xuống thẻ đơn đang sáng ở dưới."
+
+
+	func _skin() -> StyleBoxFlat:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#2b3242")
+		style.border_color = tint
+		style.set_border_width_all(3)
+		style.set_corner_radius_all(8)
+		for side: String in ["left", "right", "top", "bottom"]:
+			style.set("content_margin_%s" % side, 12.0)
+		return style
+
+
+	func _body() -> VBoxContainer:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 3)
 		var total := 0
-		for id: String in parcel:
+		for id: String in items:
 			total += FastfoodEvent.dish_price(id)
-		draw_string(font, Vector2(box.position.x + 12.0, box.position.y + box.size.y - 10.0),
-			"Tổng: %d $" % total, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 24.0, 15,
-			Color("#e8c96a"))
+			column.add_child(PhoneData.line("· %s — %d $" % [
+				FastfoodEvent.dish_name(id), FastfoodEvent.dish_price(id)],
+				Color("#e6eaf2"), 13))
+		column.add_child(PhoneData.line("Tổng: %d $" % total, Color("#e8c96a"), 15))
+		return column
+
+
+	func _get_drag_data(_at: Vector2) -> Variant:
+		if items.is_empty():
+			return null
+		# Cái chạy theo tay là một bản sao của chính cái khung, không phải một dòng
+		# chữ trần.
+		var ghost := ParcelCard.new()
+		ghost.custom_minimum_size = size
+		ghost.show_parcel(items, tint)
+		ghost.modulate.a = 0.9
+		set_drag_preview(ghost)
+		return {"parcel": true}

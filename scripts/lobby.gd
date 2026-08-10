@@ -41,6 +41,13 @@ var match_seed: int = 0
 var in_match: bool = false
 var planning_left: float = 0.0
 
+## Ván đang tạm dừng. Cả đồng hồ suy nghĩ lẫn đồng hồ thực thi đứng yên, nên
+## lượt không tự chốt và cũng không tự sang lượt mới.
+##
+## Chỉ mở cho ván một mình: nhiều máy mà một người bấm dừng thì mấy máy kia vẫn
+## chạy đồng hồ riêng, hai bên lệch nhau ngay.
+var paused: bool = false
+
 ## Thời gian còn lại của Giai đoạn Thực thi, tức là hoạt ảnh còn phải chạy bao
 ## lâu nữa trước khi mở lượt mới.
 var _execution_left: float = 0.0
@@ -69,6 +76,10 @@ func _process(delta: float) -> void:
 	# ngay lập tức vì chẳng còn ai để chờ, và ván quay vòng vô tận.
 	if Game.is_over():
 		return
+	# Tạm dừng thì cả hai đồng hồ đứng lại: không tự chốt lượt, không tự sang lượt
+	# mới. Chỉ dùng được khi chơi một mình — xem `may_pause()`.
+	if paused:
+		return
 
 	if Game.phase == Game.Phase.PLANNING:
 		planning_left = maxf(planning_left - delta, 0.0)
@@ -91,6 +102,20 @@ func is_online() -> bool:
 ## Bên có quyền chốt lượt: chủ phòng khi chơi mạng, chính mình khi chơi offline.
 func is_authority() -> bool:
 	return not is_online() or is_host
+
+
+## Ván này có tạm dừng được không. Chơi mạng thì không: đồng hồ của mỗi máy chạy
+## riêng, một người bấm dừng là hai bên lệch nhau ngay.
+func may_pause() -> bool:
+	return in_match and not is_online()
+
+
+## Bật tắt tạm dừng. Trả về trạng thái sau khi bấm.
+func toggle_pause() -> bool:
+	if not may_pause():
+		return false
+	paused = not paused
+	return paused
 
 
 func is_connected_to_room() -> bool:
@@ -163,6 +188,7 @@ func leave() -> void:
 	match_seed = 0
 	in_match = false
 	planning_left = 0.0
+	paused = false
 
 
 ## Chủ phòng bấm bắt đầu: chốt hạt giống rồi phát cho mọi máy.
