@@ -31,8 +31,24 @@ var active: bool = false:
 		active = value
 		queue_redraw()
 
+## Số việc đang chờ, vẽ thành chấm báo ở góc biểu tượng. 0 là không có gì mới,
+## không vẽ gì cả. Còn chờ (>0) thì tấm ảnh tự lắc liên tục để kéo mắt tới; hết
+## chờ (đọc hết tin) mới thôi.
+var badge_count: int = 0:
+	set(value):
+		if badge_count == value:
+			return
+		badge_count = value
+		queue_redraw()
+		if badge_count > 0:
+			_start_shaking()
+		else:
+			_stop_shaking()
+
 ## Tỉ lệ vẽ chung của cả hai tấm.
 var _scale: float = 1.0
+
+var _shake_tween: Tween
 
 
 ## Dựng một nút mà tấm ảnh thường cao đúng `height`. Khung nút lấy theo tấm to
@@ -51,6 +67,30 @@ static func make(art_: String, touch: String, height: float, tooltip: String) ->
 	button.custom_minimum_size = Vector2(
 		maxf(normal.size.x, lit.size.x), maxf(normal.size.y, lit.size.y)) * button._scale
 	return button
+
+
+## Khoảng nghỉ giữa hai nhịp lắc, để lắc "liên tục" mà không rung không ngừng
+## đến mức khó chịu — vẫn cứ vài giây lại nhắc một lần cho tới khi đọc hết.
+const SHAKE_PAUSE := 1.4
+
+## Bắt đầu lắc qua lại từng đợt, lặp mãi cho tới khi _stop_shaking() được gọi
+## (tức là badge_count về 0 — chờ gì đó, đọc hết tin thì mới ngừng).
+func _start_shaking() -> void:
+	pivot_offset = size * 0.5
+	if _shake_tween != null and _shake_tween.is_valid():
+		return
+	_shake_tween = create_tween().set_loops()
+	for angle in [-12.0, 12.0, -8.0, 8.0, -4.0, 4.0, 0.0]:
+		_shake_tween.tween_property(self, "rotation_degrees", angle, 0.06)
+	_shake_tween.tween_interval(SHAKE_PAUSE)
+
+
+## Ngừng lắc và trả tấm ảnh về đúng góc ban đầu.
+func _stop_shaking() -> void:
+	if _shake_tween != null and _shake_tween.is_valid():
+		_shake_tween.kill()
+	_shake_tween = null
+	rotation_degrees = 0.0
 
 
 func _ready() -> void:
@@ -74,3 +114,5 @@ func _draw() -> void:
 		tint = HOVER_TINT
 	Sticker.draw_scaled(self, art_touch if lit and has_touch else art,
 		Rect2(Vector2.ZERO, size), _scale, tint)
+	# Chấm báo vẽ sau cùng để nó nằm trên tấm ảnh, không bị hình vẽ đè lên.
+	Badge.draw_on(self, Rect2(Vector2.ZERO, size), badge_count, get_theme_default_font())

@@ -50,6 +50,8 @@ var description: String = ""
 
 var source: String = SRC_SYSTEM
 var source_id: String = ""
+var source_event_id: String = ""
+var source_action_id: String = ""
 
 var status: Status = Status.AVAILABLE
 
@@ -93,6 +95,12 @@ var mandatory: bool = false
 ## bao giờ trả công hai lần hay phạt hai lần.
 var rewarded: bool = false
 var penalized: bool = false
+
+## Người chơi đã mở bảng nhìn thấy việc này chưa. Việc vừa được giao thì chưa,
+## và chấm báo trên biểu tượng bảng nhiệm vụ đếm đúng những cái chưa ấy — nhận
+## được việc mới mà bảng thì nằm im một chỗ, không có cái chấm thì chẳng ai biết
+## mà mở ra xem.
+var seen: bool = false
 
 
 ## Còn mấy lượt nữa để làm, tính cả lượt đang chơi. Không bao giờ âm: quá hạn
@@ -157,6 +165,8 @@ func to_dict() -> Dictionary:
 		"description": description,
 		"source": source,
 		"source_id": source_id,
+		"source_event_id": source_event_id,
+		"source_action_id": source_action_id,
 		"status": int(status),
 		"kind": kind,
 		"event": event,
@@ -172,6 +182,7 @@ func to_dict() -> Dictionary:
 		"mandatory": mandatory,
 		"rewarded": rewarded,
 		"penalized": penalized,
+		"seen": seen,
 	}
 
 
@@ -183,6 +194,8 @@ static func from_dict(data: Dictionary) -> Mission:
 	mission.description = data.get("description", "")
 	mission.source = data.get("source", SRC_SYSTEM)
 	mission.source_id = data.get("source_id", "")
+	mission.source_event_id = data.get("source_event_id", "")
+	mission.source_action_id = data.get("source_action_id", "")
 	mission.status = int(data.get("status", Status.AVAILABLE)) as Status
 	mission.kind = data.get("kind", KIND_COUNT)
 	mission.event = data.get("event", "")
@@ -198,4 +211,5 @@ static func from_dict(data: Dictionary) -> Mission:
 	mission.mandatory = bool(data.get("mandatory", false))
 	mission.rewarded = bool(data.get("rewarded", false))
 	mission.penalized = bool(data.get("penalized", false))
+	mission.seen = bool(data.get("seen", false))
 	return mission

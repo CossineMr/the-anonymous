@@ -9,9 +9,11 @@ extends Node
 
 const CLICK := preload("res://audio/click.mp3")
 const PRESS := preload("res://audio/press.mp3")
+const NOTIFY := preload("res://audio/notify.mp3")
 
 var _click: AudioStreamPlayer
 var _press: AudioStreamPlayer
+var _notify: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -25,6 +27,10 @@ func _ready() -> void:
 	_press = AudioStreamPlayer.new()
 	_press.stream = PRESS
 	add_child(_press)
+
+	_notify = AudioStreamPlayer.new()
+	_notify.stream = NOTIFY
+	add_child(_notify)
 
 
 ## Gắn tiếng bấm cho mọi nút nằm dưới `root`. Gọi một lần trong _ready() của
@@ -66,6 +72,11 @@ func play_click() -> void:
 
 func play_press() -> void:
 	_press.play()
+
+
+## Có thông báo hay nhiệm vụ mới chờ người chơi.
+func play_notify() -> void:
+	_notify.play()
 
 
 ## Chờ nghe hết tiếng bấm. Dành cho hành động kết thúc ngay lập tức — không

@@ -68,6 +68,10 @@ var _missions: MissionBoard
 ## bàn đấu mới biết trong ván đang có việc gì gấp.
 var _board_button: ArtButton
 
+## Số việc đang chờ trên bảng nhiệm vụ lúc lần đổi mới nhất, để biết vừa có
+## thêm việc mới hay chỉ là con số tụt xuống vì đã trả lời xong.
+var _last_mission_attention: int = 0
+
 var _viewer: Player
 
 ## Lời nhắc ở cuối bảng thông tin. Nó luôn nói về lượt đang chơi: bấm nhầm, đặt
@@ -82,6 +86,12 @@ var _carried_notice: String = ""
 
 ## Trang sự kiện đang mở, chuỗi rỗng nếu cửa sổ đang đóng.
 var _event_page: String = ""
+var _road_action_pending: String = ""
+
+## Hành động biến cố đang được chọn nhưng chưa chốt lượt, chuỗi rỗng nếu chưa
+## chọn gì. Đây là một bản nháp: người chơi bấm lại quân cờ của mình để mở
+## cửa sổ ra và đổi ý bất cứ lúc nào, miễn là lượt chưa thật sự chốt.
+var _road_event_choice: String = ""
 
 ## Lượt này người chơi đã bấm "Không quan tâm" trước cổng trường chưa. Bấm rồi
 ## thì thôi mời nữa cho tới lượt sau.
@@ -206,8 +216,21 @@ func _process(_delta: float) -> void:
 	_refresh_clock()
 
 
+## Còn một biến cố trên đường chưa xử lý thì lượt chỉ còn đúng một việc được
+## làm: chọn hành động cho nó. Mọi lối khác của lượt — vẽ đường đi, gọi xe, đặt
+## hàng — phải khoá lại, nếu không bản nháp của lượt sẽ bị đè mất lựa chọn cho
+## biến cố.
 func _is_locked() -> bool:
-	return Game.phase != Game.Phase.PLANNING or Game.has_confirmed(_viewer.id)
+	return Game.phase != Game.Phase.PLANNING or Game.has_confirmed(_viewer.id) \
+		or not _viewer.pending_road_event.is_empty()
+
+
+## Lời giải thích khi một thao tác bị khoá: đã chốt lượt hẳn, hay chỉ đang chờ
+## biến cố được xử lý xong.
+func _locked_reason() -> String:
+	if not _viewer.pending_road_event.is_empty():
+		return "Bạn cần xử lý biến cố đang diễn ra trước khi làm việc khác."
+	return "Bạn đã chốt lượt rồi, không đổi được nữa."
 
 
 # --- Bấm lên bản đồ: xem là xem, chọn đường là chọn đường -----------------
@@ -222,6 +245,12 @@ func _on_tile_clicked(coord: Vector2i) -> void:
 	_pin(coord)
 	_refresh_info()
 	_rebuild_actions()
+	# Dấu chấm than của biến cố nằm ngay trên quân cờ của mình, nên bấm đúng ô
+	# mình đang đứng lúc còn biến cố chưa xong là mở lại cửa sổ để xem hoặc đổi
+	# lựa chọn — kể cả khi đã chọn một lần rồi, miễn là lượt chưa thật sự chốt.
+	if coord == _viewer.coord and not _viewer.pending_road_event.is_empty() \
+			and not Game.has_confirmed(_viewer.id) and not _event.is_open():
+		_reopen_road_event()
 
 
 ## Bấm đúp ô kề ô cuối của đường đang chọn thì nối thêm; bấm đúp lại một ô đã
@@ -417,7 +446,7 @@ func _queue_order(kind: String, item_id: String, qty: int = 1) -> bool:
 
 func _queue_order_entry(order: Dictionary) -> bool:
 	if _is_locked():
-		_notice = "Bạn đã chốt lượt rồi, không đổi được nữa."
+		_notice = _locked_reason()
 		_refresh()
 		return false
 
@@ -470,7 +499,7 @@ func _on_tile_reported(coord: Vector2i) -> void:
 ## có kèm chỗ xảy ra hay không.
 func _on_post_log(entry: Dictionary) -> void:
 	if _is_locked():
-		_notice = "Bạn đã chốt lượt rồi, không đổi được nữa."
+		_notice = _locked_reason()
 		_refresh()
 		return
 	_post_entry = entry
@@ -586,7 +615,8 @@ func _cancel_ride() -> void:
 ## đường đi xe được ngắn lại đúng chừng ấy.
 func _apply_ride_limit() -> void:
 	if not _ride:
-		_board_view.max_steps = _viewer.walk_limit()
+		_board_view.max_steps = _viewer.walk_limit() \
+			+ Game.road_events.free_movement_tiles(_viewer, Game.round_number)
 		return
 	_board_view.max_steps = maxi(_viewer.money - _goods_cost(), 0) / Game.RIDE_FARE_PER_TILE
 
@@ -682,6 +712,30 @@ func _close_event() -> void:
 ## Lựa chọn trong cửa sổ sự kiện. Lựa chọn nào kết thúc lượt thì gửi đi thành
 ## quyết định của lượt; lựa chọn chỉ để xem tiếp thì đổi trang tại chỗ.
 func _on_event_choice(pick: String) -> void:
+	if _event_page == "road_event":
+		if Game.road_events.action_creates_task(_viewer, pick):
+			_road_action_pending = pick
+			_event_page = "road_event_confirm"
+			_event.show_page({
+				"title": "Nhận nhiệm vụ từ biến cố?",
+				"body": "Lựa chọn này sẽ tạo một nhiệm vụ có mục tiêu, thời hạn, phần thưởng và hình phạt riêng.",
+				"typing": false,
+				"choices": [
+					{"id": "confirm", "label": "Xác nhận"},
+					{"id": "cancel", "label": "Chọn lại"},
+				],
+			})
+			return
+		_draft_road_event(pick)
+		return
+	if _event_page == "road_event_confirm":
+		if pick == "confirm":
+			_draft_road_event(_road_action_pending)
+		else:
+			_road_action_pending = ""
+			_event_page = "road_event"
+			_event.show_page(Game.road_events.pending_page(_viewer))
+		return
 	# Cửa sổ hỏi đăng bài dùng chung khung với sự kiện, nhưng lựa chọn của nó
 	# không dính gì tới trường học nên tách ra xử lý trước.
 	if _event_page == PAGE_POST_TILE or _event_page == PAGE_POST_LOG:
@@ -948,6 +1002,36 @@ func _submit_event(intent: TurnIntent) -> void:
 	_submit(_with_orders(intent))
 
 
+## Chọn một hành động cho biến cố đang chờ, nhưng CHƯA chốt lượt: chỉ ghi làm
+## bản nháp rồi đóng cửa sổ, quay lại bản đồ. Dấu chấm than trên quân cờ vẫn
+## còn đó — bấm lại vào quân cờ là mở đúng cửa sổ này ra để đổi ý, cho tới khi
+## người chơi bấm "Xác nhận" hoặc hết giờ suy nghĩ.
+func _draft_road_event(action_id: String) -> void:
+	_road_event_choice = action_id
+	_road_action_pending = ""
+	_close_event()
+	Lobby.set_draft(_with_orders(TurnIntent.interact(Game.road_events.encode_action(action_id))))
+	_refresh()
+
+
+## Mở lại đúng cửa sổ của biến cố đang chờ, dù người chơi đã chọn một lần rồi
+## hay chưa chọn gì cả.
+func _reopen_road_event() -> void:
+	_event_page = "road_event"
+	_event.show_page(Game.road_events.pending_page(_viewer))
+
+
+## Tên của lựa chọn đang được chọn dở cho biến cố, để nhắc lại ở hàng nút của
+## lượt. Rỗng nếu chưa chọn gì.
+func _road_choice_label() -> String:
+	if _road_event_choice.is_empty():
+		return ""
+	for choice: Dictionary in Game.road_events.pending_page(_viewer).get("choices", []):
+		if choice.get("id", "") == _road_event_choice:
+			return choice.get("label", "")
+	return ""
+
+
 ## Cửa sổ kết quả sau khi Giai đoạn Thực thi đã xử lý xong lựa chọn.
 func _show_event_result(result: Dictionary) -> void:
 	var action: String = result.get("action", "")
@@ -1077,6 +1161,10 @@ func _on_round_executed(results: Array) -> void:
 			# Bảng nhiệm vụ cũng nằm sau một cái nút, nên việc vừa xong hay vừa nhận
 			# được phải nhắc ra tận đây.
 			_add_notice(result.get("text", ""))
+		elif result.get("kind", "") == "road_event":
+			_add_notice(result.get("text", ""))
+		elif result.get("kind", "") == "road_event_action":
+			_open_result("Kết quả biến cố", result.get("text", ""), false)
 		elif result.get("kind", "") == "school":
 			_show_event_result(result)
 		elif result.get("kind", "") == "sports":
@@ -1108,6 +1196,7 @@ func _on_round_started(round_number: int) -> void:
 	_set_path([])
 	_pin(_viewer.coord)
 	_event_dismissed = false
+	_road_event_choice = ""
 	# Lượt mới thì bảng thông tin sạch lời nhắc, chỉ giữ lại lời báo kết quả của
 	# Giai đoạn Thực thi vừa rồi. Tin của lượt trước không được ở lại: đọc "bạn
 	# vừa nhận trợ cấp" ở lượt 8 thì tưởng lượt nào cũng có tiền.
@@ -1132,7 +1221,10 @@ func _on_round_started(round_number: int) -> void:
 			pressing[0].remaining_turns(round_number)])
 	# Quyết định thôi việc, ngày cuối ở trường... chờ sẵn ở đầu lượt.
 	var notice: Dictionary = Game.round_notices.get(_viewer.id, {})
-	if not notice.is_empty():
+	if not _viewer.pending_road_event.is_empty():
+		_event_page = "road_event"
+		_event.show_page(Game.road_events.pending_page(_viewer))
+	elif not notice.is_empty():
 		_open_result(notice.get("title", ""), notice.get("text", ""), false,
 			notice.get("label", "Đóng"))
 	elif RestaurantEvent.is_staff(_viewer) and not _event.is_open():
@@ -1396,6 +1488,10 @@ func _rebuild_actions() -> void:
 		_actions.add_child(label)
 		return
 
+	if not _viewer.pending_road_event.is_empty():
+		_add_road_event_row()
+		return
+
 	if _ride:
 		_add_ride_row()
 		return
@@ -1433,6 +1529,38 @@ func _rebuild_actions() -> void:
 	column.add_child(end_button)
 
 	_add_event_buttons()
+
+
+## Hàng nút của lượt khi còn một biến cố trên đường chưa xử lý xong. Đường đi,
+## gọi xe hay việc bấm trong điện thoại đều nhường chỗ cho nó — biến cố phải
+## được trả lời trước khi làm bất cứ việc gì khác trong lượt.
+func _add_road_event_row() -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_actions.add_child(column)
+
+	var choice_label := _road_choice_label()
+	var head := Label.new()
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_theme_color_override("font_color", Color("#f0c674"))
+	head.text = tr("Đã chọn: %s") % choice_label if not choice_label.is_empty() \
+		else tr("Có một biến cố trên đường đang chờ bạn xử lý.")
+	column.add_child(head)
+
+	if not choice_label.is_empty():
+		var confirm := ActionButton.make("flag", "Xác nhận", "Chốt lựa chọn này cho biến cố "
+			+ "và kết thúc lượt.", ActionButton.CONFIRM)
+		confirm.pressed.connect(func() -> void:
+			_submit(_with_orders(TurnIntent.interact(
+				Game.road_events.encode_action(_road_event_choice))))
+		)
+		column.add_child(confirm)
+
+	var reopen := ActionButton.make("alert",
+		"Chọn lại" if not choice_label.is_empty() else "Xử lý biến cố",
+		"Mở lại cửa sổ biến cố để xem hoặc đổi lựa chọn.", ActionButton.WAIT)
+	reopen.pressed.connect(_reopen_road_event)
+	column.add_child(reopen)
 
 
 ## Hàng lựa chọn khi đang gọi xe. Cả lượt lúc này chỉ còn hai đường: chốt chuyến
@@ -1605,15 +1733,11 @@ func _on_roster_changed(_roster: Array) -> void:
 	_refresh_players()
 
 
-## Chấm báo trên tấm bảng nhiệm vụ đếm những việc đang chờ người chơi động tay,
-## và cả tấm bảng đổi sang màu cảnh báo khi có việc sắp hết hạn — bảng nằm im
-## một chỗ trong cột vật dụng, không có dấu hiệu nào thì chẳng ai nhớ mà mở ra.
 func _bind_board_button() -> void:
 	_board_button = _pocket.task_button()
-	_board_button.draw.connect(func() -> void:
-		Badge.draw_on(_board_button, Rect2(Vector2.ZERO, _board_button.size),
-			Missions.attention_count(_viewer), get_theme_default_font())
-	)
+	# Việc đã nằm sẵn trên bảng lúc vào ván không phải là tin mới: lấy con số ấy
+	# làm mốc để tiếng báo chỉ kêu cho những gì tới sau này.
+	_last_mission_attention = Missions.attention_count(_viewer)
 
 
 func _build_bottom_row() -> void:
@@ -1633,13 +1757,21 @@ func _toggle_missions() -> void:
 	_refresh()
 
 
-## Nút mở bảng nhiệm vụ, dựng lại chấm báo mỗi khi bảng đổi.
+## Chấm báo trên tấm bảng nhiệm vụ đếm những việc đang chờ người chơi động tay,
+## và cả tấm bảng đổi sang màu cảnh báo khi có việc sắp hết hạn — bảng nằm im
+## một chỗ trong cột vật dụng, không có dấu hiệu nào thì chẳng ai nhớ mà mở ra.
 func _refresh_board_button() -> void:
 	if not is_instance_valid(_board_button):
 		return
 	# Bảng đang mở thì tấm ảnh sáng lên, đúng như cái túi hay chiếc điện thoại.
 	_board_button.active = _missions.is_open()
-	_board_button.queue_redraw()
+	# Có thêm việc mới thì chấm báo nhích lên và máy kêu; trả lời xong một việc
+	# thì con số tụt xuống mà không có tiếng gì.
+	var attention := Missions.attention_count(_viewer)
+	if attention > _last_mission_attention:
+		Sfx.play_notify()
+	_last_mission_attention = attention
+	_board_button.badge_count = attention
 	# Có việc sắp hết hạn thì cả cái nút chuyển sang màu cảnh báo.
 	_board_button.modulate = Color("#e0b877") \
 		if not Missions.urgent(_viewer, Game.round_number).is_empty() else Color.WHITE

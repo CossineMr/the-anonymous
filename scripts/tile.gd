@@ -25,6 +25,17 @@ var occupants: Array[String] = []
 ## Sự kiện đang diễn ra tại ô. Đầu ván luôn rỗng.
 var events: Array[Dictionary] = []
 
+## Trạng thái gameplay mà condition của biến cố có thể tra cứu. Địa điểm không
+## nằm trong Event Definition: chính ô này mang trạng thái và cấu hình xác suất.
+var states: Array[String] = []
+
+## Tối đa hai record { event_id, probability } được RoadEventEngine gắn khi dựng bàn.
+var road_event_configs: Array[Dictionary] = []
+
+## Các ô không thể đi TỪ ô này tới khi ngập. Danh sách một chiều này không được
+## đưa vào observe()/UI, nên người chơi chỉ biết sau khi thử một nước đi.
+var blocked_outgoing_neighbors: Array[Vector2i] = []
+
 ## Loại khung cảnh, chỉ có nghĩa với ô thường.
 var scenery_id: String = ""
 

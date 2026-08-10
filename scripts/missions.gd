@@ -67,6 +67,8 @@ static func create(actor: Player, spec: Dictionary, round_number: int) -> Missio
 	mission.description = String(spec.get("description", ""))
 	mission.source = String(spec.get("source", Mission.SRC_SYSTEM))
 	mission.source_id = String(spec.get("source_id", ""))
+	mission.source_event_id = String(spec.get("source_event_id", ""))
+	mission.source_action_id = String(spec.get("source_action_id", ""))
 	mission.kind = String(spec.get("kind", Mission.KIND_COUNT))
 	mission.event = String(spec.get("event", ""))
 	mission.tag = String(spec.get("tag", ""))
@@ -490,16 +492,34 @@ static func has_open(actor: Player, source: String, source_id: String = "") -> b
 	return false
 
 
-## Số việc trên bảng đang chờ người chơi động tay: chưa nhận, hoặc xong mà chưa
-## lấy thưởng. Đây là con số hiện trên chấm báo ở bàn đấu.
+## Số việc trên bảng đang gọi người chơi: hoặc chờ họ động tay (chưa nhận, hoặc
+## xong mà chưa lấy thưởng), hoặc vừa được giao mà họ còn chưa mở bảng ra nhìn.
+## Đây là con số hiện trên chấm báo ở bàn đấu.
+##
+## Phải đếm cả hai vế: có nguồn giao việc nhận lời sẵn cho người chơi — biến cố
+## dọc đường chẳng hạn — nên việc mới lên bảng đã là "đang làm" chứ không chờ
+## bấm nhận. Chỉ đếm vế thứ nhất thì đúng lúc có việc mới lại không có chấm nào.
 static func attention_count(actor: Player) -> int:
 	var count := 0
 	if actor == null:
 		return count
 	for mission: Mission in actor.missions:
-		if mission.needs_attention():
+		if mission.needs_attention() or (mission.is_open() and not mission.seen):
 			count += 1
 	return count
+
+
+## Đánh dấu cả bảng là đã xem. Gọi lúc người chơi mở bảng nhiệm vụ ra: mở bảng
+## chính là hành động nhìn, nên không đợi họ bấm vào từng việc.
+##
+## Đánh dấu cả những việc đang bị bộ lọc giấu đi. Nếu chỉ đánh dấu cái đang hiện
+## thì một việc mới rơi vào ô lọc không được chọn sẽ giữ cái chấm sáng mãi, mà
+## người chơi thì đã mở bảng ra rồi và chẳng hiểu nó còn đòi gì nữa.
+static func mark_seen(actor: Player) -> void:
+	if actor == null:
+		return
+	for mission: Mission in actor.missions:
+		mission.seen = true
 
 
 static func _filter(actor: Player, keep: Callable) -> Array[Mission]:

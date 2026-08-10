@@ -40,6 +40,17 @@ const SELECTED_WIDTH := 3.0
 
 const HERE_LINE := Color("#f0c674")
 
+## Dấu chấm than báo biến cố đang chờ xử lý, chờm lên góc trên bên phải quân
+## cờ. Dùng chung màu với chấm báo tin mới ở hàng vật dụng, để người chơi nhận
+## ra cùng một ý nghĩa "có gì đó đang chờ" dù gặp ở đâu trong trò chơi.
+##
+## Dấu này chỉ tắt khi `pending_road_event` của người chơi rỗng — tức là biến
+## cố đã được giải quyết xong ở Giai đoạn Thực thi — nên không cần tự dọn dẹp gì
+## cả, vẽ lại theo đúng dữ liệu hiện có là đủ.
+const EVENT_MARK_RADIUS_RATIO := 0.5
+const EVENT_MARK_MIN_RADIUS := 6.0
+const EVENT_MARK_RING_WIDTH := 1.5
+
 ## Ô kề ngay người chơi — bước một bước chân là tới — dùng cùng màu vàng với ô
 ## người chơi đang đứng, để phân biệt với những ô còn lại trên bản đồ.
 const NEAR_LINE := HERE_LINE
@@ -116,6 +127,15 @@ const CAR_SEAT_RADIUS := 0.19
 ## Dưới cỡ này thì cả chiếc xe lẫn quân cờ trên xe đều thành một vệt nhoè, thà
 ## vẽ quân cờ như đi bộ.
 const CAR_MIN_CELL := 22.0
+
+## Dải số toạ độ viền quanh lưới, để người chơi biết ô đang nhìn nằm ở hàng
+## cột nào. Dải này chiếm không gian cố định phía trên và bên trái lưới, tách
+## khỏi phần lưới chính chứ không chồng lên ô nào.
+const COORD_GUTTER := 22.0
+const COORD_COLOR := Color("#7a7d8a")
+
+## Dưới cỡ ô này thì số toạ độ chi chít không đọc nổi, thà bỏ đi.
+const COORD_MIN_CELL := 18.0
 
 var board: Board
 var viewer: Player
@@ -499,11 +519,21 @@ func _highlight_color(coord: Vector2i) -> Color:
 	return HOVER_LINE
 
 
-## Bản đồ luôn vuông và nằm giữa vùng được cấp.
+## Bản đồ luôn vuông và nằm giữa vùng được cấp, chừa thêm một dải mỏng phía
+## trên và bên trái cho số toạ độ.
 func _recompute_layout() -> void:
-	_cell = floorf(minf(size.x, size.y) / float(board.size))
+	var gutter := _coord_gutter()
+	var available := Vector2(maxf(size.x - gutter, 0.0), maxf(size.y - gutter, 0.0))
+	_cell = floorf(minf(available.x, available.y) / float(board.size))
 	var span := _cell * float(board.size)
-	_origin = ((size - Vector2(span, span)) * 0.5).floor()
+	_origin = Vector2(gutter, gutter) + ((available - Vector2(span, span)) * 0.5).floor()
+
+
+## Bề dày dải số toạ độ. Vùng quá nhỏ thì bỏ hẳn dải này, nhường chỗ cho lưới.
+func _coord_gutter() -> float:
+	if minf(size.x, size.y) < COORD_GUTTER * (float(board.size) + 1.0):
+		return 0.0
+	return COORD_GUTTER
 
 
 func _coord_at(local_position: Vector2) -> Vector2i:
@@ -569,6 +599,8 @@ func _draw() -> void:
 			draw_rect(rect, GRID_LINE, false, 1.0)
 
 	_sparkling = sparkling
+
+	_draw_coord_labels(font)
 
 	_draw_route()
 
@@ -770,6 +802,23 @@ func _draw_tokens(font: Font, here: Vector2i) -> void:
 		if initial_size >= 8:
 			var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 			_draw_centered(font, box, player.initial(), initial_size, LABEL_DIM)
+		if not player.pending_road_event.is_empty():
+			_draw_event_mark(font, center, radius)
+
+
+## Dấu chấm than báo có biến cố đang chờ, chờm lên góc trên bên phải quân cờ.
+## Nằm ngay trên ô người chơi đang đứng nên bấm vào ô ấy cũng chính là bấm vào
+## dấu này — không cần dò đúng từng điểm ảnh của cái chấm nhỏ xíu.
+func _draw_event_mark(font: Font, token_center: Vector2, token_radius: float) -> void:
+	var mark_radius := maxf(token_radius * EVENT_MARK_RADIUS_RATIO, EVENT_MARK_MIN_RADIUS)
+	var mark_center := token_center + Vector2(token_radius, -token_radius) * 0.82
+	draw_circle(mark_center, mark_radius + EVENT_MARK_RING_WIDTH, Badge.RING)
+	draw_circle(mark_center, mark_radius, Badge.FILL)
+	var text_size := int(clampf(mark_radius * 1.3, 8.0, 16.0))
+	if text_size < 8:
+		return
+	var box := Rect2(mark_center - Vector2(mark_radius, mark_radius), Vector2(mark_radius, mark_radius) * 2.0)
+	_draw_centered(font, box, "!", text_size, Badge.INK)
 
 
 ## Chiếc xe của dịch vụ tài xế online, đầu xe quay theo hướng đang chạy, chở
@@ -804,6 +853,24 @@ func _car_angle() -> float:
 	if step == Vector2.ZERO:
 		return 0.0
 	return step.angle() + PI * 0.5
+
+
+## Số cột chạy dọc mép trên, số hàng chạy dọc mép trái, mỗi số nằm giữa dải
+## dành riêng cho nó chứ không đè lên lưới. Đánh số từ 0 để khớp với toạ độ ô
+## thật sự dùng trong code (`Vector2i`), tránh lệch một số so với dữ liệu.
+func _draw_coord_labels(font: Font) -> void:
+	var gutter := _coord_gutter()
+	if gutter <= 0.0 or _cell < COORD_MIN_CELL:
+		return
+	var font_size := int(clampf(gutter * 0.55, 8.0, 14.0))
+	var label_top := _origin.y - gutter
+	var label_left := _origin.x - gutter
+	for x in board.size:
+		var rect := Rect2(_origin.x + float(x) * _cell, label_top, _cell, gutter)
+		_draw_centered(font, rect, str(x), font_size, COORD_COLOR)
+	for y in board.size:
+		var rect := Rect2(label_left, _origin.y + float(y) * _cell, gutter, _cell)
+		_draw_centered(font, rect, str(y), font_size, COORD_COLOR)
 
 
 func _draw_centered(font: Font, rect: Rect2, text: String, font_size: int, color: Color) -> void:

@@ -162,6 +162,16 @@ var mail: Array[Dictionary] = []
 ## nên bảng của một người trông y hệt nhau ở mọi chỗ, không phải gửi qua mạng.
 var missions: Array[Mission] = []
 
+## Góc đọc dành cho các UI/hệ thống mới; nguồn dữ liệu duy nhất vẫn là missions.
+var active_tasks: Array[Mission]:
+	get:
+		return Missions.active(self)
+
+## Alias đúng tên trong đặc tả tích hợp Task List về sau.
+var activeTasks: Array[Mission]:
+	get:
+		return active_tasks
+
 ## Đếm số việc đã từng được giao cho người này, dùng để đánh mã nhiệm vụ. Đếm
 ## chứ không bốc ngẫu nhiên, để mã trên mọi máy trùng nhau.
 var mission_serial: int = 0
@@ -176,6 +186,16 @@ var statuses: Array[String] = []
 
 ## Cờ tiến trình, ví dụ "has_verified_info".
 var flags: Array[String] = []
+
+## Trạng thái riêng của hệ thống biến cố trên đường. pending_road_event giữ biến
+## cố đang chờ chọn action; history và completed hỗ trợ condition/cốt truyện sau này.
+var pending_road_event: Dictionary = {}
+var event_history: Array[Dictionary] = []
+var completed_road_events: Array[String] = []
+
+## Hiệu ứng nhiều lượt dạng { type, value, duration, expires_turn, active,
+## source_event_id }. Engine dọn các hiệu ứng hết hạn khi mở lượt mới.
+var temporary_effects: Array[Dictionary] = []
 
 ## Những ô nhân vật đã tới, dùng làm trí nhớ bản đồ. Ô chưa tới thì người
 ## chơi không được thấy gì.

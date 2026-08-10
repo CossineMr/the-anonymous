@@ -70,6 +70,10 @@ const ZOOM_MIN := 0.7
 const ZOOM_MAX := 2.0
 const ZOOM_STEP := 0.15
 
+## Cỡ máy lúc chưa ai chỉnh gì — to hơn 330x540 gốc một mức rõ rệt để đọc chữ
+## dễ hơn ngay từ lần mở đầu tiên.
+const ZOOM_DEFAULT := 1.4
+
 const DIM := Color(0.02, 0.02, 0.03, 0.45)
 const SHELL := Color("#0b0d12")
 const SHELL_LINE := Color("#333744")
@@ -119,7 +123,7 @@ var _open_tween: Tween
 var _page: String = HOME
 
 ## Cỡ máy người chơi đã chỉnh. Giữ nguyên suốt ván, gập vào mở ra vẫn đúng cỡ ấy.
-var _zoom: float = 1.0
+var _zoom: float = ZOOM_DEFAULT
 
 ## Máy đang mở hay đã gập, không kể nhịp hoạt ảnh còn chạy dở.
 var _open: bool = false
@@ -231,7 +235,7 @@ func _dock() -> void:
 ## Đưa máy về cả chỗ cũ lẫn cỡ cũ. Đây là lối thoát cho ai lỡ tay kéo máy đi đâu
 ## mất hoặc phóng to quá tay: bấm đúp lên thanh đầu máy là mọi thứ về như cũ.
 func reset_placement() -> void:
-	_zoom = 1.0
+	_zoom = ZOOM_DEFAULT
 	_apply_zoom()
 	_moved = false
 	_dock()
@@ -284,6 +288,10 @@ func _ready() -> void:
 	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_dim.visible = false
+	# Máy đang mở thì lớp nền mờ này phủ trọn màn hình, nằm dưới khung máy.
+	# Bấm vào bất kỳ chỗ nào trống — tức là bấm trúng lớp này chứ không phải
+	# trúng khung máy — thì gập máy lại, khỏi phải rê chuột xuống thanh Home.
+	_dim.gui_input.connect(_on_dim_input)
 	add_child(_dim)
 
 	_build_frame()
@@ -321,6 +329,16 @@ func _input(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			accept_event()
 			zoom_by(-ZOOM_STEP)
+
+
+## Bấm chuột vào lớp nền mờ, tức là bấm ra ngoài khung máy: gập máy lại. Khung
+## máy nằm đè lên trên lớp này nên bấm trúng khung thì sự kiện dừng ở đó, không
+## rơi xuống tới đây.
+func _on_dim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		close()
 
 
 ## Điểm này có nằm trên chiếc máy không. Khung máy có thu phóng nên phải đổi toạ

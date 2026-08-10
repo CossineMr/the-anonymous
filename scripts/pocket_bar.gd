@@ -105,9 +105,21 @@ func _waiting() -> int:
 	return phone.waiting_count() if phone != null else 0
 
 
+## Số việc đang chờ lúc lần đổi mới nhất, để biết có phải vừa có thêm một
+## thông báo mới hay không — bấm đọc bớt đi thì im lặng, chỉ kêu lúc con số
+## nhích lên.
+var _last_waiting: int = 0
+
+
 func refresh() -> void:
 	# Có thư mới hay vừa đọc xong một bức thì cái chấm trên vỏ máy phải đổi theo.
-	_phone_button.queue_redraw()
+	var waiting := _waiting()
+	if waiting > _last_waiting:
+		Sfx.play_notify()
+	_last_waiting = waiting
+	# Đặt badge_count sau cùng: chính nút mới là chỗ quyết định có lắc liên tục
+	# hay không, cứ còn chờ (>0) là còn lắc, đọc hết mới thôi.
+	_phone_button.badge_count = waiting
 	# Cửa sổ đang mở thì dựng lại cho khớp trạng thái mới của lượt.
 	match _window.view:
 		PocketWindow.VIEW_BAG:
@@ -147,12 +159,6 @@ func _ready() -> void:
 	_phone_button = ArtButton.make(Sticker.PHONE, Sticker.PHONE_TOUCH, ICON_HEIGHT,
 		"Mở điện thoại. Bấm lần nữa hoặc bấm Esc để gập lại.")
 	_phone_button.pressed.connect(_toggle_phone)
-	# Chấm báo tin mới vẽ đè lên tấm ảnh chiếc máy: máy gập lại nằm ở góc màn
-	# hình, nhìn cái chấm là biết có gì đang chờ mà không phải mở ra xem.
-	_phone_button.draw.connect(func() -> void:
-		Badge.draw_on(_phone_button, Rect2(Vector2.ZERO, _phone_button.size),
-			_waiting(), get_theme_default_font())
-	)
 
 	_stack([_task, _history, _bag, _phone_button])
 
@@ -209,3 +215,8 @@ func _sync() -> void:
 	_phone_button.active = phone != null and phone.is_open()
 	_bag.active = _window.view == PocketWindow.VIEW_BAG
 	_history.active = _window.view == PocketWindow.VIEW_HISTORY
+	# Mở máy ra đọc thường làm con số chờ tụt xuống ngay; cập nhật lại chấm báo
+	# ở đây, nhưng không kêu — kêu là chuyện của thông báo mới, không phải của
+	# việc vừa đọc xong.
+	_last_waiting = _waiting()
+	_phone_button.badge_count = _last_waiting

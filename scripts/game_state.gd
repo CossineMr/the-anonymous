@@ -95,6 +95,8 @@ const LOG_SHOP := "shop"      ## mua bán qua điện thoại
 const LOG_BAG := "bag"        ## lấy đồ trong túi ra dùng
 const LOG_MEET := "meet"      ## chạm mặt người chơi khác
 const LOG_POST := "post"      ## bài đã đăng lên bảng tin
+const LOG_EVENT := "event"    ## lựa chọn hành động đề xuất khi gặp biến cố trên đường
+const LOG_MISSION := "mission" ## thành tích vừa hoàn thành một nhiệm vụ
 
 ## Màu quân cờ, gán theo thứ tự người chơi tham gia.
 const PLAYER_COLORS: Array[Color] = [
@@ -116,6 +118,7 @@ enum Phase {
 var catalog: Catalog
 var board: Board
 var world: WorldState
+var road_events: RoadEventEngine
 
 ## Hạt giống của ván. Giữ lại để dựng những lần bốc ngẫu nhiên giữa ván sao cho
 ## mọi máy ra cùng kết quả.
@@ -207,6 +210,7 @@ var _order_serial: int = 0
 
 func _ready() -> void:
 	catalog = Catalog.shared()
+	road_events = RoadEventEngine.load_default()
 
 
 ## Khởi tạo trọn vẹn một ván mới: bản đồ, công trình cố định, người chơi,
@@ -261,6 +265,10 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 		board.tile_at(at).add_occupant(id)
 
 	world = WorldState.create(rng, board_seed)
+	if road_events == null:
+		road_events = RoadEventEngine.load_default()
+	road_events.configure_board(board, match_seed)
+	road_events.ensure_story_posts(feed, round_number, world.date_text(), world.clock_text(), match_seed)
 
 	# Lượt 1 cũng là một kỳ trợ cấp, nên ai cũng vào ván với tiền sẵn trong túi.
 	pay_subsidy()
@@ -481,8 +489,8 @@ func observe(player_id: String) -> Dictionary:
 			"messages": actor.phone.messages.size(),
 			# Số thư đang chờ đọc, chờ trả lời hoặc chờ lấy thưởng.
 			"mail_waiting": Inbox.attention_count(actor),
-			# Số việc trên bảng đang chờ người chơi: chưa nhận, hoặc xong mà chưa
-			# lấy thưởng.
+			# Số việc trên bảng đang gọi người chơi: chưa nhận, xong mà chưa lấy
+			# thưởng, hoặc vừa được giao mà chưa mở bảng ra nhìn.
 			"missions_waiting": Missions.attention_count(actor),
 			# Nghề nghiệp và công việc đang làm — chỉ mình người chơi thấy.
 			"job": actor.job,
@@ -792,6 +800,10 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 	var phone_check := check_orders(actor, intent)
 	if not phone_check["ok"]:
 		return phone_check
+	if not actor.pending_road_event.is_empty():
+		if intent.kind != TurnIntent.Kind.ACTION or not road_events.is_road_action(intent.action_id):
+			return {"ok": false, "reason": "Bạn cần xử lý biến cố đang diễn ra trước."}
+		return road_events.check_action(actor, intent.action_id)
 
 	match intent.kind:
 		TurnIntent.Kind.WAIT:
@@ -806,10 +818,11 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 					if intent.kind == TurnIntent.Kind.RIDE else "Bạn chưa chọn ô nào để đi tới."}
 			# Đôi chân có giới hạn của nó: quá số ô ấy thì phải gọi xe mà trả tiền.
 			# Chuyến xe thì đi bao xa cũng được, ví tiền mới là chỗ chặn.
-			if intent.kind == TurnIntent.Kind.MOVE and intent.path.size() > actor.walk_limit():
+			var allowed_walk := actor.walk_limit() + road_events.free_movement_tiles(actor, round_number)
+			if intent.kind == TurnIntent.Kind.MOVE and intent.path.size() > allowed_walk:
 				return {"ok": false, "reason":
 					"Đi bộ mỗi lượt được nhiều nhất %d ô. Muốn đi xa hơn thì gọi xe trong ViVu."
-					% actor.walk_limit()}
+					% allowed_walk}
 			# Đường đi phải liền mạch và không quay lại ô đã qua trong cùng lượt.
 			var previous := actor.coord
 			var seen := {actor.coord: true}
@@ -823,6 +836,9 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 					return {"ok": false, "reason": "Đường đi phải gồm các ô liền kề nhau."}
 				if seen.has(step):
 					return {"ok": false, "reason": "Không được đi lại ô đã qua trong cùng lượt."}
+				var road_block := road_events.movement_block_reason(actor, previous, step, board, round_number)
+				if not road_block.is_empty():
+					return {"ok": false, "reason": road_block}
 				seen[step] = true
 				previous = step
 			# Tiền xe phải soát lại ở đây chứ không tin vào giao diện: ví có thể
@@ -836,11 +852,15 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			return {"ok": true, "reason": ""}
 
 		TurnIntent.Kind.ACTION:
+			if road_events.is_road_action(intent.action_id):
+				return road_events.check_action(actor, intent.action_id)
 			# Đang bận thì chỉ còn giải quyết được đúng việc mình đang làm.
 			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH \
 					and intent.action_id != RestaurantEvent.ACT_SHIFT:
 				return {"ok": false, "reason": busy_reason(actor)}
 			var tile := board.tile_at(actor.coord)
+			if road_events.has_effect(actor, "building_interaction_restriction", round_number):
+				return {"ok": false, "reason": "Mất điện khiến công trình tạm thời không thể tương tác."}
 			if tile == null or not tile.is_building():
 				return {"ok": false, "reason": "Ở đây không có công trình nào để tương tác."}
 			for action: Dictionary in catalog.building_actions(tile.building_id()):
@@ -1004,6 +1024,10 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in player_order:
 		if routes.has(id):
 			results.append(_apply_move(id, routes[id], by_car[id]))
+			var road_result := road_events.try_trigger(players[id], routes[id], board, feed,
+				round_number, match_seed)
+			if not road_result.is_empty():
+				results.append(road_result)
 		elif parsed[id].is_travel():
 			results.append({
 				"player": id,
@@ -1302,6 +1326,8 @@ func _advance_missions(player_id: String, results: Array) -> Array:
 				var action_id: String = result.get("action", "")
 				if not action_id.is_empty():
 					Missions.record(actor, Missions.EV_ACTION, 1, action_id)
+			"road_event_action":
+				Missions.record(actor, Missions.EV_EVENT, 1, result.get("event_id", ""))
 
 	var tile := board.tile_at(actor.coord)
 	if tile != null:
@@ -1310,6 +1336,17 @@ func _advance_missions(player_id: String, results: Array) -> Array:
 
 	var done: Array = []
 	for mission: Mission in Missions.settle(actor):
+		# Vừa đủ điều kiện là đã thành một thành tích, nên vào nhật ký ngay chứ
+		# không đợi tới lúc lấy thưởng — người chơi kể lại được lên BUBBLE.
+		var reward_note := Missions.reward_text(mission)
+		actor.remember({
+			"date": world.date_text(),
+			"time": personal_stamp(player_id, "nhiemvu:%s" % mission.id),
+			"coord": actor.coord,
+			"kind": LOG_MISSION,
+			"text": "Hoàn thành nhiệm vụ: %s%s" % [mission.title,
+				"" if reward_note.is_empty() else ". Phần thưởng: %s" % reward_note],
+		})
 		done.append({
 			"player": player_id,
 			"kind": "mission",
@@ -1466,6 +1503,9 @@ func begin_next_round() -> void:
 	# Lượt vừa khép lại kéo theo vài ngày trên lịch thành phố.
 	world.advance_after_round(round_number)
 	round_number += 1
+	road_events.ensure_story_posts(feed, round_number, world.date_text(), world.clock_text(), match_seed)
+	for id: String in player_order:
+		road_events.tick_temporary_effects(players[id], round_number)
 	round_notices.clear()
 	# Người đang đi làm có thêm một lượt thâm niên, rồi mới xét xem lượt này họ
 	# còn giữ được việc hay không — mất việc thì cũng mất luôn lương lượt đó.
@@ -1629,6 +1669,24 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 			"ok": false,
 			"text": "%s không thực hiện được: %s" % [actor.display_name, recheck["reason"]],
 		}
+	if road_events.is_road_action(action_id):
+		var road_result := road_events.resolve_action(actor, action_id, board, feed,
+			round_number, match_seed)
+		if road_result.get("task_created", false):
+			mission_arrivals[player_id] = int(mission_arrivals.get(player_id, 0)) + 1
+		# Lựa chọn giữa các hành động đề xuất của biến cố cũng là một chuyện đã
+		# trải qua, nên phải vào nhật ký để người chơi kể lại được lên BUBBLE.
+		if road_result.get("ok", false):
+			var event_name: String = road_events.event_definition(
+				road_result.get("event_id", "")).get("name", "Biến cố")
+			actor.remember({
+				"date": world.date_text(),
+				"time": personal_stamp(player_id, "biencco:%s" % action_id),
+				"coord": actor.coord,
+				"kind": LOG_EVENT,
+				"text": "%s: %s" % [event_name, road_result.get("text", "")],
+			})
+		return road_result
 	var tile := board.tile_at(actor.coord)
 	# Việc đã làm ở đây thành một mẩu ký ức của ô này, chờ lúc rời đi mới chép
 	# vào nhật ký cùng với toạ độ.

@@ -122,6 +122,10 @@ func show_board() -> void:
 func refresh() -> void:
 	if not visible:
 		return
+	# Bảng đang mở trước mắt người chơi thì mọi việc trên đó coi như đã xem, và
+	# chấm báo trên biểu tượng tắt đi. Đặt ở đây chứ không ở show_board() để việc
+	# nào vừa được giao lúc bảng còn đang mở cũng được tính là đã nhìn thấy.
+	Missions.mark_seen(player)
 	# Tấm bảng này dựng lúc bàn đấu còn chưa được cấp kích thước, mà Control đang
 	# ẩn thì không được chia lại khổ, nên phải tự xin đúng khổ màn hình.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

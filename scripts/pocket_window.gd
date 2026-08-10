@@ -38,6 +38,8 @@ const KIND_COLOR := {
 	"shop": Color("#7fc97f"),
 	"bag": Color("#c48fd9"),
 	"meet": Color("#5bc0eb"),
+	"event": Color("#e0a85c"),
+	"mission": Color("#9fd39f"),
 }
 
 const PANEL_SIZE := Vector2(520.0, 560.0)
