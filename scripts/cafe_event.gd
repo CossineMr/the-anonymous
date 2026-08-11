@@ -384,6 +384,11 @@ static func order_count(actor: Player, rng: RandomNumberGenerator) -> int:
 		int(work().get("npc_orders_max", 4))) + maxi(grown, 0)
 
 
+## `price` là giá niêm yết, dùng để tính doanh thu — không bao giờ bị đụng tới.
+## `paid` là số tiền NHƯ THẺ ĐƠN GHI: nếu máy `actor` (người đang đứng quầy) đang
+## nhiễm COS, con số này có thể lệch khỏi `price`, thuần làm cảnh. Món trên đơn
+## thì luôn thật — quán chưa nối vào Ngon Go nên không có khách thật để COS nướng
+## sai TÊN món vào, xem chú thích tương ứng ở `TeaStallEvent.npc_orders()`.
 static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	var pool := drinks()
 	if pool.is_empty():
@@ -392,13 +397,20 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for i in order_count(actor, rng):
 		var entry: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		var order_id := "cafe%d" % i
+		var price := int(entry.get("price", 0))
+		var paid := price
+		if actor != null:
+			paid = Cos.order_paid_seen(actor,
+				Cos.order_field_key(order_id, "quay", "tien"), paid)
 		out.append({
-			"id": "cafe%d" % i,
+			"id": order_id,
 			"drink": entry.get("id", ""),
 			"customer": names[rng.randi_range(0, names.size() - 1)] if not names.is_empty()
 				else "Khách",
 			"color": index_color(i),
-			"price": int(entry.get("price", 0)),
+			"price": price,
+			"paid": maxi(paid, 0),
 			"served": "",
 		})
 	return out

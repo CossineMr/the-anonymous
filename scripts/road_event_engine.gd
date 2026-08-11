@@ -41,10 +41,24 @@ func _load(path: String) -> void:
 	state_events = (parsed.get("state_events", {}) as Dictionary).duplicate(true)
 
 
+## Bật lên để cả bàn ô không ô nào mang biến cố — dọn đường kiểm thử công
+## trình mà khỏi vướng cửa sổ biến cố mỗi lần đi ngang. Nhớ tắt lại (false)
+## trước khi chơi thật, không thì cả mảng biến cố coi như không tồn tại.
+const DISABLE_ALL_EVENTS := true
+
+
 ## Gắn tối đa hai cấu hình biến cố cho mỗi ô. Cùng seed luôn sinh cùng cấu hình,
 ## còn xác suất vẫn thuộc từng record trên ô chứ không thuộc Event Definition.
 func configure_board(board: Board, match_seed: int) -> void:
 	if board == null or definitions.is_empty():
+		return
+	if DISABLE_ALL_EVENTS:
+		for y in board.size:
+			for x in board.size:
+				var tile := board.tile_at(Vector2i(x, y))
+				tile.road_event_configs.clear()
+				tile.states.clear()
+				tile.blocked_outgoing_neighbors.clear()
 		return
 	for y in board.size:
 		for x in board.size:

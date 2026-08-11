@@ -122,6 +122,12 @@ func _fresh() -> int:
 	return player.fresh_goods if player != null else 0
 
 
+## Những dòng nhật ký đã đăng hoặc đã bấm đăng trong lượt này — bàn đấu gọi
+## trước `refresh()` để cửa sổ nhật ký khoá đúng nút của đúng dòng.
+func set_posted(ids: Dictionary) -> void:
+	_window.posted = ids
+
+
 func refresh() -> void:
 	# Có thư mới hay vừa đọc xong một bức thì cái chấm trên vỏ máy phải đổi theo.
 	var waiting := _waiting()
@@ -156,7 +162,9 @@ func _ready() -> void:
 		use_item.emit(id)
 	)
 	_window.post_entry.connect(func(entry: Dictionary) -> void:
-		_window.close()
+		# Cửa sổ VẪN MỞ sau khi đăng, cùng lý do với dùng đồ trong túi: người chơi
+		# hay đọc lại nhiều dòng một lúc, và ở lại thì mới thấy ngay dòng vừa đăng
+		# đã khoá nút.
 		post_entry.emit(entry)
 	)
 	_window.closed.connect(_sync)

@@ -27,6 +27,9 @@ extends Control
 signal shift_reported(report: Dictionary)
 signal changed()
 
+## Người chơi bấm chia sẻ thông tin một thẻ đơn lên BUBBLE.
+signal shared_order(order_id: String)
+
 ## Mọi tên món và số tiền trên màn này đi qua `Readout` dưới cái tên ấy, để cơ chế
 ## COS về sau chỉ tay được vào đúng một ô chữ của đúng màn hình này.
 const SCOPE := Readout.SCOPE_FASTFOOD
@@ -119,14 +122,11 @@ func begin(player_: Player, orders_: Array) -> void:
 	refresh()
 
 
-## Đơn nào còn phải làm. Đơn đã báo lỗi thanh toán thì không tính: báo là huỷ.
+## Đơn nào còn phải làm: chưa giao xong.
 func pending_orders() -> int:
 	var left := 0
 	for order: Dictionary in orders:
-		var id: String = order.get("id", "")
-		if takes.get(id, FastfoodEvent.TAKE_NONE) == FastfoodEvent.TAKE_REPORT:
-			continue
-		if not served.has(id):
+		if not served.has(order.get("id", "")):
 			left += 1
 	return left
 
@@ -151,8 +151,13 @@ func report() -> Dictionary:
 	}
 
 
+## Đơn đã gửi hết từ trước nhưng ca chưa chốt thì chốt luôn — xem chú thích
+## tương ứng ở `RestaurantWork.start_overtime()`.
 func start_overtime() -> void:
-	if reported or is_done():
+	if reported:
+		return
+	if is_done():
+		finish()
 		return
 	overtime = true
 	overtime_left = FastfoodEvent.overtime_seconds()
@@ -273,7 +278,7 @@ func _wanted_marks() -> Dictionary:
 	var marks: Dictionary = {}
 	for order: Dictionary in orders:
 		var id: String = order.get("id", "")
-		if served.has(id) or takes.get(id, FastfoodEvent.TAKE_NONE) == FastfoodEvent.TAKE_REPORT:
+		if served.has(id):
 			continue
 		var tint := String(order.get("color", "#f2c531"))
 		for dish_id: String in order.get("items", []):
@@ -493,9 +498,7 @@ func _fill_orders() -> void:
 
 func _order_card(order: Dictionary) -> Control:
 	var id: String = order.get("id", "")
-	var take: String = takes.get(id, FastfoodEvent.TAKE_NONE)
 	var sent: Array = served.get(id, [])
-	var cancelled := take == FastfoodEvent.TAKE_REPORT
 	var mine := current == id
 	var tint := Color(String(order.get("color", "#f2c531")))
 
@@ -504,17 +507,17 @@ func _order_card(order: Dictionary) -> Control:
 	# CHỈ thẻ của đơn đang làm mới nhận gói. Bản trước thiếu vế `mine` nên hễ có
 	# gói trên tay là mọi thẻ chưa giao đều sáng lên và đều nhận — người chơi mới
 	# đóng xong đơn thứ nhất mà cả hàng cùng sáng.
-	card.accepts = mine and sent.is_empty() and not cancelled and not packed.is_empty()
+	card.accepts = mine and sent.is_empty() and not packed.is_empty()
 	card.dropped.connect(_on_parcel_dropped)
 	card.custom_minimum_size = Vector2(ORDER_CARD_WIDTH, 0.0)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = CARD
 	style.set_corner_radius_all(8)
-	# Đơn đã xong thì THÔI MÀU HẲN, cả đơn đã giao lẫn đơn đã huỷ. Màu ở màn này
-	# nói "chỗ này còn việc" — giữ màu cho đơn đã giao thì cả hàng cứ sáng rực lên
-	# suốt lượt, mắt không nhặt ra nổi đơn nào còn phải làm.
-	var settled := cancelled or not sent.is_empty()
+	# Đơn đã giao thì THÔI MÀU HẲN. Màu ở màn này nói "chỗ này còn việc" — giữ màu
+	# cho đơn đã giao thì cả hàng cứ sáng rực lên suốt lượt, mắt không nhặt ra nổi
+	# đơn nào còn phải làm.
+	var settled := not sent.is_empty()
 	if settled:
 		style.border_color = PANEL_LINE
 	else:
@@ -561,40 +564,31 @@ func _order_card(order: Dictionary) -> Control:
 		column.add_child(PhoneData.line(
 			FastfoodEvent.say("order_mismatch"), BAD, FONT_NOTE))
 
-	if cancelled:
-		column.add_child(PhoneData.line(
-			FastfoodEvent.say("order_reported"), MUTED, FONT_NOTE, true))
-		return card
 	if not sent.is_empty():
 		var names: PackedStringArray = []
 		for dish_id: String in sent:
 			names.append(Readout.name_of(SCOPE, dish_id,
 				FastfoodEvent.dish_name(dish_id)))
 		column.add_child(PhoneData.line("Đã giao: %s" % ", ".join(names), MUTED, FONT_NOTE, true))
-		return card
-
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 6)
-	if mine:
-		buttons.add_child(PhoneData.line(FastfoodEvent.say("order_picked"), tint, FONT_NOTE))
+	elif mine:
+		column.add_child(PhoneData.line(FastfoodEvent.say("order_picked"), tint, FONT_NOTE))
 	else:
 		var pick := Button.new()
 		pick.text = FastfoodEvent.say("order_pick")
 		pick.add_theme_font_size_override("font_size", FONT_NOTE)
-		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pick.pressed.connect(func() -> void: _on_pick_order.call_deferred(id))
-		buttons.add_child(pick)
-	var complain := Button.new()
-	complain.text = FastfoodEvent.say("order_report")
-	complain.add_theme_font_size_override("font_size", FONT_NOTE)
-	complain.pressed.connect(func() -> void: _on_report.call_deferred(id))
-	buttons.add_child(complain)
-	column.add_child(buttons)
+		column.add_child(pick)
+
+	var share := Button.new()
+	share.text = tr("Chia sẻ lên BUBBLE")
+	share.add_theme_font_size_override("font_size", FONT_NOTE)
+	share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
+	column.add_child(share)
 	return card
 
 
 func _on_pick_order(order_id: String) -> void:
-	if served.has(order_id) or takes.get(order_id, "") == FastfoodEvent.TAKE_REPORT:
+	if served.has(order_id):
 		return
 	if not packed.is_empty() or _pack.running:
 		_flash_note("Xong gói đang đóng dở đã rồi hẵng đổi đơn.", BAD)
@@ -605,20 +599,13 @@ func _on_pick_order(order_id: String) -> void:
 	refresh()
 
 
-func _on_report(order_id: String) -> void:
-	if takes.has(order_id) and takes[order_id] == FastfoodEvent.TAKE_REPORT:
-		return
-	takes[order_id] = FastfoodEvent.TAKE_REPORT
-	if current == order_id:
-		current = ""
-		tray.clear()
-	refresh()
-	if is_done():
-		finish()
 
 
 ## Thả gói hàng lên một thẻ đơn. Không kiểm xem có đúng đơn không — thả nhầm thẻ
 ## là giao nhầm khách, y như bên Quán ăn.
+##
+## Giao hết đơn KHÔNG tự động chốt ca nữa — xem chú thích tương ứng ở
+## `RestaurantWork._on_dish_served()`.
 func _on_parcel_dropped(order_id: String) -> void:
 	if packed.is_empty() or served.has(order_id):
 		return
@@ -627,8 +614,6 @@ func _on_parcel_dropped(order_id: String) -> void:
 	if current == order_id:
 		current = ""
 	refresh()
-	if is_done():
-		finish()
 
 
 # --- Vẽ lại ------------------------------------------------------------------

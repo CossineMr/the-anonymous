@@ -27,6 +27,7 @@ var _suggested_name := ""
 
 func _ready() -> void:
 	Fade.fade_from_black()
+	Music.play_home()
 
 	# Ô tên do _refresh_translated_text() điền, ở đây chỉ bốc số.
 	_name_number = randi() % 90 + 10

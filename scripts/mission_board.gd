@@ -18,6 +18,9 @@ extends Control
 ## Người chơi vừa trả lời một việc trên bảng: nhận, bỏ qua, hay lấy thưởng.
 signal answered(mission_id: String, act: String)
 
+## Người chơi bấm chia sẻ một việc lên BUBBLE.
+signal shared(mission_id: String)
+
 ## Bảng vừa đóng lại, dù đóng bằng nút, bằng Esc hay bằng cách bấm lại biểu
 ## tượng đã mở nó.
 signal closed()
@@ -377,11 +380,25 @@ func _buttons(mission: Mission) -> Array[Button]:
 	var buttons: Array[Button] = []
 
 	# Đã bấm trong lượt này rồi thì thôi, chờ cuối lượt. Bỏ luôn cả lượt thì câu
-	# trả lời cũng bỏ theo.
+	# trả lời cũng bỏ theo. Bấm từ hộp thư cũng rơi vào đây (xem `pending` ở
+	# match_ui.gd), nên chỗ này không cần biết câu trả lời tới từ đâu.
 	if pending.has(mission.id):
 		var waiting := _paper_button(_pending_text(pending[mission.id]), Callable(), true)
 		waiting.disabled = true
 		buttons.append(waiting)
+		buttons.append(_share_button(mission.id))
+		return buttons
+
+	# Việc do một lá thư nhờ tới thì chỉ trả lời được trong hộp thư — bảng chỉ
+	# còn để theo dõi. Không thì cùng một quyết định có tới hai chỗ bấm, bấm chỗ
+	# này xong sang hộp thư vẫn thấy còn nguyên, rối cho người chơi.
+	if mission.source == Mission.SRC_NPC and (mission.status == Mission.Status.AVAILABLE
+			or mission.status == Mission.Status.COMPLETED):
+		var note := _paper_button(tr("Việc gửi qua hộp thư — trả lời trong hộp thư INBOX"),
+			Callable(), true)
+		note.disabled = true
+		buttons.append(note)
+		buttons.append(_share_button(mission.id))
 		return buttons
 
 	match mission.status:
@@ -396,7 +413,15 @@ func _buttons(mission: Mission) -> Array[Button]:
 			buttons.append(_answer_button(
 				tr("Nhận thưởng") if reward.is_empty() else tr("Nhận thưởng · %s") % reward,
 				mission.id, Game.MISSION_CLAIM))
+	buttons.append(_share_button(mission.id))
 	return buttons
+
+
+## Nút chia sẻ một việc lên BUBBLE — luôn có mặt, bất kể việc đang ở trạng thái
+## nào, giống nút chia sẻ thẻ đơn ở bốn màn làm việc.
+func _share_button(mission_id: String) -> Button:
+	return _paper_button(tr("Chia sẻ lên BUBBLE"), func() -> void:
+		shared.emit.call_deferred(mission_id))
 
 
 func _pending_text(act: String) -> String:

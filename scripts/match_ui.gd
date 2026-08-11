@@ -35,15 +35,23 @@ const SCENERY_SNAP_SECONDS := 0.0
 const BLACKOUT_SECONDS := 0.7
 const BLACKOUT_HOLD := 0.5
 
-## Hai trang hỏi đăng bài, dùng chung cửa sổ sự kiện.
+## Bốn trang hỏi đăng bài, dùng chung cửa sổ sự kiện.
 const PAGE_POST_TILE := "post_tile"
 const PAGE_POST_LOG := "post_log"
+const PAGE_POST_RECEIPT := "post_receipt"
+const PAGE_POST_ORDER := "post_order"
+const PAGE_POST_MISSION := "post_mission"
 
 ## Bốn cách chốt một bài đăng: tên thật hay ẩn danh, kèm vị trí hay không.
 const PICK_POST_OPEN := "post_open"
 const PICK_POST_ANON := "post_anon"
 const PICK_POST_OPEN_WHERE := "post_open_where"
 const PICK_POST_ANON_WHERE := "post_anon_where"
+
+## Hai cách chốt một bài than phiền giao sai hàng: công khai hay ẩn danh, không
+## có vị trí nào để chọn giấu.
+const PICK_SHARE_OPEN := "share_open"
+const PICK_SHARE_ANON := "share_anon"
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _work: RestaurantWork = %Work
@@ -133,6 +141,18 @@ var _orders: Array[Dictionary] = []
 var _post_coord: Vector2i = Vector2i(-1, -1)
 var _post_entry: Dictionary = {}
 
+## Biên nhận Ngon Go đang chờ chốt xem có chia sẻ lên BUBBLE không.
+var _share_receipt_id: String = ""
+
+## Nội dung của một bài than phiền về thẻ đơn — chốt xong ngay lúc bấm chia sẻ,
+## chứ không tra lại đơn lúc chọn công khai/ẩn danh: đơn hàng của quán có thể
+## đã đổi khác nếu người chơi ngồi nhìn cửa sổ chọn quá lâu.
+var _share_order_text: String = ""
+
+## Nội dung của một bài kể lại việc trên bảng nhiệm vụ — cùng lý do chốt sẵn
+## với `_share_order_text`.
+var _share_mission_text: String = ""
+
 ## Gói lượt thuê vừa bấm trên bảng giá nhà trọ, để bảng xác nhận biết đang hỏi
 ## về gói nào. Chỉ sống giữa hai trang cửa sổ ấy; con số thật đi theo quyết định
 ## của lượt (`TurnIntent.choice`) và được soát lại ở Giai đoạn Thực thi.
@@ -150,6 +170,7 @@ var _scenery_tween: Tween
 
 
 func _ready() -> void:
+	Music.play_match()
 	# Chạy thẳng scene này (F6) mà chưa qua sảnh chờ thì dựng tạm một ván bốn
 	# người trên bản đồ 15x15 để xem thử. Hạt giống bốc theo đồng hồ giống hệt
 	# lúc chủ phòng mở ván thật, nếu không thì chạy thử lần nào cũng ra đúng một
@@ -199,6 +220,7 @@ func _ready() -> void:
 	_phone.disliked.connect(_on_disliked)
 	_phone.liked.connect(_on_liked)
 	_phone.show_place.connect(_on_show_place)
+	_phone.shared_wrong_order.connect(_on_shared_wrong_order)
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
 	_pocket.post_entry.connect(_on_post_log)
@@ -207,17 +229,22 @@ func _ready() -> void:
 	_missions = MissionBoard.new()
 	_missions.setup(_viewer)
 	_missions.answered.connect(_on_mission_answered)
+	_missions.shared.connect(_on_mission_shared)
 	_missions.closed.connect(_refresh)
 	add_child(_missions)
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
+	_work.shared_order.connect(func(id: String) -> void: _on_order_shared(Readout.SCOPE_RESTAURANT, id))
 	_fast_work.shift_reported.connect(_on_shift_reported)
 	_fast_work.changed.connect(_refresh_side)
+	_fast_work.shared_order.connect(func(id: String) -> void: _on_order_shared(Readout.SCOPE_FASTFOOD, id))
 	_tea_work.shift_reported.connect(_on_shift_reported)
 	_tea_work.changed.connect(_refresh_side)
+	_tea_work.shared_order.connect(func(id: String) -> void: _on_order_shared(Readout.SCOPE_TEA_STALL, id))
 	_cafe_work.shift_reported.connect(_on_shift_reported)
 	_cafe_work.changed.connect(_refresh_side)
+	_cafe_work.shared_order.connect(func(id: String) -> void: _on_order_shared(Readout.SCOPE_CAFE, id))
 
 	Game.round_started.connect(_on_round_started)
 	Game.intent_recorded.connect(_on_intent_recorded)
@@ -226,6 +253,7 @@ func _ready() -> void:
 	Lobby.intent_rejected.connect(_on_intent_rejected)
 	Lobby.disconnected.connect(_on_leave_pressed)
 	Lobby.roster_changed.connect(_on_roster_changed)
+	Lobby.departed_changed.connect(_on_roster_changed)
 
 	_build_player_avatars()
 	_bind_board_button()
@@ -246,6 +274,7 @@ func _exit_tree() -> void:
 	Lobby.intent_rejected.disconnect(_on_intent_rejected)
 	Lobby.disconnected.disconnect(_on_leave_pressed)
 	Lobby.roster_changed.disconnect(_on_roster_changed)
+	Lobby.departed_changed.disconnect(_on_roster_changed)
 
 
 func _process(_delta: float) -> void:
@@ -633,6 +662,203 @@ func _post_choices(may_hide_place: bool) -> Array:
 	return choices
 
 
+## Bấm chia sẻ một biên nhận Ngon Go bị giao sai: hỏi công khai hay ẩn danh, rồi
+## đăng lên BUBBLE ở cuối lượt. Không có vị trí nào để chọn giấu — đây là một lời
+## than phiền về QUÁN, không phải một chuyện xảy ra ở một ô cụ thể.
+func _on_shared_wrong_order(receipt_id: String) -> void:
+	if _is_locked():
+		_notice = _locked_reason()
+		_refresh()
+		return
+	_share_receipt_id = receipt_id
+	_event_page = PAGE_POST_RECEIPT
+	_event.show_page({
+		"title": "Chia sẻ lên BUBBLE",
+		"body": "Đăng lời than phiền về đơn hàng giao sai này lên BUBBLE, cả bàn đều đọc "
+			+ "được. Bài lên vào cuối lượt.",
+		"typing": false,
+		"choices": [
+			{"id": PICK_SHARE_OPEN, "label": "Công khai"},
+			{"id": PICK_SHARE_ANON, "label": "Ẩn danh"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+		],
+	})
+
+
+## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một biên nhận giao sai.
+func _submit_share(pick: String) -> void:
+	var receipt := {}
+	for entry: Dictionary in _viewer.receipts:
+		if entry.get("order_id", "") == _share_receipt_id:
+			receipt = entry
+			break
+	_close_event()
+	if receipt.is_empty():
+		return
+	var shop: String = receipt.get("shop", "quán")
+	var from_fastfood := _share_receipt_id.begins_with("fl")
+	var ordered_name := FastfoodEvent.dish_name(receipt.get("ordered", "")) if from_fastfood \
+		else RestaurantEvent.dish_name(receipt.get("ordered", ""))
+	var sent_name := FastfoodEvent.dish_name(receipt.get("sent", "")) if from_fastfood \
+		else RestaurantEvent.dish_name(receipt.get("sent", ""))
+	var order := {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"anon": pick == PICK_SHARE_ANON,
+		"where": false,
+		"receipt_id": _share_receipt_id,
+		"text": "%s giao sai đơn hàng của tôi: đặt %s mà nhận được %s." % [
+			shop, ordered_name, sent_name],
+	}
+	if not _queue_order_entry(order):
+		return
+	_notice = "Cuối lượt lời than phiền sẽ lên BUBBLE %s." % [
+		"dưới tên Người ẩn danh" if pick == PICK_SHARE_ANON else "dưới tên bạn"]
+	_refresh()
+
+
+## Người đứng quầy bấm chia sẻ thông tin một thẻ đơn đang nằm trên bàn của
+## chính họ. Khác chỗ than phiền giao sai của khách hàng: đây là NGƯỜI BÁN kể
+## lại thứ họ đang thấy trên đơn, dù đơn ấy khớp giá hay không.
+func _on_order_shared(scope: String, order_id: String) -> void:
+	if _is_locked():
+		_notice = _locked_reason()
+		_refresh()
+		return
+	var text := _order_share_text(scope, order_id)
+	if text.is_empty():
+		return
+	_share_order_text = text
+	_event_page = PAGE_POST_ORDER
+	_event.show_page({
+		"title": "Chia sẻ lên BUBBLE",
+		"body": "%s\n\nĐăng lên BUBBLE, cả bàn đều đọc được. Bài lên vào cuối lượt."
+			% text,
+		"typing": false,
+		"choices": [
+			{"id": PICK_SHARE_OPEN, "label": "Công khai"},
+			{"id": PICK_SHARE_ANON, "label": "Ẩn danh"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+		],
+	})
+
+
+## Câu kể lại một thẻ đơn đang nằm trên quầy, theo đúng những gì người đứng
+## quầy ĐỌC ĐƯỢC — nếu COS đã nướng lệch giá hay tên món vào đơn thì câu này
+## kể đúng cái lệch ấy, không phải sự thật đằng sau nó.
+func _order_share_text(scope: String, order_id: String) -> String:
+	match scope:
+		Readout.SCOPE_RESTAURANT:
+			for order: Dictionary in Game.restaurant_order_queue(_viewer.id):
+				if order.get("id", "") != order_id:
+					continue
+				var qty := maxi(int(order.get("qty", 1)), 1)
+				return "Tại %s: đơn của %s — %s ×%d — giá niêm yết %d $, khách đã trả %d $." % [
+					PhoneData.shop_name(), order.get("customer", "khách"),
+					RestaurantEvent.dish_name(order.get("dish", "")), qty,
+					int(order.get("official", 0)) * qty, int(order.get("paid", 0))]
+		Readout.SCOPE_FASTFOOD:
+			for order: Dictionary in Game.fastfood_order_queue(_viewer.id):
+				if order.get("id", "") != order_id:
+					continue
+				var names: PackedStringArray = []
+				for dish_id: String in order.get("items", []):
+					names.append(FastfoodEvent.dish_name(dish_id))
+				return "Tại %s: đơn của %s — %s — giá niêm yết %d $, khách đã trả %d $." % [
+					PhoneData.fast_shop_name(), order.get("customer", "khách"),
+					", ".join(names), int(order.get("total", 0)), int(order.get("paid", 0))]
+		Readout.SCOPE_TEA_STALL:
+			for order: Dictionary in Game.tea_stall_order_queue(_viewer.id):
+				if order.get("id", "") != order_id:
+					continue
+				var official := int(order.get("price", 0))
+				return "Tại %s: đơn của %s — %s — giá niêm yết %d $, khách đã trả %d $." % [
+					Game.catalog.building_name(TeaStallEvent.BUILDING_ID),
+					order.get("customer", "khách"),
+					TeaStallEvent.drink_name(order.get("drink", "")),
+					official, int(order.get("paid", official))]
+		Readout.SCOPE_CAFE:
+			for order: Dictionary in Game.cafe_order_queue(_viewer.id):
+				if order.get("id", "") != order_id:
+					continue
+				var official := int(order.get("price", 0))
+				return "Tại %s: đơn của %s — %s — giá niêm yết %d $, khách đã trả %d $." % [
+					Game.catalog.building_name(CafeEvent.BUILDING_ID),
+					order.get("customer", "khách"),
+					CafeEvent.drink_name(order.get("drink", "")),
+					official, int(order.get("paid", official))]
+	return ""
+
+
+## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một thẻ đơn.
+func _submit_order_share(pick: String) -> void:
+	var text := _share_order_text
+	_close_event()
+	if text.is_empty():
+		return
+	var order := {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"anon": pick == PICK_SHARE_ANON,
+		"where": false,
+		"text": text,
+	}
+	if not _queue_order_entry(order):
+		return
+	_notice = "Cuối lượt bài sẽ lên BUBBLE %s." % [
+		"dưới tên Người ẩn danh" if pick == PICK_SHARE_ANON else "dưới tên bạn"]
+	_refresh()
+
+
+## Bấm chia sẻ một việc trên bảng nhiệm vụ: hỏi công khai hay ẩn danh, rồi đăng
+## lên BUBBLE ở cuối lượt — cùng khuôn với chia sẻ thẻ đơn.
+func _on_mission_shared(mission_id: String) -> void:
+	if _is_locked():
+		_notice = _locked_reason()
+		_refresh()
+		return
+	var mission := Missions.find(_viewer, mission_id)
+	if mission == null:
+		return
+	_share_mission_text = "Việc \"%s\" — %s · %s." % [
+		mission.title, Missions.source_text(mission), Missions.status_text(mission)]
+	_event_page = PAGE_POST_MISSION
+	_event.show_page({
+		"title": "Chia sẻ lên BUBBLE",
+		"body": "%s\n\nĐăng lên BUBBLE, cả bàn đều đọc được. Bài lên vào cuối lượt."
+			% _share_mission_text,
+		"typing": false,
+		"choices": [
+			{"id": PICK_SHARE_OPEN, "label": "Công khai"},
+			{"id": PICK_SHARE_ANON, "label": "Ẩn danh"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+		],
+	})
+
+
+## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một việc trên bảng nhiệm vụ.
+func _submit_mission_share(pick: String) -> void:
+	var text := _share_mission_text
+	_close_event()
+	if text.is_empty():
+		return
+	var order := {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"anon": pick == PICK_SHARE_ANON,
+		"where": false,
+		"text": text,
+	}
+	if not _queue_order_entry(order):
+		return
+	_notice = "Cuối lượt bài sẽ lên BUBBLE %s." % [
+		"dưới tên Người ẩn danh" if pick == PICK_SHARE_ANON else "dưới tên bạn"]
+	_refresh()
+
+
 ## Lời dặn dưới bài, khác nhau giữa người thường và nhà truyền thông.
 func _post_note() -> String:
 	if NewsroomEvent.is_communicator(_viewer):
@@ -656,6 +882,7 @@ func _submit_post(pick: String) -> void:
 		order["post"] = Game.POST_LOG
 		order["text"] = _post_entry.get("text", "")
 		order["where"] = with_place
+		order["history_id"] = _post_entry.get("id", "")
 		var coord: Variant = _post_entry.get("coord", null)
 		if with_place and coord is Vector2i:
 			order["x"] = (coord as Vector2i).x
@@ -667,6 +894,19 @@ func _submit_post(pick: String) -> void:
 	_notice = "Cuối lượt bài sẽ lên BUBBLE %s." % [
 		"dưới tên Người ẩn danh" if anonymous else "dưới tên bạn"]
 	_refresh()
+
+
+## Những dòng nhật ký đã bấm đăng trong lượt này nhưng chưa tới Giai đoạn Thực
+## thi: mã dòng -> true. Nhật ký đọc để khoá nút đăng của đúng dòng đó ngay,
+## không chờ tới lượt sau mới thấy khoá.
+func _pending_history_posts() -> Dictionary:
+	var out := {}
+	for entry: Dictionary in _orders:
+		if entry.get("kind", "") == Game.ORDER_POST and entry.get("post", "") == Game.POST_LOG:
+			var id: String = entry.get("history_id", "")
+			if not id.is_empty():
+				out[id] = true
+	return out
 
 
 ## Tiền của những món đã đặt trong lượt này.
@@ -712,11 +952,28 @@ func _pending_mail() -> Dictionary:
 
 ## Những việc trên bảng nhiệm vụ đã trả lời trong lượt này nhưng chưa tới Giai
 ## đoạn Thực thi: mã nhiệm vụ -> cách trả lời.
+##
+## Việc do một lá thư nhờ tới chỉ trả lời được qua hộp thư (ORDER_MAIL), không
+## qua bảng (ORDER_MISSION) — nên câu trả lời cho nhóm việc này phải quy đổi
+## ngược từ thư đã bấm trong lượt, để bảng biết mà hiện ngay "chờ hết lượt"
+## thay vì để nguyên nút Nhận/Bỏ qua như chưa ai đụng tới.
 func _pending_missions() -> Dictionary:
 	var waiting := {}
 	for entry: Dictionary in _orders:
 		if entry.get("kind", "") == Game.ORDER_MISSION:
 			waiting[entry.get("id", "")] = entry.get("act", "")
+		elif entry.get("kind", "") == Game.ORDER_MAIL:
+			var letter := Inbox.find(_viewer, entry.get("id", ""))
+			var mission_id: String = letter.get("mission", "")
+			if mission_id.is_empty():
+				continue
+			match entry.get("act", ""):
+				Inbox.ACT_ACCEPT:
+					waiting[mission_id] = Game.MISSION_ACCEPT
+				Inbox.ACT_DECLINE:
+					waiting[mission_id] = Game.MISSION_ABANDON
+				Inbox.ACT_CLAIM:
+					waiting[mission_id] = Game.MISSION_CLAIM
 	return waiting
 
 
@@ -968,6 +1225,24 @@ func _on_event_choice(pick: String) -> void:
 			_close_event()
 		else:
 			_submit_post(pick)
+		return
+	if _event_page == PAGE_POST_RECEIPT:
+		if pick == SchoolEvent.PICK_CLOSE:
+			_close_event()
+		else:
+			_submit_share(pick)
+		return
+	if _event_page == PAGE_POST_ORDER:
+		if pick == SchoolEvent.PICK_CLOSE:
+			_close_event()
+		else:
+			_submit_order_share(pick)
+		return
+	if _event_page == PAGE_POST_MISSION:
+		if pick == SchoolEvent.PICK_CLOSE:
+			_close_event()
+		else:
+			_submit_mission_share(pick)
 		return
 
 	# Tòa soạn và trung tâm thể thao có bộ trang riêng, tách hẳn khỏi trường học.
@@ -1435,7 +1710,13 @@ func _on_shift_reported(report: Dictionary) -> void:
 		_submit(_with_orders(TurnIntent.interact(RestaurantEvent.ACT_SHIFT)))
 
 
-## Một ca vừa được chấm xong trên mọi máy. Chỉ ca của chính mình mới cần mở cửa sổ.
+## Một ca vừa được chấm xong trên mọi máy. Chỉ ca của chính mình mới cần đọc kết
+## quả.
+##
+## Ca làm bình thường (hết lượt là hết ca) KHÔNG còn mở cửa sổ HẾT CA nữa — chỉ
+## một dòng thụ động trong bảng thông tin, nói làm tốt hay dở và uy tín nghề đổi
+## bao nhiêu. Mất việc hay hết hẳn hợp đồng thì vẫn còn là một cửa sổ, vì đó là
+## lúc công việc của người chơi thật sự đổi khác, đáng để dừng lại đọc.
 func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 	if player_id != _viewer.id:
 		_refresh()
@@ -1456,17 +1737,29 @@ func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 	var told: String = result.get("text", "")
 	if told.is_empty():
 		return
-	if not result.get("done", false) and not result.get("fired", false):
-		var top := RestaurantEvent.career_max()
-		if at_cafe:
-			top = CafeEvent.career_max()
-		elif at_tea:
-			top = TeaStallEvent.career_max()
-		elif at_fastfood:
-			top = FastfoodEvent.career_max()
-		told += "\n\n[color=#8a8d94]Uy tín nghề nghiệp: %d/%d[/color]" % [
-			result.get("career", _viewer.career), top]
-	_open_result(result.get("title", "Sau ca làm"), told, false)
+	if result.get("done", false) or result.get("fired", false):
+		_open_result(result.get("title", "Sau ca làm"), told, false)
+		return
+	var top := RestaurantEvent.career_max()
+	if at_cafe:
+		top = CafeEvent.career_max()
+	elif at_tea:
+		top = TeaStallEvent.career_max()
+	elif at_fastfood:
+		top = FastfoodEvent.career_max()
+	_add_notice(_shift_notice_text(result, top))
+	_refresh_info()
+
+
+## Câu thông báo thụ động cho một ca làm bình thường: làm tốt hay dở, cộng hay
+## trừ bao nhiêu điểm uy tín nghề, và mức uy tín hiện tại.
+func _shift_notice_text(result: Dictionary, career_top: int) -> String:
+	var delta := int(result.get("career_delta", 0))
+	var verdict := "Ca làm tốt" if delta > 0 else ("Ca làm chưa tốt" if delta < 0
+		else "Ca làm bình thường")
+	var sign := "+%d" % delta if delta > 0 else str(delta)
+	return "%s: uy tín nghề %s (nay %d/%d)." % [
+		verdict, sign, int(result.get("career", _viewer.career)), career_top]
 
 
 ## Chốt lượt bằng một lựa chọn trong cửa sổ sự kiện: bỏ luôn đường đi đang vẽ
@@ -1869,6 +2162,7 @@ func _refresh() -> void:
 	_phone.pending_mail = _pending_mail()
 	_phone.placed_lines = _placed_lines()
 	_phone.refresh()
+	_pocket.set_posted(_pending_history_posts())
 	_pocket.refresh()
 	# Bảng nhiệm vụ phải kể đúng trạng thái ván ngay khi có gì đó đổi: tiến độ
 	# nhích một nấc là con số trên bảng đổi theo, không chờ mở lại mới thấy.
@@ -1972,7 +2266,10 @@ func _refresh_phase() -> void:
 		return
 	var seconds := int(ceil(Lobby.planning_left))
 	if Game.has_confirmed(_viewer.id):
-		var pending := Game.pending_count()
+		# Chờ đúng những người CÒN THẬT SỰ TRONG VÁN — người đã rời hẳn hay đang
+		# mất kết nối thì không tính, không thì cả bàn ngồi nhìn đồng hồ chạy hết
+		# giờ chỉ vì một ghế trống.
+		var pending := Lobby.waiting_for().size()
 		if pending > 0:
 			_phase.text = tr("Vòng %d · đã chốt, chờ %d người (%ds)") % [
 				Game.round_number, pending, seconds
@@ -2448,6 +2745,13 @@ func _refresh_players() -> void:
 
 	for avatar: PlayerAvatar in _players_box.get_children():
 		var id: String = avatar.player.id
+		# Chủ ý rời hẳn thì xoá luôn avatar khỏi hàng — không còn vết tích nào để
+		# cả bàn phải nhìn hay phải chờ. Mất kết nối ngoài ý muốn thì khác: họ vẫn
+		# được coi là đang ngồi quan sát, avatar ở lại dưới dạng GONE.
+		if Lobby.departed.has(id):
+			avatar.visible = false
+			continue
+		avatar.visible = true
 		# Bị loại đứng trước mọi trạng thái khác: người đã hết điểm mạng thì có
 		# ngồi lại trong phòng hay không cũng không đổi được gì nữa.
 		if avatar.player.is_dead():
@@ -2550,5 +2854,5 @@ func _show_remembered(coord: Vector2i) -> void:
 
 
 func _on_leave_pressed() -> void:
-	Lobby.leave()
+	Lobby.leave_match()
 	get_tree().change_scene_to_file(MENU_SCENE)

@@ -32,6 +32,9 @@ signal shift_reported(report: Dictionary)
 ## Người chơi vừa làm xong một việc đáng để bàn đấu vẽ lại cột bên phải.
 signal changed()
 
+## Người chơi bấm chia sẻ thông tin một thẻ đơn lên BUBBLE.
+signal shared_order(order_id: String)
+
 const BG := Color("#12141a")
 const PANEL := Color("#1b1f28")
 const PANEL_LINE := Color("#333744")
@@ -158,16 +161,11 @@ func begin(player_: Player, orders_: Array, wanted_: Array) -> void:
 	refresh()
 
 
-## Đơn nào còn phải làm: chưa quyết, hoặc đã nhận mà chưa gửi món.
-##
-## Đơn đã báo sai thanh toán thì không tính: báo là huỷ, quán khỏi nấu.
+## Đơn nào còn phải làm: chưa nhận, hoặc đã nhận mà chưa gửi món.
 func pending_orders() -> int:
 	var left := 0
 	for order: Dictionary in orders:
-		var id: String = order.get("id", "")
-		if takes.get(id, RestaurantEvent.TAKE_NONE) == RestaurantEvent.TAKE_REPORT:
-			continue
-		if not served.has(id):
+		if not served.has(order.get("id", "")):
 			left += 1
 	return left
 
@@ -197,8 +195,15 @@ func report() -> Dictionary:
 
 
 ## Bước vào 20 giây làm nốt trong Giai đoạn Thực thi.
+##
+## Đơn đã gửi hết từ trước nhưng ca chưa chốt (giờ đây gửi hết đơn không tự
+## chốt ca nữa) thì chốt luôn — không có gì để làm nốt thì bắt chờ hai mươi
+## giây vô ích.
 func start_overtime() -> void:
-	if reported or is_done():
+	if reported:
+		return
+	if is_done():
+		finish()
 		return
 	overtime = true
 	overtime_left = RestaurantEvent.overtime_seconds()
@@ -359,10 +364,7 @@ func _colors_for(dish_id: String) -> Array:
 	return out
 
 
-## Đơn này còn phải làm không: đã nhận, và không phải đơn đã báo sai tiền.
-##
-## Báo sai thanh toán là huỷ đơn — quán không nấu món cho một đơn mà tiền vào
-## không khớp, nên nó rời khỏi bếp ngay lúc bấm.
+## Đơn này đã được nhận chưa — chỉ đơn đã nhận mới mở kho nguyên liệu cho nó.
 func _order_live(order: Dictionary) -> bool:
 	return takes.get(order.get("id", ""), RestaurantEvent.TAKE_NONE) \
 		== RestaurantEvent.TAKE_CONFIRM
@@ -605,12 +607,11 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	var id: String = order.get("id", "")
 	var shown: String = order.get("dish", "")
 	var qty := int(order.get("qty", 1))
-	var staff := int(order.get("official", 0)) * qty
+	var listed := int(order.get("official", 0)) * qty
 	var paid := int(order.get("paid", 0))
 	var take: String = takes.get(id, RestaurantEvent.TAKE_NONE)
 	var sent: String = served.get(id, "")
 
-	var cancelled := take == RestaurantEvent.TAKE_REPORT
 	var card := OrderCard.new()
 	card.order_id = id
 	card.accepts = sent.is_empty() and take == RestaurantEvent.TAKE_CONFIRM
@@ -620,10 +621,9 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	var style := StyleBoxFlat.new()
 	style.bg_color = CARD
 	style.set_corner_radius_all(8)
-	# Đơn đã xong thì THÔI MÀU HẲN, cả đơn đã giao lẫn đơn đã huỷ: màu ở màn này
-	# nói "chỗ này còn việc", giữ màu cho đơn đã xong thì mắt không nhặt ra nổi đơn
-	# nào còn phải làm.
-	if cancelled or not sent.is_empty():
+	# Đơn đã giao thì THÔI MÀU HẲN: màu ở màn này nói "chỗ này còn việc", giữ màu
+	# cho đơn đã xong thì mắt không nhặt ra nổi đơn nào còn phải làm.
+	if not sent.is_empty():
 		style.border_color = PANEL_LINE
 	elif card.accepts:
 		style.border_color = tint
@@ -640,58 +640,45 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	column.add_theme_constant_override("separation", 3)
 	card.add_child(column)
 
-	# Ba ô chữ của thẻ đơn — tên món, thành tiền theo menu, số khách đã trả — đều
-	# hỏi Readout. Con số đọc về mới là con số người chơi thấy VÀ là con số họ đối
-	# chiếu với nhau, nên phép so bên dưới cũng phải so trên số ấy: đó chính là chỗ
-	# người chơi bị đánh lừa, còn sự thật thì nằm ở `RestaurantEvent.really_off()`.
-	var shown_name := Readout.name_of(SCOPE, id, RestaurantEvent.dish_name(shown))
-	var shown_staff := Readout.amount(SCOPE, id, Readout.FIELD_TOTAL, staff)
-	var shown_paid := Readout.amount(SCOPE, id, Readout.FIELD_PAID, paid)
-
-	column.add_child(PhoneData.line("%s ×%d" % [shown_name, qty],
+	# Tên món và số tiền trên thẻ đơn đều đọc thẳng từ đơn: COS (nếu có) đã nướng
+	# sẵn con số lệch vào ngay lúc đơn dựng lên — xem `RestaurantEvent.dress_order()`
+	# — nên đây không còn là chỗ hiển thị lại một lớp bẻ nào nữa, thẻ chỉ đọc ra
+	# đúng những gì đơn đang ghi. Đơn ghi lệch tiền không còn là lỗi CÓ THỂ HÀNH
+	# ĐỘNG được: không có nút báo lỗi, chỉ có màu để mắt người chơi nhận ra.
+	column.add_child(PhoneData.line("%s ×%d" % [RestaurantEvent.dish_name(shown), qty],
 		tint if card.accepts else TEXT, FONT_BIG))
 	column.add_child(PhoneData.line(order.get("customer", ""), MUTED, FONT_NOTE))
 
 	column.add_child(PhoneData.line("%s: %s" % [
 		RestaurantEvent.say("order_menu_price"),
-		Readout.plain_money(shown_staff)], PRICE, FONT_BODY))
+		Readout.plain_money(listed)], PRICE, FONT_BODY))
 	column.add_child(PhoneData.line("%s: %s" % [
-		RestaurantEvent.say("order_paid"), Readout.plain_money(shown_paid)],
-		PRICE if shown_staff == shown_paid else BAD, FONT_BODY))
-	if shown_staff != shown_paid:
+		RestaurantEvent.say("order_paid"), Readout.plain_money(paid)],
+		PRICE if listed == paid else BAD, FONT_BODY))
+	if listed != paid:
 		column.add_child(PhoneData.line(
 			RestaurantEvent.say("order_mismatch"), BAD, FONT_BODY))
 
-	if cancelled:
-		# Báo sai thanh toán là huỷ đơn: quán không nấu, khách được hoàn tiền và
-		# nhận thông báo. Thẻ nằm đó cho người chơi biết mình đã quyết gì thôi.
-		column.add_child(PhoneData.line(
-			RestaurantEvent.say("order_reported"), MUTED, FONT_BODY, true))
-		return card
-
 	if not sent.is_empty():
-		column.add_child(PhoneData.line("Đã gửi: %s"
-			% Readout.name_of(SCOPE, sent, RestaurantEvent.dish_name(sent)),
+		column.add_child(PhoneData.line("Đã gửi: %s" % RestaurantEvent.dish_name(sent),
 			MUTED, FONT_BODY))
-		return card
-
-	if take == RestaurantEvent.TAKE_NONE:
-		var buttons := VBoxContainer.new()
-		buttons.add_theme_constant_override("separation", 4)
-		buttons.add_child(_card_button(RestaurantEvent.say("order_confirm"),
+	elif take == RestaurantEvent.TAKE_NONE:
+		column.add_child(_card_button(RestaurantEvent.say("order_confirm"),
 			func() -> void: _on_take(id, RestaurantEvent.TAKE_CONFIRM)))
-		buttons.add_child(_card_button(RestaurantEvent.say("order_report"),
-			func() -> void: _on_take(id, RestaurantEvent.TAKE_REPORT)))
-		column.add_child(buttons)
-		return card
+	else:
+		column.add_child(PhoneData.line(
+			RestaurantEvent.say("order_confirmed"), MUTED, FONT_NOTE, true))
+		column.add_child(PhoneData.line(
+			"Nguyên liệu của món này đang toả viền %s ở kho." % _color_word(index),
+			tint, FONT_NOTE, true))
+		column.add_child(PhoneData.line("Công thức: %s" % _recipe_line(shown),
+			MUTED, FONT_NOTE, true))
 
-	column.add_child(PhoneData.line(
-		RestaurantEvent.say("order_confirmed"), MUTED, FONT_NOTE, true))
-	column.add_child(PhoneData.line(
-		"Nguyên liệu của món này đang toả viền %s ở kho." % _color_word(index),
-		tint, FONT_NOTE, true))
-	column.add_child(PhoneData.line("Công thức: %s" % _recipe_line(shown),
-		MUTED, FONT_NOTE, true))
+	# Chia sẻ thông tin thẻ đơn lên BUBBLE — luôn có mặt, không phụ thuộc đơn
+	# này đã xử lý tới đâu, để người chơi tự do lên tiếng về bất cứ đơn nào họ
+	# thấy đáng nói.
+	column.add_child(_card_button(tr("Chia sẻ lên BUBBLE"),
+		func() -> void: shared_order.emit.call_deferred(id)))
 	return card
 
 
@@ -722,9 +709,6 @@ func _on_take(order_id: String, choice: String) -> void:
 		return
 	takes[order_id] = choice
 	refresh()
-	# Huỷ nốt đơn cuối cùng cũng là hết việc của ca.
-	if is_done():
-		finish()
 
 
 ## Thả khay thành phẩm lên một thẻ đơn: món trong khay đi vào hộp của đơn ấy.
@@ -732,6 +716,10 @@ func _on_take(order_id: String, choice: String) -> void:
 ## Không kiểm xem có đúng món không. Thả nhầm thẻ là gửi nhầm món, và người mua
 ## sẽ thấy điều đó khi mở túi ra — đó là cái giá của việc tin vào con chữ trên
 ## màn hình mình đang nhìn.
+##
+## Gửi hết đơn KHÔNG tự động chốt ca nữa: người chơi có thể còn muốn ở lại xem
+## bếp, chờ đơn mới, hay đơn giản là chưa muốn rời màn hình này. Ca chỉ khép lại
+## khi hết giờ suy nghĩ, hết hai mươi giây làm bù, hoặc người chơi tự bấm rời.
 func _on_dish_served(order_id: String) -> void:
 	# Đơn chưa nhận thì chưa gửi được: phải quyết chuyện tiền nong trước đã.
 	if plated.is_empty() or served.has(order_id) or not takes.has(order_id):
@@ -739,8 +727,6 @@ func _on_dish_served(order_id: String) -> void:
 	served[order_id] = plated
 	plated = ""
 	refresh()
-	if is_done():
-		finish()
 
 
 # --- Vẽ lại ------------------------------------------------------------------

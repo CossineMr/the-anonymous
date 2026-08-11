@@ -434,7 +434,14 @@ static func order_count(actor: Player, rng: RandomNumberGenerator) -> int:
 
 
 ## Đơn của khách cho một lượt. Khách ở đây là khách vãng lai của quán, không phải
-## người chơi khác: quán nước chưa nối vào Ngon Go.
+## người chơi khác: quán nước chưa nối vào Ngon Go, nên không có ai để COS nướng
+## sai lệch vào TÊN món — món trên đơn luôn là món khách vãng lai thật sự gọi,
+## không thì cái ly đúng công thức mà quán vẫn không nhận cho qua.
+##
+## `price` là giá niêm yết, dùng để tính doanh thu — không bao giờ bị đụng tới.
+## `paid` là số tiền NHƯ THẺ ĐƠN GHI: nếu máy `actor` (người đang đứng quầy) đang
+## nhiễm COS, con số này có thể lệch khỏi `price`, thuần làm cảnh — không đơn nào
+## bị huỷ hay bị từ chối vì nó, vì quầy này không có nút báo lỗi.
 static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	var pool := drinks()
 	if pool.is_empty():
@@ -443,13 +450,20 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for i in order_count(actor, rng):
 		var entry: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		var order_id := "tea%d" % i
+		var price := int(entry.get("price", 0))
+		var paid := price
+		if actor != null:
+			paid = Cos.order_paid_seen(actor,
+				Cos.order_field_key(order_id, "quay", "tien"), paid)
 		out.append({
-			"id": "tea%d" % i,
+			"id": order_id,
 			"drink": entry.get("id", ""),
 			"customer": names[rng.randi_range(0, names.size() - 1)] if not names.is_empty()
 				else "Khách",
 			"color": index_color(i),
-			"price": int(entry.get("price", 0)),
+			"price": price,
+			"paid": maxi(paid, 0),
 			"served": "",
 		})
 	return out

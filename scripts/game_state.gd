@@ -812,6 +812,11 @@ func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictio
 	var mission := Missions.find(actor, mission_id)
 	if mission == null:
 		return {"ok": false, "reason": "Không tìm thấy nhiệm vụ này trên bảng."}
+	# Việc do một lá thư nhờ tới chỉ trả lời được qua ORDER_MAIL, không qua đây
+	# — giữ đúng một cửa duy nhất cho một quyết định, khớp với việc bảng nhiệm
+	# vụ đã ẩn nút trả lời của những việc này.
+	if mission.source == Mission.SRC_NPC:
+		return {"ok": false, "reason": "Việc này gửi qua hộp thư — trả lời trong hộp thư INBOX."}
 	match act:
 		MISSION_ACCEPT, MISSION_ABANDON:
 			if mission.status != Mission.Status.AVAILABLE:
@@ -1573,6 +1578,23 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			})
 		elif entry.get("kind", "") == ORDER_POST:
 			done.append(_publish(player_id, entry, i))
+			# Bài chia sẻ từ một biên nhận Ngon Go thì đóng dấu biên nhận ấy đã
+			# chia sẻ rồi, để nút trên máy không còn bấm lại được nữa.
+			var shared_receipt: String = entry.get("receipt_id", "")
+			if not shared_receipt.is_empty():
+				for receipt: Dictionary in players[player_id].receipts:
+					if receipt.get("order_id", "") == shared_receipt:
+						receipt["shared"] = true
+						break
+			# Bài chia sẻ từ một dòng nhật ký cũng vậy: đóng dấu đúng dòng đó đã
+			# đăng rồi, để nút Đăng của nó khoá lại vĩnh viễn chứ không chỉ trong
+			# lượt vừa bấm.
+			var posted_history: String = entry.get("history_id", "")
+			if not posted_history.is_empty():
+				for row: Dictionary in players[player_id].history:
+					if row.get("id", "") == posted_history:
+						row["posted"] = true
+						break
 		elif entry.get("kind", "") == ORDER_MAIL:
 			done.append(_reply_mail(player_id, entry))
 		elif entry.get("kind", "") == ORDER_MISSION:
@@ -2763,6 +2785,7 @@ func fastfood_order_queue(player_id: String) -> Array:
 ## đặt thì máy tự dựng khách, và đơn ảo trông y hệt đơn thật.
 func _build_fastfood_orders() -> void:
 	fastfood_orders.clear()
+	var staff := fastfood_staff()
 	var rng := event_rng("fastfood:don", "")
 	# Màu khung đơn gán ở cuối hàm này, sau khi cả hàng đợi đã dựng xong.
 
@@ -2792,7 +2815,7 @@ func _build_fastfood_orders() -> void:
 				handed += int(entry.get("paid",
 					FastfoodEvent.dish_price(entry.get("dish", ""))))
 			_order_serial += 1
-			var order := FastfoodEvent.dress_order({
+			var order := FastfoodEvent.dress_order(staff, {
 				"id": "fd%d" % _order_serial,
 				"items": items,
 				"buyer": buyer,
@@ -2808,7 +2831,7 @@ func _build_fastfood_orders() -> void:
 		for raw: Dictionary in FastfoodEvent.npc_orders(rng):
 			_order_serial += 1
 			raw["id"] = "fd%d" % _order_serial
-			fastfood_orders.append(FastfoodEvent.dress_order(raw, rng))
+			fastfood_orders.append(FastfoodEvent.dress_order(staff, raw, rng))
 
 	# Mỗi đơn một màu riêng, gán theo chỗ đứng trong hàng đợi. Màu đi cùng đơn ra
 	# tới màn hình: thẻ đơn mang màu ấy, và món của đơn ấy trên kệ mang một chấm
@@ -2820,13 +2843,11 @@ func _build_fastfood_orders() -> void:
 ## Khép lại hàng đơn Fast Food của lượt vừa qua.
 ##
 ## Đơn nào nhân viên đã giao thì khách nhận đúng thứ trong túi ấy — kể cả khi họ
-## thả nhầm thẻ. Đơn nào còn nằm đó thì hệ thống gửi hộ đúng món khách đặt.
+## thả nhầm thẻ, hay khi COS đã nướng sẵn một tên món khác vào chính đơn ấy. Đơn
+## nào còn nằm đó thì hệ thống gửi hộ đúng thứ đang ghi trên đơn.
 func _settle_fastfood_orders() -> void:
 	var staff := fastfood_staff()
 	for order: Dictionary in fastfood_orders:
-		if order.get("cancelled", false):
-			_cancel_fast_order(order)
-			continue
 		var sent: Array = order.get("served", [])
 		if sent.is_empty():
 			sent = order.get("items", [])
@@ -2843,60 +2864,14 @@ func _settle_fastfood_orders() -> void:
 	fastfood_orders.clear()
 
 
-## Nhân viên Fast Food báo lỗi thanh toán: đơn bị huỷ, khách được hoàn tiền.
-func _cancel_fast_order(order: Dictionary) -> void:
-	var order_id: String = order.get("id", "")
-	var line_ids: Array = order.get("lines", [])
-	var refund := 0
-	var kept: Array[Dictionary] = []
-	for delivery: Dictionary in deliveries:
-		if line_ids.has(delivery.get("order_id", "")):
-			refund += int(delivery.get("paid", 0))
-		else:
-			kept.append(delivery)
-	deliveries = kept
-
-	var buyer_id: String = order.get("buyer", "")
-	if buyer_id.is_empty() or not players.has(buyer_id):
-		return
-	var buyer: Player = players[buyer_id]
-	buyer.earn(refund)
-	var names: PackedStringArray = []
-	for dish_id: String in order.get("items", []):
-		names.append(FastfoodEvent.dish_name(dish_id))
-	buyer.receipts.push_front({
-		"order_id": order_id,
-		"ordered": "",
-		"sent": "",
-		"cancelled": true,
-		"name": ", ".join(names),
-		"count": 1,
-		"paid": refund,
-		"sender": "",
-		"round": round_number,
-		"reported": true,
-	})
-	round_notices[buyer_id] = {
-		"title": "Ngon Go: đơn Fast Food của bạn bị huỷ",
-		"text": "Cửa hàng thức ăn nhanh vừa huỷ đơn [b]%s[/b] của bạn vì số tiền ghi nhận "
-			% ", ".join(names)
-			+ "không khớp với giá gói hàng.\n\nĐơn không được đóng gói, và %d $ đã hoàn về ví của bạn."
-			% refund,
-		"label": "Đóng",
-	}
-
-
 ## Khép lại hàng đơn của lượt vừa qua.
 ##
 ## Đơn nào nhân viên đã gửi thì gửi đúng thứ họ bỏ vào hộp — kể cả khi họ bỏ nhầm
-## món. Đơn nào còn nằm đó tới hết giờ thì hệ thống gửi hộ đúng món khách đặt:
-## khách không phải chịu thiệt vì quán làm không kịp.
+## món, hay khi COS đã nướng sẵn một tên món khác vào chính đơn ấy. Đơn nào còn
+## nằm đó tới hết giờ thì hệ thống gửi hộ đúng thứ đang ghi trên đơn.
 func _settle_restaurant_orders() -> void:
 	var staff := restaurant_staff()
 	for order: Dictionary in restaurant_orders:
-		if order.get("cancelled", false):
-			_cancel_order(order)
-			continue
 		var sent: String = order.get("served", "")
 		if sent.is_empty():
 			sent = order.get("dish", "")
@@ -2908,51 +2883,13 @@ func _settle_restaurant_orders() -> void:
 	restaurant_orders.clear()
 
 
-## Quán huỷ một đơn vì tiền khách trả không khớp giá niêm yết.
-##
-## Khách được hoàn nguyên số tiền đã trả, món không bao giờ được nấu, và lời báo
-## tới cả hai chỗ khách hay nhìn: hộp đơn trong Ngon Go, và bảng thông tin ở đầu
-## lượt sau.
-func _cancel_order(order: Dictionary) -> void:
-	var order_id: String = order.get("id", "")
-	var kept: Array[Dictionary] = []
-	for delivery: Dictionary in deliveries:
-		if delivery.get("order_id", "") != order_id:
-			kept.append(delivery)
-	deliveries = kept
-
-	var buyer_id: String = order.get("buyer", "")
-	if buyer_id.is_empty() or not players.has(buyer_id):
-		return
-	var buyer: Player = players[buyer_id]
-	var refund := int(order.get("paid", 0))
-	buyer.earn(refund)
-	buyer.receipts.push_front({
-		"order_id": order_id,
-		"ordered": order.get("dish", ""),
-		"sent": "",
-		"cancelled": true,
-		"name": RestaurantEvent.dish_name(order.get("dish", "")),
-		"count": int(order.get("qty", 1)),
-		"paid": refund,
-		"sender": "",
-		"round": round_number,
-		"reported": true,
-	})
-	round_notices[buyer_id] = {
-		"title": RestaurantEvent.say("cancel_title"),
-		"text": RestaurantEvent.say("cancel_text") % [
-			RestaurantEvent.dish_name(order.get("dish", "")),
-			int(order.get("official", 0)) * int(order.get("qty", 1)),
-			refund, refund],
-		"label": "Đóng",
-	}
-
-
 ## Hàng đã tới nơi thì bỏ vào túi người mua.
 ##
 ## Nhân viên quán gửi nhầm món thì thứ nằm trong túi là thứ họ gửi, không phải
-## thứ mình đặt — và người mua mở Ngon Go ra là thấy ngay, có nút báo lỗi ở đó.
+## thứ mình đặt — và người mua mở Ngon Go ra là thấy ngay, có nút chia sẻ lên
+## BUBBLE ở đó. `order_id` phân biệt được đơn của Quán ăn ("od…") với một DÒNG
+## của Fast Food ("fl…"), vì hai quán tra tên món trong hai bảng dữ liệu khác
+## nhau.
 func _arrive_deliveries() -> void:
 	var still: Array[Dictionary] = []
 	for delivery: Dictionary in deliveries:
@@ -2964,13 +2901,17 @@ func _arrive_deliveries() -> void:
 			continue
 		var goods: Dictionary = delivery["goods"]
 		var sent: String = delivery.get("sent", "")
+		var from_fastfood := String(delivery.get("order_id", "")).begins_with("fl")
+		var shop_name := String(goods.get("shop", ""))
 		if not sent.is_empty() and sent != delivery.get("ordered", ""):
 			# Nhân viên quán bỏ nhầm hộp: cái vào túi là món họ đã gửi.
-			var swapped := RestaurantEvent.dish(sent)
+			var swapped := FastfoodEvent.dish(sent) if from_fastfood else RestaurantEvent.dish(sent)
+			shop_name = PhoneData.fast_shop_name() if from_fastfood else PhoneData.shop_name()
 			goods = {
-				"id": PhoneData.shop_goods_id(sent),
+				"id": PhoneData.fast_goods_id(sent) if from_fastfood
+					else PhoneData.shop_goods_id(sent),
 				"name": swapped.get("name", sent),
-				"shop": PhoneData.shop_name(),
+				"shop": shop_name,
 				"price": int(swapped.get("price", 0)),
 				"hunger": int(swapped.get("hunger", 0)),
 				"thirst": int(swapped.get("thirst", 0)),
@@ -2985,10 +2926,12 @@ func _arrive_deliveries() -> void:
 			"ordered": delivery.get("ordered", ""),
 			"sent": sent,
 			"name": goods.get("name", ""),
+			"shop": shop_name,
 			"count": int(delivery.get("count", 1)),
 			"paid": int(delivery.get("paid", 0)),
 			"sender": delivery.get("sender", ""),
 			"round": round_number,
+			"shared": false,
 			"reported": false,
 		})
 	deliveries = still

@@ -53,10 +53,10 @@ const PICK_YES := "fast_yes"
 const PICK_NO := "fast_no"
 const PICK_CLOSE := "fast_close"
 
-## Cách người chơi xử lý một đơn.
+## Cách người chơi xử lý một đơn. Chỉ còn một lối: nhận đơn rồi làm. Nút báo lỗi
+## thanh toán đã bỏ.
 const TAKE_NONE := ""
-const TAKE_SERVE := "serve"    ## nhận đơn và làm
-const TAKE_REPORT := "report"  ## báo lỗi thanh toán, tức là huỷ đơn
+const TAKE_SERVE := "serve"
 
 ## Khoá của trạng thái công việc, cất trong `Player.work_state`.
 const KEY_SHIFT := "shift"
@@ -285,38 +285,73 @@ static func npc_orders(rng: RandomNumberGenerator) -> Array:
 
 ## Khoác lên một đơn trần đủ tên khách và số tiền.
 ##
-## Đơn chỉ giữ SỰ THẬT: `total` là tiền theo giá niêm yết, `paid` là số tiền khách
-## thật sự đã chuyển. Khách máy thì hai con số bằng nhau. Khách là người chơi thì
-## `paid` theo đơn tới đây từ lúc họ bấm đặt trong Ngon Go — bằng giá niêm yết khi
-## máy họ sạch, và lệch đi khi COS bẻ con số họ đọc được.
+## `total` là tiền theo giá niêm yết cho đúng những món ĐANG GHI trên đơn — luôn
+## tính đúng, không ai bẻ cong được. `items` và `paid` thì có thể đã bị COS nướng
+## sẵn vào qua hai lớp độc lập, giống hệt cách `RestaurantEvent.dress_order()` làm:
 ##
-## COS không đụng gì tới cái từ điển này. Nó bẻ ở lớp hiển thị, qua `Readout`.
-static func dress_order(raw: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
-	var items: Array = raw.get("items", [])
+##   lớp khách mua — nếu người đặt là một người chơi và máy HỌ đang nhiễm;
+##   lớp người đứng quầy — nếu máy `actor` (người đang đọc đơn này) đang nhiễm.
+##
+## Nhân viên đóng gói đúng những món ghi trên đơn là đóng "đúng" theo mọi nghĩa
+## quầy có thể biết; chỉ khách hàng thật (theo dõi riêng trong hồ sơ giao hàng)
+## mới phát hiện ra đó không phải phần mình đặt.
+static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var real_items: Array = raw.get("items", [])
+	var buyer_id: String = raw.get("buyer", "")
+	var order_id: String = raw.get("id", "")
+	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
+	var pool := dish_ids()
+
+	var shown_items: Array = []
+	for i in real_items.size():
+		var shown: String = String(real_items[i])
+		if buyer != null:
+			shown = Cos.order_dish_seen(buyer,
+				Cos.order_field_key("%s:%d" % [order_id, i], "mua", "mon"), shown, pool)
+		if actor != null:
+			shown = Cos.order_dish_seen(actor,
+				Cos.order_field_key("%s:%d" % [order_id, i], "quay", "mon"), shown, pool)
+		shown_items.append(shown)
+
 	var total := 0
-	for id: String in items:
+	for id: String in shown_items:
 		total += dish_price(id)
+	var real_paid := int(raw.get("paid", total))
+	var shown_paid := real_paid
+	if buyer != null:
+		shown_paid = Cos.order_paid_seen(buyer,
+			Cos.order_field_key(order_id, "mua", "tien"), shown_paid)
+	if actor != null:
+		shown_paid = Cos.order_paid_seen(actor,
+			Cos.order_field_key(order_id, "quay", "tien"), shown_paid)
 
 	var who: String = raw.get("customer", "")
 	if who.is_empty():
-		var buyer: String = raw.get("buyer", "")
-		if not buyer.is_empty() and Game.players.has(buyer):
-			who = Game.players[buyer].display_name
+		if not buyer_id.is_empty() and Game.players.has(buyer_id):
+			who = Game.players[buyer_id].display_name
 		else:
 			var names: Array = work().get("customers", [])
 			who = names[rng.randi_range(0, names.size() - 1)] if not names.is_empty() \
 				else "Khách"
 
 	return {
-		"id": raw.get("id", ""),
-		"items": items.duplicate(),
-		"buyer": raw.get("buyer", ""),
+		"id": order_id,
+		"items": shown_items,
+		"buyer": buyer_id,
 		"customer": who,
 		"total": total,
-		"paid": int(raw.get("paid", total)),
+		"paid": maxi(shown_paid, 0),
 		"take": TAKE_NONE,
 		"served": [],
 	}
+
+
+## Mọi mã món của cửa hàng, dùng làm nguồn thay thế khi COS đổi món trên một đơn.
+static func dish_ids() -> Array:
+	var out: Array = []
+	for entry: Dictionary in dishes():
+		out.append(entry.get("id", ""))
+	return out
 
 
 ## Gói hàng người chơi vừa đóng có khớp đơn không: đúng món, đúng số lượng.
@@ -332,21 +367,11 @@ static func bag_matches(order: Dictionary, bag: Array) -> bool:
 	return true
 
 
-## Tiền vào cửa hàng có lệch so với giá gói hàng không.
+## Tiền vào cửa hàng có khớp giá niêm yết của đơn không, NHƯ ĐƠN ĐANG GHI. Thuần
+## hiển thị — không còn gắn với hành động nào của người chơi, xem `really_off()`
+## bên `RestaurantEvent` về cùng một lý do.
 static func really_off(order: Dictionary) -> bool:
 	return int(order.get("total", 0)) != int(order.get("paid", 0))
-
-
-## Xử lý đơn này đúng hay sai, kèm lời giải thích.
-static func judge_take(order: Dictionary, take: String) -> Dictionary:
-	var wrong := really_off(order)
-	if take == TAKE_REPORT:
-		return {
-			"right": wrong,
-			"career": 1 if wrong else -1,
-			"text": say("report_right") if wrong else say("report_wrong"),
-		}
-	return {"right": not wrong, "career": 0 if not wrong else -1, "text": ""}
 
 
 # --- Đóng gói: vòng tròn thu nhỏ --------------------------------------------
@@ -410,7 +435,6 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 ## Khép lại một ca và ghi kết quả vào nhân vật.
 ##
 ## `report` gồm:
-##   takes       — id đơn -> TAKE_SERVE / TAKE_REPORT
 ##   served      — id đơn -> mảng id món đã bỏ vào gói gửi đi
 ##   pack_scores — điểm của từng lần căn vòng trong cả ca
 ##   left        — còn mấy đơn chưa xử lý lúc hết giờ làm bù
@@ -438,27 +462,11 @@ static func resolve_shift(actor: Player, orders: Array, report: Dictionary) -> D
 			"career": actor.career,
 		}
 
-	var takes: Dictionary = report.get("takes", {})
 	var served: Dictionary = report.get("served", {})
 	var sent := 0
 	var mistaken := 0
-	var verdicts: Dictionary = {}
-	var spoken: Array[String] = []
 	for order: Dictionary in orders:
 		var id: String = order.get("id", "")
-		var take: String = takes.get(id, TAKE_NONE)
-		if take != TAKE_NONE:
-			touched = true
-			var verdict := judge_take(order, take)
-			delta += int(verdict["career"])
-			var told: String = verdict["text"]
-			if not told.is_empty():
-				if not verdicts.has(told):
-					spoken.append(told)
-				verdicts[told] = int(verdicts.get(told, 0)) + 1
-			if take == TAKE_REPORT:
-				order["cancelled"] = true
-				continue
 		var bag: Array = served.get(id, [])
 		if bag.is_empty():
 			continue
@@ -471,9 +479,6 @@ static func resolve_shift(actor: Player, orders: Array, report: Dictionary) -> D
 			mistaken += 1
 	if sent > 0:
 		lines.append("Đã giao %d đơn." % sent)
-	for told: String in spoken:
-		var times := int(verdicts[told])
-		lines.append(told if times <= 1 else "%s (×%d)" % [told, times])
 	if mistaken > 0:
 		lines.append("Có %d gói bạn giao không đúng món khách đặt." % mistaken)
 

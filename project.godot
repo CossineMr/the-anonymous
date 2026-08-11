@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 I18n="*res://scripts/i18n.gd"
 Sfx="*res://scripts/sfx.gd"
+Music="*res://scripts/music.gd"
 Game="*res://scripts/game_state.gd"
 Lobby="*res://scripts/lobby.gd"
 Fade="*res://scripts/transition.gd"

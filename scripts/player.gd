@@ -168,12 +168,18 @@ var fresh_goods: int = 0
 var authored: Dictionary = {}
 
 ## Nhật ký hoạt động, mới nhất nằm đầu. Mỗi dòng:
-## { "date": String, "time": String, "coord": Vector2i, "kind": String,
-##   "text": String, "shared": bool }
+## { "id": String, "date": String, "time": String, "coord": Vector2i,
+##   "kind": String, "text": String, "shared": bool }
 ##
 ## Nhật ký dựng ở Giai đoạn Thực thi từ những con số bốc theo hạt giống ván nên
-## máy nào cũng ghi ra đúng một cuốn như nhau.
+## máy nào cũng ghi ra đúng một cuốn như nhau — "id" cũng vậy, đánh số theo thứ
+## tự ghi nên mọi máy gắn cùng một mã cho cùng một dòng.
 var history: Array[Dictionary] = []
+
+## Bộ đếm để gắn "id" cho từng dòng nhật ký mới. Chỉ dùng để phân biệt dòng nọ
+## với dòng kia trong đúng lượt vừa đăng — khoá nút đăng lại của một dòng thì
+## phải biết chắc đang khoá đúng dòng đó, không lẫn sang dòng khác trùng chữ.
+var _history_seq: int = 0
 
 ## Những điều đã gặp ở ô đang đứng nhưng chưa vào nhật ký. Chuyện ở một ô chỉ
 ## được chốt lại khi người chơi đã rời khỏi đó.
@@ -678,6 +684,8 @@ func item_count() -> int:
 
 ## Ghi thêm một dòng vào nhật ký. Dòng mới nhất nằm đầu danh sách.
 func remember(entry: Dictionary) -> void:
+	entry["id"] = "hist:%d" % _history_seq
+	_history_seq += 1
 	history.push_front(entry)
 
 

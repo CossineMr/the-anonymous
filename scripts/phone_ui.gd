@@ -17,6 +17,9 @@ signal ride_requested()
 ## Người chơi vừa bấm đặt cả giỏ hàng trong ứng dụng đồ ăn. Mỗi dòng { id, qty }.
 signal ordered(lines: Array)
 
+## Người chơi vừa bấm chia sẻ một biên nhận giao sai lên BUBBLE.
+signal shared_wrong_order(receipt_id: String)
+
 ## Người chơi bấm nút gọi cấp cứu.
 signal emergency_called()
 
@@ -670,6 +673,8 @@ func _page_node(page_id: String) -> Control:
 		"food":
 			var food := PhoneFood.new()
 			food.ordered.connect(func(lines: Array) -> void: ordered.emit(lines))
+			food.shared_wrong_order.connect(func(receipt_id: String) -> void:
+				shared_wrong_order.emit(receipt_id))
 			page = food
 		"ride":
 			var ride := PhoneRide.new()

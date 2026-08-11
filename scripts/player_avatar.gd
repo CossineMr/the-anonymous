@@ -10,7 +10,7 @@ extends Control
 enum State {
 	THINKING,  ## Chưa chốt lượt
 	CONFIRMED, ## Đã chốt lượt
-	GONE,      ## Đã rời phòng giữa ván
+	GONE,      ## Đang mất kết nối giữa ván — không chủ ý rời, chỉ đang vắng
 	OUT,       ## Đã mất trái tim cuối cùng và bị loại
 }
 
@@ -66,7 +66,8 @@ func _refresh_tooltip() -> void:
 		State.CONFIRMED:
 			tooltip_text = "%s — đã chốt lượt." % who
 		State.GONE:
-			tooltip_text = "%s — đã rời phòng. Lượt của họ được tính là đứng yên." % who
+			tooltip_text = "%s — đang mất kết nối. Lượt của họ được tính là đứng yên, " \
+				% who + "và cả bàn không phải chờ họ nữa."
 		State.OUT:
 			tooltip_text = "%s — đã mất trái tim cuối cùng và bị loại khỏi ván." % who
 		_:

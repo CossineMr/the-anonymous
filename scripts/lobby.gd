@@ -10,6 +10,7 @@ extends Node
 ## cần cùng mạng LAN là vào được; chơi qua Internet thì chủ phòng mở cổng PORT.
 
 signal roster_changed(roster: Array)
+signal departed_changed(departed: Array)
 signal connection_failed(reason: String)
 signal disconnected()
 signal match_started()
@@ -31,6 +32,12 @@ const CODE_LENGTH := 7
 ## roster: mảng { id: String, name: String }, thứ tự = thứ tự người chơi. Nghề
 ## nghiệp không nằm ở đây vì ván chơi mới là bên bốc nghề khi khởi tạo.
 var roster: Array = []
+
+## Mã người chơi đã CHỦ Ý bấm rời ván, phân biệt với người chỉ đang mất kết
+## nối. Chủ ý rời thì coi như bỏ ghế hẳn: không đợi họ nữa, và bàn đấu xoá luôn
+## avatar của họ. Mất kết nối ngoài ý muốn thì không nằm trong danh sách này —
+## họ chỉ tạm vắng, avatar vẫn còn đó cho tới khi nối lại hoặc ván kết thúc.
+var departed: Array = []
 var room_code: String = ""
 var local_name: String = ""
 var is_host: bool = false
@@ -183,12 +190,25 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = null
 	_online = false
 	roster.clear()
+	departed.clear()
 	room_code = ""
 	is_host = false
 	match_seed = 0
 	in_match = false
 	planning_left = 0.0
 	paused = false
+
+
+## Chủ ý rời một ván ĐANG CHƠI: báo cho chủ phòng biết trước khi ngắt kết nối,
+## để ghế của mình được bỏ trống hẳn thay vì để cả bàn ngồi chờ một người không
+## quay lại nữa. Gọi hàm này thay vì `leave()` thẳng từ màn hình ván đấu.
+func leave_match() -> void:
+	if in_match:
+		if is_host:
+			_mark_departed(local_player_id())
+		elif is_online():
+			_request_leave.rpc_id(1, local_player_id())
+	leave()
 
 
 ## Chủ phòng bấm bắt đầu: chốt hạt giống rồi phát cho mọi máy.
@@ -292,8 +312,42 @@ func send_shift(report: Dictionary) -> void:
 func _check_round_end() -> void:
 	if Game.is_over():
 		return
-	if is_authority() and Game.everyone_confirmed():
+	if is_authority() and waiting_for().is_empty():
 		_finish_round()
+
+
+## Ai còn phải chờ để chốt lượt: chỉ những người CÒN THẬT SỰ TRONG VÁN mà chưa
+## quyết. Người đã chủ ý rời (`departed`) hoặc đang mất kết nối (không còn
+## trong `roster`) thì không tính vào đây nữa — chờ một ghế trống thì lượt nào
+## cũng chỉ hết được nhờ đồng hồ chạy cạn, không thì cả bàn phải chờ hết giờ
+## suy nghĩ chỉ vì một người không còn ở đó.
+func waiting_for() -> Array:
+	var out: Array = []
+	for id: String in Game.living():
+		if departed.has(id):
+			continue
+		if is_online() and not _present(id):
+			continue
+		if not Game.has_confirmed(id):
+			out.append(id)
+	return out
+
+
+func _present(player_id: String) -> bool:
+	for entry: Dictionary in roster:
+		if entry.get("id", "") == player_id:
+			return true
+	return false
+
+
+## Đánh dấu một người đã chủ ý rời ván, và bỏ họ khỏi danh sách còn phải chờ.
+func _mark_departed(player_id: String) -> void:
+	if not departed.has(player_id):
+		departed.append(player_id)
+	if is_online():
+		_sync_departed.rpc(departed)
+	departed_changed.emit(departed)
+	_check_round_end()
 
 
 ## Chốt lượt: ai chưa quyết thì áp quy tắc mặc định, rồi phát cho mọi máy cùng
@@ -358,6 +412,22 @@ func _register_player(player_name: String) -> void:
 func _sync_roster(new_roster: Array) -> void:
 	roster = new_roster
 	roster_changed.emit(roster)
+
+
+## Một máy khách báo trước là mình sắp rời ván, ngay trước khi ngắt kết nối —
+## xem `leave_match()`.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_leave(player_id: String) -> void:
+	if not is_host:
+		return
+	_mark_departed(player_id)
+
+
+## Máy chủ phát danh sách người đã chủ ý rời.
+@rpc("authority", "call_remote", "reliable")
+func _sync_departed(new_departed: Array) -> void:
+	departed = new_departed
+	departed_changed.emit(departed)
 
 
 ## Máy chủ phát lệnh bắt đầu ván kèm hạt giống dùng chung.

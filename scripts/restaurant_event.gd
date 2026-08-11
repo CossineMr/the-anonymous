@@ -65,10 +65,11 @@ const PHASE_COOK := "cook"       ## đủ nguyên liệu, đang canh lửa
 const PHASE_PLATE := "plate"     ## món đã ra lò, chờ gửi khách
 const PHASE_DONE := "done"       ## ca đã khép lại
 
-## Cách người chơi xử lý đơn.
+## Cách người chơi xử lý đơn. Chỉ còn một lối: nhận đơn rồi nấu. Nút báo sai
+## thanh toán đã bỏ — số tiền trên thẻ đơn giờ chỉ để đọc, không còn gắn với một
+## quyết định nào của người chơi.
 const TAKE_NONE := ""
 const TAKE_CONFIRM := "confirm"
-const TAKE_REPORT := "report"
 
 ## Khoá của trạng thái công việc, cất trong `Player.work_state`.
 const KEY_SHIFT := "shift"         ## đã làm xong bao nhiêu ca
@@ -369,49 +370,61 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 
 ## Khoác lên một đơn trần (chỉ có món, số lượng, người mua) đủ tên khách và tiền.
 ##
-## ĐƠN HÀNG CHỈ GIỮ SỰ THẬT, đúng nguyên tắc bảo toàn dữ liệu của COS. Hai con số
-## nằm đây đều là chuyện có thật, cả bàn đồng ý với nhau:
+## `official` là giá quán niêm yết cho một suất — KHÔNG BAO GIỜ bị đụng tới, nó
+## là điểm tựa duy nhất người chơi còn đối chiếu được (cùng với tấm menu ở khu 2,
+## cũng đọc thẳng từ đây). `dish` và `paid` thì có thể đã bị COS nướng sẵn vào,
+## qua hai lớp độc lập:
 ##
-##   official — giá quán niêm yết cho một suất, không ai bẻ cong được;
-##   paid     — số tiền khách THẬT SỰ đã chuyển cho cả đơn.
+##   lớp khách mua — nếu người đặt là một người chơi và máy HỌ đang nhiễm, đơn tới
+##                   quầy có thể ghi một món khác hẳn với món họ thật sự bấm, và
+##                   một số tiền khác với số tiền họ thật sự đã trả;
+##   lớp người đứng quầy — nếu máy người ĐANG ĐỌC đơn này nhiễm, hai con số ấy có
+##                   thể lệch thêm một lần nữa, độc lập với lớp trên.
 ##
-## Khách máy thì hai con số luôn khớp: `paid = official × qty`. Khách là người
-## chơi thì `paid` là số tiền họ đã trả — bằng giá niêm yết khi máy họ sạch, và
-## lệch đi khi COS bẻ con số họ đọc được lúc bấm đặt. Chênh lệch giữa hai con số
-## là một sự kiện có thật, không phải một ảo giác của riêng ai.
-##
-## Lời nói dối thì không nằm ở đây mà nằm trọn trong lớp hiển thị: `Cos.rebend()`
-## ghi lệnh bẻ vào `Readout`, và màn hình của người đứng quầy đọc hai con số qua
-## đó. Nhờ vậy người đứng quầy đang nhiễm COS nhìn một đơn hoàn toàn sạch mà thấy
-## lệch — còn tấm menu ở khu 2 thì không đi qua `Readout`, nên nó là chỗ duy nhất
-## đối chiếu được.
-static func dress_order(_actor: Player, raw: Dictionary,
+## Vì hai lớp nướng thẳng vào dữ liệu ngay lúc đơn dựng lên, người đứng quầy nấu
+## đúng thứ ghi trên đơn là nấu "đúng" theo mọi nghĩa quầy có thể biết — chỉ có
+## khách hàng thật sự (được ghi lại riêng, độc lập, trong hồ sơ giao hàng) mới có
+## thể phát hiện ra đó không phải món mình đặt.
+static func dress_order(actor: Player, raw: Dictionary,
 		rng: RandomNumberGenerator) -> Dictionary:
-	var picked: String = raw.get("dish", "")
+	var real_dish: String = raw.get("dish", "")
 	var qty := maxi(int(raw.get("qty", 1)), 1)
+	var buyer_id: String = raw.get("buyer", "")
 	var customers: Array = work().get("customers", [])
 	var who: String = raw.get("customer", "")
 	if who.is_empty():
-		var buyer: String = raw.get("buyer", "")
-		if not buyer.is_empty() and Game.players.has(buyer):
-			who = Game.players[buyer].display_name
+		if not buyer_id.is_empty() and Game.players.has(buyer_id):
+			who = Game.players[buyer_id].display_name
 		elif not customers.is_empty():
 			who = customers[rng.randi_range(0, customers.size() - 1)]
 		else:
 			who = "Khách"
 
-	var official := official_price(picked)
+	var official := official_price(real_dish)
+	var order_id: String = raw.get("id", "")
 	# Khách máy trả đúng giá. Khách là người chơi thì số tiền đã theo đơn tới đây
 	# từ lúc họ bấm đặt trong Ngon Go — xem `GameState._queue_delivery()`.
-	var paid := int(raw.get("paid", official * qty))
+	var shown_paid := int(raw.get("paid", official * qty))
+	var shown_dish := real_dish
+	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
+	if buyer != null:
+		shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
+			shown_paid)
+		shown_dish = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
+			shown_dish, menu())
+	if actor != null:
+		shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
+			shown_paid)
+		shown_dish = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
+			shown_dish, menu())
 	return {
-		"id": raw.get("id", ""),
-		"dish": picked,
+		"id": order_id,
+		"dish": shown_dish,
 		"qty": qty,
-		"buyer": raw.get("buyer", ""),
+		"buyer": buyer_id,
 		"customer": who,
 		"official": official,
-		"paid": maxi(paid, 0),
+		"paid": maxi(shown_paid, 0),
 		# Nhân viên đã xử lý đơn này chưa, và đã bỏ món gì vào hộp.
 		"take": TAKE_NONE,
 		"served": "",
@@ -438,43 +451,15 @@ static func dish_for_ingredients(basket: Array) -> String:
 	return ""
 
 
-## Hai con số trên thẻ đơn NHƯ NGƯỜI CHƠI ĐỌC ĐƯỢC có lệch nhau không.
+## Số tiền khách trả có khớp giá niêm yết không, NHƯ ĐƠN ĐANG GHI.
 ##
-## Đây là câu hỏi của MÀN HÌNH, không phải một tính chất của đơn: nó đi qua
-## `Readout` đúng như chỗ vẽ, nên máy nhiễm COS đọc ra lệch mà máy sạch đọc ra
-## khớp, trên cùng một đơn. Đơn lệch thật hay không thì hỏi `really_off()` — và
-## người chơi không bao giờ được thấy câu trả lời ấy.
-static func looks_off(order: Dictionary) -> bool:
-	var id: String = order.get("id", "")
-	var qty := maxi(int(order.get("qty", 1)), 1)
-	var shown_total := Readout.amount(Readout.SCOPE_RESTAURANT, id,
-		Readout.FIELD_TOTAL, int(order.get("official", 0)) * qty)
-	var shown_paid := Readout.amount(Readout.SCOPE_RESTAURANT, id,
-		Readout.FIELD_PAID, int(order.get("paid", 0)))
-	return shown_total != shown_paid
-
-
-## Tiền vào quán có thật sự lệch so với giá chính thức không. Đây mới là sự thật,
-## và người chơi thì không được thấy nó.
+## Đây là câu hỏi thuần hiển thị: người đứng quầy không còn cách nào hành động
+## dựa trên câu trả lời — không có nút báo lỗi nữa — nên hàm này chỉ còn dùng để
+## tô màu con số trên thẻ đơn. `official` không bao giờ bị đụng; `paid` thì có
+## thể đã bị COS nướng vào từ lúc đơn dựng lên, xem `dress_order()`.
 static func really_off(order: Dictionary) -> bool:
 	return int(order.get("official", 0)) * int(order.get("qty", 1)) \
 		!= int(order.get("paid", 0))
-
-
-## Cách xử lý đơn này có đúng không, và kèm theo lời giải thích.
-static func judge_take(order: Dictionary, take: String) -> Dictionary:
-	var wrong := really_off(order)
-	if take == TAKE_REPORT:
-		return {
-			"right": wrong,
-			"career": 1 if wrong else -1,
-			"text": say("report_right") if wrong else say("report_wrong"),
-		}
-	return {
-		"right": not wrong,
-		"career": 0 if not wrong else -1,
-		"text": say("confirm_right") if not wrong else say("confirm_missed"),
-	}
 
 
 # --- Bếp --------------------------------------------------------------------
@@ -543,7 +528,6 @@ static func resolve_apply(actor: Player, rng: RandomNumberGenerator) -> Dictiona
 ## Khép lại một ca làm và ghi kết quả vào nhân vật.
 ##
 ## `report` là thứ máy của người làm gửi tới, gồm:
-##   takes       — id đơn -> TAKE_CONFIRM / TAKE_REPORT
 ##   served      — id đơn -> id món đã bỏ vào hộp gửi đi
 ##   cook_scores — điểm của từng lần canh lửa trong cả ca
 ##   overtime    — có đơn nào bỏ dở tới lúc hết giờ không
@@ -561,33 +545,15 @@ static func resolve_shift(actor: Player, orders: Array,
 	var delta := 0
 	var touched := false
 
-	# Cách xử lý từng đơn: nhận hay báo sai tiền.
-	var takes: Dictionary = report.get("takes", {})
+	# Đơn chỉ còn một lối xử lý: nhận rồi nấu. Thẻ đơn vẫn có thể ghi sai tiền hay
+	# sai tên món (COS đã nướng sẵn vào lúc đơn dựng lên), nhưng người chơi không
+	# còn nút nào để hành động khác đi — họ chỉ nấu đúng thứ đang ghi trên thẻ.
 	var served: Dictionary = report.get("served", {})
 	var sent := 0
 	var mistaken := 0
 	var takings := 0
-	# Mỗi cách xử lý đơn có lời riêng của nó — xác nhận đúng, xác nhận cho lọt,
-	# báo đúng, báo nhầm. Gom theo lời chứ không gom theo đúng/sai, nếu không thì
-	# một đơn xác nhận đúng lại bị kể thành "bạn báo sai thanh toán".
-	var verdicts: Dictionary = {}
-	var spoken: Array[String] = []
 	for order: Dictionary in orders:
 		var id: String = order.get("id", "")
-		var take: String = takes.get(id, TAKE_NONE)
-		if take != TAKE_NONE:
-			touched = true
-			var verdict := judge_take(order, take)
-			delta += int(verdict["career"])
-			var told: String = verdict["text"]
-			if not verdicts.has(told):
-				spoken.append(told)
-			verdicts[told] = int(verdicts.get(told, 0)) + 1
-			# Báo sai thanh toán là huỷ đơn: quán không nấu món cho một đơn mà
-			# tiền vào không khớp. Khách được hoàn tiền và nhận thông báo.
-			if take == TAKE_REPORT:
-				order["cancelled"] = true
-				continue
 		var box: String = served.get(id, "")
 		if box.is_empty():
 			continue
@@ -597,16 +563,13 @@ static func resolve_shift(actor: Player, orders: Array,
 		sent += 1
 		if box == order.get("dish", ""):
 			state[KEY_SERVED] = int(state.get(KEY_SERVED, 0)) + 1
-			# Doanh thu chỉ tính những đơn giao trót lọt: hộp gửi nhầm hay đơn bị
-			# huỷ thì quán không thu được đồng nào.
+			# Doanh thu chỉ tính những đơn giao trót lọt: hộp gửi nhầm thì quán
+			# không thu được đồng nào.
 			takings += int(order.get("paid", 0))
 		else:
 			mistaken += 1
 	if sent > 0:
 		lines.append("Đã gửi %d đơn." % sent)
-	for told: String in spoken:
-		var times := int(verdicts[told])
-		lines.append(told if times <= 1 else "%s (×%d)" % [told, times])
 	if mistaken > 0:
 		lines.append("Có %d hộp bạn gửi không đúng món khách đặt." % mistaken)
 

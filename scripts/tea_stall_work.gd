@@ -36,6 +36,9 @@ extends Control
 signal shift_reported(report: Dictionary)
 signal changed()
 
+## Người chơi bấm chia sẻ thông tin một thẻ đơn lên BUBBLE.
+signal shared_order(order_id: String)
+
 ## Mọi tên đồ uống và số tiền trên màn này đi qua `Readout` dưới cái tên ấy, để cơ
 ## chế COS về sau chỉ tay được vào đúng một ô chữ của đúng màn hình này.
 const SCOPE := Readout.SCOPE_TEA_STALL
@@ -50,9 +53,14 @@ const ACCENT := Color("#f0c674")
 const GOOD := Color("#7fc97f")
 const BAD := Color("#e0574f")
 
-const FONT_TITLE := 15
-const FONT_BODY := 14
-const FONT_NOTE := 12
+const FONT_TITLE := 16
+const FONT_BODY := 15
+const FONT_NOTE := 13
+
+## Khung CÔNG THỨC là chỗ người chơi đọc nhiều nhất trong lúc pha — chữ ở đây
+## phải to hơn hẳn phần còn lại của màn hình, không đi chung cỡ FONT_NOTE nữa.
+const FONT_RECIPE_HEAD := 16
+const FONT_RECIPE_STEP := 14
 
 const PANTRY_WIDTH := 240.0
 const ORDER_WIDTH := 300.0
@@ -134,8 +142,13 @@ func report() -> Dictionary:
 	}
 
 
+## Đơn đã gửi hết từ trước nhưng lượt chưa chốt thì chốt luôn — xem chú thích
+## tương ứng ở `RestaurantWork.start_overtime()`.
 func start_overtime() -> void:
-	if reported or is_done():
+	if reported:
+		return
+	if is_done():
+		finish()
 		return
 	overtime = true
 	overtime_left = TeaStallEvent.overtime_seconds()
@@ -380,7 +393,7 @@ func _refresh_recipe() -> void:
 		if not drink.is_empty():
 			var head := Label.new()
 			head.text = Readout.name_of(SCOPE, current, TeaStallEvent.drink_name(drink))
-			head.add_theme_font_size_override("font_size", FONT_BODY)
+			head.add_theme_font_size_override("font_size", FONT_RECIPE_HEAD)
 			head.add_theme_color_override("font_color", _live_color())
 			_recipe_box.add_child(head)
 			for line: String in TeaStallEvent.recipe_lines(drink):
@@ -392,18 +405,19 @@ func _refresh_recipe() -> void:
 	for entry: Dictionary in TeaStallEvent.drinks():
 		var name_line := Label.new()
 		name_line.text = entry.get("name", "")
-		name_line.add_theme_font_size_override("font_size", FONT_NOTE)
+		name_line.add_theme_font_size_override("font_size", FONT_RECIPE_HEAD)
 		name_line.add_theme_color_override("font_color", ACCENT)
 		_recipe_box.add_child(name_line)
 		for line: String in TeaStallEvent.recipe_lines(entry.get("id", "")):
 			_recipe_box.add_child(_step(line, MUTED))
 
 
-## Một dòng của công thức, thụt vào cho dễ đọc.
+## Một dòng của công thức, thụt vào cho dễ đọc. Cỡ chữ riêng, lớn hơn hẳn phần
+## còn lại của màn hình — đây là chỗ người chơi đọc nhiều nhất trong lúc pha.
 func _step(text: String, tint: Color) -> Label:
 	var label := Label.new()
 	label.text = "   %s" % text
-	label.add_theme_font_size_override("font_size", FONT_NOTE)
+	label.add_theme_font_size_override("font_size", FONT_RECIPE_STEP)
 	label.add_theme_color_override("font_color", tint)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
@@ -427,6 +441,47 @@ func _wanted_marks() -> Dictionary:
 	return marks
 
 
+## Bước phải làm NGAY BÂY GIỜ cho món của đơn đang chọn, đi theo đúng thứ tự
+## `TeaStallEvent.recipe_lines()` đọc ra — bước đầu chưa xong thì bước sau chưa
+## tính tới. Rỗng nếu chưa chọn đơn nào, hoặc mọi thứ ly cần đã đủ trong ly rồi.
+##
+## Trả về:
+##   raw     — nguyên liệu sống cần bấm/kéo lúc này (từ kệ)
+##   station — ô thao tác đang là đích, rỗng nếu bước này không đụng tới ô nào
+##   cup     — bước này có kết thúc bằng một cú thả THẲNG vào ly không (nguyên
+##             liệu sống, hoặc thành phẩm đã sẵn ở một ô thao tác)
+func _active_step(drink_id: String) -> Dictionary:
+	var out := {"raw": [], "station": "", "cup": false}
+	if drink_id.is_empty():
+		return out
+	for item: String in TeaStallEvent.drink_cup(drink_id):
+		if cup.has(item):
+			continue
+		var made_entry := TeaStallEvent.product(item)
+		if made_entry.is_empty():
+			# Nguyên liệu sống ráp thẳng vào ly, không qua ô thao tác nào.
+			out["raw"] = [item]
+			out["cup"] = true
+			return out
+		var station_id: String = made_entry.get("station", "")
+		if String(made.get(station_id, "")) == item:
+			# Thành phẩm đã sẵn ở ô thao tác, chỉ còn việc kéo nó xuống ly.
+			out["station"] = station_id
+			out["cup"] = true
+			return out
+		# Thành phẩm chưa ra: bước hiện tại là bỏ nốt nguyên liệu còn thiếu vào
+		# đúng ô thao tác của nó.
+		var bag: Array = bags.get(station_id, [])
+		var missing: Array = []
+		for need_id: String in made_entry.get("needs", []):
+			if not bag.has(need_id):
+				missing.append(need_id)
+		out["raw"] = missing
+		out["station"] = station_id
+		return out
+	return out
+
+
 func _refresh_pantry() -> void:
 	for child in _pantry_box.get_children():
 		_pantry_box.remove_child(child)
@@ -441,17 +496,22 @@ func _refresh_pantry() -> void:
 	# theo màu thì nguyên liệu của cái đơn kia cũng sáng lên oan.
 	var live := ""
 	var wanted: Array = []
+	var step := {}
 	if not current.is_empty():
 		var order := _order(current)
 		if not order.is_empty():
 			live = String(order.get("color", ""))
-			wanted = TeaStallEvent.raw_needs(order.get("drink", ""))
+			var drink: String = order.get("drink", "")
+			wanted = TeaStallEvent.raw_needs(drink)
+			step = _active_step(drink)
+	var active_raw: Array = step.get("raw", [])
 	for entry: Dictionary in TeaStallEvent.ingredients():
 		var item_id: String = entry.get("id", "")
 		var chip := ItemChip.new(item_id)
 		chip.marks = marks.get(item_id, [])
 		chip.live = live
 		chip.wanted = wanted.has(item_id)
+		chip.active = active_raw.has(item_id)
 		_pantry_box.add_child(chip)
 
 
@@ -460,8 +520,11 @@ func _refresh_stations() -> void:
 	# khác nhau — Trà tắc vừa PHA vừa VẮT — nên chỗ này hỏi cả công thức chứ không
 	# hỏi một ô duy nhất như bản trước.
 	var live: Array = []
+	var active_station := ""
 	if not current.is_empty():
-		live = _stations_of(_order(current).get("drink", ""))
+		var drink: String = _order(current).get("drink", "")
+		live = _stations_of(drink)
+		active_station = String(_active_step(drink).get("station", ""))
 	for child in _station_row.get_children():
 		var station := child as StationBox
 		if station == null:
@@ -469,6 +532,7 @@ func _refresh_stations() -> void:
 		station.items = bags.get(station.station_id, [])
 		station.product = String(made.get(station.station_id, ""))
 		station.tint = _live_color() if live.has(station.station_id) else PANEL_LINE
+		station.active = station.station_id == active_station
 		station.queue_redraw()
 
 
@@ -488,6 +552,8 @@ func _stations_of(drink_id: String) -> Array:
 func _refresh_cup() -> void:
 	_cup_slot.items = cup
 	_cup_slot.drink = TeaStallEvent.cup_of(cup)
+	_cup_slot.active = not current.is_empty() \
+		and bool(_active_step(_order(current).get("drink", "")).get("cup", false))
 	_cup_slot.tint = _live_color()
 	_cup_slot.queue_redraw()
 	if cup.is_empty():
@@ -511,12 +577,64 @@ func _refresh_orders() -> void:
 		_order_box.add_child(_note(tr("Chưa có khách nào gọi nước.")))
 		return
 	for order: Dictionary in orders:
-		var card := OrderCard.new(order)
-		card.picked = order.get("id", "") == current
-		card.done = served.has(order.get("id", ""))
-		card.chosen.connect(_on_order_chosen)
-		card.given.connect(_on_order_given)
-		_order_box.add_child(card)
+		_order_box.add_child(_order_card(order))
+
+
+## Một thẻ đơn, cùng khuôn với Quán ăn / Fast Food / Quán Cà phê: tên khách, món
+## gọi, giá niêm yết, số tiền khách đã trả. Bấm vào thẻ để chọn nó, kéo ly thả
+## vào để giao — không có nút báo lỗi nào ở đây, quầy này chưa từng có.
+func _order_card(order: Dictionary) -> Control:
+	var id: String = order.get("id", "")
+	var done := served.has(id)
+	var picked := id == current
+	var tint := Color(String(order.get("color", "#e0b84f")))
+
+	var card := OrderCard.new(order)
+	card.picked = picked
+	card.done = done
+	card.chosen.connect(_on_order_chosen)
+	card.given.connect(_on_order_given)
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = CARD
+	style.set_corner_radius_all(8)
+	if done:
+		style.border_color = PANEL_LINE
+	else:
+		style.border_color = tint
+	style.set_border_width_all(3 if picked else (2 if done else 1))
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	card.add_theme_stylebox_override("panel", style)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	card.add_child(column)
+
+	var official := int(order.get("price", 0))
+	var paid := int(order.get("paid", official))
+	column.add_child(PhoneData.line(String(order.get("customer", "Khách")),
+		MUTED if done else (tint if picked else TEXT), FONT_BODY))
+	column.add_child(PhoneData.line(TeaStallEvent.drink_name(order.get("drink", "")),
+		MUTED if done else TEXT, FONT_BODY))
+	column.add_child(PhoneData.line("Giá niêm yết: %s" % Readout.plain_money(official),
+		MUTED, FONT_NOTE))
+	column.add_child(PhoneData.line("Khách đã trả: %s" % Readout.plain_money(paid),
+		MUTED if official == paid else BAD, FONT_NOTE))
+
+	if done:
+		column.add_child(PhoneData.line(TeaStallEvent.say("order_done"), GOOD, FONT_NOTE, true))
+	elif picked:
+		column.add_child(PhoneData.line(TeaStallEvent.say("order_picked"), tint, FONT_NOTE, true))
+
+	var share := Button.new()
+	share.text = tr("Chia sẻ lên BUBBLE")
+	share.add_theme_font_size_override("font_size", FONT_NOTE)
+	share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
+	column.add_child(share)
+	return card
 
 
 func _refresh_clock() -> void:
@@ -610,6 +728,9 @@ func _on_cup_clear() -> void:
 
 
 ## Kéo ly vào một thẻ đơn.
+##
+## Giao hết khách KHÔNG tự động chốt lượt nữa — xem chú thích tương ứng ở
+## `RestaurantWork._on_dish_served()`.
 func _on_order_given(order_id: String, drink_id: String) -> void:
 	if reported:
 		return
@@ -625,8 +746,6 @@ func _on_order_given(order_id: String, drink_id: String) -> void:
 	if current == order_id:
 		current = ""
 	refresh()
-	if is_done():
-		finish()
 
 
 # --- Khu 1: một nguyên liệu trên kệ -----------------------------------------
@@ -636,6 +755,7 @@ func _on_order_given(order_id: String, drink_id: String) -> void:
 class ItemChip extends Control:
 	const HEIGHT := 34.0
 	const DOT := 5.0
+	const PULSE_SECONDS := 0.85
 
 	var item_id: String
 	var marks: Array = []
@@ -645,18 +765,40 @@ class ItemChip extends Control:
 	var live: String = ""
 	var wanted: bool = false
 
+	## Đây có đúng là thứ CẦN NGAY BÂY GIỜ cho bước đang làm dở không — khác
+	## `wanted`, vốn chỉ nói "có trong công thức", không nói "cần lúc này". Chỉ
+	## nguyên liệu của bước hiện tại mới nhấp nháy; cả công thức sáng cùng lúc thì
+	## người mới vào nghề không biết bắt đầu từ đâu.
+	var active: bool = false
+
+	var _time: float = 0.0
+
 	func _init(item_id_: String) -> void:
 		item_id = item_id_
 		custom_minimum_size = Vector2(0.0, HEIGHT)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		tooltip_text = TeaStallEvent.item_name(item_id)
 
+	func _process(delta: float) -> void:
+		if not active or not is_visible_in_tree():
+			return
+		_time += delta
+		queue_redraw()
+
 	func _draw() -> void:
 		var font := get_theme_default_font()
 		var box := Rect2(Vector2.ZERO, size)
 		var glow := wanted and not live.is_empty()
 		draw_rect(box, Color("#222735"))
-		draw_rect(box, Color(live) if glow else Color("#3a3f4c"), false, 2.0 if glow else 1.0)
+		var line_color := Color(live) if glow else Color("#3a3f4c")
+		if active and glow:
+			# Bước đang cần đúng nguyên liệu này: viền nhấp nháy để mắt bắt được
+			# ngay, không phải dò cả kệ.
+			var swell := sin(fmod(_time, PULSE_SECONDS) / PULSE_SECONDS * PI)
+			line_color.a = 0.2 + 0.8 * swell
+			draw_rect(box, line_color, false, 4.0)
+		else:
+			draw_rect(box, line_color, false, 2.0 if glow else 1.0)
 		draw_string(font, Vector2(10.0, size.y * 0.66),
 			TeaStallEvent.item_name(item_id),
 			HORIZONTAL_ALIGNMENT_LEFT, size.x - 60.0, 13,
@@ -688,15 +830,29 @@ class StationBox extends Control:
 	signal dropped(station_id: String, item_id: String)
 	signal cleared(station_id: String)
 
+	const PULSE_SECONDS := 0.85
+
 	var station_id: String
 	var items: Array = []
 	var product: String = ""
 	var tint: Color = Color("#f0c674")
 
+	## Ô này có đang là chỗ của bước hiện tại không — xem chú thích ở
+	## `ItemChip.active`.
+	var active: bool = false
+
+	var _time: float = 0.0
+
 	func _init(station_id_: String) -> void:
 		station_id = station_id_
 		custom_minimum_size = Vector2(96.0, 120.0)
 		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _process(delta: float) -> void:
+		if not active or not is_visible_in_tree():
+			return
+		_time += delta
+		queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
@@ -728,7 +884,14 @@ class StationBox extends Control:
 		var box := Rect2(Vector2.ZERO, size)
 		draw_rect(box, Color("#1a1e27"))
 		var ready := not product.is_empty()
-		draw_rect(box, Color("#7fc97f") if ready else tint, false, 2.0 if ready else 1.0)
+		if active and not ready:
+			# Ô này là chỗ của bước hiện tại, và chưa xong: viền nhấp nháy.
+			var swell := sin(fmod(_time, PULSE_SECONDS) / PULSE_SECONDS * PI)
+			var line_color := tint
+			line_color.a = 0.2 + 0.8 * swell
+			draw_rect(box, line_color, false, 4.0)
+		else:
+			draw_rect(box, Color("#7fc97f") if ready else tint, false, 2.0 if ready else 1.0)
 		draw_string(font, Vector2(8.0, 20.0), TeaStallEvent.station_name(station_id),
 			HORIZONTAL_ALIGNMENT_LEFT, size.x - 16.0, 13, Color("#f0c674"))
 		if ready:
@@ -759,13 +922,27 @@ class CupSlot extends Control:
 	signal dropped(item_id: String, from_station: bool)
 	signal emptied()
 
+	const PULSE_SECONDS := 0.85
+
 	var items: Array = []
 	var drink: String = ""
 	var tint: Color = Color("#f0c674")
 
+	## Bước hiện tại đang cần thả một thứ THẲNG vào ly (nguyên liệu sống, hoặc
+	## thành phẩm đã sẵn ở một ô thao tác) — xem chú thích ở `ItemChip.active`.
+	var active: bool = false
+
+	var _time: float = 0.0
+
 	func _init() -> void:
 		custom_minimum_size = Vector2(0.0, 92.0)
 		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _process(delta: float) -> void:
+		if not active or not is_visible_in_tree():
+			return
+		_time += delta
+		queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
@@ -806,7 +983,13 @@ class CupSlot extends Control:
 		var box := Rect2(Vector2.ZERO, size)
 		draw_rect(box, Color("#1a1e27"))
 		var full := not drink.is_empty()
-		draw_rect(box, tint if full else Color("#3a3f4c"), false, 2.0 if full else 1.0)
+		if active and not full:
+			var swell := sin(fmod(_time, PULSE_SECONDS) / PULSE_SECONDS * PI)
+			var line_color := tint
+			line_color.a = 0.2 + 0.8 * swell
+			draw_rect(box, line_color, false, 4.0)
+		else:
+			draw_rect(box, tint if full else Color("#3a3f4c"), false, 2.0 if full else 1.0)
 		if full:
 			draw_string(font, Vector2(12.0, size.y * 0.58),
 				"🥤 %s" % TeaStallEvent.drink_name(drink),
@@ -820,8 +1003,9 @@ class CupSlot extends Control:
 
 # --- Khu 7: một thẻ đơn -----------------------------------------------------
 
-## Thẻ đơn của một khách: bấm để chọn, và nhận cú thả của cái ly.
-class OrderCard extends Control:
+## Thẻ đơn của một khách: bấm để chọn, và nhận cú thả của cái ly. Nội dung dựng
+## bằng con chứ không tự vẽ — xem `TeaStallWork._order_card()`.
+class OrderCard extends PanelContainer:
 	signal chosen(order_id: String)
 	signal given(order_id: String, drink_id: String)
 
@@ -831,7 +1015,6 @@ class OrderCard extends Control:
 
 	func _init(order_: Dictionary) -> void:
 		order = order_
-		custom_minimum_size = Vector2(0.0, 74.0)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _gui_input(event: InputEvent) -> void:
@@ -848,33 +1031,3 @@ class OrderCard extends Control:
 
 	func _drop_data(_at: Vector2, payload: Variant) -> void:
 		given.emit(order.get("id", ""), String((payload as Dictionary)["tea_cup"]))
-
-	func _draw() -> void:
-		var font := get_theme_default_font()
-		var box := Rect2(Vector2.ZERO, size)
-		var tint := Color(String(order.get("color", "#e0b84f")))
-		draw_rect(box, Color("#222735"))
-		if done:
-			draw_rect(box, Color("#3a3f4c"), false, 1.0)
-		else:
-			# Đơn đang làm thì viền dày lên và có một vệt sáng chạy dọc mép trái,
-			# đúng màu của đơn.
-			draw_rect(box, tint, false, 3.0 if picked else 1.0)
-			if picked:
-				draw_rect(Rect2(0.0, 0.0, 5.0, size.y), tint)
-		draw_string(font, Vector2(14.0, 24.0), String(order.get("customer", "Khách")),
-			HORIZONTAL_ALIGNMENT_LEFT, size.x - 28.0, 13,
-			Color("#6d7280") if done else Color("#e6eaf2"))
-		var id := String(order.get("id", ""))
-		draw_string(font, Vector2(14.0, 46.0),
-			Readout.name_of(Readout.SCOPE_TEA_STALL, id,
-				TeaStallEvent.drink_name(order.get("drink", ""))),
-			HORIZONTAL_ALIGNMENT_LEFT, size.x - 90.0, 14,
-			Color("#6d7280") if done else tint)
-		var tail := TeaStallEvent.say("order_done") if done \
-			else (TeaStallEvent.say("order_picked") if picked
-				else Readout.money(Readout.SCOPE_TEA_STALL, id, Readout.FIELD_TOTAL,
-					int(order.get("price", 0))))
-		draw_string(font, Vector2(14.0, size.y - 10.0), tail,
-			HORIZONTAL_ALIGNMENT_RIGHT, size.x - 28.0, 12,
-			Color("#7fc97f") if done else Color("#989daa"))

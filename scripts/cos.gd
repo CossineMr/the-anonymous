@@ -60,6 +60,13 @@ static var seeding_on: bool = true
 const PRICE_SKEW_MIN := 0.2
 const PRICE_SKEW_MAX := 0.6
 
+## Số tiền khách đã trả trên một đơn hàng lệch trong khoảng này — hẹp hơn hẳn giá
+## trên Ngon Go, vì đây là chỗ khách ĐÃ trả tiền thật rồi: lệch nhiều quá thì ai
+## cầm đơn lên cũng nghi ngay, còn lệch một khoản nhỏ mới đúng kiểu "sai số ghi sổ"
+## khiến người đứng quầy phân vân.
+const PAID_SKEW_MIN := 0.0
+const PAID_SKEW_MAX := 0.2
+
 ## Toạ độ bị đẩy đi bấy nhiêu ô theo mỗi trục. Đủ xa để đi nhầm chỗ, đủ gần để
 ## người đọc vẫn tin đó là một nơi có thật ở quanh đấy.
 const COORD_SKEW_MIN := 1
@@ -147,6 +154,40 @@ static func price_seen(actor: Player, key: String, real: int) -> int:
 	return maxi(shown, 1)
 
 
+## Số tiền khách đã trả, như nó đọc được trên một đơn hàng.
+##
+## Khác `price_seen()` ở biên lệch — dùng PAID_SKEW chứ không PRICE_SKEW — và ở
+## chỗ hàm này gọi được NHIỀU LẦN NỐI TIẾP cho cùng một đơn: một lần cho thiết bị
+## khách mua (nếu có khách thật), một lần nữa cho thiết bị người đứng quầy. Mỗi
+## lần chỉ đổi con số nếu chính thiết bị ấy đang nhiễm, nên hai lớp không giẫm lên
+## nhau — chỉ cộng dồn khi cả hai bên cùng nhiễm.
+static func order_paid_seen(actor: Player, key: String, real: int) -> int:
+	if real <= 0 or not intercepts(actor, key):
+		return real
+	var rng := _rng(actor, key)
+	var shown := int(round(float(real) * (1.0 + _skew(rng, PAID_SKEW_MIN, PAID_SKEW_MAX))))
+	return maxi(shown, 1)
+
+
+## Món/đồ uống mà một đơn hàng ghi, như nó đọc được trên màn hình của `actor`.
+##
+## Đổi sang một món KHÁC hẳn trong `pool`, không phải đổi tên gọi của đúng món cũ
+## — món trên đơn literally là một món khác, để người đứng quầy pha/nấu đúng thứ
+## đang ghi mà vẫn giao nhầm. Cùng một lẽ với `order_paid_seen()`: gọi nối tiếp
+## được cho cả hai phía, khách mua rồi tới người đứng quầy.
+static func order_dish_seen(actor: Player, key: String, real_id: String, pool: Array) -> String:
+	if pool.size() <= 1 or not intercepts(actor, key):
+		return real_id
+	var choices: Array = []
+	for id: Variant in pool:
+		if String(id) != real_id:
+			choices.append(id)
+	if choices.is_empty():
+		return real_id
+	var rng := _rng(actor, key)
+	return String(choices[rng.randi_range(0, choices.size() - 1)])
+
+
 ## Toạ độ mà một mẩu tin nhắc tới, như người này nhìn thấy.
 ##
 ## Toạ độ giả vẫn được cuộn về một ô CÓ THẬT trên bản đồ: người bị nhiễm phải tới
@@ -188,9 +229,16 @@ static func reward_key(letter_id: String) -> String:
 	return "thu:%s" % letter_id
 
 
-## Hai con số trên thẻ một đơn hàng ở màn hình người đứng quầy.
-static func order_key(order_id: String, field: String) -> String:
-	return "don:%s:%s" % [order_id, field]
+## Khoá của MỘT Ô CHỮ trên một đơn hàng, tách riêng theo bốn chiều:
+##
+##   đơn nào    — mã đơn, để đơn này không ăn theo đơn khác;
+##   phía nào   — thiết bị khách mua hay thiết bị người đứng quầy, hai thiết bị
+##                khác nhau nên phải bốc độc lập, không thì dùng chung một khoá
+##                sẽ khiến hai phía luôn thấy TRÙNG NHAU, mất hẳn cái mâu thuẫn
+##                COS muốn tạo ra;
+##   ô chữ nào  — tiền hay tên món, để bẻ tiền không kéo theo bẻ luôn tên món.
+static func order_field_key(order_id: String, side: String, field: String) -> String:
+	return "don:%s:%s:%s" % [order_id, side, field]
 
 
 # --- Đường dẫn đáng ngờ -----------------------------------------------------
@@ -220,12 +268,17 @@ static func link_is_hostile(letter_id: String) -> bool:
 ## lại, vì mỗi lượt là một lần truyền tin mới.
 ##
 ## Máy sạch thì hàm này chỉ dọn chứ không ghi gì — và đó chính là điều phải đúng.
+##
+## Đơn hàng của bốn quán KHÔNG đi qua đây: mức bẻ của chúng được nướng thẳng vào
+## dữ liệu ngay lúc đơn dựng lên (`RestaurantEvent.dress_order()` và tương tự),
+## vì mỗi hàng đợi chỉ có đúng MỘT người xem — người đứng quầy — nên không cần
+## một lớp hiển thị riêng cho từng máy như Ngon Go, nơi ai cũng đọc chung một
+## thực đơn.
 static func rebend(viewer: Player) -> void:
 	Readout.clear()
 	if not infected(viewer):
 		return
 	_bend_goods(viewer)
-	_bend_orders(viewer)
 
 
 ## Giá từng món trên Ngon Go. Chỉ bẻ giá một đơn vị; mọi con số dẫn xuất — thành
@@ -238,34 +291,3 @@ static func _bend_goods(viewer: Player) -> void:
 		var shown := price_seen(viewer, goods_key(id), real)
 		if shown != real:
 			Readout.bend(Readout.SCOPE_NGON_GO, id, Readout.FIELD_PRICE, shown)
-
-
-## Hai con số trên thẻ đơn ở màn hình người đứng quầy: tiền theo giá niêm yết, và
-## tiền khách đã trả.
-##
-## Chỉ bẻ MỘT trong hai. Bẻ cả hai cùng lúc thì hai con số vẫn khớp nhau và chẳng
-## ai thấy gì; bẻ một cái thì đơn sạch hiện ra như đơn lệch, và người đứng quầy
-## bấm báo lỗi là báo oan.
-static func _bend_orders(viewer: Player) -> void:
-	_bend_order_list(viewer, Readout.SCOPE_RESTAURANT,
-		Game.restaurant_order_queue(viewer.id), "official", "paid")
-	_bend_order_list(viewer, Readout.SCOPE_FASTFOOD,
-		Game.fastfood_order_queue(viewer.id), "total", "paid")
-
-
-static func _bend_order_list(viewer: Player, scope: String, orders: Array,
-		total_field: String, paid_field: String) -> void:
-	for order: Dictionary in orders:
-		var id: String = order.get("id", "")
-		if id.is_empty():
-			continue
-		var qty := maxi(int(order.get("qty", 1)), 1)
-		var total := int(order.get(total_field, 0)) * (qty if total_field == "official" else 1)
-		var paid := int(order.get(paid_field, 0))
-		# Con số nào bị đụng thì bốc riêng, nhưng chỉ một cái được đụng.
-		var field := Readout.FIELD_TOTAL if _rng(viewer, order_key(id, "ben")).randf() < 0.5 \
-			else Readout.FIELD_PAID
-		var real := total if field == Readout.FIELD_TOTAL else paid
-		var shown := price_seen(viewer, order_key(id, field), real)
-		if shown != real:
-			Readout.bend(scope, id, field, shown)

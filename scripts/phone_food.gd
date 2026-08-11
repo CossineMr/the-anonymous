@@ -41,6 +41,9 @@ const TAG_STEP := 48
 ## Người chơi đặt cả giỏ: mỗi phần tử { id, qty }.
 signal ordered(lines: Array)
 
+## Người chơi bấm chia sẻ một biên nhận giao sai lên BUBBLE.
+signal shared_wrong_order(receipt_id: String)
+
 const TAB_MENU := "menu"
 const TAB_CART := "cart"
 const TAB_ORDERS := "orders"
@@ -582,8 +585,7 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 
 	var ordered_id: String = receipt.get("ordered", "")
 	var sent_id: String = receipt.get("sent", "")
-	var cancelled: bool = receipt.get("cancelled", false)
-	var wrong := not cancelled and not ordered_id.is_empty() and sent_id != ordered_id
+	var wrong := not ordered_id.is_empty() and sent_id != ordered_id
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
@@ -598,23 +600,23 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 
 	# Lời báo "vừa giao" chỉ sống đúng cái lượt hàng về tới. Sang lượt sau nó biến
 	# mất, còn tờ biên nhận thì ở lại.
-	if not cancelled and int(receipt.get("round", -1)) == Game.round_number:
+	if int(receipt.get("round", -1)) == Game.round_number:
 		column.add_child(PhoneData.line(
 			tr("✔ Vừa được giao vào túi đồ của bạn."), GOOD, 11, true))
-
-	if cancelled:
-		# Quán huỷ đơn vì tiền vào không khớp giá của họ. Không có gì để báo lỗi
-		# ở đây — món chưa từng được nấu, và tiền đã về ví.
-		column.add_child(PhoneData.line(
-			tr("⚠️ Quán đã huỷ đơn: số tiền ghi nhận không khớp giá menu"), BAD, 11, true))
-		column.add_child(PhoneData.line(
-			tr("Đã hoàn %d $ về ví của bạn.") % int(receipt.get("paid", 0)), GOOD, 11))
-		return card
 
 	if wrong:
 		column.add_child(PhoneData.line(tr("Bạn đặt: %s")
 			% RestaurantEvent.dish_name(ordered_id), MUTED, 11))
 		column.add_child(PhoneData.line(tr("⚠️ Món nhận được không đúng đơn"), BAD, 11))
+		if receipt.get("shared", false):
+			column.add_child(PhoneData.line(tr("Đã chia sẻ lên BUBBLE."), MUTED, 10, true))
+		else:
+			var share := Button.new()
+			share.text = tr("Chia sẻ lên BUBBLE")
+			var receipt_id: String = receipt.get("order_id", "")
+			share.pressed.connect(func() -> void:
+				shared_wrong_order.emit.call_deferred(receipt_id))
+			column.add_child(share)
 	else:
 		column.add_child(PhoneData.line(tr("Đơn khớp với thứ bạn đặt."), GOOD, 11))
 
