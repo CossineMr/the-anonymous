@@ -77,6 +77,7 @@ var _pause_button: Button
 @onready var _wallet: WalletRow = %Wallet
 @onready var _job: JobRow = %Job
 @onready var _skills: SkillRow = %Skills
+@onready var _cos_admin: CosAdminPanel = %CosAdmin
 @onready var _phase: Label = %Phase
 @onready var _info: RichTextLabel = %Info
 @onready var _actions: VBoxContainer = %Actions
@@ -193,6 +194,8 @@ func _ready() -> void:
 	_wallet.setup(_viewer)
 	_job.setup(_viewer)
 	_skills.setup(_viewer)
+	_cos_admin.setup(_viewer)
+	_cos_admin.infect_requested.connect(_on_cos_infect_requested)
 	_phone.setup(_viewer)
 	_board_view.setup(Game.board, _viewer)
 	_board_view.tile_clicked.connect(_on_tile_clicked)
@@ -453,6 +456,20 @@ func _on_emergency() -> void:
 	_submit(_with_orders(TurnIntent.wait_turn()))
 
 
+## Bấm nút "Kích hoạt nhiễm COS" trong khung kiểm thử — chỉ chủ phòng thấy được
+## nút này. Chỉ XẾP LỆNH: có hiệu lực khi chốt lượt, như mọi việc khác bấm qua
+## điện thoại, để mọi máy mô phỏng ra đúng cùng một kết quả.
+func _on_cos_infect_requested() -> void:
+	if Cos.infected(_viewer):
+		_notice = "Máy này đã nhiễm COS rồi."
+		_refresh()
+		return
+	if not _queue_order_entry({"kind": Game.ORDER_COS_INFECT, "id": ""}):
+		return
+	_notice = "[Kiểm thử] Đã xếp lệnh gieo COS — có hiệu lực khi chốt lượt này."
+	_refresh()
+
+
 ## Màn hình tối dần rồi sáng trở lại, và người chơi tỉnh dậy ở bệnh viện.
 func _play_blackout() -> void:
 	var veil := ColorRect.new()
@@ -656,8 +673,8 @@ func _post_choices(may_hide_place: bool) -> Array:
 		choices.append({"id": PICK_POST_OPEN_WHERE, "label": "Công khai · kèm vị trí"})
 		choices.append({"id": PICK_POST_ANON_WHERE, "label": "Ẩn danh · kèm vị trí"})
 	else:
-		choices.append({"id": PICK_POST_OPEN, "label": "Công khai · giấu vị trí"})
-		choices.append({"id": PICK_POST_ANON, "label": "Ẩn danh · giấu vị trí"})
+		choices.append({"id": PICK_POST_OPEN, "label": "Công khai hiện vị trí"})
+		choices.append({"id": PICK_POST_ANON, "label": "Ẩn danh hiện vị trí"})
 	choices.append({"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"})
 	return choices
 
@@ -2293,6 +2310,7 @@ func _refresh_info() -> void:
 	_wallet.refresh()
 	_job.refresh()
 	_skills.refresh()
+	_cos_admin.refresh()
 
 	# Vùng nhìn ra từ ô cửa sổ nhà trọ, và những ai đang đi lại trong đó. Cả hai
 	# đều lấy từ `observe()` chứ không đọc thẳng bàn ô: bản đồ chỉ được vẽ đúng

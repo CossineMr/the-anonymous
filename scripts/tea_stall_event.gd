@@ -433,9 +433,10 @@ static func order_count(actor: Player, rng: RandomNumberGenerator) -> int:
 		int(work().get("npc_orders_max", 5))) + maxi(grown, 0)
 
 
-## Đơn của khách cho một lượt. Khách ở đây là khách vãng lai của quán, không phải
-## người chơi khác: quán nước chưa nối vào Ngon Go, nên không có ai để COS nướng
-## sai lệch vào TÊN món — món trên đơn luôn là món khách vãng lai thật sự gọi,
+## Khách vãng lai của quán cho một lượt, khi lượt trước không người chơi nào
+## đặt đồ uống của quán — xem `dress_order()` cho đơn thật đi qua Ngon Go. Khách
+## vãng lai không phải người chơi khác nên không có máy nào để COS nướng sai
+## lệch vào TÊN món — món trên đơn luôn là món khách vãng lai thật sự gọi,
 ## không thì cái ly đúng công thức mà quán vẫn không nhận cho qua.
 ##
 ## `price` là giá niêm yết, dùng để tính doanh thu — không bao giờ bị đụng tới.
@@ -480,6 +481,55 @@ static func index_color(index: int) -> String:
 ## Ly này có đúng là món của đơn ấy không.
 static func cup_matches(order: Dictionary, drink_id: String) -> bool:
 	return order.get("drink", "") == drink_id
+
+
+## Khoác lên một đơn trần (chỉ có món, số lượng, người mua) đủ tên khách và
+## tiền, đúng cách `RestaurantEvent.dress_order()` làm cho quán ăn — quán nước
+## nay cũng nhận đơn thật từ Ngon Go, không chỉ khách vãng lai. Một người chơi
+## gọi tới hai món khác nhau thì mỗi món dựng một đơn riêng qua hàm này, nên
+## quầy thấy hai thẻ đơn tách biệt dù cùng một khách.
+static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var real_drink: String = raw.get("drink", "")
+	var qty := maxi(int(raw.get("qty", 1)), 1)
+	var buyer_id: String = raw.get("buyer", "")
+	var names: Array = work().get("customers", [])
+	var who: String = raw.get("customer", "")
+	if who.is_empty():
+		if not buyer_id.is_empty() and Game.players.has(buyer_id):
+			who = Game.players[buyer_id].display_name
+		elif not names.is_empty():
+			who = names[rng.randi_range(0, names.size() - 1)]
+		else:
+			who = "Khách"
+
+	var official := drink_price(real_drink)
+	var order_id: String = raw.get("id", "")
+	var shown_paid := int(raw.get("paid", official * qty))
+	var shown_drink := real_drink
+	var pool: Array = []
+	for entry: Dictionary in drinks():
+		pool.append(entry.get("id", ""))
+	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
+	if buyer != null:
+		shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
+			shown_paid)
+		shown_drink = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
+			shown_drink, pool)
+	if actor != null:
+		shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
+			shown_paid)
+		shown_drink = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
+			shown_drink, pool)
+	return {
+		"id": order_id,
+		"drink": shown_drink,
+		"qty": qty,
+		"buyer": buyer_id,
+		"customer": who,
+		"price": official,
+		"paid": maxi(shown_paid, 0),
+		"served": "",
+	}
 
 
 # --- Giai đoạn Thực thi -----------------------------------------------------

@@ -54,7 +54,8 @@
     "wage_cut_ratio": 0.5,
     "fired_reputation": 15,
 
-    "_orders": "Khách của quán là khách vãng lai, bốc theo hạt giống ván. Không có trần số đơn.",
+    "_orders": "Đơn ưu tiên người chơi đặt qua Ngon Go ở lượt trước, mỗi đơn một món với số lượng tuỳ ý, tối đa orders_max đơn mỗi lượt — cùng luật với Quán ăn. Không ai đặt gì thì quầy mới tự dựng khách vãng lai, bốc theo hạt giống ván.",
+    "orders_max": 4,
     "npc_orders_min": 2,
     "npc_orders_max": 4,
     "orders_growth": 0.5,
@@ -105,7 +106,7 @@
 
     "training_done": {
       "title": "☕ NGHỀ MỚI: NHÂN VIÊN PHA CHẾ",
-      "text": "Bạn đã chính thức đứng quầy.\n\nQuán [b]không chối đơn nào[/b]: khách kéo tới bao nhiêu thì quầy ôm bấy nhiêu. Mỗi đơn một màu riêng — chọn đơn nào thì nguyên liệu của đơn ấy sáng lên đúng màu đó ở kệ.\n\nMỗi thao tác ở máy đều có [b]thanh canh chỉnh[/b]: bấm lúc vạch sát tâm nhất. Điểm của cả lượt cộng lại thành uy tín nghề.\n\nHết giờ suy nghĩ mà quầy chưa cạn đơn thì bạn còn %d giây làm bù. Hết cả giờ ấy mà còn khách chưa có nước thì họ bỏ đi, và bạn mất %d điểm uy tín nghề."
+      "text": "Bạn đã chính thức đứng quầy.\n\nQuầy chỉ nhận tối đa [b]4 đơn[/b] mỗi lượt, mỗi đơn đúng một món — khách gọi thêm món khác thì phải đợi lượt sau. Mỗi đơn một màu riêng — chọn đơn nào thì nguyên liệu của đơn ấy sáng lên đúng màu đó ở kệ.\n\nMỗi thao tác ở máy đều có [b]thanh canh chỉnh[/b]: bấm lúc vạch sát tâm nhất. Điểm của cả lượt cộng lại thành uy tín nghề.\n\nHết giờ suy nghĩ mà quầy chưa cạn đơn thì bạn còn %d giây làm bù. Hết cả giờ ấy mà còn khách chưa có nước thì họ bỏ đi, và bạn mất %d điểm uy tín nghề."
     },
 
     "zones": {

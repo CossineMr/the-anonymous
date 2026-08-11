@@ -51,7 +51,7 @@
     "wage_cut_at": 2,
     "wage_cut_ratio": 0.5,
 
-    "order_items_max": 2,
+    "order_items_max": 4,
     "npc_orders_min": 1,
     "npc_orders_max": 3,
 

@@ -6,7 +6,7 @@ extends Control
 ## Vẽ tay thay vì GPUParticles2D: chỉ vài chục chấm tròn nên không đáng dựng
 ## material, mà lại khỏi cần thêm tệp ảnh hạt vào dự án.
 
-const COUNT := 60
+const COUNT := 130
 
 var _dots: Array[Dictionary] = []
 
@@ -50,7 +50,7 @@ func _reseed() -> void:
 		_dots.append({
 			"pos": _spawn_position(false),
 			"speed": randf_range(8.0, 26.0),
-			"radius": randf_range(0.8, 2.4),
+			"radius": randf_range(1.6, 4.6),
 			"phase": randf_range(0.0, TAU),
 			"wobble": randf_range(0.4, 1.1),
 			"drift": randf_range(3.0, 12.0),

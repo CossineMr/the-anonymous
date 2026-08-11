@@ -221,8 +221,8 @@ const EN := {
 	"Đăng ẩn danh": "Post anonymously",
 	"Công khai · kèm vị trí": "Public · with location",
 	"Ẩn danh · kèm vị trí": "Anonymous · with location",
-	"Công khai · giấu vị trí": "Public · no location",
-	"Ẩn danh · giấu vị trí": "Anonymous · no location",
+	"Công khai hiện vị trí": "Public · shows location",
+	"Ẩn danh hiện vị trí": "Anonymous · shows location",
 	"Thôi": "Never mind",
 
 	# Nhật ký hoạt động

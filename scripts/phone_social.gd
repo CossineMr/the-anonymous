@@ -65,6 +65,10 @@ var open_id: String = ""
 ## trong lúc chờ thì thư không nhận thêm câu trả lời nào nữa.
 var pending: Dictionary = {}
 
+## Mã người chơi đang lọc bài BUBBLE theo, rỗng nghĩa là xem tất cả — xem
+## `_author_row()`.
+var _author_filter: String = ""
+
 
 func setup(player_: Player) -> void:
 	player = player_
@@ -93,6 +97,9 @@ func _build() -> void:
 	tabs.add_child(_tab(BUBBLE, "BUBBLE"))
 	add_child(tabs)
 
+	if tab == BUBBLE:
+		add_child(_author_row())
+
 	var parts := PhoneData.scroll_column()
 	add_child(parts[0])
 	var column: VBoxContainer = parts[1]
@@ -107,7 +114,15 @@ func _build() -> void:
 			+ "Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký "
 			+ "hoạt động rồi đăng lại một chuyện mình đã trải qua."), MUTED, 11, true))
 		return
+
+	var shown: Array = []
 	for post: Dictionary in feed:
+		if _matches_author(post):
+			shown.append(post)
+	if shown.is_empty():
+		column.add_child(PhoneData.line(tr("Người này chưa đăng bài nào."), MUTED, 11, true))
+		return
+	for post: Dictionary in shown:
 		column.add_child(_bubble_card(post))
 
 
@@ -394,6 +409,133 @@ func _answer_button(label: String, letter_id: String, act: String) -> Button:
 
 
 # --- BUBBLE ----------------------------------------------------------------
+
+## Bài này có thuộc về người đang lọc không. Rỗng (Tất cả) thì luôn khớp. Bài ẩn
+## danh không giữ `author_id` — xem `GameState._publish()` — nên chỉ khớp được
+## với đúng thẻ của người đã viết nó, và chỉ máy của chính họ biết điều đó qua
+## `player.authored`; máy người khác không cách nào lọc ra bài ẩn danh của ai.
+func _matches_author(post: Dictionary) -> bool:
+	if _author_filter.is_empty():
+		return true
+	if post.get("author_id", "") == _author_filter:
+		return true
+	return player != null and _author_filter == player.id \
+		and player.authored.has(post.get("id", ""))
+
+
+## Hàng thẻ lọc theo người đăng, cuộn ngang — "Tất cả" rồi tới từng người chơi
+## trong ván, mỗi thẻ mang đúng màu quân cờ và chữ cái đầu của họ, giống cách
+## YouTube xếp kênh thành một hàng thẻ để dễ tìm.
+func _author_row() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.custom_minimum_size = Vector2(0.0, 32.0)
+	# Hàng thẻ rộng hơn màn hình mà thanh cuộn thì giấu đi, nên phải tự lái con
+	# lăn chuột sang ngang — không có nó thì mấy thẻ cuối không cách nào với tới.
+	scroll.gui_input.connect(func(event: InputEvent) -> void: _author_wheel(scroll, event))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(_author_chip("", tr("Tất cả"), Color.TRANSPARENT, ""))
+	for id: String in Game.player_order:
+		var mate: Player = Game.players.get(id, null)
+		if mate == null:
+			continue
+		row.add_child(_author_chip(id, mate.display_name, mate.color, mate.initial()))
+	scroll.add_child(row)
+	return scroll
+
+
+func _author_wheel(scroll: ScrollContainer, event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return
+	var step := 0
+	match button.button_index:
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT:
+			step = -48
+		MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT:
+			step = 48
+		_:
+			return
+	scroll.scroll_horizontal += step
+	scroll.accept_event()
+
+
+## Một thẻ lọc: chấm tròn mã màu (rỗng cho "Tất cả") cộng tên, bấm để chọn.
+func _author_chip(id: String, label: String, tint: Color, letter: String) -> PanelContainer:
+	var chip := AuthorChip.new(id)
+	chip.chosen.connect(_on_author_chosen)
+
+	var on := _author_filter == id
+	var style := StyleBoxFlat.new()
+	style.bg_color = TAB_ON if on else TAB_OFF
+	style.set_corner_radius_all(14)
+	style.content_margin_left = 9
+	style.content_margin_right = 11
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("panel", style)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	chip.add_child(row)
+	if not letter.is_empty():
+		row.add_child(AuthorDot.new(tint, letter))
+	var name_line := PhoneData.line(label, TEXT if on else MUTED, 11)
+	name_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(name_line)
+	return chip
+
+
+func _on_author_chosen(id: String) -> void:
+	if _author_filter == id:
+		return
+	_author_filter = id
+	# Bấm xong là cả trang dựng lại, nên dựng ở khung hình sau để cái thẻ không
+	# tự xoá mình ngay giữa lúc đang xử lý cú bấm.
+	call_deferred("_build")
+
+
+## Thẻ lọc bấm được: một PanelContainer tự vẽ viền, xem `_author_chip()`.
+class AuthorChip extends PanelContainer:
+	signal chosen(author_id: String)
+
+	var author_id: String
+
+	func _init(author_id_: String) -> void:
+		author_id = author_id_
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+			return
+		accept_event()
+		chosen.emit(author_id)
+
+
+## Chấm tròn avatar nhỏ trong một thẻ lọc: nền đúng màu quân cờ, chữ cái đầu ở
+## giữa — cùng khuôn với `PlayerAvatar` trên bảng cả bàn, chỉ thu nhỏ lại.
+class AuthorDot extends Control:
+	const RADIUS := 9.0
+
+	var tint: Color
+	var letter: String
+
+	func _init(tint_: Color, letter_: String) -> void:
+		tint = tint_
+		letter = letter_
+		custom_minimum_size = Vector2(RADIUS, RADIUS) * 2.0
+
+	func _draw() -> void:
+		var center := size * 0.5
+		draw_circle(center, RADIUS, tint)
+		var font := get_theme_default_font()
+		draw_string(font, Vector2(0.0, center.y + 4.0), letter,
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("#0e0f12"))
+
 
 ## Bài của người chơi: tên người đăng (hoặc dấu ẩn danh), giờ ngày, chỗ được
 ## nhắc tới nếu người đăng chịu kèm, rồi tới nội dung.

@@ -376,12 +376,32 @@ func _card(dish: Dictionary) -> PanelContainer:
 
 	column.add_child(PhoneData.line(dish.get("note", ""), MUTED, 10, true))
 
+	# Quầy của quán này chỉ nhận chừng này món khác nhau mỗi đơn (0 = không giới
+	# hạn) — quán ăn và quán cà phê chỉ một, quán nước tới hai. Giỏ đã có sẵn món
+	# khác của cùng quán rồi thì khoá nút lại, buộc chọn một trong số đó.
+	var place := PhoneData.place_of(id)
+	var limit := PhoneData.cart_limit(place)
+	var maxed := limit > 0 and not cart.has(id) and _cart_distinct(place) >= limit
+	if maxed:
+		column.add_child(PhoneData.line(
+			tr("Giỏ chỉ nhận %d món khác nhau của quán này mỗi lượt.") % limit, BAD, 10, true))
+
 	var add := Button.new()
 	add.text = tr("Thêm vào giỏ")
-	add.disabled = not afford
+	add.disabled = not afford or maxed
 	add.pressed.connect(func() -> void: _add_to_cart.call_deferred(id))
 	column.add_child(add)
 	return card
+
+
+## Giỏ đang giữ mấy món KHÁC NHAU của một công trình — dùng để khoá nút thêm
+## khi quán đó đã chạm trần món mỗi đơn, xem `PhoneData.cart_limit()`.
+func _cart_distinct(place: String) -> int:
+	var count := 0
+	for id: String in cart:
+		if PhoneData.place_of(id) == place:
+			count += 1
+	return count
 
 
 func _add_to_cart(item_id: String) -> void:
@@ -606,7 +626,7 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 
 	if wrong:
 		column.add_child(PhoneData.line(tr("Bạn đặt: %s")
-			% RestaurantEvent.dish_name(ordered_id), MUTED, 11))
+			% PhoneData.ordered_name(receipt.get("order_id", ""), ordered_id), MUTED, 11))
 		column.add_child(PhoneData.line(tr("⚠️ Món nhận được không đúng đơn"), BAD, 11))
 		if receipt.get("shared", false):
 			column.add_child(PhoneData.line(tr("Đã chia sẻ lên BUBBLE."), MUTED, 10, true))

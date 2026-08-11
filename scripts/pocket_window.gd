@@ -170,6 +170,8 @@ func _ready() -> void:
 	var dim := ColorRect.new()
 	dim.color = DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(_on_backdrop_input)
 	add_child(dim)
 
 	# Canh giữa bằng CenterContainer chứ không tự tính lề: cửa sổ này lúc dựng
@@ -219,6 +221,17 @@ func _ready() -> void:
 	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_column.add_theme_constant_override("separation", 6)
 	_scroll.add_child(_column)
+
+
+## Bấm ra ngoài tấm bảng — vào lớp nền mờ — thì đóng lại, như bấm Esc. Tấm bảng
+## nằm trên `dim` trong cây node nên nhận cú bấm trước; chỉ khi bấm trượt ra
+## ngoài nó thì `dim` mới thấy được sự kiện này.
+func _on_backdrop_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	accept_event()
+	close()
 
 
 ## Bấm Esc là đóng lại, khỏi phải rê chuột lên nút.

@@ -76,6 +76,49 @@ static func fast_dish_of(goods_id: String) -> String:
 	return goods_id.trim_prefix(FAST_PREFIX) if goods_id.begins_with(FAST_PREFIX) else ""
 
 
+## Mã đồ uống quán cà phê nằm trong một mã hàng hoá, rỗng nếu không phải.
+static func cafe_drink_of(goods_id: String) -> String:
+	return goods_id.trim_prefix(CAFE_PREFIX) if goods_id.begins_with(CAFE_PREFIX) else ""
+
+
+## Mã đồ uống quán nước nằm trong một mã hàng hoá, rỗng nếu không phải.
+static func tea_drink_of(goods_id: String) -> String:
+	return goods_id.trim_prefix(TEA_PREFIX) if goods_id.begins_with(TEA_PREFIX) else ""
+
+
+## Đầu mã của một đơn hàng thật đi qua quầy cà phê / quán nước, để phân biệt với
+## đơn quán ăn ("od…") và dòng Fast Food ("fl…") khi đối chiếu món giao sai.
+const CAFE_ORDER_PREFIX := "cf"
+const TEA_ORDER_PREFIX := "ts"
+
+## Đầu mã của một DÒNG giao hàng Fast Food, xem `GameState._queue_delivery()`.
+const FAST_LINE_PREFIX := "fl"
+
+
+## Tên món/đồ uống tra đúng bảng dữ liệu của quán bán nó, theo đầu mã của đơn
+## hàng — dùng để đối chiếu "bạn đặt gì" khi món giao tới không khớp đơn.
+static func ordered_name(order_id: String, dish_id: String) -> String:
+	if order_id.begins_with(FAST_LINE_PREFIX):
+		return FastfoodEvent.dish_name(dish_id)
+	if order_id.begins_with(CAFE_ORDER_PREFIX):
+		return CafeEvent.drink_name(dish_id)
+	if order_id.begins_with(TEA_ORDER_PREFIX):
+		return TeaStallEvent.drink_name(dish_id)
+	return RestaurantEvent.dish_name(dish_id)
+
+
+## Giỏ hàng chỉ nhận chừng này MÓN KHÁC NHAU của một công trình mỗi lượt, 0
+## nghĩa là không giới hạn. Khớp với luật của quầy nơi đó: quán ăn và quán cà
+## phê mỗi đơn chỉ một món nên giỏ cũng chỉ giữ một; quán nước cho tới hai món,
+## mỗi món ra một thẻ đơn riêng; Fast Food không giới hạn số món khác nhau.
+static func cart_limit(place: String) -> int:
+	if place == RestaurantEvent.BUILDING_ID or place == CafeEvent.BUILDING_ID:
+		return 1
+	if place == TeaStallEvent.BUILDING_ID:
+		return 2
+	return 0
+
+
 ## Tên quán hiện trên Ngon Go cho những món do quán ăn đăng.
 static func shop_name() -> String:
 	return Catalog.shared().building_name(RestaurantEvent.BUILDING_ID)
@@ -161,14 +204,9 @@ static func sections() -> Array:
 			or place == FastfoodEvent.BUILDING_ID \
 			or place == TeaStallEvent.BUILDING_ID \
 			or place == CafeEvent.BUILDING_ID
-		# Quán nước và quán cà phê đã có quầy thật, nhưng đơn đặt qua app thì
-		# shipper vẫn chạy thẳng chứ không xếp vào quầy của người đứng ca — nói rõ
-		# ra để người mua khỏi tưởng mình đang đặt cho bạn cùng bàn.
 		var note := ""
 		if not ready:
 			note = String(food().get("pending_note", ""))
-		elif place == TeaStallEvent.BUILDING_ID or place == CafeEvent.BUILDING_ID:
-			note = String(food().get("direct_note", ""))
 		out.append({
 			"id": place,
 			"name": catalog.building_name(place),

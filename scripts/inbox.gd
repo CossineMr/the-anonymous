@@ -584,4 +584,4 @@ static func state_text(letter: Dictionary) -> String:
 static func arrival_notice(count: int) -> String:
 	if count <= 0:
 		return ""
-	return "Bạn có %d thư mới trong hộp thư FLOW." % count
+	return "Bạn có %d thư mới trong FLOW." % count

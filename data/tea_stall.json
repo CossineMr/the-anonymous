@@ -54,7 +54,7 @@
     "wage_cut_ratio": 0.5,
     "fired_reputation": 10,
 
-    "_orders": "Không có trần số đơn: khách vãng lai kéo tới bao nhiêu thì quầy ôm bấy nhiêu. Hai con số dưới đây chỉ là khoảng bốc của một lượt, càng về cuối hợp đồng quán càng đông.",
+    "_orders": "Đơn ưu tiên người chơi đặt qua Ngon Go ở lượt trước — mỗi món khác nhau ra một thẻ đơn riêng, tối đa hai món một người, không có trần tổng số đơn. Không ai đặt gì thì quầy mới tự dựng khách vãng lai; hai con số dưới đây chỉ là khoảng bốc của lượt đó, càng về cuối hợp đồng quán càng đông.",
     "npc_orders_min": 2,
     "npc_orders_max": 5,
     "orders_growth": 0.5,

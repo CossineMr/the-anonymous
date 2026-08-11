@@ -435,46 +435,6 @@ func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int)
 	board.tile_at(target).add_occupant(actor.id)
 
 
-## Tin tìm người mất tích không đăng ngay từ đầu ván: kể từ vòng khởi động
-## (mặc định vòng 3), mỗi vòng chưa đăng sẽ có xác suất P(n) = n * C, với n là
-## số vòng tính từ vòng khởi động (n = 1 ở vòng khởi động) và C lấy từ
-## "story_trigger.base_probability" trong road_events.json.
-func ensure_story_posts(feed: Array, round_number: int, date: String, time: String,
-		match_seed: int) -> void:
-	for post: Dictionary in feed:
-		if post.get("related_event_id", "") == "missing_person":
-			return
-	var trigger: Dictionary = event_definition("missing_person").get("story_trigger", {})
-	var start_round := int(trigger.get("start_round", 3))
-	if round_number < start_round:
-		return
-	var n := round_number - start_round + 1
-	var probability := clampf(n * float(trigger.get("base_probability", 0.0)), 0.0, 1.0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d:missing-person-story:%d" % [match_seed, round_number])
-	if rng.randf() > probability:
-		return
-	feed.push_front({
-		"id": "road-story-missing-person",
-		"author": "Người dân thành phố",
-		"author_id": "",
-		"anonymous": false,
-		"date": date,
-		"time": time,
-		"coord": null,
-		"place": "",
-		"text": "Người thân của tôi đã mất tích. Mong mọi người giúp tìm kiếm.",
-		"content": "Người thân của tôi đã mất tích. Mong mọi người giúp tìm kiếm.",
-		"source_type": "NPC",
-		"sourceType": "NPC",
-		"related_event_id": "missing_person",
-		"relatedEventId": "missing_person",
-		"created_turn": round_number,
-		"createdAt": round_number,
-		"dislikes": [],
-	})
-
-
 func _create_bubble(feed: Array, effect: Dictionary, actor: Player, event_id: String,
 		round_number: int, meta: Dictionary) -> void:
 	var author: String = effect.get("author", "Hệ thống")

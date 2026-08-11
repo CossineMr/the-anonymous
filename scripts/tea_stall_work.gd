@@ -613,11 +613,12 @@ func _order_card(order: Dictionary) -> Control:
 	column.add_theme_constant_override("separation", 3)
 	card.add_child(column)
 
-	var official := int(order.get("price", 0))
+	var qty := int(order.get("qty", 1))
+	var official := int(order.get("price", 0)) * qty
 	var paid := int(order.get("paid", official))
 	column.add_child(PhoneData.line(String(order.get("customer", "Khách")),
 		MUTED if done else (tint if picked else TEXT), FONT_BODY))
-	column.add_child(PhoneData.line(TeaStallEvent.drink_name(order.get("drink", "")),
+	column.add_child(PhoneData.line("%s ×%d" % [TeaStallEvent.drink_name(order.get("drink", "")), qty],
 		MUTED if done else TEXT, FONT_BODY))
 	column.add_child(PhoneData.line("Giá niêm yết: %s" % Readout.plain_money(official),
 		MUTED, FONT_NOTE))

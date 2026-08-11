@@ -93,19 +93,6 @@
       ]}]
     },
     {
-      "id": "missing_person",
-      "name": "Phát hiện người mất tích",
-      "description": "Bạn nhận ra một người giống nhân vật trong tin tìm kiếm trên Bubble.",
-      "story_trigger": {"start_round": 3, "base_probability": 0.06},
-      "conditions": [{"type": "bubble_post_before", "related_event_id": "missing_person"}, {"type": "event_not_completed", "event_id": "missing_person"}],
-      "cases": [{"id": "sighting", "name": "Một manh mối", "description": "Người này có nhiều đặc điểm trùng khớp với bài đăng tìm người mất tích.", "initial_effects": [], "actions": [
-        {"id": "ask", "name": "Hỏi thăm người dân", "effects": [{"type": "temporary_effect", "effect": "stun", "duration": 1}, {"type": "add_flag", "value": "missing_person_clue"}, {"type": "create_task", "task": {"title": "Tìm người mất tích", "description": "Đăng một bài Bubble để lan truyền manh mối.", "kind": "action", "event": "post", "target": 1, "duration": 5, "reward": {"money": 100, "reputation": 3}, "penalty": {"reputation": 1}}}]},
-        {"id": "authority", "name": "Báo cơ quan chức năng", "effects": [{"type": "modify_reputation", "amount": 2}, {"type": "bubble_post", "author": "Cơ quan chức năng", "content": "Đã tiếp nhận một manh mối mới về người mất tích."}]},
-        {"id": "post", "name": "Đăng thông tin lên Bubble", "effects": [{"type": "modify_reputation", "amount": 1}, {"type": "bubble_post", "author": "Bạn", "content": "Tôi vừa thấy một người có đặc điểm giống người đang được tìm kiếm."}]},
-        {"id": "ignore", "name": "Bỏ qua", "effects": []}
-      ]}]
-    },
-    {
       "id": "stranger_help",
       "name": "Người lạ nhờ giúp đỡ",
       "description": "Một người lớn tuổi đang bối rối và nhờ bạn đưa họ tới nơi cần đến.",
@@ -156,7 +143,6 @@
     {"event_id": "robbery", "probability": 0.12, "probabilities": [0.08, 0.12, 0.20]},
     {"event_id": "traffic_accident", "probability": 0.10},
     {"event_id": "stranger_help", "probability": 0.16},
-    {"event_id": "missing_person", "probability": 0.14},
     {"event_id": "rumor", "probability": 0.13},
     {"event_id": "road_breakdown", "probability": 0.12}
   ],
