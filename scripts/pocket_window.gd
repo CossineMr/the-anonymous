@@ -53,6 +53,11 @@ var player: Player
 ## Đang mở cái gì: VIEW_BAG, VIEW_HISTORY, hoặc rỗng khi cửa sổ đóng.
 var view: String = ""
 
+## Mã những dòng nhật ký đã được xếp đăng trong lượt hiện tại. PocketBar cập
+## nhật danh sách này trước khi dựng lại cửa sổ, để không thể xếp cùng một
+## chuyện lên BUBBLE hai lần.
+var posted: Dictionary = {}
+
 var _panel: PanelContainer
 var _title: Label
 var _column: VBoxContainer
@@ -194,7 +199,7 @@ func _reset(title: String) -> void:
 	# ẩn thì không được chia lại khổ, nên phải tự xin đúng khổ màn hình ngay
 	# trước khi hiện ra — nếu không cả tấm bảng dồn hết lên góc trái.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_title.text = title
+	_title.text = I18n.text(title)
 	for child in _column.get_children():
 		_column.remove_child(child)
 		child.queue_free()
@@ -279,7 +284,8 @@ func _history_row(entry: Dictionary) -> PanelContainer:
 
 	# Chuyện mình đã trải qua thì kể lại lên mạng được. Riêng bài đã đăng rồi
 	# thì thôi, đăng lại chính bài của mình là chuyện vô nghĩa.
-	if entry.get("kind", "") != Game.LOG_POST:
+	var entry_id: String = entry.get("id", "")
+	if entry.get("kind", "") != Game.LOG_POST and not posted.has(entry_id):
 		var share := Button.new()
 		share.text = tr("Đăng")
 		var copy := entry.duplicate()

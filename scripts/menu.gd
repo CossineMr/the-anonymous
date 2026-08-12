@@ -215,7 +215,7 @@ func _on_host_pressed() -> void:
 	_status.text = ""
 	var error := Lobby.host_room(_player_name())
 	if not error.is_empty():
-		_status.text = error
+		_status.text = I18n.text_block(error)
 		return
 	_leaving = true
 	await Fade.change_scene(LOBBY_SCENE)
@@ -229,7 +229,7 @@ func _on_join_pressed() -> void:
 		return
 	var error := Lobby.join_room(code, _player_name())
 	if not error.is_empty():
-		_status.text = error
+		_status.text = I18n.text_block(error)
 		return
 	_set_busy(true)
 	_status.text = tr("Đang kết nối...")
@@ -247,7 +247,7 @@ func _on_roster_changed(_roster: Array) -> void:
 
 func _on_connection_failed(reason: String) -> void:
 	_set_busy(false)
-	_status.text = reason
+	_status.text = I18n.text_block(reason)
 
 
 func _set_busy(busy: bool) -> void:

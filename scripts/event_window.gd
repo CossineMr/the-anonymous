@@ -116,8 +116,8 @@ func is_open() -> bool:
 ## chọn nút đó.
 func show_page(page: Dictionary) -> void:
 	_clear_process()
-	_title.text = page.get("title", "")
-	_set_body(page.get("body", ""), page.get("typing", false))
+	_title.text = I18n.text(page.get("title", ""))
+	_set_body(I18n.text(page.get("body", "")), page.get("typing", false))
 	_build_choices(page.get("choices", []))
 	visible = true
 
@@ -130,7 +130,7 @@ func show_page(page: Dictionary) -> void:
 func show_process(title: String, steps: Array, reached: int, reason: String,
 		step_seconds: float, closing: String, close_pick: String) -> void:
 	_clear_process()
-	_title.text = title
+	_title.text = I18n.text(title)
 	_set_body("", false)
 	_build_choices([])
 	_steps_box.visible = true
@@ -139,7 +139,7 @@ func show_process(title: String, steps: Array, reached: int, reason: String,
 	var rows: Array[Label] = []
 	for i in steps.size():
 		var row := Label.new()
-		row.text = "%d. %s" % [i + 1, steps[i]]
+		row.text = "%d. %s" % [i + 1, I18n.text(steps[i])]
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 		row.add_theme_color_override("font_color", STEP_WAITING)
@@ -164,7 +164,7 @@ func show_process(title: String, steps: Array, reached: int, reason: String,
 			row.add_theme_color_override("font_color", color)
 		)
 	_process.tween_callback(func() -> void:
-		note.text = reason if failed_at >= 0 else closing
+		note.text = I18n.text(reason if failed_at >= 0 else closing)
 		note.add_theme_color_override("font_color",
 			STEP_FAILED if failed_at >= 0 else STEP_DONE)
 		note.visible = true
@@ -229,7 +229,7 @@ func _build_choices(choices: Array) -> void:
 		child.queue_free()
 	for choice: Dictionary in choices:
 		var button := Button.new()
-		button.text = choice.get("label", "")
+		button.text = I18n.text(choice.get("label", ""))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 		var pick: String = choice.get("id", "")
@@ -239,7 +239,7 @@ func _build_choices(choices: Array) -> void:
 		var desc: String = choice.get("desc", "")
 		if not desc.is_empty():
 			var note := Label.new()
-			note.text = desc
+			note.text = I18n.text(desc)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			note.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 			note.add_theme_font_size_override("font_size", 12)

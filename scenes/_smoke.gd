@@ -4805,6 +4805,7 @@ func _check_missions() -> void:
 	an = Game.players["p1"]
 	var watched := Game.give_mission("p1", mocks[0])
 	Missions.accept(an, watched.id, Game.round_number)
+	assert(Missions.unread_count(an) == 1, "Việc vừa giao phải được đếm là chưa đọc")
 
 	var screen := Control.new()
 	add_child(screen)
@@ -4817,6 +4818,8 @@ func _check_missions() -> void:
 	var shown := _board_text(board)
 	print("  bảng đang hiện: %s" % watched.title)
 	assert(shown.contains(watched.title), "Bảng không hiện việc đang làm")
+	assert(shown.contains("MỚI"), "Ô việc chưa đọc phải có dấu MỚI")
+	assert(not watched.seen, "Chỉ mở danh sách không được tự coi mọi việc là đã đọc")
 	assert(shown.contains("0/3"), "Bảng không hiện tiến độ 0/3")
 	assert(shown.contains("Còn 5 lượt"), "Bảng không hiện số lượt còn lại")
 
@@ -4843,6 +4846,8 @@ func _check_missions() -> void:
 	board.refresh()
 	await get_tree().process_frame
 	var detail := _board_text(board)
+	assert(watched.seen and Missions.unread_count(an) == 0,
+		"Mở chi tiết phải đánh dấu đúng nhiệm vụ là đã đọc")
 	print("  trang chi tiết nói đủ: điều kiện, thưởng, phạt, nguồn")
 	assert(detail.contains(watched.description), "Chi tiết thiếu lời mô tả")
 	assert(detail.contains(Missions.goal_text(watched)), "Chi tiết thiếu điều kiện hoàn thành")

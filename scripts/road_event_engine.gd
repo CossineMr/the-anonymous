@@ -122,13 +122,19 @@ func pending_page(actor: Player) -> Dictionary:
 		if selected_actions.has(action.get("id", "")):
 			continue
 		if conditions_met(action.get("conditions", []), actor, pending.get("tile", null), [], 0):
-			choices.append({"id": action.get("id", ""), "label": action.get("name", "")})
+			choices.append({
+				"id": action.get("id", ""),
+				"label": I18n.text(action.get("name", "")),
+				"desc": _action_preview(actor, action),
+			})
 	var consequences: String = _effect_summary(selected_case.get("initial_effects", []))
-	var body: String = selected_case.get("description", definition.get("description", ""))
+	var body: String = I18n.text(selected_case.get("description",
+		definition.get("description", "")))
 	if not consequences.is_empty():
-		body += "\n\n[color=#e0a85c]Hậu quả ban đầu: %s[/color]" % consequences
+		var consequence_line := tr("[color=#e0a85c]Hậu quả ban đầu: %s[/color]") % consequences
+		body += "\n\n" + consequence_line
 	return {
-		"title": definition.get("name", pending.get("event_id", "Biến cố")),
+		"title": I18n.text(definition.get("name", pending.get("event_id", "Biến cố"))),
 		"body": body,
 		"typing": true,
 		"choices": choices,
@@ -469,43 +475,26 @@ func tick_temporary_effects(actor: Player, round_number: int) -> void:
 
 
 func has_effect(actor: Player, type: String, round_number: int) -> bool:
-	if actor == null:
-		return false
-	for effect: Dictionary in actor.temporary_effects:
-		if effect.get("active", true) and effect.get("type", "") == type \
-				and int(effect.get("expires_turn", round_number)) >= round_number:
-			return true
-	return false
+	return RoadRoutePolicy.has_effect(actor, type, round_number)
 
 
 func free_movement_tiles(actor: Player, round_number: int) -> int:
-	var total := 0
-	for effect: Dictionary in actor.temporary_effects:
-		if effect.get("type", "") == "free_movement" and effect.get("active", true) \
-				and int(effect.get("expires_turn", round_number)) >= round_number:
-			total += maxi(int(effect.get("value", 0)), 0)
-	return total
+	return RoadRoutePolicy.free_movement_tiles(actor, round_number)
+
+
+## Cắt một lộ trình tại đúng bước chân đầu tiên gặp trạng thái nguy hiểm bí mật.
+## Hàm này chỉ được gọi trong Giai đoạn Thực thi; giai đoạn chọn đường tuyệt đối
+## không dùng nó, nếu không vị trí của ô nguy hiểm sẽ bị lộ qua thông báo hợp lệ.
+##
+## Ngập còn có các lối ra bị dòng nước chặn. Nếu người chơi đang đứng trên ô
+## ngập và thử đúng một lối như vậy, họ chưa rời được ô nên path trả về rỗng.
+func trace_route(from: Vector2i, requested_path: Array, board: Board) -> Dictionary:
+	return RoadRoutePolicy.trace_route(from, requested_path, board)
 
 
 func movement_block_reason(actor: Player, from: Vector2i, to: Vector2i,
 		board: Board, round_number: int) -> String:
-	if has_effect(actor, "stun", round_number):
-		return "Bạn đang choáng và chưa thể di chuyển trong lượt này."
-	for effect: Dictionary in actor.temporary_effects:
-		if effect.get("type", "") != "movement_restriction" or not effect.get("active", true) \
-				or int(effect.get("expires_turn", round_number)) < round_number:
-			continue
-		var restricted: Variant = effect.get("value", null)
-		if restricted == null or not restricted is Array:
-			return "Tuyến đường tạm thời bị phong tỏa."
-		for direction: Variant in restricted:
-			if direction is String and Board.DIRECTIONS.has(direction) \
-					and board.step_from(from, direction) == to:
-				return "Hiệu ứng hiện tại không cho phép đi theo hướng này."
-	var tile := board.tile_at(from)
-	if tile != null and tile.blocked_outgoing_neighbors.has(to):
-		return "Nước ngập quá nguy hiểm; hướng này không thể đi qua."
-	return ""
+	return RoadRoutePolicy.movement_block_reason(actor, from, to, board, round_number)
 
 
 func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int,
@@ -647,26 +636,11 @@ func _pick_weighted(entries: Array, rng: RandomNumberGenerator) -> Dictionary:
 
 
 func _effect_summary(effects: Array) -> String:
-	var parts: PackedStringArray = []
-	for effect: Dictionary in effects:
-		var amount := int(effect.get("amount", 0))
-		match String(effect.get("type", "")):
-			"modify_hunger": parts.append("Đói %+d" % amount)
-			"modify_thirst": parts.append("Khát %+d" % amount)
-			"modify_vitals_with_overflow": parts.append(
-				"Đói %+d · Khát %+d; vượt 100 mất 1♥" % [amount, amount])
-			"modify_money": parts.append("Tiền %+d $" % amount)
-			"modify_reputation": parts.append("Uy tín %+d" % amount)
-			"random_status":
-				var category: String = effect.get("category", "")
-				parts.append("Một trạng thái bất lợi ngẫu nhiên%s" % (
-					" thuộc nhóm %s" % Statuses.category_name(category)
-					if not category.is_empty() else ""))
-			"temporary_effect":
-				var effect_name: String = effect.get("effect", "hiệu ứng")
-				match effect_name:
-					"stun": effect_name = "Choáng"
-					"board_darkness": effect_name = "Bàn cờ tối"
-				parts.append("%s: %d lượt" % [effect_name,
-					int(effect.get("duration", 1))])
-	return " · ".join(parts)
+	return RoadEventPresenter.effect_summary(effects)
+
+
+## Dòng mô tả nhỏ dưới mỗi hành động đề xuất. Nội dung được dựng trực tiếp từ
+## hiệu ứng nên khi cân bằng lại tiền, uy tín hay thời hạn trong JSON, giao diện
+## cũng đổi theo và không thể báo một con số đã cũ.
+func _action_preview(actor: Player, action: Dictionary) -> String:
+	return RoadEventPresenter.action_preview(actor, action, conditions_met)

@@ -323,7 +323,7 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 	if pending.has(id):
 		var act: String = pending[id]
 		var waiting := Button.new()
-		waiting.text = _pending_text(act)
+		waiting.text = I18n.text(_pending_text(act))
 		waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		waiting.disabled = true
 		buttons.append(waiting)

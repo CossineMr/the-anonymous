@@ -90,7 +90,7 @@ static func rent() -> Dictionary:
 
 
 static func say(key: String) -> String:
-	return rent().get(key, "")
+	return I18n.text(rent().get(key, ""))
 
 
 # --- Bảng giá ---------------------------------------------------------------

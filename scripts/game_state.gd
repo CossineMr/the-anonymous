@@ -73,7 +73,7 @@ const MAIL_PURPOSE := "thu"
 ## Giá một chuyến xe của dịch vụ tài xế online: cứ thêm một ô vào lộ trình là
 ## cộng thêm chừng này tiền, không có giá mở cửa. Tính thẳng như vậy thì người
 ## chơi nhìn lộ trình đang vẽ là nhẩm ra tiền, không phải đoán.
-const RIDE_FARE_PER_TILE := 12
+const RIDE_FARE_PER_TILE := EconomyRules.RIDE_FARE_PER_TILE
 
 ## Buổi học của khóa cộng đồng — không phải một lựa chọn, chỉ là lượt học trôi
 ## qua, nên nó không nằm trong danh mục hành động của công trình.
@@ -83,39 +83,43 @@ const ACT_CLASS := "school_class"
 ##
 ## Lấy đồ trong túi ra dùng thì không nằm ở đây: miếng ăn ngụm nước có tác dụng
 ## ngay lúc đưa lên miệng, xem `consume_item()`.
-const ORDER_BUY := "buy"
-const ORDER_POST := "post"
-const ORDER_MAIL := "mail"         ## trả lời một bức thư trong hộp thư INBOX
-const ORDER_DISLIKE := "dislike"   ## phản đối một bài trên BUBBLE
-const ORDER_MISSION := "mission"   ## trả lời một việc trên bảng nhiệm vụ
-const ORDER_LIKE := "like"         ## tán thành một bài trên BUBBLE
-const ORDER_SOS := "sos"           ## gọi xe cấp cứu, tỉnh dậy ở bệnh viện
-const ORDER_LINK := "link"         ## mở một đường dẫn kèm trong thư INBOX
+const ORDER_BUY := TurnOrderKinds.BUY
+const ORDER_POST := TurnOrderKinds.POST
+const ORDER_MAIL := TurnOrderKinds.MAIL         ## trả lời một bức thư trong hộp thư INBOX
+const ORDER_DISLIKE := TurnOrderKinds.DISLIKE   ## phản đối một bài trên BUBBLE
+const ORDER_MISSION := TurnOrderKinds.MISSION   ## trả lời một việc trên bảng nhiệm vụ
+const ORDER_LIKE := TurnOrderKinds.LIKE         ## tán thành một bài trên BUBBLE
+const ORDER_SOS := TurnOrderKinds.SOS           ## gọi xe cấp cứu, tỉnh dậy ở bệnh viện
+const ORDER_LINK := TurnOrderKinds.LINK          ## mở một đường dẫn kèm trong thư INBOX
 
 ## Ba cách trả lời một việc trên bảng nhiệm vụ. Chúng đi kèm quyết định của lượt
 ## chứ không chiếm chỗ của nó, và chỉ thành sự thật ở Giai đoạn Thực thi.
-const MISSION_ACCEPT := "accept"    ## nhận việc
-const MISSION_CLAIM := "claim"      ## tới lấy thưởng
-const MISSION_ABANDON := "abandon"  ## bỏ một việc chưa nhận
+const MISSION_ACCEPT := TurnOrderKinds.MISSION_ACCEPT    ## nhận việc
+const MISSION_CLAIM := TurnOrderKinds.MISSION_CLAIM      ## tới lấy thưởng
+const MISSION_ABANDON := TurnOrderKinds.MISSION_ABANDON  ## bỏ một việc chưa nhận
 
 ## Một lượt tán thành hay phản đối đổi bấy nhiêu uy tín của người đăng. Nhà
 ## truyền thông phản đối thì nặng hơn hẳn: cả bàn biết họ là ai và biết họ có
 ## nghề nhìn ra tin thật tin giả, nên tiếng nói của họ có sức nặng khác.
-const LIKE_WEIGHT := 5
-const DISLIKE_WEIGHT := 5
+const LIKE_WEIGHT := BubbleRules.LIKE_WEIGHT
+const DISLIKE_WEIGHT := BubbleRules.DISLIKE_WEIGHT
 ## Giữ đúng tỉ lệ gấp ba của bản trước (1 và 3) sau khi mức nền lên 5.
-const DISLIKE_WEIGHT_COMMUNICATOR := 15
+const DISLIKE_WEIGHT_COMMUNICATOR := BubbleRules.DISLIKE_WEIGHT_COMMUNICATOR
 
 ## Hai kiểu bài người chơi đăng lên mục BUBBLE.
-const POST_TILE := "tile"   ## vị trí và những gì thấy được ở một ô
-const POST_LOG := "log"     ## một chuyện mình đã trải qua, chép từ nhật ký
+const POST_TILE := BubbleRules.POST_TILE   ## vị trí và những gì thấy được ở một ô
+const POST_LOG := BubbleRules.POST_LOG     ## một chuyện mình đã trải qua, chép từ nhật ký
+
+## Một lượt chỉ đăng được chừng này bài lên BUBBLE. Giao diện dùng con số này để
+## báo phần còn lại, còn check_orders() kiểm tra lại ở tầng trạng thái ván.
+const POST_LIMIT := BubbleRules.POST_LIMIT
 
 ## Tên hiện lên thay cho tên thật khi người chơi đăng ẩn danh.
-const ANONYMOUS_NAME := "Người ẩn danh"
+const ANONYMOUS_NAME := BubbleRules.ANONYMOUS_NAME
 
 ## Bảng tin giữ lại chừng này mẩu gần nhất. Ván dài thì phần đuôi chẳng ai đọc,
 ## mà giữ hết thì mỗi máy phải ôm một danh sách lớn dần mãi.
-const FEED_LIMIT := 200
+const FEED_LIMIT := BubbleRules.FEED_LIMIT
 
 ## Các loại dòng trong nhật ký hoạt động.
 const LOG_MOVE := "move"      ## lộ trình của một lượt
@@ -377,42 +381,16 @@ func pay_subsidy() -> void:
 ## Lương thực nhận một lượt của một người, sau khi đã tính luật cắt lương của
 ## chính nghề ấy. Mỗi nghề cắt một kiểu nên phải hỏi đúng nghề đó.
 static func wage_of(actor: Player) -> int:
-	if actor == null or not actor.has_job():
-		return 0
-	if RestaurantEvent.is_staff(actor):
-		return RestaurantEvent.wage(actor)
-	if FastfoodEvent.is_staff(actor):
-		return FastfoodEvent.wage(actor)
-	if TeaStallEvent.is_staff(actor):
-		return TeaStallEvent.wage(actor)
-	if CafeEvent.is_staff(actor):
-		return CafeEvent.wage(actor)
-	return SchoolEvent.wage(actor)
+	return EconomyRules.wage_of(actor)
 
 
 ## Thang uy tín nghề của nghề người này đang làm, và mốc bị cắt lương.
 static func career_max_of(actor: Player) -> int:
-	if RestaurantEvent.is_staff(actor):
-		return RestaurantEvent.career_max()
-	if FastfoodEvent.is_staff(actor):
-		return FastfoodEvent.career_max()
-	if TeaStallEvent.is_staff(actor):
-		return TeaStallEvent.career_max()
-	if CafeEvent.is_staff(actor):
-		return CafeEvent.career_max()
-	return SchoolEvent.career_max()
+	return EconomyRules.career_max_of(actor)
 
 
 static func career_warning_of(actor: Player) -> int:
-	if RestaurantEvent.is_staff(actor):
-		return int(RestaurantEvent.work().get("wage_cut_at", 2))
-	if FastfoodEvent.is_staff(actor):
-		return int(FastfoodEvent.work().get("wage_cut_at", 2))
-	if TeaStallEvent.is_staff(actor):
-		return int(TeaStallEvent.work().get("wage_cut_at", 2))
-	if CafeEvent.is_staff(actor):
-		return int(CafeEvent.work().get("wage_cut_at", 2))
-	return SchoolEvent.career_warning()
+	return EconomyRules.career_warning_of(actor)
 
 
 ## Trả lương của lượt cho những ai đang có việc.
@@ -733,6 +711,7 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 
 	var spend := 0
 	var answered := {}
+	var posted := 0
 
 	for entry: Dictionary in intent.orders:
 		var id: String = entry.get("id", "")
@@ -748,6 +727,12 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				spend += Cos.price_seen(actor, Cos.goods_key(id), int(goods["price"])) \
 					* maxi(int(entry.get("qty", 1)), 1)
 			ORDER_POST:
+				# Đếm chung bài đăng vị trí, nhật ký và các nội dung chia sẻ khác.
+				# Không dựa riêng vào UI vì quyết định còn có thể đến từ máy khách.
+				posted += 1
+				if posted > POST_LIMIT:
+					return {"ok": false, "reason":
+						"Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % POST_LIMIT}
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
 					return post_check
@@ -829,31 +814,12 @@ func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictio
 ## Soát một bài sắp đăng: người chơi chỉ kể được về nơi mình đã thấy, và bài
 ## chép từ nhật ký thì phải có chữ.
 func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
-	match entry.get("post", ""):
-		POST_TILE:
-			var at := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
-			if not board.in_bounds(at):
-				return {"ok": false, "reason": "Ô này không nằm trong thành phố."}
-			# "Đã thấy" tính cả vùng nhìn ra từ ô cửa sổ nhà trọ: thiết kế của ô ấy
-			# nói rõ vùng 5×5 được coi là đã khám phá, nên kể lại chỗ mình vừa nhìn
-			# thấy cũng là kể chuyện có thật.
-			if not actor.has_discovered(at):
-				return {"ok": false, "reason":
-					"Bạn chưa từng thấy ô đó nên không kể được gì về nó."}
-		POST_LOG:
-			if String(entry.get("text", "")).strip_edges().is_empty():
-				return {"ok": false, "reason": "Bài đăng không có nội dung."}
-		_:
-			return {"ok": false, "reason": "Kiểu bài đăng không hợp lệ."}
-	return {"ok": true, "reason": ""}
+	return BubbleRules.check_post(actor, entry, board)
 
 
 ## Một bài trên bảng tin theo mã của nó, rỗng nếu không có.
 func find_post(post_id: String) -> Dictionary:
-	for post: Dictionary in feed:
-		if post.get("id", "") == post_id:
-			return post
-	return {}
+	return BubbleRules.find_post(feed, post_id)
 
 
 ## Soát một lượt phản đối: bài phải có thật, không phải bài của chính mình, và
@@ -865,15 +831,13 @@ func _check_dislike(actor: Player, post_id: String) -> Dictionary:
 ## Uy tín mà một lượt phản đối của người này lấy đi. Nhà truyền thông nặng tay
 ## hơn — đó là quyền của nghề ấy.
 func dislike_weight(actor: Player) -> int:
-	return DISLIKE_WEIGHT_COMMUNICATOR if NewsroomEvent.is_communicator(actor) \
-		else DISLIKE_WEIGHT
+	return BubbleRules.dislike_weight(actor)
 
 
 ## Người này đã bấm tán thành hay phản đối bài ấy chưa. Một bài chỉ được bấm ĐÚNG
 ## MỘT trong hai nút, và chỉ một lần.
 func has_voted(actor: Player, post: Dictionary) -> bool:
-	return (post.get("dislikes", []) as Array).has(actor.id) \
-		or (post.get("likes", []) as Array).has(actor.id)
+	return BubbleRules.has_voted(actor, post)
 
 
 ## Bài này có mở nút tán thành / phản đối cho người này không.
@@ -886,25 +850,7 @@ func has_voted(actor: Player, post: Dictionary) -> bool:
 ## đã khám phá chừng nào hợp đồng còn hiệu lực. Bài của chính mình thì không bấm,
 ## và bấm rồi thì thôi.
 func may_vote(actor: Player, post: Dictionary) -> Dictionary:
-	if post.is_empty():
-		return {"ok": false, "reason": "Bài này không còn trên bảng tin."}
-	# Bài của chính mình thì không đụng vào được, kể cả bài ẩn danh — bảng tin
-	# không biết ai viết, nhưng người viết thì tự nhớ bài của mình.
-	if post.get("author_id", "") == actor.id or actor.authored.has(post.get("id", "")):
-		return {"ok": false, "reason": "Bài của chính bạn thì bấm làm gì."}
-	if has_voted(actor, post):
-		return {"ok": false, "reason": "Bạn đã bấm cho bài này rồi."}
-	var at: Variant = post.get("coord", null)
-	if at is Vector2i:
-		# Xét trên toạ độ NGƯỜI ẤY ĐỌC ĐƯỢC, không phải toạ độ thật của bài. Máy nhiễm
-		# COS thì người chơi lặn lội tới đúng cái ô mình đọc ra, thấy chẳng khớp gì với
-		# bài viết, rồi phản đối một bài hoàn toàn đúng — và bài ấy mất uy tín thật.
-		# Đó là cái bẫy, nên chỗ mở nút phải theo đúng thứ họ nhìn thấy.
-		var seen := Cos.coord_seen(actor, Cos.post_key(post.get("id", "")), at)
-		if not actor.has_discovered(seen):
-			return {"ok": false,
-				"reason": "Bạn chưa thấy ô %s nên chưa biết bài này đúng hay sai." % [seen]}
-	return {"ok": true, "reason": ""}
+	return BubbleRules.may_vote(actor, post)
 
 
 ## Ghi một lượt phản đối lên bảng tin.
@@ -914,39 +860,7 @@ func may_vote(actor: Player, post: Dictionary) -> Dictionary:
 ## ta. Bài ẩn danh thì phản đối vẫn được ghi nhận nhưng không rơi vào ai: không ai
 ## biết tác giả là ai, kể cả hệ thống bảng tin.
 func _apply_dislike(player_id: String, post_id: String) -> Array:
-	var actor: Player = players[player_id]
-	var post := find_post(post_id)
-	if post.is_empty():
-		return []
-	(post["dislikes"] as Array).append(player_id)
-	var professional := NewsroomEvent.is_communicator(actor)
-	if professional:
-		post["flagged_by_communicator"] = true
-
-	var done: Array = [{
-		"player": player_id,
-		"kind": "bubble",
-		"ok": true,
-		"order": ORDER_DISLIKE,
-		"text": "Bạn đã phản đối một bài trên BUBBLE.",
-	}]
-
-	var author_id: String = post.get("author_id", "")
-	if author_id.is_empty() or not players.has(author_id):
-		return done
-
-	var author: Player = players[author_id]
-	var weight := dislike_weight(actor)
-	author.change_reputation(-weight)
-	done.append({
-		"player": author_id,
-		"kind": "bubble",
-		"ok": true,
-		"text": "%s %s đã phản đối bài của bạn trên BUBBLE (−%d uy tín)." % [
-			catalog.job_name(actor.job) if professional else "Người chơi",
-			actor.display_name, weight],
-	})
-	return done
+	return BubbleRules.apply_dislike(player_id, post_id, players, feed, catalog)
 
 
 ## Ghi một lượt tán thành lên bảng tin.
@@ -955,47 +869,18 @@ func _apply_dislike(player_id: String, post_id: String) -> Array:
 ## vừa tán thành mình; bài ẩn danh thì lượt bấm vẫn được đếm nhưng không rơi vào
 ## ai cả.
 func _apply_like(player_id: String, post_id: String) -> Array:
-	var actor: Player = players[player_id]
-	var post := find_post(post_id)
-	if post.is_empty():
-		return []
-	if not post.has("likes"):
-		post["likes"] = []
-	(post["likes"] as Array).append(player_id)
-
-	var done: Array = [{
-		"player": player_id,
-		"kind": "bubble",
-		"ok": true,
-		"order": ORDER_LIKE,
-		"text": "Bạn đã tán thành một bài trên BUBBLE.",
-	}]
-
-	var author_id: String = post.get("author_id", "")
-	if author_id.is_empty() or not players.has(author_id):
-		return done
-
-	var author: Player = players[author_id]
-	author.change_reputation(LIKE_WEIGHT)
-	done.append({
-		"player": author_id,
-		"kind": "bubble",
-		"ok": true,
-		"text": "Người chơi %s đã tán thành bài của bạn trên BUBBLE (+%d uy tín)." % [
-			actor.display_name, LIKE_WEIGHT],
-	})
-	return done
+	return BubbleRules.apply_like(player_id, post_id, players, feed)
 
 
 ## Tiền của một chuyến xe dài `tiles` ô.
 static func ride_fare(tiles: int) -> int:
-	return RIDE_FARE_PER_TILE * maxi(tiles, 0)
+	return EconomyRules.ride_fare(tiles)
 
 
 ## Chuyến xe dài nhất mà người này còn đủ tiền trả, tính bằng ô. Bàn ô lấy con
 ## số này làm chỗ dừng bút: vẽ thêm một ô nữa là vượt ví.
 static func ride_limit(actor: Player) -> int:
-	return actor.money / RIDE_FARE_PER_TILE if actor != null else 0
+	return EconomyRules.ride_limit(actor)
 
 
 ## Giờ giấc của một việc chỉ mình người chơi trải qua: bốc riêng theo người và
@@ -1247,6 +1132,7 @@ func execute_round(all_intents: Dictionary) -> Array:
 	# thì cũng là dời chỗ, chỉ khác cái giá phải trả nên chỉ cần nhớ ai đi xe.
 	var routes := {}
 	var by_car := {}
+	var interrupted_routes := {}
 	var longest := 0
 	for id: String in active:
 		var intent: TurnIntent = parsed[id]
@@ -1254,9 +1140,17 @@ func execute_round(all_intents: Dictionary) -> Array:
 			continue
 		if not check_legality(id, intent)["ok"]:
 			continue
-		routes[id] = intent.path.duplicate()
+		# Trạng thái Ngập/Cháy/Mất điện là thông tin ẩn trong lúc chọn đường. Chỉ
+		# tới đây, khi hệ thống bắt đầu cho quân đi từng bước, lộ trình mới bị cắt.
+		var traced := road_events.trace_route(players[id].coord, intent.path, board)
+		var travelled: Array = traced.get("path", [])
+		if traced.get("stopped", false):
+			interrupted_routes[id] = traced
+		if travelled.is_empty():
+			continue
+		routes[id] = travelled
 		by_car[id] = intent.kind == TurnIntent.Kind.RIDE
-		longest = maxi(longest, intent.path.size())
+		longest = maxi(longest, travelled.size())
 
 	execution_seconds = MOVE_STEP_SECONDS * float(longest) + EXECUTION_TAIL_SECONDS
 
@@ -1288,7 +1182,12 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in active:
 		if not routes.has(id):
 			continue
-		var road_result := road_events.try_trigger(players[id], routes[id], board, feed,
+		var entered_for_event: Array = routes[id]
+		if interrupted_routes.has(id):
+			# Biến cố giới hạn một modal mỗi lượt. Khi hiểm họa đã cắt đường, ưu tiên
+			# chính ô làm nhân vật khựng lại thay vì một biến cố ngẫu nhiên ở ô trước.
+			entered_for_event = [interrupted_routes[id].get("tile", routes[id][-1])]
+		var road_result := road_events.try_trigger(players[id], entered_for_event, board, feed,
 			round_number, match_seed, by_car[id])
 		if road_result.is_empty():
 			continue
@@ -1305,9 +1204,26 @@ func execute_round(all_intents: Dictionary) -> Array:
 	# Rồi mới dời quân, tất cả cùng lúc.
 	for id: String in active:
 		if routes.has(id):
-			results.append(_apply_move(id, routes[id], by_car[id]))
+			var moved := _apply_move(id, routes[id], by_car[id])
+			if interrupted_routes.has(id):
+				moved["interrupted"] = true
+				moved["text"] = interrupted_routes[id].get("reason",
+					"Hành trình bị gián đoạn đột ngột tại đây.")
+			results.append(moved)
 			if road_triggers.has(id):
+				# UI đã giữ lý do trong kết quả move và chỉ hiện khi hoạt ảnh chạm ô
+				# cuối. Không để kết quả biến cố kế tiếp báo tên hiểm họa sớm hơn.
+				if interrupted_routes.has(id):
+					road_triggers[id]["defer_notice_until_stopped"] = true
 				results.append(road_triggers[id])
+		elif interrupted_routes.has(id):
+			results.append({
+				"player": id,
+				"kind": "move",
+				"ok": false,
+				"text": "%s bị chặn đột ngột và phải đứng lại tại chỗ."
+					% players[id].display_name,
+			})
 		elif parsed[id].is_travel():
 			results.append({
 				"player": id,
@@ -1353,80 +1269,9 @@ func execute_round(all_intents: Dictionary) -> Array:
 ## dạng nào — có ghi kèm rồi giấu đi thì máy nào cũng đọc ra được.
 func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 	var actor: Player = players[player_id]
-	# Nhà truyền thông không có cửa ẩn danh. Cả bàn biết họ là ai — đó là cái giá
-	# của quyền lên tiếng — nên chặn ngay ở đây chứ không chỉ giấu nút trên giao
-	# diện: một bộ quyết định dựng bằng tay vẫn phải chịu đúng luật này.
-	var anonymous: bool = entry.get("anon", false) \
-		and not NewsroomEvent.is_communicator(actor)
 	_feed_serial += 1
-	var post := {
-		# Mã bài đếm theo thứ tự lên bảng chứ không dựng từ tên người đăng: mã mà
-		# mang tên tác giả thì bài ẩn danh nào cũng đọc ra được chủ nhân.
-		"id": "bot%d" % _feed_serial,
-		"author": ANONYMOUS_NAME if anonymous else actor.display_name,
-		# Bài ký tên thì còn biết đường tìm về người đăng khi có ai phản đối; bài
-		# ẩn danh thì không, và đó chính là chỗ trú của người ẩn danh.
-		"author_id": "" if anonymous else player_id,
-		"anonymous": anonymous,
-		# Bài do người chơi viết đều kể lại nơi mình đã đi qua hoặc chuyện mình đã
-		# trải, nên đến giờ chưa bài nào là tin giả. Chỗ này để dành cho nguồn tin
-		# giả của giai đoạn sau.
-		"fake": false,
-		"dislikes": [],
-		"likes": [],
-		# Uy tín công dân của người đăng ĐÚNG LÚC bấm đăng, ghì lại tại đây và
-		# không đổi nữa. Sau này uy tín của họ lên hay xuống thì bài cũ vẫn mang
-		# con số của cái ngày nó được viết ra — người đọc đang cân một bài viết,
-		# không phải cân con người ở thời điểm hiện tại.
-		"credibility": actor.reputation,
-		"date": world.date_text(),
-		"time": shared_stamp("bai:%d:%s" % [index, player_id], player_order),
-		"coord": null,
-		"place": "",
-		"text": "",
-	}
-
-	if entry.get("post", "") == POST_TILE:
-		var at := Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
-		var tile := board.tile_at(at)
-		post["coord"] = at
-		post["place"] = "" if tile.is_empty_place() else tile.display_name
-		post["text"] = tile.description
-	else:
-		post["text"] = String(entry.get("text", ""))
-		# Chuyện đã trải qua thì người đăng tự chọn có kèm chỗ xảy ra hay không.
-		if entry.get("where", false):
-			var at := Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
-			if board.in_bounds(at):
-				post["coord"] = at
-				post["place"] = board.tile_at(at).display_name
-
-	# Người viết tự nhớ bài của mình, ghi bên NGƯỜI CHƠI chứ không ghi vào bài.
-	# Nhờ vậy bài ẩn danh vẫn không mang dấu vết tác giả trên bảng tin, mà chủ
-	# nhân của nó vẫn không tự bấm được vào chính bài mình viết.
-	actor.authored[post["id"]] = true
-
-	feed.push_front(post)
-	if feed.size() > FEED_LIMIT:
-		feed.resize(FEED_LIMIT)
-
-	# Chính người đăng cũng ghi vào nhật ký của mình rằng đã đăng bài đó.
-	actor.remember({
-		"date": post["date"],
-		"time": post["time"],
-		"coord": post["coord"],
-		"kind": LOG_POST,
-		"text": "Đăng lên BUBBLE %s: %s" % [
-			"ẩn danh" if anonymous else "công khai", post["text"]],
-	})
-	return {
-		"player": player_id,
-		"kind": "phone",
-		"ok": true,
-		"order": ORDER_POST,
-		"anon": anonymous,
-		"text": "Bài của bạn đã lên BUBBLE.",
-	}
+	return BubbleRules.publish(player_id, entry, index, actor, board, world, feed,
+		_feed_serial, shared_stamp("bai:%d:%s" % [index, player_id], player_order))
 
 
 ## Ghi dở lại những gì người chơi đang gặp ở ô mình đứng: công trình ở đây, và
@@ -2799,6 +2644,7 @@ func fastfood_order_queue(player_id: String) -> Array:
 ## đặt thì máy tự dựng khách, và đơn ảo trông y hệt đơn thật.
 func _build_fastfood_orders() -> void:
 	fastfood_orders.clear()
+	var actor := fastfood_staff()
 	var rng := event_rng("fastfood:don", "")
 	# Màu khung đơn gán ở cuối hàm này, sau khi cả hàng đợi đã dựng xong.
 
@@ -2828,7 +2674,7 @@ func _build_fastfood_orders() -> void:
 				handed += int(entry.get("paid",
 					FastfoodEvent.dish_price(entry.get("dish", ""))))
 			_order_serial += 1
-			var order := FastfoodEvent.dress_order({
+			var order := FastfoodEvent.dress_order(actor, {
 				"id": "fd%d" % _order_serial,
 				"items": items,
 				"buyer": buyer,
@@ -2844,7 +2690,7 @@ func _build_fastfood_orders() -> void:
 		for raw: Dictionary in FastfoodEvent.npc_orders(rng):
 			_order_serial += 1
 			raw["id"] = "fd%d" % _order_serial
-			fastfood_orders.append(FastfoodEvent.dress_order(raw, rng))
+			fastfood_orders.append(FastfoodEvent.dress_order(actor, raw, rng))
 
 	# Mỗi đơn một màu riêng, gán theo chỗ đứng trong hàng đợi. Màu đi cùng đơn ra
 	# tới màn hình: thẻ đơn mang màu ấy, và món của đơn ấy trên kệ mang một chấm
@@ -3222,45 +3068,12 @@ func _school_result(player_id: String, action_id: String, outcome: Dictionary) -
 
 
 func _is_action_open(action: Dictionary, actor: Player) -> bool:
-	var allowed_jobs: Array = action.get("jobs", [])
-	if not allowed_jobs.is_empty() and not allowed_jobs.has(actor.job):
-		return false
-	for flag: String in action.get("requires_flags", []):
-		if not actor.has_flag(flag):
-			return false
-	# Cờ chặn: có nó là vĩnh viễn không làm được việc này nữa.
-	for flag: String in action.get("forbids_flags", []):
-		if actor.has_flag(flag):
-			return false
-	for status: String in action.get("requires_statuses", []):
-		if status == Catalog.ANY_STATUS:
-			if actor.statuses.is_empty():
-				return false
-		elif not actor.has_status(status):
-			return false
-	return true
+	return BuildingActionRules.is_open(action, actor)
 
 
 ## Lý do cụ thể khiến một hành động chưa mở, để giải thích cho người chơi.
 func _blocking_reason(action: Dictionary, actor: Player) -> String:
-	var allowed_jobs: Array = action.get("jobs", [])
-	if not allowed_jobs.is_empty() and not allowed_jobs.has(actor.job):
-		var names: PackedStringArray = []
-		for job_id: String in allowed_jobs:
-			names.append(catalog.job_name(job_id))
-		return "chỉ dành cho %s." % " hoặc ".join(names)
-	for flag: String in action.get("requires_flags", []):
-		if not actor.has_flag(flag):
-			return "bạn chưa có thứ cần thiết để làm việc này."
-	for flag: String in action.get("forbids_flags", []):
-		if actor.has_flag(flag):
-			return "cánh cửa này đã đóng lại với bạn."
-	for status: String in action.get("requires_statuses", []):
-		if status == Catalog.ANY_STATUS and actor.statuses.is_empty():
-			return "bạn đang không mang trạng thái bất lợi nào."
-		if status != Catalog.ANY_STATUS and not actor.has_status(status):
-			return "bạn không ở trong trạng thái phù hợp."
-	return "chưa đủ điều kiện."
+	return BuildingActionRules.blocking_reason(action, actor, catalog)
 
 
 ## Lời dẫn dạng văn bản cho ô hiện tại, dựng từ đúng phần observe() trả về.

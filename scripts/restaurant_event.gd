@@ -126,7 +126,7 @@ static func zone_title(key: String) -> String:
 
 
 static func say(key: String) -> String:
-	return work().get(key, "")
+	return I18n.text(work().get(key, ""))
 
 
 # --- Bể món ăn và cẩm nang --------------------------------------------------
@@ -143,7 +143,7 @@ static func dish(dish_id: String) -> Dictionary:
 
 
 static func dish_name(dish_id: String) -> String:
-	return dish(dish_id).get("name", dish_id)
+	return I18n.text(dish(dish_id).get("name", dish_id))
 
 
 ## Giá chính thức trong bảng giá gốc của quán.
@@ -166,7 +166,7 @@ static func ingredients() -> Dictionary:
 
 
 static func ingredient_name(ingredient_id: String) -> String:
-	return (ingredients().get(ingredient_id, {}) as Dictionary).get("name", ingredient_id)
+	return I18n.text((ingredients().get(ingredient_id, {}) as Dictionary).get("name", ingredient_id))
 
 
 ## Công thức của một món, đã gộp nguyên liệu chính và gia vị thành một danh sách

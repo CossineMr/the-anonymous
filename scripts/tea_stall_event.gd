@@ -99,11 +99,11 @@ static func work() -> Dictionary:
 
 
 static func say(key: String) -> String:
-	return work().get(key, "")
+	return I18n.text(work().get(key, ""))
 
 
 static func zone_title(key: String) -> String:
-	return (work().get("zones", {}) as Dictionary).get(key, key)
+	return I18n.text((work().get("zones", {}) as Dictionary).get(key, key))
 
 
 # --- Mười ba đồ uống của quán -----------------------------------------------
@@ -120,7 +120,7 @@ static func drink(drink_id: String) -> Dictionary:
 
 
 static func drink_name(drink_id: String) -> String:
-	return drink(drink_id).get("name", drink_id)
+	return I18n.text(drink(drink_id).get("name", drink_id))
 
 
 static func drink_price(drink_id: String) -> int:
@@ -139,7 +139,7 @@ static func stations() -> Array:
 static func station_name(station_id: String) -> String:
 	for entry: Dictionary in stations():
 		if entry.get("id", "") == station_id:
-			return entry.get("name", station_id)
+			return I18n.text(entry.get("name", station_id))
 	return station_id
 
 
@@ -150,7 +150,7 @@ static func ingredients() -> Array:
 static func ingredient_name(item_id: String) -> String:
 	for entry: Dictionary in ingredients():
 		if entry.get("id", "") == item_id:
-			return entry.get("name", item_id)
+			return I18n.text(entry.get("name", item_id))
 	return item_id
 
 
@@ -170,9 +170,9 @@ static func product(product_id: String) -> Dictionary:
 static func item_name(item_id: String) -> String:
 	for entry: Dictionary in ingredients():
 		if entry.get("id", "") == item_id:
-			return entry.get("name", item_id)
+			return I18n.text(entry.get("name", item_id))
 	var made := product(item_id)
-	return made.get("name", item_id) if not made.is_empty() else item_id
+	return I18n.text(made.get("name", item_id)) if not made.is_empty() else item_id
 
 
 ## Thành phẩm duy nhất làm được từ đúng chỗ nguyên liệu này ở ô thao tác này.

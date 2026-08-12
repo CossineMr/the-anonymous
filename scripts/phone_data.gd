@@ -333,7 +333,7 @@ static func card_style(fill: Color) -> StyleBoxFlat:
 ## Một dòng chữ trong thẻ. Gom về một chỗ để mọi ứng dụng cùng cỡ chữ, cùng màu.
 static func line(text: String, color: Color, font_size: int, wrap: bool = false) -> Label:
 	var label := Label.new()
-	label.text = text
+	label.text = I18n.text(text)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", font_size)
 	if wrap:

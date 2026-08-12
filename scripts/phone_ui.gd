@@ -181,6 +181,7 @@ func setup(player_: Player) -> void:
 ## Trang không hiện thì bị gỡ khỏi cây để nó thôi chạy và thôi nghe phím, nhưng
 ## vẫn được giữ lại trong `_pages`. Máy tắt hẳn thì phải dọn nốt chỗ đó.
 func _exit_tree() -> void:
+	I18n.language_changed.disconnect(_on_language_changed)
 	for id: String in _pages:
 		var page: Control = _pages[id]
 		if is_instance_valid(page) and page.get_parent() == null:
@@ -287,6 +288,7 @@ func _keep_on_screen() -> void:
 
 
 func _ready() -> void:
+	I18n.language_changed.connect(_on_language_changed)
 	# Cả lề chứ không riêng điểm neo: lớp này phải phủ trọn màn hình thì mọi phép
 	# ghì chiếc máy trong màn hình mới đo đúng khổ.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -314,6 +316,21 @@ func _ready() -> void:
 	add_child(_dim)
 
 	_build_frame()
+
+
+func _on_language_changed(_locale: String) -> void:
+	# Trang chủ được dựng bằng code nên thay bản cache; các ứng dụng còn lại tự
+	# dựng lại nội dung qua refresh() mà vẫn giữ trạng thái đang thao tác.
+	if _page == HOME:
+		var old_home: Control = _pages.get(HOME, null)
+		_pages.erase(HOME)
+		_show_page(HOME)
+		if old_home != null and is_instance_valid(old_home) and old_home.get_parent() == null:
+			old_home.queue_free()
+	else:
+		_show_page(_page)
+	_status.tooltip_text = I18n.text(GRIP_HINT)
+	_header.tooltip_text = I18n.text(GRIP_HINT)
 
 
 func _process(_delta: float) -> void:
@@ -648,7 +665,7 @@ func _show_page(page_id: String) -> void:
 	else:
 		for app: Dictionary in APPS:
 			if app["id"] == page_id:
-				_header_label.text = app["label"]
+				_header_label.text = I18n.text(app["label"])
 		_header_label.add_theme_color_override("font_color", TEXT)
 
 
@@ -742,7 +759,7 @@ func _build_home_page() -> Control:
 			_social_icon = icon
 
 		var label := Label.new()
-		label.text = app["label"]
+		label.text = I18n.text(app["label"])
 		label.add_theme_color_override("font_color",
 			TEXT if id != APP_SOS or HospitalEvent.needs_care(player) else MUTED)
 		label.add_theme_font_size_override("font_size", 12)

@@ -60,6 +60,15 @@ func _init() -> void:
 		"gặp ô cháy giữa đường thì chuyến đi dừng lại ngay tại ô đó")
 	burning.states = []
 
+	# Mất điện cũng là hiểm họa chỉ lộ khi đặt chân tới, kể cả ban đầu người chơi
+	# đã chọn một đích xa hơn ô đó.
+	var dark := board.tile_at(clear_path[0])
+	dark.states = ["POWER_OUTAGE"]
+	var dark_trip := engine.trace_route(clear_from, clear_path, board)
+	_assert(dark_trip.get("stopped", false) and (dark_trip["path"] as Array) == [clear_path[0]],
+		"gặp ô mất điện giữa đường thì chuyến đi dừng lại ngay tại ô đó")
+	dark.states = []
+
 	var actor := Player.create("p1", "Người thử", Player.NO_JOB, Vector2i.ZERO)
 	actor.money = 50
 	var destination := board.step_from(actor.coord, "dong")
@@ -98,6 +107,10 @@ func _test_bubble_action_stays_open(engine: RoadEventEngine, board: Board) -> vo
 		"event_id": "flood", "case_id": "flooded_road", "tile": actor.coord,
 		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
 	}
+	var page := engine.pending_page(actor)
+	for choice: Dictionary in page.get("choices", []):
+		_assert(not String(choice.get("desc", "")).is_empty(),
+			"trang biến cố phải chuyển mô tả tới giao diện cho mọi lựa chọn")
 	var before := actor.reputation
 	var feed: Array = []
 	var posted := engine.resolve_action(actor, engine.encode_action("warn"), board, feed,
@@ -170,6 +183,15 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 	_assert(engine.definitions.has("ghost_encounter"), "phải có biến cố gặp ma")
 	_assert(not engine.definitions.has("road_breakdown"),
 		"phải bỏ biến cố phương tiện hỏng giữa đường")
+	var preview_actor := Player.create("preview-test", "Preview Test", Player.NO_JOB,
+		Vector2i.ZERO)
+	for definition: Dictionary in engine.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			for action: Dictionary in event_case.get("actions", []):
+				_assert(not engine._action_preview(preview_actor, action).is_empty(),
+					"mọi hành động đề xuất phải có mô tả: %s/%s/%s" % [
+						definition.get("id", ""), event_case.get("id", ""),
+						action.get("id", "")])
 	var ghost_probability := 0.0
 	for config: Dictionary in engine.pool:
 		if config.get("event_id", "") == "ghost_encounter":
@@ -180,3 +202,13 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 	var involved: Dictionary = engine._case_by_id(accident, "involved")
 	_assert((involved.get("actions", []) as Array).size() == 2,
 		"gặp tai nạn chỉ còn Tự xử lý và Đi viện")
+	var mugged: Dictionary = engine._case_by_id(engine.event_definition("robbery"), "mugged")
+	var chase: Dictionary = (mugged.get("actions", []) as Array)[0]
+	var chase_preview := engine._action_preview(preview_actor, chase)
+	_assert(chase_preview.contains("45%") and chase_preview.contains("55%"),
+		"mô tả hành động may rủi phải hiển thị xác suất từng kết quả")
+	var lost_elder: Dictionary = engine._case_by_id(
+		engine.event_definition("stranger_help"), "lost_elder")
+	var escort: Dictionary = (lost_elder.get("actions", []) as Array)[0]
+	_assert(engine._action_preview(preview_actor, escort).contains("Nhận một nhiệm vụ"),
+		"mô tả hành động tạo nhiệm vụ phải báo trước cho người chơi")

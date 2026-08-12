@@ -512,17 +512,30 @@ static func attention_count(actor: Player) -> int:
 	return count
 
 
-## Đánh dấu cả bảng là đã xem. Gọi lúc người chơi mở bảng nhiệm vụ ra: mở bảng
-## chính là hành động nhìn, nên không đợi họ bấm vào từng việc.
-##
-## Đánh dấu cả những việc đang bị bộ lọc giấu đi. Nếu chỉ đánh dấu cái đang hiện
-## thì một việc mới rơi vào ô lọc không được chọn sẽ giữ cái chấm sáng mãi, mà
-## người chơi thì đã mở bảng ra rồi và chẳng hiểu nó còn đòi gì nữa.
-static func mark_seen(actor: Player) -> void:
+## Số nhiệm vụ người chơi chưa mở trang chi tiết để đọc. Con số này tách khỏi
+## `attention_count()`: một việc đã đọc vẫn có thể còn chờ nhận hoặc chờ lấy
+## thưởng, nhưng không còn là nhiệm vụ mới nữa.
+static func unread_count(actor: Player) -> int:
+	var count := 0
+	if actor == null:
+		return count
+	for mission: Mission in actor.missions:
+		if not mission.seen:
+			count += 1
+	return count
+
+
+## Đánh dấu một nhiệm vụ là đã đọc khi người chơi mở trang chi tiết của nó.
+## `mission_id` rỗng vẫn đánh dấu cả bảng để giữ tương thích cho những chỗ cũ
+## muốn chủ động dọn toàn bộ trạng thái chưa đọc.
+static func mark_seen(actor: Player, mission_id: String = "") -> void:
 	if actor == null:
 		return
 	for mission: Mission in actor.missions:
-		mission.seen = true
+		if mission_id.is_empty() or mission.id == mission_id:
+			mission.seen = true
+			if not mission_id.is_empty():
+				return
 
 
 static func _filter(actor: Player, keep: Callable) -> Array[Mission]:

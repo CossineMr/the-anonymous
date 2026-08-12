@@ -13,6 +13,7 @@ extends Node
 signal language_changed(locale: String)
 
 const SETTINGS_PATH := "user://settings.cfg"
+const GENERATED_EN_PATH := "res://data/translations_en.json"
 
 ## Thứ tự ở đây cũng là thứ tự hiện trong ô chọn ngôn ngữ.
 const LOCALES: Array[String] = ["vi", "en"]
@@ -224,6 +225,42 @@ const EN := {
 	"Công khai hiện vị trí": "Public · shows location",
 	"Ẩn danh hiện vị trí": "Anonymous · shows location",
 	"Thôi": "Never mind",
+	"Lượt này bạn còn %d bài (mỗi lượt tối đa %d).":
+		"You have %d post(s) left this round (maximum %d per round).",
+	"Bạn là nhà truyền thông: tin lên mạng dưới tên bạn và kèm chỗ đã ghi, không đăng ẩn danh được. Bài lên vào cuối lượt. ":
+		"You are a journalist: posts are published under your name and include the recorded location; anonymous posting is unavailable. The post goes live at the end of the round. ",
+	"Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì kèm tên bạn, đăng ẩn danh thì không ai biết ai viết. ":
+		"The post goes live at the end of the round for everyone to read. Public posts include your name; anonymous posts hide the author. ",
+
+	# Tóm tắt hậu quả của biến cố trên đường
+	"Đói %+d": "Hunger %+d",
+	"Khát %+d": "Thirst %+d",
+	"Đói %+d · Khát %+d; vượt 100 mất 1♥": "Hunger %+d · Thirst %+d; above 100 loses 1♥",
+	"Tiền %+d $": "Money %+d $",
+	"Uy tín %+d": "Reputation %+d",
+	"Một trạng thái bất lợi ngẫu nhiên%s": "A random adverse status%s",
+	" thuộc nhóm %s": " in the %s category",
+	"Choáng, không thể di chuyển": "Stunned; cannot move",
+	"Bàn cờ tối": "Darkened board",
+	"Không tương tác được với công trình": "Cannot interact with buildings",
+	"Bị chặn một số hướng đi": "Some directions are blocked",
+	"Được đi thêm miễn phí": "Extra free movement",
+	"Tiền thay đổi mỗi lượt": "Money changes each round",
+	"%s: %d lượt": "%s: %d rounds",
+	"Đăng 1 bài lên Bubble": "Post 1 message to BUBBLE",
+	"Nhận một nhiệm vụ%s": "Receive a mission%s",
+	": %s": ": %s",
+	"Di chuyển tới %s": "Move to %s",
+	"Di chuyển tới một vị trí khác": "Move to another location",
+	"Nghề nghiệp: %s": "Profession: %s",
+	"Mở tiến triển mới cho biến cố": "Unlock new event progress",
+	"Không thay đổi chỉ số hay trạng thái.": "Does not change stats or status.",
+	"%d%%: %s": "%d%%: %s",
+	"Thưởng kỹ năng: %s": "Skill bonus: %s",
+	"Sau đó bạn vẫn có thể chọn một hành động khác.":
+		"You can then choose another action.",
+	"[color=#e0a85c]Hậu quả ban đầu: %s[/color]":
+		"[color=#e0a85c]Initial consequences: %s[/color]",
 
 	# Nhật ký hoạt động
 	"Nhật ký hoạt động": "Activity log",
@@ -328,12 +365,28 @@ const EN := {
 ## mã locale theo cách của nó ("vi" có thể thành "vi_VN") nên so sánh không chắc.
 var _locale := LOCALES[0]
 
+## Chuỗi trong dữ liệu và kết quả gameplay thường đã được chèn số/tên trước khi
+## tới UI. Giữ các mẫu có placeholder để vẫn dịch được những chuỗi đã format.
+var _format_messages: Array[Dictionary] = []
+
 
 func _ready() -> void:
 	var english := Translation.new()
 	english.locale = "en"
+	var generated := _generated_english()
+	for source: String in generated:
+		english.add_message(source, generated[source])
 	for source: String in EN:
 		english.add_message(source, EN[source])
+	_build_format_messages(generated)
+	_build_format_messages(EN)
+	# Mẫu có tiền tố rõ nhất phải thử trước; mẫu bắt đầu bằng %s có thể khớp gần
+	# như mọi chuỗi và chỉ được dùng như phương án cuối.
+	_format_messages.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if String(a["prefix"]).length() != String(b["prefix"]).length():
+			return String(a["prefix"]).length() > String(b["prefix"]).length()
+		return int(a["source_length"]) > int(b["source_length"])
+	)
 	TranslationServer.add_translation(english)
 
 	# Phải ép locale ngay cả khi trùng mặc định: TranslationServer khởi động
@@ -341,6 +394,97 @@ func _ready() -> void:
 	# đặt đang để tiếng Việt.
 	_locale = _saved_locale()
 	TranslationServer.set_locale(_locale)
+
+
+## Dịch một chuỗi được dựng bằng code hoặc lấy từ JSON. Với chuỗi đã chèn tham
+## số (ví dụ "Vòng 3"), thử khớp lại mẫu "Vòng %d" rồi giữ nguyên tham số.
+func text(source: String) -> String:
+	if _locale != "en" or source.is_empty():
+		return source
+	var exact := TranslationServer.translate(source)
+	if exact != source:
+		return exact
+	for message: Dictionary in _format_messages:
+		var prefix: String = message["prefix"]
+		if not prefix.is_empty() and not source.begins_with(prefix):
+			continue
+		var matched: RegExMatch = (message["regex"] as RegEx).search(source)
+		if matched == null:
+			continue
+		var translated: String = message["translation"]
+		for index in range(1, matched.get_group_count() + 1):
+			translated = _replace_first_placeholder(translated, matched.get_string(index))
+		return translated.replace("%%", "%")
+	return source
+
+
+## Dành cho vùng thông báo có thể ghép nhiều câu độc lập bằng xuống dòng. Trước
+## hết vẫn thử cả khối để không làm vỡ các đoạn văn vốn có xuống dòng sẵn.
+func text_block(source: String) -> String:
+	var whole := text(source)
+	if whole != source or not source.contains("\n"):
+		return whole
+	var translated := PackedStringArray()
+	for line in source.split("\n"):
+		translated.append(text(line))
+	return "\n".join(translated)
+
+
+func _generated_english() -> Dictionary:
+	var raw := FileAccess.get_file_as_string(GENERATED_EN_PATH)
+	if raw.is_empty():
+		push_warning("Không đọc được bảng dịch bổ sung: %s" % GENERATED_EN_PATH)
+		return {}
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Bảng dịch bổ sung không phải JSON object: %s" % GENERATED_EN_PATH)
+		return {}
+	return parsed
+
+
+func _build_format_messages(messages: Dictionary) -> void:
+	var placeholder := RegEx.new()
+	placeholder.compile("%(?:\\+?\\d*(?:\\.\\d+)?[dfs])")
+	for source: String in messages:
+		var hits := placeholder.search_all(source)
+		if hits.is_empty():
+			continue
+		var pattern := "^"
+		var cursor := 0
+		var prefix := ""
+		for hit: RegExMatch in hits:
+			var literal := source.substr(cursor, hit.get_start() - cursor)
+			if cursor == 0:
+				prefix = literal
+			# Trong mẫu format, %% sinh ra một dấu % thật ở chuỗi đã hoàn chỉnh.
+			pattern += _regex_escape(literal.replace("%%", "%"))
+			pattern += "(.*?)" if hit.get_string().ends_with("s") else "([+-]?[0-9]+(?:\\.[0-9]+)?)"
+			cursor = hit.get_end()
+		pattern += _regex_escape(source.substr(cursor).replace("%%", "%")) + "$"
+		var regex := RegEx.new()
+		if regex.compile(pattern) == OK:
+			_format_messages.append({
+				"prefix": prefix,
+				"regex": regex,
+				"translation": String(messages[source]),
+				"source_length": source.length(),
+			})
+
+
+func _regex_escape(value: String) -> String:
+	var escaped := value
+	for character in ["\\", ".", "+", "*", "?", "^", "$", "(", ")", "[", "]", "{", "}", "|"]:
+		escaped = escaped.replace(character, "\\" + character)
+	return escaped
+
+
+func _replace_first_placeholder(template: String, value: String) -> String:
+	var placeholder := RegEx.new()
+	placeholder.compile("%(?:\\+?\\d*(?:\\.\\d+)?[dfs])")
+	var hit := placeholder.search(template)
+	if hit == null:
+		return template
+	return template.substr(0, hit.get_start()) + value + template.substr(hit.get_end())
 
 
 ## Tên ngôn ngữ để hiện trong ô chọn.

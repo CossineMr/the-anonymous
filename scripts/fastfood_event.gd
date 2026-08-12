@@ -101,7 +101,7 @@ static func zone_title(key: String) -> String:
 
 
 static func say(key: String) -> String:
-	return work().get(key, "")
+	return I18n.text(work().get(key, ""))
 
 
 # --- Hai mươi món của cửa hàng ----------------------------------------------
@@ -118,7 +118,7 @@ static func dish(dish_id: String) -> Dictionary:
 
 
 static func dish_name(dish_id: String) -> String:
-	return dish(dish_id).get("name", dish_id)
+	return I18n.text(dish(dish_id).get("name", dish_id))
 
 
 static func dish_price(dish_id: String) -> int:

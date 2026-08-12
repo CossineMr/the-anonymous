@@ -45,6 +45,11 @@ const READY := Color("#2e7343")     ## xong, chờ lấy thưởng
 const LOST := Color("#a8332a")      ## thất bại
 const DONE := Color("#8b847a")      ## đã xong hẳn
 
+## Dấu nhiệm vụ mới dùng cùng sắc đỏ với các chấm báo ở hàng vật dụng, nhưng
+## nằm trên giấy nên có viền nâu nhạt thay vì viền đen.
+const NEW_FILL := Color("#c9453d")
+const NEW_INK := Color("#fff8f2")
+
 ## Khổ tờ giấy, giữ đúng tỉ lệ của tấm ảnh (1400×968 phần có hình) để cái đinh
 ## ghim và cây bút chì không bị kéo méo.
 const PANEL_SIZE := Vector2(1000.0, 692.0)
@@ -125,10 +130,11 @@ func show_board() -> void:
 func refresh() -> void:
 	if not visible:
 		return
-	# Bảng đang mở trước mắt người chơi thì mọi việc trên đó coi như đã xem, và
-	# chấm báo trên biểu tượng tắt đi. Đặt ở đây chứ không ở show_board() để việc
-	# nào vừa được giao lúc bảng còn đang mở cũng được tính là đã nhìn thấy.
-	Missions.mark_seen(player)
+	# Chỉ mở danh sách chưa có nghĩa là đã đọc hết. Một việc hết trạng thái mới
+	# khi người chơi mở đúng trang chi tiết của nó; nhờ vậy số cạnh tab Tất cả và
+	# dấu trên từng ô còn đủ lâu để họ biết mình cần đọc việc nào.
+	if not open_id.is_empty():
+		Missions.mark_seen(player, open_id)
 	# Tấm bảng này dựng lúc bàn đấu còn chưa được cấp kích thước, mà Control đang
 	# ẩn thì không được chia lại khổ, nên phải tự xin đúng khổ màn hình.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -228,7 +234,18 @@ func _build_tabs() -> void:
 			filter = id
 			call_deferred("refresh")
 		)
-		_tabs.add_child(button)
+		if id == FILTER_ALL:
+			# Gom nút và con số vào cùng một cụm để badge luôn nằm sát chữ Tất cả,
+			# bất kể những tab phía sau dài ngắn ra sao.
+			var all_tab := HBoxContainer.new()
+			all_tab.add_theme_constant_override("separation", 3)
+			all_tab.add_child(button)
+			var unread := Missions.unread_count(player)
+			if unread > 0:
+				all_tab.add_child(_new_count(unread))
+			_tabs.add_child(all_tab)
+		else:
+			_tabs.add_child(button)
 
 
 ## Một việc trên bảng: tên, nguồn, tiến độ, hạn, thưởng phạt và nút mở chi tiết.
@@ -245,6 +262,8 @@ func _card(mission: Mission) -> PanelContainer:
 	var name_line := PhoneData.line(mission.title, _color_of(mission), 15, true)
 	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_line)
+	if not mission.seen:
+		head.add_child(_new_marker())
 	if mission.mandatory:
 		head.add_child(PhoneData.line(tr("BẮT BUỘC"), LOST, 11))
 	column.add_child(head)
@@ -296,6 +315,51 @@ func _color_of(mission: Mission) -> Color:
 		Mission.Status.FAILED:
 			return LOST
 	return DONE
+
+
+## Con số nhiệm vụ mới đặt cạnh tab Tất cả. Dùng Label thay vì vẽ tay để con số
+## vẫn được căn giữa và co giãn đúng khi đổi font hoặc ngôn ngữ.
+func _new_count(count: int) -> Label:
+	var badge := Label.new()
+	badge.name = "UnreadMissionCount"
+	badge.text = str(count) if count <= Badge.MAX_COUNT else "%d+" % Badge.MAX_COUNT
+	badge.tooltip_text = tr("Số nhiệm vụ mới chưa đọc")
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.custom_minimum_size = Vector2(24.0, 24.0)
+	badge.add_theme_font_size_override("font_size", 11)
+	badge.add_theme_color_override("font_color", NEW_INK)
+	badge.add_theme_stylebox_override("normal", _new_style(12))
+	return badge
+
+
+## Dấu trên chính ô nhiệm vụ, giúp nhìn một lượt là biết ô nào tạo ra con số ở
+## tab Tất cả. Chữ MỚI rõ nghĩa hơn một chấm trơn khi đặt giữa nhiều trạng thái.
+func _new_marker() -> Label:
+	var marker := Label.new()
+	marker.name = "UnreadMissionMarker"
+	marker.text = tr("MỚI")
+	marker.tooltip_text = tr("Nhiệm vụ mới chưa đọc")
+	marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	marker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	marker.add_theme_font_size_override("font_size", 10)
+	marker.add_theme_color_override("font_color", NEW_INK)
+	marker.add_theme_stylebox_override("normal", _new_style(8))
+	return marker
+
+
+func _new_style(radius: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = NEW_FILL
+	style.border_color = Color(0.35, 0.20, 0.16, 0.55)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 7
+	style.content_margin_right = 7
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	return style
 
 
 # --- Chi tiết một việc ------------------------------------------------------

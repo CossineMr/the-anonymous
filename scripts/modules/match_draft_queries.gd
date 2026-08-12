@@ -1,0 +1,80 @@
+class_name MatchDraftQueries
+extends RefCounted
+
+## Các phép đọc bản nháp của lượt. Không dựng Control và không thay đổi trạng
+## thái, nên nhánh điện thoại/đặt hàng có thể sửa độc lập với MatchUI.
+
+
+static func posts_queued(orders: Array) -> int:
+	var count := 0
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.POST:
+			count += 1
+	return count
+
+
+static func posts_left(orders: Array, limit: int) -> int:
+	return maxi(limit - posts_queued(orders), 0)
+
+
+static func pending_history_posts(orders: Array) -> Dictionary:
+	var out := {}
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.POST \
+				and entry.get("post", "") == BubbleRules.POST_LOG:
+			var id: String = entry.get("history_id", "")
+			if not id.is_empty():
+				out[id] = true
+	return out
+
+
+static func goods_cost(orders: Array, viewer: Player) -> int:
+	var total := 0
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") != TurnOrderKinds.BUY:
+			continue
+		var id: String = entry.get("id", "")
+		total += Cos.price_seen(viewer, Cos.goods_key(id),
+			int(PhoneData.goods(id).get("price", 0))) \
+			* maxi(int(entry.get("qty", 1)), 1)
+	return total
+
+
+static func placed_lines(orders: Array) -> Array:
+	var out: Array = []
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.BUY:
+			out.append({"id": entry.get("id", ""),
+				"qty": maxi(int(entry.get("qty", 1)), 1)})
+	return out
+
+
+static func pending_mail(orders: Array) -> Dictionary:
+	var waiting := {}
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.MAIL:
+			waiting[entry.get("id", "")] = entry.get("act", "")
+		elif entry.get("kind", "") == TurnOrderKinds.DISLIKE \
+				or entry.get("kind", "") == TurnOrderKinds.LIKE:
+			waiting[entry.get("id", "")] = entry.get("kind", "")
+	return waiting
+
+
+static func pending_missions(orders: Array, viewer: Player) -> Dictionary:
+	var waiting := {}
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.MISSION:
+			waiting[entry.get("id", "")] = entry.get("act", "")
+		elif entry.get("kind", "") == TurnOrderKinds.MAIL:
+			var letter := Inbox.find(viewer, entry.get("id", ""))
+			var mission_id: String = letter.get("mission", "")
+			if mission_id.is_empty():
+				continue
+			match entry.get("act", ""):
+				Inbox.ACT_ACCEPT:
+					waiting[mission_id] = TurnOrderKinds.MISSION_ACCEPT
+				Inbox.ACT_DECLINE:
+					waiting[mission_id] = TurnOrderKinds.MISSION_ABANDON
+				Inbox.ACT_CLAIM:
+					waiting[mission_id] = TurnOrderKinds.MISSION_CLAIM
+	return waiting

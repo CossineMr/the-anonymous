@@ -105,10 +105,10 @@ func ask(title: String, body: String, yes_label: String, no_label: String) -> vo
 	# ẩn thì không được chia lại khổ, nên phải tự xin đúng khổ màn hình mỗi lần
 	# mở ra — không thì nó cứ giữ khung neo sai từ lúc _ready().
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_title.text = title
-	_body.text = body
-	_yes.text = yes_label
-	_no.text = no_label
+	_title.text = I18n.text(title)
+	_body.text = I18n.text(body)
+	_yes.text = I18n.text(yes_label)
+	_no.text = I18n.text(no_label)
 	visible = true
 	_no.grab_focus()
 

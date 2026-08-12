@@ -71,7 +71,7 @@ static func desk() -> Dictionary:
 
 
 static func say(key: String) -> String:
-	return desk().get(key, "")
+	return I18n.text(desk().get(key, ""))
 
 
 static func check_fee() -> int:

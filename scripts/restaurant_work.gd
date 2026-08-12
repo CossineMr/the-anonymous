@@ -288,7 +288,7 @@ func _zone(title: String) -> Array:
 	pad.add_child(column)
 
 	var head := Label.new()
-	head.text = title
+	head.text = I18n.text(title)
 	head.add_theme_color_override("font_color", ACCENT)
 	head.add_theme_font_size_override("font_size", FONT_TITLE)
 	column.add_child(head)
@@ -461,7 +461,7 @@ func _refresh_stove() -> void:
 	_stove.queue_redraw()
 
 	if not plated.is_empty():
-		_stove_note.text = "Khay còn món chưa gửi. Gửi xong mới nấu tiếp được."
+		_stove_note.text = I18n.text("Khay còn món chưa gửi. Gửi xong mới nấu tiếp được.")
 	elif _stove.running:
 		_stove_note.text = RestaurantEvent.say("stove_hint") % _stove.rounds_left
 	elif not _stove.ready_dish.is_empty():
@@ -472,7 +472,8 @@ func _refresh_stove() -> void:
 	elif basket.is_empty():
 		_stove_note.text = RestaurantEvent.say("stove_idle")
 	else:
-		_stove_note.text = "Trong chảo %d thứ, chưa khít công thức nào." % basket.size()
+		_stove_note.text = I18n.text("Trong chảo %d thứ, chưa khít công thức nào."
+			% basket.size())
 
 
 func _on_ingredient_dropped(ingredient_id: String) -> void:
@@ -757,14 +758,15 @@ func _refresh_clock() -> void:
 	if not is_instance_valid(_clock):
 		return
 	if reported:
-		_clock.text = "Đã chốt ca"
+		_clock.text = I18n.text("Đã chốt ca")
 		_clock.add_theme_color_override("font_color", MUTED)
 		return
 	if overtime:
-		_clock.text = "LÀM NỐT: %d giây" % ceili(overtime_left)
+		_clock.text = I18n.text("LÀM NỐT: %d giây" % ceili(overtime_left))
 		_clock.add_theme_color_override("font_color", BAD)
 		return
-	_clock.text = "Còn %d giây · %d đơn chờ" % [ceili(Lobby.planning_left), pending_orders()]
+	_clock.text = I18n.text("Còn %d giây · %d đơn chờ"
+		% [ceili(Lobby.planning_left), pending_orders()])
 	_clock.add_theme_color_override("font_color",
 		BAD if Lobby.planning_left <= 10.0 else MUTED)
 
@@ -798,7 +800,7 @@ class Chip extends Button:
 
 	static func make(name_: String, live: bool, used: bool, tints_: Array) -> Chip:
 		var chip := Chip.new()
-		chip.text = name_
+		chip.text = I18n.text(name_)
 		chip.tints = tints_
 		chip.add_theme_font_size_override("font_size", 13)
 		# Viên đã ở trong chảo vẫn phải bấm được: đó là đường duy nhất để lấy một

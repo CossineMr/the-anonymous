@@ -134,7 +134,7 @@ func _tabs() -> HBoxContainer:
 			[TAB_CART, tr("Giỏ hàng (%d)") % _cart_count()],
 			[TAB_ORDERS, tr("Đơn đã đặt")]]:
 		var button := Button.new()
-		button.text = entry[1]
+		button.text = I18n.text(entry[1])
 		button.toggle_mode = true
 		button.button_pressed = _tab == entry[0]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

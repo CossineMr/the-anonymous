@@ -62,7 +62,7 @@ static func treat() -> Dictionary:
 
 
 static func say(key: String) -> String:
-	return treat().get(key, "")
+	return I18n.text(treat().get(key, ""))
 
 
 ## Tình huống của lượt này. Bốc thẳng trong cả bốn, không nhớ gì cả — xem chú

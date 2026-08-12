@@ -234,7 +234,7 @@ func _zone(title: String) -> Array:
 	column.add_theme_constant_override("separation", 6)
 	pad.add_child(column)
 	var head := Label.new()
-	head.text = title
+	head.text = I18n.text(title)
 	head.add_theme_color_override("font_color", ACCENT)
 	head.add_theme_font_size_override("font_size", FONT_TITLE)
 	column.add_child(head)
@@ -345,18 +345,18 @@ func _refresh_tray() -> void:
 	_tray_panel.add_theme_stylebox_override("panel", _panel_style(_tray.taking))
 
 	if current.is_empty():
-		_tray_note.text = "Chọn một đơn ở khu dưới trước đã."
+		_tray_note.text = I18n.text("Chọn một đơn ở khu dưới trước đã.")
 	elif not packed.is_empty():
-		_tray_note.text = "Gói đã đóng xong, kéo nó xuống thẻ đơn."
+		_tray_note.text = I18n.text("Gói đã đóng xong, kéo nó xuống thẻ đơn.")
 	elif _pack.running:
-		_tray_note.text = "Đang đóng gói."
+		_tray_note.text = I18n.text("Đang đóng gói.")
 	elif tray.is_empty():
 		_tray_note.text = FastfoodEvent.say("tray_empty")
 	elif _tray.full:
 		_tray_note.text = FastfoodEvent.say("tray_ready")
 	else:
-		_tray_note.text = "Trên khay %d món, đơn cần %d." % [
-			tray.size(), (order.get("items", []) as Array).size()]
+		_tray_note.text = I18n.text("Trên khay %d món, đơn cần %d." % [
+			tray.size(), (order.get("items", []) as Array).size()])
 
 
 func _on_dish_dropped(dish_id: String) -> void:
@@ -633,14 +633,16 @@ func _refresh_clock() -> void:
 	if not is_instance_valid(_clock):
 		return
 	if reported:
-		_clock.text = "Đã chốt ca"
+		_clock.text = I18n.text("Đã chốt ca")
 		_clock.add_theme_color_override("font_color", MUTED)
 		return
 	if overtime:
-		_clock.text = "LÀM BÙ: %d giây · %d đơn" % [ceili(overtime_left), pending_orders()]
+		_clock.text = I18n.text("LÀM BÙ: %d giây · %d đơn"
+			% [ceili(overtime_left), pending_orders()])
 		_clock.add_theme_color_override("font_color", BAD)
 		return
-	_clock.text = "Còn %d giây · %d đơn chờ" % [ceili(Lobby.planning_left), pending_orders()]
+	_clock.text = I18n.text("Còn %d giây · %d đơn chờ"
+		% [ceili(Lobby.planning_left), pending_orders()])
 	_clock.add_theme_color_override("font_color",
 		BAD if Lobby.planning_left <= 10.0 else MUTED)
 

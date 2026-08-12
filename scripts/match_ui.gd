@@ -265,6 +265,7 @@ func _ready() -> void:
 	Lobby.disconnected.connect(_leave_match)
 	Lobby.roster_changed.connect(_on_roster_changed)
 	Lobby.departed_changed.connect(_on_roster_changed)
+	I18n.language_changed.connect(_on_language_changed)
 
 	_build_player_avatars()
 	_bind_board_button()
@@ -287,6 +288,25 @@ func _exit_tree() -> void:
 	Lobby.disconnected.disconnect(_leave_match)
 	Lobby.roster_changed.disconnect(_on_roster_changed)
 	Lobby.departed_changed.disconnect(_on_roster_changed)
+	I18n.language_changed.disconnect(_on_language_changed)
+
+
+func _on_language_changed(_locale: String) -> void:
+	# Control trong scene tự dịch thuộc tính tĩnh; toàn bộ phần dưới đây là nội
+	# dung ghép từ trạng thái ván nên phải dựng lại trong cùng khung hình.
+	_board_view.tooltip_text = "\n".join([
+		tr("Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó."),
+		tr("Đi bộ mỗi lượt được nhiều nhất %d ô; muốn đi xa hơn thì gọi xe trong ViVu.")
+			% _viewer.walk_limit(),
+		tr("Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi."),
+		tr("Hoặc bấm đúp vào ô liền kề để nối thêm từng ô một."),
+		tr("Bấm đúp lại ô đã chọn để cắt bớt, bấm đúp ô mình đang đứng để bỏ hết."),
+	])
+	_work.refresh()
+	_fast_work.refresh()
+	_tea_work.refresh()
+	_cafe_work.refresh()
+	_refresh()
 
 
 func _process(_delta: float) -> void:
@@ -617,16 +637,12 @@ func _queue_order_entry(order: Dictionary) -> bool:
 
 ## Số bài đã bấm đăng trong lượt này nhưng chưa tới Giai đoạn Thực thi.
 func _posts_queued() -> int:
-	var count := 0
-	for entry: Dictionary in _orders:
-		if entry.get("kind", "") == Game.ORDER_POST:
-			count += 1
-	return count
+	return MatchDraftQueries.posts_queued(_orders)
 
 
 ## Lượt này còn đăng thêm được mấy bài nữa.
 func _posts_left() -> int:
-	return maxi(Game.POST_LIMIT - _posts_queued(), 0)
+	return MatchDraftQueries.posts_left(_orders, Game.POST_LIMIT)
 
 
 ## Hết lượt đăng thì nói ngay lúc bấm, đừng để người chơi đọc xong bài, chọn
@@ -653,10 +669,13 @@ func _on_tile_reported(coord: Vector2i) -> void:
 	_event_page = PAGE_POST_TILE
 	var where := Board.coord_label(coord)
 	if not tile.is_empty_place():
-		where += " · %s" % tile.display_name
+		where += " · %s" % I18n.text(tile.display_name)
 	_event.show_page({
 		"title": "Đăng lên BUBBLE",
-		"body": "%s\n\n%s\n\n%s" % [where, tile.description, _post_note()],
+		# `body` là chuỗi đã ghép nên EventWindow không thể tra nguyên khối trong
+		# TranslationServer. Dịch từng phần trước khi ghép để mô tả địa điểm dùng
+		# đúng locale đang chọn.
+		"body": "%s\n\n%s\n\n%s" % [where, I18n.text(tile.description), _post_note()],
 		"typing": false,
 		# Bài kể về một ô thì toạ độ luôn đi kèm, không có đường giấu.
 		"choices": _post_choices(false),
@@ -917,13 +936,11 @@ func _submit_mission_share(pick: String) -> void:
 ## dặn luôn là số bài lượt này còn đăng được, để người chơi cân nhắc trước khi
 ## tiêu mất lượt đăng cuối cùng vào một chuyện vặt.
 func _post_note() -> String:
-	var quota := "Lượt này bạn còn %d bài (mỗi lượt tối đa %d)." % [
+	var quota := tr("Lượt này bạn còn %d bài (mỗi lượt tối đa %d).") % [
 		_posts_left(), Game.POST_LIMIT]
 	if NewsroomEvent.is_communicator(_viewer):
-		return "Bạn là nhà truyền thông: tin lên mạng dưới tên bạn và kèm chỗ đã " \
-			+ "ghi, không đăng ẩn danh được. Bài lên vào cuối lượt. " + quota
-	return "Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì " \
-		+ "kèm tên bạn, đăng ẩn danh thì không ai biết ai viết. " + quota
+		return tr("Bạn là nhà truyền thông: tin lên mạng dưới tên bạn và kèm chỗ đã ghi, không đăng ẩn danh được. Bài lên vào cuối lượt. ") + quota
+	return tr("Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì kèm tên bạn, đăng ẩn danh thì không ai biết ai viết. ") + quota
 
 
 ## Chốt một lựa chọn trong cửa sổ hỏi đăng bài.
@@ -958,26 +975,12 @@ func _submit_post(pick: String) -> void:
 ## thi: mã dòng -> true. Nhật ký đọc để khoá nút đăng của đúng dòng đó ngay,
 ## không chờ tới lượt sau mới thấy khoá.
 func _pending_history_posts() -> Dictionary:
-	var out := {}
-	for entry: Dictionary in _orders:
-		if entry.get("kind", "") == Game.ORDER_POST and entry.get("post", "") == Game.POST_LOG:
-			var id: String = entry.get("history_id", "")
-			if not id.is_empty():
-				out[id] = true
-	return out
+	return MatchDraftQueries.pending_history_posts(_orders)
 
 
 ## Tiền của những món đã đặt trong lượt này.
 func _goods_cost() -> int:
-	var total := 0
-	for entry: Dictionary in _orders:
-		if entry.get("kind", "") == Game.ORDER_BUY:
-			# Theo GIÁ NGƯỜI CHƠI ĐỌC ĐƯỢC, vì đó cũng là số tiền sẽ bị trừ khỏi ví.
-			var id: String = entry.get("id", "")
-			total += Cos.price_seen(_viewer, Cos.goods_key(id),
-				int(PhoneData.goods(id).get("price", 0))) \
-				* maxi(int(entry.get("qty", 1)), 1)
-	return total
+	return MatchDraftQueries.goods_cost(_orders, _viewer)
 
 
 ## Tiền đã hứa cho lượt này: đơn hàng đã đặt cộng với chuyến xe đang vẽ dở.
@@ -988,24 +991,13 @@ func _pending_cost() -> int:
 ## Những đơn đã bấm đặt trong lượt này. Ứng dụng đồ ăn hiện chúng ở mục Đơn đã
 ## đặt ngay khi bấm, chứ không bắt người chơi chờ hết lượt mới thấy đơn của mình.
 func _placed_lines() -> Array:
-	var out: Array = []
-	for entry: Dictionary in _orders:
-		if entry.get("kind", "") == Game.ORDER_BUY:
-			out.append({"id": entry.get("id", ""), "qty": maxi(int(entry.get("qty", 1)), 1)})
-	return out
+	return MatchDraftQueries.placed_lines(_orders)
 
 
 ## Những việc trên BUBBLE và trong hộp thư đã bấm trong lượt này nhưng chưa tới
 ## Giai đoạn Thực thi: mã thư hoặc mã bài -> việc đã chọn.
 func _pending_mail() -> Dictionary:
-	var waiting := {}
-	for entry: Dictionary in _orders:
-		if entry.get("kind", "") == Game.ORDER_MAIL:
-			waiting[entry.get("id", "")] = entry.get("act", "")
-		elif entry.get("kind", "") == Game.ORDER_DISLIKE \
-				or entry.get("kind", "") == Game.ORDER_LIKE:
-			waiting[entry.get("id", "")] = entry.get("kind", "")
-	return waiting
+	return MatchDraftQueries.pending_mail(_orders)
 
 
 ## Những việc trên bảng nhiệm vụ đã trả lời trong lượt này nhưng chưa tới Giai
@@ -1016,23 +1008,7 @@ func _pending_mail() -> Dictionary:
 ## ngược từ thư đã bấm trong lượt, để bảng biết mà hiện ngay "chờ hết lượt"
 ## thay vì để nguyên nút Nhận/Bỏ qua như chưa ai đụng tới.
 func _pending_missions() -> Dictionary:
-	var waiting := {}
-	for entry: Dictionary in _orders:
-		if entry.get("kind", "") == Game.ORDER_MISSION:
-			waiting[entry.get("id", "")] = entry.get("act", "")
-		elif entry.get("kind", "") == Game.ORDER_MAIL:
-			var letter := Inbox.find(_viewer, entry.get("id", ""))
-			var mission_id: String = letter.get("mission", "")
-			if mission_id.is_empty():
-				continue
-			match entry.get("act", ""):
-				Inbox.ACT_ACCEPT:
-					waiting[mission_id] = Game.MISSION_ACCEPT
-				Inbox.ACT_DECLINE:
-					waiting[mission_id] = Game.MISSION_ABANDON
-				Inbox.ACT_CLAIM:
-					waiting[mission_id] = Game.MISSION_CLAIM
-	return waiting
+	return MatchDraftQueries.pending_missions(_orders, _viewer)
 
 
 # --- Gọi xe ---------------------------------------------------------------
@@ -2092,7 +2068,11 @@ func _on_round_executed(results: Array) -> void:
 			# được phải nhắc ra tận đây.
 			_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "road_event":
-			_add_notice(result.get("text", ""))
+			# Với hiểm họa cắt ngang hành trình, kết quả move ngay trước đó đang giữ
+			# lời báo cho tới khi quân cờ thật sự dừng. Hiện tên biến cố tại đây sẽ
+			# làm người chơi biết trước khi hoạt ảnh kịp bước tới ô nguy hiểm.
+			if not result.get("defer_notice_until_stopped", false):
+				_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "road_event_action":
 			_open_result("Kết quả biến cố", result.get("text", ""), false)
 		elif result.get("kind", "") == "school":
@@ -2405,10 +2385,10 @@ func _show_here(view: Dictionary) -> void:
 	if view["empty"]:
 		# Ô trống không có tên nơi chốn để nêu: chỉ còn lời dẫn của người đi qua.
 		lines.append(EMPTY_HEAD % tr(EMPTY_LINE))
-		lines.append(EMPTY_TEXT % view["scene"])
+		lines.append(EMPTY_TEXT % I18n.text(view["scene"]))
 	else:
-		lines.append("[b]%s[/b]" % view["place_name"])
-		lines.append(view["scene"])
+		lines.append("[b]%s[/b]" % I18n.text(view["place_name"]))
+		lines.append(I18n.text(view["scene"]))
 
 	# Với ô công trình thì tên ô và mô tả ô đã chính là của công trình, chỉ nêu
 	# thêm khi có công trình nào khác với tên ô.
@@ -2417,8 +2397,8 @@ func _show_here(view: Dictionary) -> void:
 			continue
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color] [b]%s[/b]"
-			% [tr("Công trình tại đây:"), building["name"]])
-		lines.append(building["description"])
+			% [tr("Công trình tại đây:"), I18n.text(building["name"])])
+		lines.append(I18n.text(building["description"]))
 
 	var people: Array = view["people"]
 	if not people.is_empty():
@@ -2426,7 +2406,7 @@ func _show_here(view: Dictionary) -> void:
 		for person: Dictionary in people:
 			# Nghề chỉ hiện với những ai mang nghề công khai; người khác vẫn chỉ là
 			# một cái tên.
-			var job: String = person.get("job_name", "")
+			var job: String = I18n.text(person.get("job_name", ""))
 			names.append("[color=#%s]%s[/color]%s" % [
 				(person["color"] as Color).to_html(false), person["name"],
 				"" if job.is_empty() else " [color=#8a8d94](%s)[/color]" % job
@@ -2458,7 +2438,7 @@ func _show_here(view: Dictionary) -> void:
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color]" % tr("Đang diễn ra tại đây:"))
 		for event: Dictionary in events:
-			lines.append("• %s" % event.get("title", event.get("id", "")))
+			lines.append("• %s" % I18n.text(event.get("title", event.get("id", ""))))
 
 	var quests: Array = view["quests_here"]
 	if not quests.is_empty():
@@ -2467,11 +2447,12 @@ func _show_here(view: Dictionary) -> void:
 		for quest: Dictionary in quests:
 			# Tên việc và nơi giao việc mới là thứ người chơi nhớ, không phải mã
 			# nhiệm vụ.
-			lines.append("• %s — %s" % [quest.get("title", ""), quest.get("source", "")])
+			lines.append("• %s — %s" % [I18n.text(quest.get("title", "")),
+				I18n.text(quest.get("source", ""))])
 
 	if _building_offer():
 		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color]" % _building_intro())
+		lines.append("[color=#8a8d94]%s[/color]" % I18n.text(_building_intro()))
 
 	# Mỗi trạng thái một dòng, đủ ba điều người chơi cần để quyết định có quay vào
 	# Bệnh viện hay không: nặng tới đâu (màu), còn mấy lượt, và không kịp thì mất
@@ -2482,7 +2463,7 @@ func _show_here(view: Dictionary) -> void:
 		lines.append("[color=#d99a9a]%s[/color]" % tr("Đang mang:"))
 		for alert: Dictionary in alerts:
 			lines.append("• [color=%s][b]%s[/b][/color] — %s" % [
-				alert["color"], alert["name"], alert["text"]])
+				alert["color"], I18n.text(alert["name"]), I18n.text(alert["text"])])
 
 	_render(lines)
 
@@ -2516,12 +2497,12 @@ func _render(lines: PackedStringArray) -> void:
 		full.append("[color=#e0574f]%s[/color]" % tr("Bạn đã bị loại khỏi ván."))
 		full.append("")
 	elif _viewer.is_busy():
-		full.append("[color=#f0c674]%s[/color]" % Game.busy_reason(_viewer))
+		full.append("[color=#f0c674]%s[/color]" % I18n.text(Game.busy_reason(_viewer)))
 		full.append("")
 	full.append_array(lines)
 	if not _notice.is_empty():
 		full.append("")
-		full.append("[color=#e0a0a0]%s[/color]" % _notice)
+		full.append("[color=#e0a0a0]%s[/color]" % I18n.text_block(_notice))
 	_info.text = "\n".join(full)
 
 
@@ -2928,17 +2909,17 @@ func _show_remembered(coord: Vector2i) -> void:
 	var lines: PackedStringArray = []
 	if tile.is_empty_place():
 		lines.append(EMPTY_HEAD % tr(EMPTY_LINE))
-		lines.append(EMPTY_TEXT % tile.description)
+		lines.append(EMPTY_TEXT % I18n.text(tile.description))
 	else:
 		lines.append("[color=#8a8d94]%s[/color]" % tr("Bạn nhớ về nơi này"))
-		lines.append("[b]%s[/b]" % tile.display_name)
-		lines.append(tile.description)
+		lines.append("[b]%s[/b]" % I18n.text(tile.display_name))
+		lines.append(I18n.text(tile.description))
 	for building_id: String in tile.buildings:
 		if Game.catalog.building_name(building_id) == tile.display_name:
 			continue
 		lines.append("")
 		lines.append("[color=#8a8d94]%s[/color] [b]%s[/b]"
-			% [tr("Công trình tại đây:"), Game.catalog.building_name(building_id)])
+			% [tr("Công trình tại đây:"), I18n.text(Game.catalog.building_name(building_id))])
 	_render(lines)
 
 

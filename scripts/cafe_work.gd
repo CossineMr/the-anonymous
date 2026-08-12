@@ -390,7 +390,7 @@ func _refresh_recipe() -> void:
 		var drink: String = order.get("drink", "")
 		if not drink.is_empty():
 			var head := Label.new()
-			head.text = Readout.name_of(SCOPE, current, CafeEvent.drink_name(drink))
+			head.text = I18n.text(Readout.name_of(SCOPE, current, CafeEvent.drink_name(drink)))
 			head.add_theme_font_size_override("font_size", FONT_RECIPE_HEAD)
 			head.add_theme_color_override("font_color", _live_color())
 			_recipe_box.add_child(head)
@@ -402,7 +402,7 @@ func _refresh_recipe() -> void:
 	_recipe_box.add_child(_note(CafeEvent.say("recipe_all") % CafeEvent.drinks().size()))
 	for entry: Dictionary in CafeEvent.drinks():
 		var name_line := Label.new()
-		name_line.text = entry.get("name", "")
+		name_line.text = I18n.text(entry.get("name", ""))
 		name_line.add_theme_font_size_override("font_size", FONT_RECIPE_HEAD)
 		name_line.add_theme_color_override("font_color", ACCENT)
 		_recipe_box.add_child(name_line)
@@ -414,7 +414,7 @@ func _refresh_recipe() -> void:
 ## còn lại của màn hình — đây là chỗ người chơi đọc nhiều nhất trong lúc pha.
 func _step(text: String, tint: Color) -> Label:
 	var label := Label.new()
-	label.text = "   %s" % text
+	label.text = "   %s" % I18n.text(text)
 	label.add_theme_font_size_override("font_size", FONT_RECIPE_STEP)
 	label.add_theme_color_override("font_color", tint)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
