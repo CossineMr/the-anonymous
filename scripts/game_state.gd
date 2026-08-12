@@ -118,6 +118,12 @@ const DISLIKE_WEIGHT_COMMUNICATOR := 15
 const POST_TILE := "tile"   ## vị trí và những gì thấy được ở một ô
 const POST_LOG := "log"     ## một chuyện mình đã trải qua, chép từ nhật ký
 
+## Một lượt chỉ đăng được chừng này bài lên BUBBLE. Tiếng nói trên mạng phải là
+## thứ có giá: đăng bao nhiêu cũng được thì một người dư thời gian có thể lấp kín
+## bảng tin bằng chuyện của riêng mình, và bài của người khác trôi mất trước khi
+## ai kịp đọc.
+const POST_LIMIT := 2
+
 ## Tên hiện lên thay cho tên thật khi người chơi đăng ẩn danh.
 const ANONYMOUS_NAME := "Người ẩn danh"
 
@@ -754,6 +760,7 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 
 	var spend := 0
 	var answered := {}
+	var posted := 0
 
 	for entry: Dictionary in intent.orders:
 		var id: String = entry.get("id", "")
@@ -769,6 +776,12 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				spend += Cos.price_seen(actor, Cos.goods_key(id), int(goods["price"])) \
 					* maxi(int(entry.get("qty", 1)), 1)
 			ORDER_POST:
+				# Một lượt chỉ đăng được POST_LIMIT bài, đếm chung cả bài kể về một Ô
+				# lẫn bài chép lại từ nhật ký.
+				posted += 1
+				if posted > POST_LIMIT:
+					return {"ok": false, "reason":
+						"Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % POST_LIMIT}
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
 					return post_check
@@ -1278,6 +1291,8 @@ func execute_round(all_intents: Dictionary) -> Array:
 	# thì cũng là dời chỗ, chỉ khác cái giá phải trả nên chỉ cần nhớ ai đi xe.
 	var routes := {}
 	var by_car := {}
+	# Chuyến đi nào bị cắt ngang, và vì cái gì.
+	var stops := {}
 	var longest := 0
 	for id: String in active:
 		var intent: TurnIntent = parsed[id]
@@ -1285,9 +1300,15 @@ func execute_round(all_intents: Dictionary) -> Array:
 			continue
 		if not check_legality(id, intent)["ok"]:
 			continue
-		routes[id] = intent.path.duplicate()
+		# Ô ngập, ô cháy, ô mất điện không lộ ra lúc người chơi vẽ lộ trình và cũng
+		# không làm quyết định của họ bị từ chối. Tới đây mới đi thử từng ô một, và
+		# lộ trình bị cắt ngay tại ô đầu tiên chặn đường.
+		var trip := road_events.trace_route(players[id].coord, intent.path, board)
+		routes[id] = trip["path"]
 		by_car[id] = intent.kind == TurnIntent.Kind.RIDE
-		longest = maxi(longest, intent.path.size())
+		if trip.get("stopped", false):
+			stops[id] = trip
+		longest = maxi(longest, (routes[id] as Array).size())
 
 	execution_seconds = MOVE_STEP_SECONDS * float(longest) + EXECUTION_TAIL_SECONDS
 
@@ -1316,9 +1337,27 @@ func execute_round(all_intents: Dictionary) -> Array:
 	# Rồi mới dời quân, tất cả cùng lúc.
 	for id: String in active:
 		if routes.has(id):
-			results.append(_apply_move(id, routes[id], by_car[id]))
-			var road_result := road_events.try_trigger(players[id], routes[id], board, feed,
-				round_number, match_seed)
+			var walked: Array = routes[id]
+			var stop: Dictionary = stops.get(id, {})
+			var stop_reason := String(stop.get("reason", ""))
+			if walked.is_empty():
+				# Đứng ngay trên ô ngập mà chọn đúng lối bị nước cuốn: chân chưa rời
+				# khỏi ô, cả lượt trôi qua tại chỗ.
+				results.append({
+					"player": id,
+					"kind": "move",
+					"ok": false,
+					"interrupted": true,
+					"text": "%s vừa cất bước thì phải quay lại: %s"
+						% [players[id].display_name, stop_reason],
+				})
+			else:
+				results.append(_apply_move(id, walked, by_car[id], stop_reason))
+			# Biến cố roll trên chính những ô đã đi vào thật, và ô đã chặn đường
+			# được xét trước: người chơi khựng lại ở đâu thì mở ra chuyện ở đó.
+			var road_result := road_events.try_trigger(players[id], walked, board, feed,
+				round_number, match_seed,
+				walked[-1] if not walked.is_empty() else Vector2i(-1, -1))
 			if not road_result.is_empty():
 				results.append(road_result)
 		elif parsed[id].is_travel():
@@ -2245,7 +2284,12 @@ func _settle_careers() -> void:
 ##
 ## Đi xe thì trả bằng tiền, đi bộ thì trả bằng sức: ngồi trên xe không ai đói
 ## khát thêm vì quãng đường đó, nhưng tiền xe thì mất ngay khi xe lăn bánh.
-func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictionary:
+## Dời quân theo đoạn đường THẬT SỰ đi được. `stop_reason` khác rỗng nghĩa là
+## chuyến đi bị cắt ngang tại ô cuối của `path`: người chơi đã bước vào ô ấy rồi
+## mới kẹt lại, nên phần lộ trình còn lại coi như chưa từng được đi — không mất
+## sức, không tốn tiền xe, và những ô phía sau vẫn kín như trước.
+func _apply_move(player_id: String, path: Array, by_car: bool = false,
+		stop_reason: String = "") -> Dictionary:
 	var actor: Player = players[player_id]
 	var from := actor.coord
 	# Bước chân ra khỏi ô cũng là bước ra khỏi căn phòng đang trú: quyền lợi của
@@ -2277,12 +2321,17 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 		"time": personal_stamp(player_id, "dichuyen"),
 		"coord": actor.coord,
 		"kind": LOG_MOVE,
-		"text": "%s %d ô, từ (%d, %d) tới (%d, %d)" % [
+		"text": "%s %d ô, từ (%d, %d) tới (%d, %d)%s" % [
 			"Gọi xe đi" if by_car else "Đi bộ", path.size(),
-			from.x, from.y, actor.coord.x, actor.coord.y],
+			from.x, from.y, actor.coord.x, actor.coord.y,
+			" — phải dừng lại giữa đường" if not stop_reason.is_empty() else ""],
 	})
 
 	var where := board.tile_at(actor.coord).display_name
+	var text := "%s gọi xe đi %d ô tới %s, trả %d $." % [actor.display_name, path.size(), where, fare] \
+		if by_car else "%s đi %d ô tới %s." % [actor.display_name, path.size(), where]
+	if not stop_reason.is_empty():
+		text = "%s Chuyến đi phải dừng lại tại đây: %s" % [text, stop_reason]
 	return {
 		"player": player_id,
 		"kind": "move",
@@ -2293,10 +2342,10 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 		"by_car": by_car,
 		"fare": fare,
 		"cost": cost,
+		"interrupted": not stop_reason.is_empty(),
 		"hunger": actor.hunger,
 		"thirst": actor.thirst,
-		"text": "%s gọi xe đi %d ô tới %s, trả %d $." % [actor.display_name, path.size(), where, fare]
-			if by_car else "%s đi %d ô tới %s." % [actor.display_name, path.size(), where],
+		"text": text,
 	}
 
 

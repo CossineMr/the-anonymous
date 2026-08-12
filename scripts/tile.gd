@@ -27,6 +27,11 @@ var events: Array[Dictionary] = []
 
 ## Trạng thái gameplay mà condition của biến cố có thể tra cứu. Địa điểm không
 ## nằm trong Event Definition: chính ô này mang trạng thái và cấu hình xác suất.
+##
+## Danh sách này không đi vào observe()/UI: nhìn lên bản đồ thì ô ngập, ô cháy
+## hay ô mất điện trông y hệt mọi ô khác. Người chơi vẽ lộ trình xuyên qua chúng
+## mà không hay biết, và chỉ tới Giai đoạn Thực thi, khi quân cờ đặt chân lên,
+## chuyến đi mới bị cắt ngang — xem `RoadEventEngine.trace_route()`.
 var states: Array[String] = []
 
 ## Tối đa hai record { event_id, probability } được RoadEventEngine gắn khi dựng bàn.
