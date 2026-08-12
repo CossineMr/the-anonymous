@@ -651,7 +651,7 @@ func _on_tile_reported(coord: Vector2i) -> void:
 		return
 	_post_coord = coord
 	_event_page = PAGE_POST_TILE
-	var where := "(%d, %d)" % [coord.x, coord.y]
+	var where := Board.coord_label(coord)
 	if not tile.is_empty_place():
 		where += " · %s" % tile.display_name
 	_event.show_page({
@@ -678,7 +678,7 @@ func _on_post_log(entry: Dictionary) -> void:
 	var body: String = entry.get("text", "")
 	if coord is Vector2i:
 		var at: Vector2i = coord
-		body += "\n\n[color=#e0b877](%d, %d)[/color]" % [at.x, at.y]
+		body += "\n\n[color=#e0b877]%s[/color]" % Board.coord_label(at)
 	body += "\n\n%s" % _post_note()
 	_event.show_page({
 		"title": "Đăng lên BUBBLE",

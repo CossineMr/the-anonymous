@@ -62,6 +62,27 @@ static func custom(board_size: int, board_seed: int = 0, catalog: Catalog = null
 	return board
 
 
+## Nhãn chữ cái của một cột: A, B, C... Z rồi AA, AB... kiểu đánh cột trong
+## bảng tính. Khớp với hàng nhãn chữ vẽ dọc mép trên bàn ô (`BoardView`), nên
+## đổi ở đây là đổi luôn mọi chỗ toạ độ hiện ra trước mắt người chơi.
+static func column_label(x: int) -> String:
+	var label := ""
+	var n := x
+	while true:
+		label = char(65 + n % 26) + label
+		n = n / 26 - 1
+		if n < 0:
+			break
+	return label
+
+
+## Toạ độ ở đúng dạng người chơi nhìn thấy trên bàn ô: cột bằng chữ, hàng
+## bằng số. Dùng hàm này ở MỌI nơi toạ độ hiện ra trước mắt người chơi, để
+## không có chỗ nào lỡ tay hiện lại số cột kiểu cũ.
+static func coord_label(coord: Vector2i) -> String:
+	return "(%s, %d)" % [column_label(coord.x), coord.y]
+
+
 ## Toạ độ này có phải một ô thật trên bàn ô không.
 ##
 ## Bản đồ nối vòng nên đi hướng nào cũng tới được một ô, nhưng toạ độ thì luôn

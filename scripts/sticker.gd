@@ -26,6 +26,11 @@ const TASK := "res://art/UTILITIES/TASK.png"
 ## tránh ba chỗ ấy ra, xem mấy hằng số INSET_* của MissionBoard.
 const TASK_BOARD := "res://art/UTILITIES/TASK_BOARD.png"
 const RIDE_CAR := "res://art/UTILITIES/GREEN_SM.png"
+## Kính lúp thay cho biểu tượng ghim vị trí trong bài đăng BUBBLE, và cũng là
+## con trỏ chuột lúc rê trên bàn ô — xem Cursors.
+const SEARCH := "res://art/UTILITIES/SEARCH.png"
+## Bàn tay chỉ trỏ: con trỏ chuột mặc định của cả trò chơi, xem Cursors.
+const HAND := "res://art/UTILITIES/GANT.png"
 
 static var _textures: Dictionary = {}
 static var _inked: Dictionary = {}

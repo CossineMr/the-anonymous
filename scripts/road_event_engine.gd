@@ -11,31 +11,6 @@ const STATUS_TRIGGERED := "TRIGGERED"
 const STATUS_WAITING := "WAITING_FOR_PLAYER_ACTION"
 const STATUS_RESOLVED := "RESOLVED"
 
-## Những trạng thái ô cắt ngang một chuyến đi. Người chơi KHÔNG được biết trước:
-## lúc vẽ lộ trình, ô ngập hay ô cháy trông y hệt mọi ô khác và lộ trình đi qua
-## chúng vẫn được chốt bình thường. Chỉ tới Giai đoạn Thực thi, khi quân cờ đi
-## thật qua từng ô một, chuyến đi mới khựng lại ngay tại ô ấy — đúng cái cách
-## người ta đâm vào một đoạn đường ngập giữa lúc đang đi.
-const BLOCKING_STATES := {
-	"FLOODED": "Nước ngập chắn ngang, không lội qua được nữa.",
-	"FIRE": "Khói lửa bịt kín lối, không đi tiếp được nữa.",
-	"POWER_OUTAGE": "Cả khu tối om, không dò được đường đi tiếp.",
-}
-
-## Lối ra bị nước cuốn của một ô ngập. Cũng chỉ hiện ra khi thử đi thật, nên câu
-## này là lời báo của Giai đoạn Thực thi chứ không phải lời từ chối lúc chốt lượt.
-const FLOOD_EXIT_REASON := "Nước ngập quá nguy hiểm, hướng này không đi qua được."
-
-## Tên tiếng Việt cho các hiệu ứng tạm thời dùng trong road_events.json, để dòng
-## mô tả dưới mỗi lựa chọn không phải lộ thẳng khoá dữ liệu ra người chơi.
-const EFFECT_LABELS := {
-	"stun": "Choáng, không thể di chuyển",
-	"movement_restriction": "Bị chặn một số hướng đi",
-	"building_interaction_restriction": "Không tương tác được với công trình",
-	"free_movement": "Được đi thêm miễn phí",
-	"money_modifier": "Tiền thay đổi mỗi lượt",
-}
-
 var definitions: Dictionary = {}
 var pool: Array = []
 var state_events: Dictionary = {}
@@ -66,24 +41,10 @@ func _load(path: String) -> void:
 	state_events = (parsed.get("state_events", {}) as Dictionary).duplicate(true)
 
 
-## Bật lên để cả bàn ô không ô nào mang biến cố — dọn đường kiểm thử công
-## trình mà khỏi vướng cửa sổ biến cố mỗi lần đi ngang. Nhớ tắt lại (false)
-## trước khi chơi thật, không thì cả mảng biến cố coi như không tồn tại.
-const DISABLE_ALL_EVENTS := true
-
-
 ## Gắn tối đa hai cấu hình biến cố cho mỗi ô. Cùng seed luôn sinh cùng cấu hình,
 ## còn xác suất vẫn thuộc từng record trên ô chứ không thuộc Event Definition.
 func configure_board(board: Board, match_seed: int) -> void:
 	if board == null or definitions.is_empty():
-		return
-	if DISABLE_ALL_EVENTS:
-		for y in board.size:
-			for x in board.size:
-				var tile := board.tile_at(Vector2i(x, y))
-				tile.road_event_configs.clear()
-				tile.states.clear()
-				tile.blocked_outgoing_neighbors.clear()
 		return
 	for y in board.size:
 		for x in board.size:
@@ -156,13 +117,12 @@ func pending_page(actor: Player) -> Dictionary:
 	if selected_case.is_empty():
 		return {}
 	var choices: Array[Dictionary] = []
+	var selected_actions: Array = pending.get("selected_actions", [])
 	for action: Dictionary in selected_case.get("actions", []):
+		if selected_actions.has(action.get("id", "")):
+			continue
 		if conditions_met(action.get("conditions", []), actor, pending.get("tile", null), [], 0):
-			choices.append({
-				"id": action.get("id", ""),
-				"label": action.get("name", ""),
-				"desc": _action_preview(actor, action),
-			})
+			choices.append({"id": action.get("id", ""), "label": action.get("name", "")})
 	var consequences: String = _effect_summary(selected_case.get("initial_effects", []))
 	var body: String = selected_case.get("description", definition.get("description", ""))
 	if not consequences.is_empty():
@@ -177,35 +137,35 @@ func pending_page(actor: Player) -> Dictionary:
 
 ## Roll theo thứ tự các ô thật sự đã đi vào. Một nước đi chỉ mở tối đa một biến
 ## cố để không chồng nhiều modal; các ô còn lại vẫn đã được khám phá bình thường.
-##
-## `priority` là ô đã cắt ngang chuyến đi, nếu có. Ô ấy được xét trước tất cả:
-## người chơi vừa khựng lại giữa đường thì thứ hiện ra phải là chuyện của chỗ họ
-## đang đứng, chứ không phải một vụ cướp ở ô nào đó đã đi qua từ nãy.
 func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
-		round_number: int, match_seed: int,
-		priority: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+		round_number: int, match_seed: int, by_car: bool = false) -> Dictionary:
 	if actor == null or not actor.pending_road_event.is_empty():
 		return {}
-	var order: Array = entered.duplicate()
-	if order.has(priority):
-		order.erase(priority)
-		order.push_front(priority)
-	for at: Vector2i in order:
+	for at: Vector2i in entered:
 		var tile := board.tile_at(at)
 		if tile == null:
 			continue
 		for config: Dictionary in tile.road_event_configs:
 			var event_id: String = config.get("event_id", "")
 			var definition := event_definition(event_id)
+			var context := {
+				"travel_mode": "car" if by_car else "walk",
+				"stopped_on_tile": at == entered[-1],
+			}
 			if definition.is_empty() or not conditions_met(
-					definition.get("conditions", []), actor, tile, feed, round_number):
+					definition.get("conditions", []), actor, tile, feed, round_number, context):
 				continue
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("%d:road-roll:%d:%s:%d:%d:%s" % [
 				match_seed, round_number, actor.id, at.x, at.y, event_id])
 			if rng.randf() > clampf(float(config.get("probability", 0.0)), 0.0, 1.0):
 				continue
-			var selected_case := _pick_weighted(definition.get("cases", []), rng)
+			var eligible_cases: Array = []
+			for candidate: Dictionary in definition.get("cases", []):
+				if conditions_met(candidate.get("conditions", []), actor, tile, feed,
+						round_number, context):
+					eligible_cases.append(candidate)
+			var selected_case := _pick_weighted(eligible_cases, rng)
 			if selected_case.is_empty():
 				continue
 			actor.pending_road_event = {
@@ -214,6 +174,8 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 				"tile": at,
 				"status": STATUS_TRIGGERED,
 				"triggered_turn": round_number,
+				"travel_mode": context["travel_mode"],
+				"selected_actions": [],
 			}
 			_apply_effects(actor, selected_case.get("initial_effects", []), board, feed,
 				round_number, match_seed, event_id, "", {})
@@ -226,12 +188,14 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 				"event_id": event_id,
 				"case_id": selected_case.get("id", ""),
 				"text": "Biến cố: %s" % definition.get("name", event_id),
+				"stop_travel": bool(selected_case.get("stop_travel", false)),
+				"tile": at,
 			}
 	return {}
 
 
 func conditions_met(conditions: Array, actor: Player, tile: Variant, feed: Array,
-		round_number: int) -> bool:
+		round_number: int, context: Dictionary = {}) -> bool:
 	for condition: Dictionary in conditions:
 		match String(condition.get("type", "")):
 			"tile_state":
@@ -242,6 +206,12 @@ func conditions_met(conditions: Array, actor: Player, tile: Variant, feed: Array
 					return false
 			"player_can_interact":
 				if actor == null or actor.is_busy() or has_effect(actor, "building_interaction_restriction", round_number):
+					return false
+			"travel_mode":
+				if context.get("travel_mode", "") != condition.get("value", ""):
+					return false
+			"stopped_on_tile":
+				if bool(context.get("stopped_on_tile", false)) != bool(condition.get("value", true)):
 					return false
 			"player_job":
 				if actor == null or actor.job != condition.get("value", ""):
@@ -279,8 +249,11 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 	var action_id := decode_action(encoded_action)
 	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
 	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
+	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
 	for action: Dictionary in selected_case.get("actions", []):
 		if action.get("id", "") == action_id:
+			if selected_actions.has(action_id):
+				return {"ok": false, "reason": "Bạn đã chọn hành động này rồi."}
 			return {"ok": true, "reason": ""}
 	return {"ok": false, "reason": "Lựa chọn không thuộc biến cố đang diễn ra."}
 
@@ -339,6 +312,27 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 			match_seed, event_id, action_id, meta)
 		text += ("\n\n" if not text.is_empty() else "") + String(bonus.get("text", ""))
 
+	var continues := bool(selected_action.get("continue_event", false))
+	if continues:
+		var selected_actions: Array = pending.get("selected_actions", [])
+		selected_actions.append(action_id)
+		pending["selected_actions"] = selected_actions
+		pending["status"] = STATUS_WAITING
+		actor.pending_road_event = pending
+		if text.is_empty():
+			text = "Bạn đã chọn: %s. Bạn vẫn có thể chọn một hành động khác." \
+				% selected_action.get("name", action_id)
+		return {
+			"player": actor.id,
+			"kind": "road_event_action",
+			"ok": true,
+			"event_id": event_id,
+			"action": action_id,
+			"text": text,
+			"task_created": applied.get("task_created", false),
+			"resolved": false,
+		}
+
 	pending["status"] = STATUS_RESOLVED
 	pending["action_id"] = action_id
 	pending["resolved_turn"] = round_number
@@ -356,6 +350,7 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 		"action": action_id,
 		"text": text,
 		"task_created": applied.get("task_created", false),
+		"resolved": true,
 	}
 
 
@@ -367,14 +362,20 @@ func _apply_effects(actor: Player, effects: Array, board: Board, feed: Array,
 		match String(effect.get("type", "")):
 			"modify_hunger": actor.set_hunger(actor.hunger + int(effect.get("amount", 0)))
 			"modify_thirst": actor.set_thirst(actor.thirst + int(effect.get("amount", 0)))
+			"modify_vitals_with_overflow": _modify_vitals_with_overflow(actor,
+				int(effect.get("amount", 0)))
 			"modify_money": actor.earn(int(effect.get("amount", 0)))
 			"modify_reputation": actor.change_reputation(int(effect.get("amount", 0)))
 			"set_profession": actor.job = String(effect.get("value", Player.NO_JOB))
 			"add_flag": actor.add_flag(String(effect.get("value", "")))
 			"temporary_effect": add_temporary_effect(actor, effect, round_number, event_id)
+			"random_status": _add_random_status(actor, effect, match_seed, round_number,
+				event_id, action_id)
 			"bubble_post": _create_bubble(feed, effect, actor, event_id, round_number, meta)
 			"create_task":
 				var task: Dictionary = (effect.get("task", {}) as Dictionary).duplicate(true)
+				_prepare_task_target(task, actor, board, match_seed, round_number,
+					event_id, action_id)
 				task["source"] = Mission.SRC_EVENT
 				task["source_id"] = "%s:%s" % [event_id, action_id]
 				task["source_event_id"] = event_id
@@ -382,10 +383,65 @@ func _apply_effects(actor: Player, effects: Array, board: Board, feed: Array,
 				task["accepted"] = true
 				if Missions.create(actor, task, round_number) != null:
 					result["task_created"] = true
-			"teleport": _teleport(actor, effect, board, match_seed)
+			"teleport": _teleport(actor, effect, board, match_seed, round_number, event_id,
+				action_id)
 			_:
 				push_warning("Effect biến cố chưa được hỗ trợ: %s" % effect.get("type", ""))
 	return result
+
+
+func _prepare_task_target(task: Dictionary, actor: Player, board: Board,
+		match_seed: int, round_number: int, event_id: String, action_id: String) -> void:
+	if not task.get("random_building", false):
+		return
+	var candidates: Array[String] = []
+	for building_id: String in board.building_ids():
+		if board.coord_of_building(building_id) != actor.coord:
+			candidates.append(building_id)
+	if candidates.is_empty():
+		for building_id: String in board.building_ids():
+			candidates.append(building_id)
+	if candidates.is_empty():
+		return
+	candidates.sort()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:road-task-target:%d:%s:%s:%s" % [match_seed, round_number,
+		actor.id, event_id, action_id])
+	var target_id := candidates[rng.randi_range(0, candidates.size() - 1)]
+	var target_tile := board.tile_at(board.coord_of_building(target_id))
+	task["kind"] = Mission.KIND_REACH
+	task["event"] = Missions.EV_VISIT
+	task["tag"] = target_id
+	task["target"] = 1
+	task["description"] = "Đưa người đó tới %s tại ô %s trong vòng 4 lượt; chỉ cần đi đến hoặc đi qua ô này." % [
+		target_tile.display_name, Board.coord_label(target_tile.coord)]
+	task.erase("random_building")
+
+
+func _modify_vitals_with_overflow(actor: Player, amount: int) -> void:
+	var overflowed := actor.hunger + amount > actor.vital_limit \
+		or actor.thirst + amount > actor.vital_limit
+	actor.spend_vitals(amount)
+	if overflowed:
+		actor.lose_life(Player.HEART)
+		if actor.is_exhausted():
+			actor.recover_from_exhaustion()
+
+
+func _add_random_status(actor: Player, effect: Dictionary, match_seed: int,
+		round_number: int, event_id: String, action_id: String) -> void:
+	var candidates: Array = []
+	var category: String = effect.get("category", "")
+	for entry: Dictionary in Statuses.all():
+		if (category.is_empty() or entry.get("category", "") == category) \
+				and not actor.has_status(String(entry.get("id", ""))):
+			candidates.append(entry)
+	if candidates.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:road-status:%d:%s:%s:%s:%d" % [match_seed, round_number,
+		actor.id, event_id, action_id, actor.statuses.size()])
+	actor.add_status(String(candidates[rng.randi_range(0, candidates.size() - 1)].get("id", "")))
 
 
 func add_temporary_effect(actor: Player, spec: Dictionary, round_number: int,
@@ -431,10 +487,6 @@ func free_movement_tiles(actor: Player, round_number: int) -> int:
 	return total
 
 
-## Lý do một nước đi bị chặn NGAY TỪ LÚC CHỐT LƯỢT. Ở đây chỉ còn những rào cản
-## mà người chơi đã biết rõ: hiệu ứng đang mang trên người, do chính họ nhận lấy
-## từ một biến cố trước đó. Trạng thái của ô thì không — cái đó thuộc về
-## `trace_route()`, và người chơi chỉ vấp phải nó khi đã đi thật.
 func movement_block_reason(actor: Player, from: Vector2i, to: Vector2i,
 		board: Board, round_number: int) -> String:
 	if has_effect(actor, "stun", round_number):
@@ -450,44 +502,14 @@ func movement_block_reason(actor: Player, from: Vector2i, to: Vector2i,
 			if direction is String and Board.DIRECTIONS.has(direction) \
 					and board.step_from(from, direction) == to:
 				return "Hiệu ứng hiện tại không cho phép đi theo hướng này."
+	var tile := board.tile_at(from)
+	if tile != null and tile.blocked_outgoing_neighbors.has(to):
+		return "Nước ngập quá nguy hiểm; hướng này không thể đi qua."
 	return ""
 
 
-## Đi thử lộ trình theo đúng thứ tự từng ô mà Giai đoạn Thực thi sẽ đi qua, để
-## biết chuyến đi thật sự tới được đâu.
-##
-## Trả về { path, reason, state, stopped }:
-## - `path` là đoạn đường đi được. Ô làm chuyến đi đứt gánh VẪN nằm trong đó:
-##   người chơi bước vào rồi mới kẹt lại, nên họ đứng ở chính ô ấy khi lượt khép.
-## - `path` rỗng nghĩa là ngay bước đầu đã không nhấc chân lên nổi — đó là lúc
-##   người chơi đang đứng trên ô ngập và chọn đúng một lối ra bị nước cuốn.
-## - `reason` rỗng nghĩa là đi trọn lộ trình, không gặp gì cả.
-##
-## Hàm này chỉ đọc trạng thái ô nên trong cùng một vòng, gọi lúc nào cũng ra một
-## kết quả: mọi máy đều cắt lộ trình ở đúng một chỗ.
-func trace_route(from: Vector2i, path: Array, board: Board) -> Dictionary:
-	var walked: Array[Vector2i] = []
-	var previous := from
-	for step: Vector2i in path:
-		var origin := board.tile_at(previous)
-		# Lối ra bị chặn thì chân còn chưa rời ô cũ, nên ô này không được tính là
-		# đã đi qua.
-		if origin != null and origin.blocked_outgoing_neighbors.has(step):
-			return {"path": walked, "reason": FLOOD_EXIT_REASON, "state": "FLOODED",
-				"stopped": true}
-		walked.append(step)
-		previous = step
-		var tile := board.tile_at(step)
-		if tile == null:
-			continue
-		for state: String in tile.states:
-			if BLOCKING_STATES.has(state):
-				return {"path": walked, "reason": String(BLOCKING_STATES[state]),
-					"state": state, "stopped": true}
-	return {"path": walked, "reason": "", "state": "", "stopped": false}
-
-
-func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int) -> void:
+func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int,
+		round_number: int = 0, event_id: String = "", action_id: String = "") -> void:
 	var target := Vector2i(-1, -1)
 	if effect.get("target", "") == "nearest_safe":
 		for key: String in Board.DIRECTIONS:
@@ -496,6 +518,19 @@ func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int)
 			if tile != null and tile.states.is_empty():
 				target = candidate
 				break
+	elif effect.get("target", "") == "random_building":
+		var wanted: String = effect.get("building_id", "")
+		var candidates: Array[Vector2i] = []
+		for y in board.size:
+			for x in board.size:
+				var candidate := Vector2i(x, y)
+				if board.tile_at(candidate).buildings.has(wanted):
+					candidates.append(candidate)
+		if not candidates.is_empty():
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash("%d:road-teleport:%d:%s:%s:%s" % [match_seed,
+				round_number, actor.id, event_id, action_id])
+			target = candidates[rng.randi_range(0, candidates.size() - 1)]
 	elif effect.has("tile_x") and effect.has("tile_y"):
 		target = Vector2i(int(effect.get("tile_x", -1)), int(effect.get("tile_y", -1)))
 	elif effect.has("tile_id"):
@@ -506,6 +541,46 @@ func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int)
 	actor.coord = target
 	actor.discover(target)
 	board.tile_at(target).add_occupant(actor.id)
+
+
+## Tin tìm người mất tích không đăng ngay từ đầu ván: kể từ vòng khởi động
+## (mặc định vòng 3), mỗi vòng chưa đăng sẽ có xác suất P(n) = n * C, với n là
+## số vòng tính từ vòng khởi động (n = 1 ở vòng khởi động) và C lấy từ
+## "story_trigger.base_probability" trong road_events.json.
+func ensure_story_posts(feed: Array, round_number: int, date: String, time: String,
+		match_seed: int) -> void:
+	for post: Dictionary in feed:
+		if post.get("related_event_id", "") == "missing_person":
+			return
+	var trigger: Dictionary = event_definition("missing_person").get("story_trigger", {})
+	var start_round := int(trigger.get("start_round", 3))
+	if round_number < start_round:
+		return
+	var n := round_number - start_round + 1
+	var probability := clampf(n * float(trigger.get("base_probability", 0.0)), 0.0, 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:missing-person-story:%d" % [match_seed, round_number])
+	if rng.randf() > probability:
+		return
+	feed.push_front({
+		"id": "road-story-missing-person",
+		"author": "Người dân thành phố",
+		"author_id": "",
+		"anonymous": false,
+		"date": date,
+		"time": time,
+		"coord": null,
+		"place": "",
+		"text": "Người thân của tôi đã mất tích. Mong mọi người giúp tìm kiếm.",
+		"content": "Người thân của tôi đã mất tích. Mong mọi người giúp tìm kiếm.",
+		"source_type": "NPC",
+		"sourceType": "NPC",
+		"related_event_id": "missing_person",
+		"relatedEventId": "missing_person",
+		"created_turn": round_number,
+		"createdAt": round_number,
+		"dislikes": [],
+	})
 
 
 func _create_bubble(feed: Array, effect: Dictionary, actor: Player, event_id: String,
@@ -578,46 +653,20 @@ func _effect_summary(effects: Array) -> String:
 		match String(effect.get("type", "")):
 			"modify_hunger": parts.append("Đói %+d" % amount)
 			"modify_thirst": parts.append("Khát %+d" % amount)
+			"modify_vitals_with_overflow": parts.append(
+				"Đói %+d · Khát %+d; vượt 100 mất 1♥" % [amount, amount])
 			"modify_money": parts.append("Tiền %+d $" % amount)
 			"modify_reputation": parts.append("Uy tín %+d" % amount)
+			"random_status":
+				var category: String = effect.get("category", "")
+				parts.append("Một trạng thái bất lợi ngẫu nhiên%s" % (
+					" thuộc nhóm %s" % Statuses.category_name(category)
+					if not category.is_empty() else ""))
 			"temporary_effect":
-				var key: String = effect.get("effect", "")
-				var duration := int(effect.get("duration", 1))
-				var name: String = EFFECT_LABELS.get(key, key)
-				if key == "free_movement":
-					parts.append("%s: %d ô (%d lượt)" % [name, int(effect.get("value", 0)), duration])
-				elif key == "money_modifier":
-					parts.append("%s: %+d $ (%d lượt)" % [name, int(effect.get("value", 0)), duration])
-				else:
-					parts.append("%s (%d lượt)" % [name, duration])
-			"teleport": parts.append("Được đưa tới một ô an toàn gần đó")
+				var effect_name: String = effect.get("effect", "hiệu ứng")
+				match effect_name:
+					"stun": effect_name = "Choáng"
+					"board_darkness": effect_name = "Bàn cờ tối"
+				parts.append("%s: %d lượt" % [effect_name,
+					int(effect.get("duration", 1))])
 	return " · ".join(parts)
-
-
-## Dòng mô tả ngắn hiện dưới một nút lựa chọn trong cửa sổ biến cố: hiệu ứng
-## gặp phải và thông số nào sẽ đổi nếu bấm nút đó. Kết quả có thể may rủi (mảng
-## `outcomes`), nên mỗi khả năng hiện riêng một dòng kèm xác suất.
-func _action_preview(actor: Player, action: Dictionary) -> String:
-	var lines: PackedStringArray = []
-	var outcomes: Array = action.get("outcomes", [])
-	if not outcomes.is_empty():
-		var total := 0.0
-		for outcome: Dictionary in outcomes:
-			total += maxf(float(outcome.get("weight", 1.0)), 0.0)
-		for outcome: Dictionary in outcomes:
-			var chance := 0
-			if total > 0.0:
-				chance = int(roundf(maxf(float(outcome.get("weight", 1.0)), 0.0) / total * 100.0))
-			var summary := _effect_summary(outcome.get("effects", []))
-			lines.append("%d%%: %s" % [chance, summary if not summary.is_empty() else "Không thay đổi"])
-	else:
-		var summary := _effect_summary(action.get("effects", []))
-		lines.append(summary if not summary.is_empty() else "Không thay đổi")
-
-	var bonus: Dictionary = action.get("profession_bonus", {})
-	if not bonus.is_empty() and actor != null \
-			and conditions_met(bonus.get("conditions", []), actor, null, [], 0):
-		var bonus_summary := _effect_summary(bonus.get("effects", []))
-		if not bonus_summary.is_empty():
-			lines.append("Kỹ năng: %s" % bonus_summary)
-	return "\n".join(lines)

@@ -1,7 +1,7 @@
 {
   "_note": "Hai mươi trạng thái bất lợi, chép từ DESCRIBE/Danh sách trạng thái bất lợi.txt. 'turns' là số lượt nằm viện, 'fee' là phí điều trị. Mang nhiều trạng thái cùng lúc thì số lượt KHÔNG cộng dồn — lấy trạng thái lâu nhất — nhưng phí thì cộng, vì bệnh viện chữa từng thứ một.",
 
-  "_life_note": "'grace' là số lượt được cầm cự trước khi trạng thái bắt đầu ăn vào điểm mạng, 'damage' là mức mất tính theo phần trăm của một trái tim. Càng nghiêm trọng thì grace càng ngắn và damage càng lớn: người chơi càng ít thời gian tới Bệnh viện. Đồng hồ đếm xong thì trừ điểm mạng RỒI ĐẶT LẠI, chứ trạng thái không biến mất — chịu mất một trái tim để khỏi phải chữa là đường cụt.",
+  "_life_note": "'grace' là số lượt được cầm cự trước khi trạng thái bắt đầu ăn vào điểm mạng, 'damage' là mức mất tính bằng điểm mạng thô — LUÔN là bội số nguyên của một trái tim (Player.HEART = 100), tức hệ tim nguyên chứ không còn phần lẻ 25/50/75%. Mức Nhẹ/Trung bình/Nặng mất 1 trái tim (100); Rất nặng mất 2 trái tim (200). Càng nghiêm trọng thì grace càng ngắn: người chơi càng ít thời gian tới Bệnh viện. Đồng hồ đếm xong thì trừ điểm mạng RỒI ĐẶT LẠI, chứ trạng thái không biến mất — chịu mất tim để khỏi phải chữa là đường cụt.",
 
   "levels": {
     "Nhẹ": "#7fb069",
@@ -10,29 +10,39 @@
     "Rất nặng": "#e0574f"
   },
 
+  "_category_note": "'category' phân loại theo nguyên nhân gây ra trạng thái, để gắn với loại sự kiện tương ứng: 'tai_nan' (chấn thương vật lý do va chạm), 'benh_dich' (nhiễm trùng/bệnh lý), 'xui_xeo' (suy nhược/tâm lý không rõ nguyên nhân cụ thể).",
+
+  "categories": {
+    "tai_nan": "Accident",
+    "benh_dich": "Disease",
+    "xui_xeo": "Bad luck"
+  },
+
+  "_tick_note": "'tick' là số điểm cộng vào CẢ HAI thanh đói và khát mỗi lượt còn mang trạng thái mà chưa tới Bệnh viện — tính riêng, không liên quan tới 'grace'/'damage'. Đồng hồ hạn (grace) canh chuyện MẤT TIM khi hết hạn; tick canh chuyện đói khát ĐUỐI DẦN từng lượt trong lúc chờ hạn đó tới. Trạng thái càng nặng thì tick càng cao, ăn theo 'turns' (turns * 2) cho gọn.",
+
   "list": [
-    {"id": "tray_xuoc", "name": "Trầy xước", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
-    {"id": "bam_tim", "name": "Bầm tím", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
-    {"id": "dau_mat", "name": "Đau mắt", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
-    {"id": "dau_dau", "name": "Đau đầu", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
-    {"id": "dau_bung", "name": "Đau bụng", "turns": 1, "level": "Nhẹ", "grace": 4, "damage": 25, "fee": 20},
+    {"id": "tray_xuoc", "name": "Trầy xước", "turns": 1, "level": "Nhẹ", "category": "tai_nan", "grace": 4, "damage": 100, "tick": 2, "fee": 20},
+    {"id": "bam_tim", "name": "Bầm tím", "turns": 1, "level": "Nhẹ", "category": "tai_nan", "grace": 4, "damage": 100, "tick": 2, "fee": 20},
+    {"id": "dau_mat", "name": "Đau mắt", "turns": 1, "level": "Nhẹ", "category": "benh_dich", "grace": 4, "damage": 100, "tick": 2, "fee": 20},
+    {"id": "dau_dau", "name": "Đau đầu", "turns": 1, "level": "Nhẹ", "category": "xui_xeo", "grace": 4, "damage": 100, "tick": 2, "fee": 20},
+    {"id": "dau_bung", "name": "Đau bụng", "turns": 1, "level": "Nhẹ", "category": "benh_dich", "grace": 4, "damage": 100, "tick": 2, "fee": 20},
 
-    {"id": "chong_mat", "name": "Chóng mặt", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 25, "fee": 40},
-    {"id": "sung_mat", "name": "Sưng mặt", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
-    {"id": "sot", "name": "Sốt", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
-    {"id": "hoang_so", "name": "Hoảng sợ", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
-    {"id": "mat_ngu", "name": "Mất ngủ", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 25, "fee": 40},
-    {"id": "tieu_chay_cap", "name": "Tiêu chảy cấp", "turns": 2, "level": "Trung bình", "grace": 3, "damage": 50, "fee": 40},
+    {"id": "chong_mat", "name": "Chóng mặt", "turns": 2, "level": "Trung bình", "category": "xui_xeo", "grace": 3, "damage": 100, "tick": 4, "fee": 40},
+    {"id": "sung_mat", "name": "Sưng mặt", "turns": 2, "level": "Trung bình", "category": "tai_nan", "grace": 3, "damage": 100, "tick": 4, "fee": 40},
+    {"id": "sot", "name": "Sốt", "turns": 2, "level": "Trung bình", "category": "benh_dich", "grace": 3, "damage": 100, "tick": 4, "fee": 40},
+    {"id": "hoang_so", "name": "Hoảng sợ", "turns": 2, "level": "Trung bình", "category": "xui_xeo", "grace": 3, "damage": 100, "tick": 4, "fee": 40},
+    {"id": "mat_ngu", "name": "Mất ngủ", "turns": 2, "level": "Trung bình", "category": "xui_xeo", "grace": 3, "damage": 100, "tick": 4, "fee": 40},
+    {"id": "tieu_chay_cap", "name": "Tiêu chảy cấp", "turns": 2, "level": "Trung bình", "category": "benh_dich", "grace": 3, "damage": 100, "tick": 4, "fee": 40},
 
-    {"id": "gay_tay", "name": "Gãy tay", "turns": 3, "level": "Nặng", "grace": 2, "damage": 50, "fee": 60},
-    {"id": "chan_thuong_mat", "name": "Chấn thương mắt", "turns": 3, "level": "Nặng", "grace": 2, "damage": 50, "fee": 60},
-    {"id": "gay_xuong_suon", "name": "Gãy xương sườn", "turns": 3, "level": "Nặng", "grace": 2, "damage": 75, "fee": 60},
-    {"id": "cum_nang", "name": "Cúm nặng", "turns": 3, "level": "Nặng", "grace": 2, "damage": 50, "fee": 60},
-    {"id": "viem_phe_quan_cap", "name": "Viêm phế quản cấp", "turns": 3, "level": "Nặng", "grace": 2, "damage": 75, "fee": 60},
+    {"id": "gay_tay", "name": "Gãy tay", "turns": 3, "level": "Nặng", "category": "tai_nan", "grace": 2, "damage": 100, "tick": 6, "fee": 60},
+    {"id": "chan_thuong_mat", "name": "Chấn thương mắt", "turns": 3, "level": "Nặng", "category": "tai_nan", "grace": 2, "damage": 100, "tick": 6, "fee": 60},
+    {"id": "gay_xuong_suon", "name": "Gãy xương sườn", "turns": 3, "level": "Nặng", "category": "tai_nan", "grace": 2, "damage": 100, "tick": 6, "fee": 60},
+    {"id": "cum_nang", "name": "Cúm nặng", "turns": 3, "level": "Nặng", "category": "benh_dich", "grace": 2, "damage": 100, "tick": 6, "fee": 60},
+    {"id": "viem_phe_quan_cap", "name": "Viêm phế quản cấp", "turns": 3, "level": "Nặng", "category": "benh_dich", "grace": 2, "damage": 100, "tick": 6, "fee": 60},
 
-    {"id": "gay_chan", "name": "Gãy chân", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80},
-    {"id": "viem_phoi", "name": "Viêm phổi", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80},
-    {"id": "xuat_huyet", "name": "Xuất huyết", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80},
-    {"id": "sot_xuat_huyet", "name": "Sốt xuất huyết", "turns": 4, "level": "Rất nặng", "grace": 1, "damage": 100, "fee": 80}
+    {"id": "gay_chan", "name": "Gãy chân", "turns": 4, "level": "Rất nặng", "category": "tai_nan", "grace": 1, "damage": 200, "tick": 8, "fee": 80},
+    {"id": "viem_phoi", "name": "Viêm phổi", "turns": 4, "level": "Rất nặng", "category": "benh_dich", "grace": 1, "damage": 200, "tick": 8, "fee": 80},
+    {"id": "xuat_huyet", "name": "Xuất huyết", "turns": 4, "level": "Rất nặng", "category": "tai_nan", "grace": 1, "damage": 200, "tick": 8, "fee": 80},
+    {"id": "sot_xuat_huyet", "name": "Sốt xuất huyết", "turns": 4, "level": "Rất nặng", "category": "benh_dich", "grace": 1, "damage": 200, "tick": 8, "fee": 80}
   ]
 }

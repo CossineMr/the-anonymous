@@ -76,6 +76,7 @@ static func create(actor: Player, spec: Dictionary, round_number: int) -> Missio
 	mission.duration = maxi(int(spec.get("duration", 0)), 0)
 	mission.reward = (spec.get("reward", {}) as Dictionary).duplicate(true)
 	mission.penalty = (spec.get("penalty", {}) as Dictionary).duplicate(true)
+	mission.recurring_penalty = (spec.get("recurring_penalty", {}) as Dictionary).duplicate(true)
 	mission.mandatory = bool(spec.get("mandatory", false))
 	mission.created_turn = round_number
 
@@ -420,6 +421,8 @@ static func advance_turn(actor: Player, round_number: int) -> Array[Mission]:
 	if actor == null:
 		return lost
 	for mission: Mission in actor.missions:
+		if mission.status == Mission.Status.ACTIVE and not mission.recurring_penalty.is_empty():
+			punish(actor, mission.recurring_penalty)
 		if not mission.is_overdue(round_number):
 			continue
 		fail(actor, mission.id)

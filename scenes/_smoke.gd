@@ -1840,14 +1840,14 @@ func _check_hospital() -> void:
 	print("\n=== ĐIỂM MẠNG: BẢNG TRẠNG THÁI ĐỦ HẠN VÀ MỨC MẤT ===")
 	# Nghiêm trọng tới đâu thì hạn ngắn tới đó, và mất càng nhiều điểm mạng.
 	for id: String in ["tray_xuoc", "hoang_so", "gay_xuong_suon", "viem_phoi"]:
-		print("  %s (%s): hạn %d lượt, mất %d%%♥" % [Statuses.name_of(id),
-			Statuses.level_of(id), Statuses.grace_of(id), Statuses.damage_of(id)])
+		print("  %s (%s): hạn %d lượt, mất %d♥" % [Statuses.name_of(id),
+			Statuses.level_of(id), Statuses.grace_of(id), Statuses.hearts_of(id)])
 	for item: Dictionary in Statuses.all():
 		var id: String = item["id"]
 		assert(Statuses.grace_of(id) > 0, "%s chưa có hạn trước khi mất điểm mạng" % id)
 		assert(Statuses.damage_of(id) > 0, "%s chưa có mức mất điểm mạng" % id)
-		assert(Statuses.damage_of(id) % 25 == 0,
-			"%s mất điểm mạng theo mức không chia được cho phần tư trái tim" % id)
+		assert(Statuses.damage_of(id) % Player.HEART == 0,
+			"%s mất điểm mạng theo mức không chia được cho một trái tim — hệ tim nguyên không còn phần lẻ" % id)
 		# Chữa càng lâu thì hạn càng ngắn: chính chỗ này làm nên sức ép của bảng.
 		assert(Statuses.grace_of(id) == 5 - Statuses.turns_of(id),
 			"%s lệch khỏi nếp 'càng nặng càng ít thời gian'" % id)
@@ -1883,16 +1883,20 @@ func _check_hospital() -> void:
 	_pass_turn()
 	print("  qua một lượt không chữa: %d điểm = %d♥, còn mang %d trạng thái"
 		% [tim.life, tim.hearts_left(), tim.statuses.size()])
-	assert(tim.life == Player.LIFE_MAX - Player.HEART, "Rất nặng thì mất trọn một trái tim")
+	assert(tim.life == Player.LIFE_MAX - 2 * Player.HEART, "Rất nặng thì mất trọn hai trái tim")
 	assert(tim.has_status("viem_phoi"),
-		"Mất tim rồi bệnh vẫn còn — chịu mất một trái tim cho rẻ là đường cụt")
+		"Mất tim rồi bệnh vẫn còn — chịu mất tim cho rẻ là đường cụt")
 	assert(not String(Game.life_notices.get("p1", "")).is_empty(),
 		"Mất điểm mạng thì phải có câu nói rõ vì cái gì")
 	print("  lời báo: %s" % Game.life_notices["p1"])
 	assert(tim.status_left("viem_phoi") == 1, "Lấy điểm mạng xong thì đồng hồ lên dây lại")
+	# Hồi đầy tim trước khi thử lượt thứ hai: 2♥ mỗi lần đòi thì hai lượt liên tiếp
+	# đủ giết luôn người chơi duy nhất của ván này, mà phần này chỉ đang kiểm tra
+	# đồng hồ có đòi tiếp hay không — chuyện bị loại đã có bài test riêng bên dưới.
+	tim.life = Player.LIFE_MAX
 	_pass_turn()
 	print("  bỏ mặc thêm một lượt nữa -> %d điểm = %d♥" % [tim.life, tim.hearts_left()])
-	assert(tim.life == Player.LIFE_MAX - 2 * Player.HEART, "Bỏ mặc thì nó đòi tiếp")
+	assert(tim.life == Player.LIFE_MAX - 2 * Player.HEART, "Bỏ mặc thì nó đòi tiếp, không phải chỉ đòi đúng một lần")
 
 	print("\n=== ĐIỂM MẠNG: NẰM VIỆN THÌ ĐỒNG HỒ ĐỨNG LẠI ===")
 	# Viêm phổi chữa 4 lượt mà hạn chỉ 1 lượt: đồng hồ không dừng thì không ca nào
@@ -1965,14 +1969,14 @@ func _check_hospital() -> void:
 	print("\n=== ĐIỂM MẠNG: NHIỀU NGUỒN TỔN THẤT TRONG MỘT LƯỢT THÌ CỘNG DỒN ===")
 	_teleport("p1", truong)
 	tim.life = Player.LIFE_MAX
-	tim.add_status("bam_tim")       # nhẹ: hạn 4 lượt, 25%♥
-	tim.add_status("gay_xuong_suon")  # nặng: hạn 2 lượt, 75%♥
+	tim.add_status("bam_tim")       # nhẹ: hạn 4 lượt, 1♥
+	tim.add_status("gay_xuong_suon")  # nặng: hạn 2 lượt, 1♥
 	tim.status_clock["bam_tim"] = 1
 	tim.status_clock["gay_xuong_suon"] = 1
 	_pass_turn()
 	print("  hai vết cùng tới hạn -> %d điểm = %d♥ | %s"
 		% [tim.life, tim.hearts_left(), Game.life_notices.get("p1", "")])
-	assert(tim.life == Player.LIFE_MAX - 100, "25 + 75 phải trừ đủ cả hai")
+	assert(tim.life == Player.LIFE_MAX - 2 * Player.HEART, "1♥ + 1♥ phải trừ đủ cả hai")
 
 	print("\n=== ĐIỂM MẠNG: BẢNG CẢNH BÁO NÓI ĐỦ MỨC ĐỘ, HẠN VÀ HẬU QUẢ ===")
 	var alerts: Array = Game.observe("p1")["self"]["status_alerts"]
@@ -1980,12 +1984,12 @@ func _check_hospital() -> void:
 		print("  [%s] %s (%s) — %s"
 			% [alert["color"], alert["name"], alert["level"], alert["text"]])
 	assert(alerts.size() == 2)
-	assert(int(alerts[0]["damage"]) == 75,
-		"Cùng hạn thì cái ăn nhiều điểm mạng hơn phải đứng trước")
+	assert(String(alerts[0]["id"]) == "gay_xuong_suon",
+		"Hạn ngắn hơn (Nặng, 2 lượt) phải đứng trước Nhẹ (4 lượt)")
 	for alert: Dictionary in alerts:
 		assert(String(alert["text"]).contains("%d lượt" % int(alert["left"])),
 			"Lời cảnh báo phải nói rõ còn mấy lượt")
-		assert(String(alert["text"]).contains("%d%%♥" % int(alert["damage"])),
+		assert(String(alert["text"]).contains("%d♥" % int(alert["hearts"])),
 			"Lời cảnh báo phải nói rõ mất bao nhiêu điểm mạng")
 		assert(alert["color"] != Statuses.UNKNOWN_LEVEL_COLOR,
 			"Mức độ %s chưa có màu trong bảng" % alert["level"])

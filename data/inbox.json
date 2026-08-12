@@ -8,37 +8,6 @@
       "body": "Từ bản này, mọi thư gửi riêng cho bạn đều nằm ở mục INBOX. Mục BUBBLE vẫn giữ nguyên: đó là chỗ người trong thành phố đăng công khai cho tất cả cùng đọc.\n\nMột lưu ý: FLOW không kiểm duyệt thư của người gửi bên thứ ba và cũng không xác minh danh tính của họ. Ai gửi gì tới hộp thư của bạn là chuyện của họ; nhận lời hay không là chuyện của bạn."
     },
     {
-      "id": "sys_maintenance",
-      "round": 9,
-      "from": "Đội ngũ FLOW",
-      "subject": "Bảo trì máy chủ định kỳ",
-      "body": "Hệ thống thư sẽ được bảo trì trong vài ngày tới. Thư gửi tới bạn trong thời gian này vẫn được giữ lại, nhưng có thể tới chậm hơn thường lệ.\n\nNếu bạn nhận được thư đòi hỏi trả lời gấp trong lúc bảo trì, hãy xem lại địa chỉ người gửi trước khi làm bất cứ điều gì."
-    },
-    {
-      "id": "sys_gift",
-      "round": 16,
-      "from": "Đội ngũ FLOW",
-      "subject": "Quà cho người dùng thường xuyên",
-      "body": "Cảm ơn bạn đã mở FLOW đều đặn suốt những ngày qua. Đây là một khoản nhỏ gửi tặng bạn, nhận ngay trong thư này.",
-      "reward": {"money": 60}
-    },
-    {
-      "id": "sys_promo",
-      "round": 7,
-      "from": "Ngon Go",
-      "subject": "Mã giảm giá dành riêng cho bạn",
-      "body": "Bạn nằm trong nhóm khách hàng được nhận ưu đãi tháng này. Bấm vào đường dẫn bên dưới để nhận mã giảm giá và áp dụng cho đơn hàng kế tiếp.\n\nƯu đãi có hạn, và mỗi tài khoản chỉ nhận được một lần.",
-      "link": "ngon-go.uu-dai/nhan-ma"
-    },
-    {
-      "id": "sys_login",
-      "round": 13,
-      "from": "Bảo mật FLOW",
-      "subject": "Có thiết bị lạ vừa đăng nhập",
-      "body": "Chúng tôi ghi nhận một lần đăng nhập từ thiết bị không quen thuộc vào tài khoản của bạn. Nếu đây không phải bạn, hãy mở đường dẫn bên dưới để xem lại phiên đăng nhập và thu hồi quyền truy cập.\n\nNếu đây đúng là bạn thì bỏ qua thư này.",
-      "link": "flow-baomat.xac-minh/phien-dang-nhap"
-    },
-    {
       "id": "sys_event",
       "round": 24,
       "from": "Ban Truyền thông Thành phố",

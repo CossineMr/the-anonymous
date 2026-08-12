@@ -354,12 +354,13 @@ func raise_vital_limit(points: int) -> void:
 	vital_limit = maxi(vital_limit + points, 1)
 
 
-## Cái giá của việc đi lại: cùng một số điểm cộng vào cả hai thanh, vì đi bộ
-## thì vừa mất sức vừa mất nước.
+## Cộng cùng một số điểm vào cả hai thanh đói và khát. Dùng cho cái giá của việc
+## đi lại (vừa mất sức vừa mất nước) lẫn cái giá từng lượt của một trạng thái
+## bất lợi chưa chữa (Statuses.tick_of).
 ##
 ## Mức đói mới được tính trước khi khát tăng, nếu không thì phần khát kéo đói
 ## lên sẽ bị cộng thêm một lần nữa.
-func add_travel_cost(points: int) -> void:
+func spend_vitals(points: int) -> void:
 	var wanted := hunger + points
 	set_thirst(thirst + points)
 	set_hunger(wanted)
@@ -476,7 +477,7 @@ func status_left(status: String) -> int:
 
 
 ## Một lượt trôi qua với đám trạng thái đang mang. Trả về danh sách những cái vừa
-## hết hạn: [{ "id": String, "damage": int }].
+## hết hạn: [{ "id": String, "damage": int, "hearts": int }].
 ##
 ## Ai được miễn một lượt đếm thì bên gọi quyết định — chỗ ấy mới biết người này
 ## đã tới được Bệnh viện hay chưa (`GameState.reached_hospital`).
@@ -489,7 +490,11 @@ func tick_statuses() -> Array[Dictionary]:
 			continue
 		# Hết hạn: lấy điểm mạng rồi lên dây lại từ đầu. Trạng thái vẫn còn đó.
 		status_clock[status] = Statuses.grace_of(status)
-		struck.append({"id": status, "damage": Statuses.damage_of(status)})
+		struck.append({
+			"id": status,
+			"damage": Statuses.damage_of(status),
+			"hearts": Statuses.hearts_of(status),
+		})
 	return struck
 
 
