@@ -295,6 +295,12 @@ const EN := {
 		"Double-click a chosen tile to cut the route back, or your own tile to clear it.",
 	"Cài đặt ở đây dùng chung với bảng Cài đặt ngoài menu chính.":
 		"These settings are shared with the Settings panel in the main menu.",
+	"Rời ván và quay lại màn hình chính.": "Leave the match and go back to the main screen.",
+	"Rời ván?": "Leave the match?",
+	"Ván đang chơi sẽ kết thúc với bạn và không quay lại được. Mọi thứ bạn đã làm trong ván này sẽ mất.":
+		"The match ends here for you, and there is no coming back. Everything you did in it will be lost.",
+	"Rời ván": "Leave",
+	"Ở lại": "Stay",
 
 	# Trò chơi trong điện thoại
 	"Điểm %d · Kỷ lục %d · Mạng %d": "Score %d · Best %d · Lives %d",

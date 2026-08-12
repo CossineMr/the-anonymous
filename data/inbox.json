@@ -77,16 +77,6 @@
       "deadline": 4
     },
     {
-      "id": "q_police",
-      "from": "Một người quen cũ",
-      "subject": "Đứng trước đồn một lát",
-      "body": "Bạn không quen tôi, nhưng tôi biết bạn đi lại nhiều trong thành phố này.\n\nHãy tới Đồn Cảnh sát và ở đó cho hết một ngày. Không cần vào trong, không cần khai gì. Tôi chỉ muốn biết chiều nay ngoài cổng đồn có đông người không.",
-      "min_round": 10,
-      "goal": {"kind": "visit", "target": "police_station"},
-      "reward": {"money": 140},
-      "deadline": 5
-    },
-    {
       "id": "q_hospital",
       "from": "Người nhà bệnh nhân",
       "subject": "Nhờ bạn ghé bệnh viện",

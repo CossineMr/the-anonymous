@@ -33,6 +33,10 @@ func _ready() -> void:
 	assert(snapshot["buildings"].size() == Game.catalog.building_order.size(),
 		"Mọi công trình trong danh mục đều phải có mặt trên bản đồ")
 	assert(snapshot["events"].is_empty(), "Đầu ván chưa được có sự kiện nào")
+	for player_id: String in Game.player_order:
+		var start_tile := Game.board.tile_at(Game.players[player_id].coord)
+		assert(start_tile != null and not start_tile.is_building(),
+			"Người chơi %s không được xuất phát trên công trình" % player_id)
 
 	print("\n=== BƯỚC 2 & 3: CHỈ THẤY Ô ĐANG ĐỨNG ===")
 	print(Game.narrate("p1"))
@@ -87,6 +91,14 @@ func _ready() -> void:
 	])
 	assert(tiny.building_ids().size() == Game.catalog.building_order.size(),
 		"Bản đồ nhỏ nhất phải đặt đủ mọi công trình")
+	var start_rng := RandomNumberGenerator.new()
+	start_rng.seed = 20260811
+	var safe_starts := tiny.random_coords(tiny.size * tiny.size, start_rng)
+	assert(safe_starts.size() == tiny.size * tiny.size,
+		"Mọi người chơi phải nhận được một điểm xuất phát")
+	for start: Vector2i in safe_starts:
+		assert(not tiny.tile_at(start).is_building(),
+			"Điểm xuất phát %s không được nằm trên công trình" % start)
 
 	print("\n=== MỖI HÀNH ĐỘNG MỘT MÃ RIÊNG ===")
 	# action_label() và action_icon() dò khắp mọi công trình rồi lấy mã trùng đầu
@@ -4299,6 +4311,26 @@ func _check_feed() -> void:
 	var refused := Game.validate("p1", faked)
 	print("  kể về ô %s chưa từng tới -> %s | %s" % [unseen, refused["ok"], refused["reason"]])
 	assert(not refused["ok"])
+
+	print("\n=== BUBBLE: MỖI LƯỢT TỐI ĐA %d BÀI ===" % Game.POST_LIMIT)
+	# Đủ hạn thì thôi, và bài kể về một Ô với bài chép từ nhật ký đếm chung một sổ:
+	# không ai lấp kín bảng tin của cả bàn trong đúng một lượt được.
+	Game.phase = Game.Phase.PLANNING
+	var spam := TurnIntent.wait_turn()
+	for i in Game.POST_LIMIT:
+		spam.orders.append({"kind": Game.ORDER_POST, "post": Game.POST_TILE,
+			"x": here.x, "y": here.y, "anon": false})
+	assert(Game.validate("p1", spam)["ok"], "Đăng đúng hạn thì phải qua")
+	spam.orders.append({"kind": Game.ORDER_POST, "post": Game.POST_LOG,
+		"text": "Bài thứ ba.", "where": false, "anon": false})
+	var over := Game.validate("p1", spam)
+	print("  đăng %d bài trong một lượt -> %s | %s"
+		% [spam.orders.size(), over["ok"], over["reason"]])
+	assert(not over["ok"], "Quá hạn thì phải bị chặn ngay lúc bấm")
+	var was := Game.feed.size()
+	Game.execute_round({"p1": spam.to_dict()})
+	print("  bảng tin: %d bài -> %d bài" % [was, Game.feed.size()])
+	assert(Game.feed.size() == was, "Đơn quá hạn thì không bài nào lọt lên bảng tin")
 
 	print("\n=== BUBBLE: CẢ BÀN ĐỌC CHUNG MỘT BẢNG, CÙNG MỘT GIỜ ===")
 	# Bảng tin dựng trong execute_round nên máy nào chạy cùng bộ quyết định cũng

@@ -33,6 +33,9 @@ const STEP_WAITING := Color("#6b6f79")
 const STEP_DONE := Color("#7fc97f")
 const STEP_FAILED := Color("#e0574f")
 
+## Màu chữ của dòng mô tả hiệu ứng bên dưới mỗi lựa chọn.
+const CHOICE_DESC := Color("#9a9daa")
+
 var _panel: PanelContainer
 var _title: Label
 var _scroll: ScrollContainer
@@ -108,7 +111,9 @@ func is_open() -> bool:
 
 
 ## Mở một trang nội dung. `page` gồm: title, body, typing (bật hiệu ứng gõ chữ)
-## và choices — mảng { id, label }.
+## và choices — mảng { id, label, desc }. `desc` không bắt buộc: dòng chú thích
+## nhỏ hiện ngay dưới nút, thường để báo trước hiệu ứng/thay đổi thông số nếu
+## chọn nút đó.
 func show_page(page: Dictionary) -> void:
 	_clear_process()
 	_title.text = page.get("title", "")
@@ -230,6 +235,16 @@ func _build_choices(choices: Array) -> void:
 		var pick: String = choice.get("id", "")
 		button.pressed.connect(func() -> void: chose.emit(pick))
 		_choices.add_child(button)
+
+		var desc: String = choice.get("desc", "")
+		if not desc.is_empty():
+			var note := Label.new()
+			note.text = desc
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
+			note.add_theme_font_size_override("font_size", 12)
+			note.add_theme_color_override("font_color", CHOICE_DESC)
+			_choices.add_child(note)
 
 
 func _panel_style() -> StyleBoxFlat:

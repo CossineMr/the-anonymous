@@ -197,45 +197,6 @@
       ]
     },
     {
-      "id": "police_station",
-      "name": "Đồn Cảnh sát",
-      "short": "đồn cảnh sát",
-      "abbr": "CA",
-      "color": "#4f6bd9",
-      "icon": "res://art/CONSTRUCTION/POLICE_STATION_ICON.png",
-      "image": "res://art/CONSTRUCTION/POLICE_STATION.png",
-      "description": "Tòa nhà trụ sở công an toát lên vẻ hùng dũng và oai phong với cờ Tổ quốc cùng bảng hiệu trang trọng. Sân trước rộng rãi và sạch sẽ, hàng cây xanh mướt tạo cảm giác vừa nghiêm minh vừa thư thái.",
-      "actions": [
-        {
-          "id": "file_denunciation",
-          "label": "Gửi tố giác",
-          "icon": "report",
-          "description": "Trình bày sự việc với cán bộ trực ban và lập biên bản tiếp nhận.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "report_crime",
-          "label": "Báo cáo hành vi phạm pháp",
-          "icon": "alert",
-          "description": "Khai báo một hành vi vi phạm mà bạn chứng kiến hoặc là nạn nhân.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "coordinate_security",
-          "label": "Phối hợp xử lý tình huống an ninh",
-          "icon": "people",
-          "description": "Làm việc cùng lực lượng chức năng về vụ việc bạn đang theo.",
-          "jobs": [],
-          "requires_flags": ["has_security_case"],
-          "requires_statuses": []
-        }
-      ]
-    },
-    {
       "id": "hospital",
       "name": "Bệnh viện",
       "short": "bệnh viện",

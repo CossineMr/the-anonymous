@@ -6,7 +6,7 @@ extends Control
 ## Vẽ tay thay vì GPUParticles2D: chỉ vài chục chấm tròn nên không đáng dựng
 ## material, mà lại khỏi cần thêm tệp ảnh hạt vào dự án.
 
-const COUNT := 60
+const COUNT := 90
 
 var _dots: Array[Dictionary] = []
 

@@ -134,17 +134,21 @@ func exits_from(coord: Vector2i) -> Dictionary:
 	return result
 
 
-## Chọn `count` ô khác nhau làm điểm xuất phát. Người chơi có thể sinh ra ở
-## bất kỳ ô nào, kể cả ô có công trình.
+## Chọn điểm xuất phát trên ô cảnh quan hoặc ô trống. Các điểm không trùng nhau
+## khi bản đồ còn đủ ô hợp lệ; nếu số người vượt quá số ô thì mới dùng lại ô cũ.
 func random_coords(count: int, rng: RandomNumberGenerator) -> Array[Vector2i]:
 	var pool: Array[Vector2i] = []
 	for tile: Tile in _tiles:
-		pool.append(tile.coord)
+		if not tile.is_building():
+			pool.append(tile.coord)
+	var available := pool.duplicate()
 	var picked: Array[Vector2i] = []
 	for i in count:
 		if pool.is_empty():
-			picked.append(Vector2i(size / 2, size / 2))
-			continue
+			pool = available.duplicate()
+		if pool.is_empty():
+			push_error("Bản đồ không có ô cảnh quan hoặc ô trống để đặt người chơi.")
+			return picked
 		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	return picked
 

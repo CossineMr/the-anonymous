@@ -11,6 +11,31 @@ const STATUS_TRIGGERED := "TRIGGERED"
 const STATUS_WAITING := "WAITING_FOR_PLAYER_ACTION"
 const STATUS_RESOLVED := "RESOLVED"
 
+## Những trạng thái ô cắt ngang một chuyến đi. Người chơi KHÔNG được biết trước:
+## lúc vẽ lộ trình, ô ngập hay ô cháy trông y hệt mọi ô khác và lộ trình đi qua
+## chúng vẫn được chốt bình thường. Chỉ tới Giai đoạn Thực thi, khi quân cờ đi
+## thật qua từng ô một, chuyến đi mới khựng lại ngay tại ô ấy — đúng cái cách
+## người ta đâm vào một đoạn đường ngập giữa lúc đang đi.
+const BLOCKING_STATES := {
+	"FLOODED": "Nước ngập chắn ngang, không lội qua được nữa.",
+	"FIRE": "Khói lửa bịt kín lối, không đi tiếp được nữa.",
+	"POWER_OUTAGE": "Cả khu tối om, không dò được đường đi tiếp.",
+}
+
+## Lối ra bị nước cuốn của một ô ngập. Cũng chỉ hiện ra khi thử đi thật, nên câu
+## này là lời báo của Giai đoạn Thực thi chứ không phải lời từ chối lúc chốt lượt.
+const FLOOD_EXIT_REASON := "Nước ngập quá nguy hiểm, hướng này không đi qua được."
+
+## Tên tiếng Việt cho các hiệu ứng tạm thời dùng trong road_events.json, để dòng
+## mô tả dưới mỗi lựa chọn không phải lộ thẳng khoá dữ liệu ra người chơi.
+const EFFECT_LABELS := {
+	"stun": "Choáng, không thể di chuyển",
+	"movement_restriction": "Bị chặn một số hướng đi",
+	"building_interaction_restriction": "Không tương tác được với công trình",
+	"free_movement": "Được đi thêm miễn phí",
+	"money_modifier": "Tiền thay đổi mỗi lượt",
+}
+
 var definitions: Dictionary = {}
 var pool: Array = []
 var state_events: Dictionary = {}
@@ -119,7 +144,11 @@ func pending_page(actor: Player) -> Dictionary:
 	var choices: Array[Dictionary] = []
 	for action: Dictionary in selected_case.get("actions", []):
 		if conditions_met(action.get("conditions", []), actor, pending.get("tile", null), [], 0):
-			choices.append({"id": action.get("id", ""), "label": action.get("name", "")})
+			choices.append({
+				"id": action.get("id", ""),
+				"label": action.get("name", ""),
+				"desc": _action_preview(actor, action),
+			})
 	var consequences: String = _effect_summary(selected_case.get("initial_effects", []))
 	var body: String = selected_case.get("description", definition.get("description", ""))
 	if not consequences.is_empty():
@@ -134,11 +163,20 @@ func pending_page(actor: Player) -> Dictionary:
 
 ## Roll theo thứ tự các ô thật sự đã đi vào. Một nước đi chỉ mở tối đa một biến
 ## cố để không chồng nhiều modal; các ô còn lại vẫn đã được khám phá bình thường.
+##
+## `priority` là ô đã cắt ngang chuyến đi, nếu có. Ô ấy được xét trước tất cả:
+## người chơi vừa khựng lại giữa đường thì thứ hiện ra phải là chuyện của chỗ họ
+## đang đứng, chứ không phải một vụ cướp ở ô nào đó đã đi qua từ nãy.
 func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
-		round_number: int, match_seed: int) -> Dictionary:
+		round_number: int, match_seed: int,
+		priority: Vector2i = Vector2i(-1, -1)) -> Dictionary:
 	if actor == null or not actor.pending_road_event.is_empty():
 		return {}
-	for at: Vector2i in entered:
+	var order: Array = entered.duplicate()
+	if order.has(priority):
+		order.erase(priority)
+		order.push_front(priority)
+	for at: Vector2i in order:
 		var tile := board.tile_at(at)
 		if tile == null:
 			continue
@@ -379,6 +417,10 @@ func free_movement_tiles(actor: Player, round_number: int) -> int:
 	return total
 
 
+## Lý do một nước đi bị chặn NGAY TỪ LÚC CHỐT LƯỢT. Ở đây chỉ còn những rào cản
+## mà người chơi đã biết rõ: hiệu ứng đang mang trên người, do chính họ nhận lấy
+## từ một biến cố trước đó. Trạng thái của ô thì không — cái đó thuộc về
+## `trace_route()`, và người chơi chỉ vấp phải nó khi đã đi thật.
 func movement_block_reason(actor: Player, from: Vector2i, to: Vector2i,
 		board: Board, round_number: int) -> String:
 	if has_effect(actor, "stun", round_number):
@@ -394,10 +436,41 @@ func movement_block_reason(actor: Player, from: Vector2i, to: Vector2i,
 			if direction is String and Board.DIRECTIONS.has(direction) \
 					and board.step_from(from, direction) == to:
 				return "Hiệu ứng hiện tại không cho phép đi theo hướng này."
-	var tile := board.tile_at(from)
-	if tile != null and tile.blocked_outgoing_neighbors.has(to):
-		return "Nước ngập quá nguy hiểm; hướng này không thể đi qua."
 	return ""
+
+
+## Đi thử lộ trình theo đúng thứ tự từng ô mà Giai đoạn Thực thi sẽ đi qua, để
+## biết chuyến đi thật sự tới được đâu.
+##
+## Trả về { path, reason, state, stopped }:
+## - `path` là đoạn đường đi được. Ô làm chuyến đi đứt gánh VẪN nằm trong đó:
+##   người chơi bước vào rồi mới kẹt lại, nên họ đứng ở chính ô ấy khi lượt khép.
+## - `path` rỗng nghĩa là ngay bước đầu đã không nhấc chân lên nổi — đó là lúc
+##   người chơi đang đứng trên ô ngập và chọn đúng một lối ra bị nước cuốn.
+## - `reason` rỗng nghĩa là đi trọn lộ trình, không gặp gì cả.
+##
+## Hàm này chỉ đọc trạng thái ô nên trong cùng một vòng, gọi lúc nào cũng ra một
+## kết quả: mọi máy đều cắt lộ trình ở đúng một chỗ.
+func trace_route(from: Vector2i, path: Array, board: Board) -> Dictionary:
+	var walked: Array[Vector2i] = []
+	var previous := from
+	for step: Vector2i in path:
+		var origin := board.tile_at(previous)
+		# Lối ra bị chặn thì chân còn chưa rời ô cũ, nên ô này không được tính là
+		# đã đi qua.
+		if origin != null and origin.blocked_outgoing_neighbors.has(step):
+			return {"path": walked, "reason": FLOOD_EXIT_REASON, "state": "FLOODED",
+				"stopped": true}
+		walked.append(step)
+		previous = step
+		var tile := board.tile_at(step)
+		if tile == null:
+			continue
+		for state: String in tile.states:
+			if BLOCKING_STATES.has(state):
+				return {"path": walked, "reason": String(BLOCKING_STATES[state]),
+					"state": state, "stopped": true}
+	return {"path": walked, "reason": "", "state": "", "stopped": false}
 
 
 func _teleport(actor: Player, effect: Dictionary, board: Board, match_seed: int) -> void:
@@ -533,6 +606,44 @@ func _effect_summary(effects: Array) -> String:
 			"modify_thirst": parts.append("Khát %+d" % amount)
 			"modify_money": parts.append("Tiền %+d $" % amount)
 			"modify_reputation": parts.append("Uy tín %+d" % amount)
-			"temporary_effect": parts.append("%s: %d lượt" % [
-				effect.get("effect", "hiệu ứng"), int(effect.get("duration", 1))])
+			"temporary_effect":
+				var key: String = effect.get("effect", "")
+				var duration := int(effect.get("duration", 1))
+				var name: String = EFFECT_LABELS.get(key, key)
+				if key == "free_movement":
+					parts.append("%s: %d ô (%d lượt)" % [name, int(effect.get("value", 0)), duration])
+				elif key == "money_modifier":
+					parts.append("%s: %+d $ (%d lượt)" % [name, int(effect.get("value", 0)), duration])
+				else:
+					parts.append("%s (%d lượt)" % [name, duration])
+			"teleport": parts.append("Được đưa tới một ô an toàn gần đó")
 	return " · ".join(parts)
+
+
+## Dòng mô tả ngắn hiện dưới một nút lựa chọn trong cửa sổ biến cố: hiệu ứng
+## gặp phải và thông số nào sẽ đổi nếu bấm nút đó. Kết quả có thể may rủi (mảng
+## `outcomes`), nên mỗi khả năng hiện riêng một dòng kèm xác suất.
+func _action_preview(actor: Player, action: Dictionary) -> String:
+	var lines: PackedStringArray = []
+	var outcomes: Array = action.get("outcomes", [])
+	if not outcomes.is_empty():
+		var total := 0.0
+		for outcome: Dictionary in outcomes:
+			total += maxf(float(outcome.get("weight", 1.0)), 0.0)
+		for outcome: Dictionary in outcomes:
+			var chance := 0
+			if total > 0.0:
+				chance = int(roundf(maxf(float(outcome.get("weight", 1.0)), 0.0) / total * 100.0))
+			var summary := _effect_summary(outcome.get("effects", []))
+			lines.append("%d%%: %s" % [chance, summary if not summary.is_empty() else "Không thay đổi"])
+	else:
+		var summary := _effect_summary(action.get("effects", []))
+		lines.append(summary if not summary.is_empty() else "Không thay đổi")
+
+	var bonus: Dictionary = action.get("profession_bonus", {})
+	if not bonus.is_empty() and actor != null \
+			and conditions_met(bonus.get("conditions", []), actor, null, [], 0):
+		var bonus_summary := _effect_summary(bonus.get("effects", []))
+		if not bonus_summary.is_empty():
+			lines.append("Kỹ năng: %s" % bonus_summary)
+	return "\n".join(lines)

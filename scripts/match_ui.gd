@@ -62,6 +62,9 @@ var _cafe_work_shift_round: int = -1
 
 ## Nút tạm dừng ở góc dưới, chỉ dựng khi ván chơi một mình.
 var _pause_button: Button
+
+## Cửa sổ hỏi lại trước khi rời ván. Luôn có mặt, chỉ ẩn đi khi không hỏi.
+var _leave_confirm: ConfirmWindow
 @onready var _scenery: TextureRect = %Scenery
 @onready var _time: Label = %Time
 @onready var _self: Label = %Self
@@ -103,6 +106,11 @@ var _notice: String = ""
 ## bước sang lượt sau: nó kể chuyện lượt vừa rồi khép lại thế nào, mà lúc hiện
 ## ra thì hoạt ảnh còn đang chạy, chưa kịp đọc đã sang lượt mới.
 var _carried_notice: String = ""
+
+## Lời báo dành riêng cho một chuyến đi bị cắt ngang, giữ lại cho tới lúc quân cờ
+## thật sự khựng lại. Nói sớm hơn là nói trước cả bước chân: người chơi sẽ biết
+## đoạn đường phía trước có chuyện trong khi quân cờ còn chưa tới nơi.
+var _walk_notice: String = ""
 
 ## Trang sự kiện đang mở, chuỗi rỗng nếu cửa sổ đang đóng.
 var _event_page: String = ""
@@ -224,12 +232,13 @@ func _ready() -> void:
 	Game.round_executed.connect(_on_round_executed)
 	Game.shift_resolved.connect(_on_shift_resolved)
 	Lobby.intent_rejected.connect(_on_intent_rejected)
-	Lobby.disconnected.connect(_on_leave_pressed)
+	Lobby.disconnected.connect(_leave_match)
 	Lobby.roster_changed.connect(_on_roster_changed)
 
 	_build_player_avatars()
 	_bind_board_button()
 	_build_bottom_row()
+	_build_leave_confirm()
 	_pin(_viewer.coord)
 	_refresh()
 
@@ -244,7 +253,7 @@ func _exit_tree() -> void:
 	Game.round_executed.disconnect(_on_round_executed)
 	Game.shift_resolved.disconnect(_on_shift_resolved)
 	Lobby.intent_rejected.disconnect(_on_intent_rejected)
-	Lobby.disconnected.disconnect(_on_leave_pressed)
+	Lobby.disconnected.disconnect(_leave_match)
 	Lobby.roster_changed.disconnect(_on_roster_changed)
 
 
@@ -560,6 +569,30 @@ func _queue_order_entry(order: Dictionary) -> bool:
 
 # --- Đăng bài lên BUBBLE ---------------------------------------------------
 
+## Số bài đã bấm đăng trong lượt này nhưng chưa tới Giai đoạn Thực thi.
+func _posts_queued() -> int:
+	var count := 0
+	for entry: Dictionary in _orders:
+		if entry.get("kind", "") == Game.ORDER_POST:
+			count += 1
+	return count
+
+
+## Lượt này còn đăng thêm được mấy bài nữa.
+func _posts_left() -> int:
+	return maxi(Game.POST_LIMIT - _posts_queued(), 0)
+
+
+## Hết lượt đăng thì nói ngay lúc bấm, đừng để người chơi đọc xong bài, chọn
+## xong công khai hay ẩn danh rồi mới bị chặn.
+func _post_quota_spent() -> bool:
+	if _posts_left() > 0:
+		return false
+	_notice = "Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % Game.POST_LIMIT
+	_refresh()
+	return true
+
+
 ## Bấm chuột phải lên một ô đã đi qua: hỏi xem muốn kể về nơi đó dưới tên mình
 ## hay giấu tên. Chỉ hỏi, chưa đăng — bài chỉ lên mạng ở cuối lượt.
 func _on_tile_reported(coord: Vector2i) -> void:
@@ -567,6 +600,8 @@ func _on_tile_reported(coord: Vector2i) -> void:
 		return
 	var tile := Game.board.tile_at(coord)
 	if tile == null:
+		return
+	if _post_quota_spent():
 		return
 	_post_coord = coord
 	_event_page = PAGE_POST_TILE
@@ -588,6 +623,8 @@ func _on_post_log(entry: Dictionary) -> void:
 	if _is_locked():
 		_notice = _locked_reason()
 		_refresh()
+		return
+	if _post_quota_spent():
 		return
 	_post_entry = entry
 	_event_page = PAGE_POST_LOG
@@ -633,13 +670,17 @@ func _post_choices(may_hide_place: bool) -> Array:
 	return choices
 
 
-## Lời dặn dưới bài, khác nhau giữa người thường và nhà truyền thông.
+## Lời dặn dưới bài, khác nhau giữa người thường và nhà truyền thông. Cuối lời
+## dặn luôn là số bài lượt này còn đăng được, để người chơi cân nhắc trước khi
+## tiêu mất lượt đăng cuối cùng vào một chuyện vặt.
 func _post_note() -> String:
+	var quota := "Lượt này bạn còn %d bài (mỗi lượt tối đa %d)." % [
+		_posts_left(), Game.POST_LIMIT]
 	if NewsroomEvent.is_communicator(_viewer):
 		return "Bạn là nhà truyền thông: tin lên mạng dưới tên bạn và kèm chỗ đã " \
-			+ "ghi, không đăng ẩn danh được. Bài lên vào cuối lượt."
+			+ "ghi, không đăng ẩn danh được. Bài lên vào cuối lượt. " + quota
 	return "Bài lên mạng vào cuối lượt, cả bàn đều đọc được. Đăng công khai thì " \
-		+ "kèm tên bạn, đăng ẩn danh thì không ai biết ai viết."
+		+ "kèm tên bạn, đăng ẩn danh thì không ai biết ai viết. " + quota
 
 
 ## Chốt một lựa chọn trong cửa sổ hỏi đăng bài.
@@ -664,8 +705,8 @@ func _submit_post(pick: String) -> void:
 	_close_event()
 	if not _queue_order_entry(order):
 		return
-	_notice = "Cuối lượt bài sẽ lên BUBBLE %s." % [
-		"dưới tên Người ẩn danh" if anonymous else "dưới tên bạn"]
+	_notice = "Cuối lượt bài sẽ lên BUBBLE %s. Lượt này còn %d bài." % [
+		"dưới tên Người ẩn danh" if anonymous else "dưới tên bạn", _posts_left()]
 	_refresh()
 
 
@@ -1782,6 +1823,10 @@ func _on_round_executed(results: Array) -> void:
 			_pin(result["from"])
 			_board_view.play_walk(result["from"], result["path"],
 				result.get("by_car", false))
+			# Chuyến đi bị cắt ngang thì lý do phải chờ tới lúc quân cờ dừng lại
+			# mới được nói ra, xem `_on_walk_stepped()`.
+			if result.get("interrupted", false):
+				_walk_notice = result.get("text", "")
 	_carried_notice = _notice
 	_refresh()
 
@@ -1800,6 +1845,13 @@ func _on_round_started(round_number: int) -> void:
 	_pin(_viewer.coord)
 	_event_dismissed = false
 	_road_event_choice = ""
+	# Lượt mới mở ra trước khi quân cờ kịp dừng hẳn thì lời báo vẫn còn treo ở đây.
+	# Nó nói vì sao chuyến đi vừa rồi đứt gánh, nên không được rơi mất: gộp nốt vào
+	# tin mang sang lượt này.
+	if not _walk_notice.is_empty():
+		_carried_notice = _walk_notice if _carried_notice.is_empty() \
+			else "%s\n%s" % [_carried_notice, _walk_notice]
+		_walk_notice = ""
 	# Lượt mới thì bảng thông tin sạch lời nhắc, chỉ giữ lại lời báo kết quả của
 	# Giai đoạn Thực thi vừa rồi. Tin của lượt trước không được ở lại: đọc "bạn
 	# vừa nhận trợ cấp" ở lượt 8 thì tưởng lượt nào cũng có tiền.
@@ -1912,6 +1964,16 @@ func _apply_lockout() -> void:
 func _on_walk_stepped(coord: Vector2i) -> void:
 	_pin(coord)
 	_show_scenery(coord, SCENERY_FADE_SECONDS)
+	# Quân cờ vừa đứng lại ở ô cuối cùng đi được. Giờ mới tới lượt lời giải thích:
+	# người chơi thấy mình khựng lại trước, rồi mới biết vì cái gì. Lời này cũng
+	# phải theo sang lượt sau như mọi lời báo của Giai đoạn Thực thi, nếu không nó
+	# tắt mất ngay khi lượt mới mở ra.
+	if not _walk_notice.is_empty() and not _board_view.is_walking():
+		_add_notice(_walk_notice)
+		_carried_notice = _notice
+		_walk_notice = ""
+		_refresh()
+		return
 	_refresh_info()
 
 
@@ -2480,9 +2542,18 @@ func _build_bottom_row() -> void:
 		_pause_button.pressed.connect(_on_pause_pressed)
 		_bottom.add_child(_pause_button)
 
-	var leave := IconButton.make("exit", "Rời ván và quay lại màn hình chính.", 34.0)
+	var leave := IconButton.make("exit", "Rời ván và quay lại màn hình chính.", 60.0)
 	leave.pressed.connect(_on_leave_pressed)
 	_bottom.add_child(leave)
+
+
+## Cửa sổ hỏi lại trước khi rời ván, dựng sẵn và để ẩn. Đặt vào cây sau bảng
+## nhiệm vụ nên nó nằm trên tất cả: câu hỏi này phải là thứ duy nhất bấm được
+## trong lúc nó còn treo.
+func _build_leave_confirm() -> void:
+	_leave_confirm = ConfirmWindow.new()
+	_leave_confirm.confirmed.connect(_leave_match)
+	add_child(_leave_confirm)
 
 
 ## Mở bảng nhiệm vụ, bấm lần nữa thì đóng. Điện thoại và túi phải gập lại trước
@@ -2549,6 +2620,18 @@ func _show_remembered(coord: Vector2i) -> void:
 	_render(lines)
 
 
+## Bấm cánh cửa ở góc dưới. Rời ván là bỏ hẳn ván đang chơi — mọi thứ đã đi, đã
+## mua, đã làm trong ván đều mất — nên hỏi lại một câu trước khi mở cửa.
 func _on_leave_pressed() -> void:
+	if _leave_confirm.is_open():
+		return
+	_leave_confirm.ask("Rời ván?",
+		"Ván đang chơi sẽ kết thúc với bạn và không quay lại được. Mọi thứ bạn đã làm trong ván này sẽ mất.",
+		"Rời ván", "Ở lại")
+
+
+## Rời ván thật. Cũng là lối đi khi mất kết nối với phòng: lúc ấy ván đã hỏng
+## rồi, không còn gì để hỏi lại nữa.
+func _leave_match() -> void:
 	Lobby.leave()
 	get_tree().change_scene_to_file(MENU_SCENE)
