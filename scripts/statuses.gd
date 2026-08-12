@@ -57,6 +57,16 @@ static func level_of(status_id: String) -> String:
 	return entry(status_id).get("level", "")
 
 
+## Mã nhóm nguyên nhân: "tai_nan", "benh_dich" hoặc "xui_xeo".
+static func category_of(status_id: String) -> String:
+	return entry(status_id).get("category", "")
+
+
+## Tên hiển thị của một nhóm nguyên nhân. Mã lạ thì trả về chính cái mã.
+static func category_name(category_id: String) -> String:
+	return data().get("categories", {}).get(category_id, category_id)
+
+
 ## Trạng thái này cần nằm viện mấy lượt.
 static func turns_of(status_id: String) -> int:
 	return int(entry(status_id).get("turns", 1))
@@ -72,9 +82,22 @@ static func grace_of(status_id: String) -> int:
 	return int(entry(status_id).get("grace", 0))
 
 
-## Hết hạn mà chưa chữa thì mất bấy nhiêu phần trăm của một trái tim.
+## Hết hạn mà chưa chữa thì mất bấy nhiêu điểm mạng — luôn là bội số nguyên của
+## một trái tim (`Player.HEART`), không còn phần lẻ.
 static func damage_of(status_id: String) -> int:
 	return int(entry(status_id).get("damage", 0))
+
+
+## Hết hạn mà chưa chữa thì mất bấy nhiêu trái tim NGUYÊN.
+static func hearts_of(status_id: String) -> int:
+	return damage_of(status_id) / Player.HEART
+
+
+## Mỗi lượt còn mang trạng thái này mà chưa tới Bệnh viện thì đói và khát cùng
+## tăng thêm bấy nhiêu điểm — tách biệt với chuyện mất tim lúc hết hạn (grace/
+## damage), đây là cái giá phải trả từng lượt trong lúc chờ hạn đó tới.
+static func tick_of(status_id: String) -> int:
+	return int(entry(status_id).get("tick", 0))
 
 
 ## Màu của một mức độ, để giao diện nói được "nặng tới đâu" mà không cần đọc chữ.
@@ -110,10 +133,10 @@ static func treat_turns(list: Array) -> int:
 ## Người chơi phải đọc ra được mức nguy hiểm mà không phải tự nhẩm, nên câu này
 ## nói đủ ba điều — mức độ nằm ở màu chữ, hạn và hậu quả nằm ở đây.
 static func deadline_text(status_id: String, left: int) -> String:
-	var harm := damage_of(status_id)
+	var harm := hearts_of(status_id)
 	if harm <= 0:
 		return ""
-	return "còn %d lượt để điều trị, không kịp thì mất %d%%♥" % [maxi(left, 0), harm]
+	return "còn %d lượt để điều trị, không kịp thì mất %d♥" % [maxi(left, 0), harm]
 
 
 ## Bảng cảnh báo của cả mớ trạng thái đang mang: tên, mức độ, màu của mức độ,
@@ -133,6 +156,7 @@ static func alerts(list: Array, clock: Dictionary) -> Array[Dictionary]:
 			"color": color_of(id),
 			"left": left,
 			"damage": damage_of(id),
+			"hearts": hearts_of(id),
 			"text": deadline_text(id, left),
 		})
 	# Hạn ngắn nhất lên đầu; cùng hạn thì cái ăn nhiều điểm mạng hơn đứng trước.

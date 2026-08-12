@@ -42,6 +42,11 @@ func _init() -> void:
 	_assert(actor.pending_road_event.is_empty(), "biến cố đã giải quyết phải rời pending state")
 	_assert(actor.completed_road_events.has("robbery"), "lịch sử hoàn thành phải được lưu")
 
+	_test_bubble_action_stays_open(engine, board)
+	_test_travel_specific_events(engine, board)
+	_test_event_tasks_and_penalties(engine, board)
+	_test_updated_definitions(engine)
+
 	if _failed:
 		quit(1)
 	else:
@@ -54,3 +59,93 @@ func _assert(condition: bool, message: String) -> void:
 		return
 	_failed = true
 	push_error("ROAD EVENT TEST FAILED: %s" % message)
+
+
+func _test_bubble_action_stays_open(engine: RoadEventEngine, board: Board) -> void:
+	var actor := Player.create("bubble-test", "Bubble Test", Player.NO_JOB, Vector2i.ZERO)
+	actor.pending_road_event = {
+		"event_id": "flood", "case_id": "flooded_road", "tile": actor.coord,
+		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
+	}
+	var before := actor.reputation
+	var feed: Array = []
+	var posted := engine.resolve_action(actor, engine.encode_action("warn"), board, feed,
+		2, 4242)
+	_assert(posted.get("ok", false) and not posted.get("resolved", true),
+		"đăng Bubble phải giữ biến cố mở")
+	_assert(not actor.pending_road_event.is_empty(),
+		"sau bài Bubble vẫn phải còn các hành động khác")
+	_assert(actor.reputation == before + 5, "cảnh báo ngập phải cộng 5 uy tín")
+	_assert(feed.size() == 1, "hành động Bubble phải tạo đúng một bài đăng")
+	_assert(not engine.check_action(actor, engine.encode_action("warn")).get("ok", true),
+		"không được đăng lặp lại cùng một hành động")
+	var closed := engine.resolve_action(actor, engine.encode_action("another_way"), board,
+		feed, 3, 4242)
+	_assert(closed.get("resolved", false) and actor.pending_road_event.is_empty(),
+		"một hành động thường phải kết thúc biến cố")
+
+
+func _test_travel_specific_events(engine: RoadEventEngine, board: Board) -> void:
+	var start := Vector2i.ZERO
+	var first := board.step_from(start, "dong")
+	var second := board.step_from(first, "dong")
+	board.tile_at(first).states = ["TRAFFIC_JAM"]
+	board.tile_at(first).road_event_configs = [{"event_id": "traffic_jam", "probability": 1.0}]
+	board.tile_at(second).road_event_configs = []
+	var rider := Player.create("jam-car", "Jam Car", Player.NO_JOB, start)
+	var jam := engine.try_trigger(rider, [first, second], board, [], 4, 4242, true)
+	_assert(jam.get("case_id", "") == "jam_car" and jam.get("stop_travel", false),
+		"kẹt xe ViVu phải chọn case xe và chặn giữa lộ trình")
+	_assert(jam.get("tile", Vector2i(-1, -1)) == first,
+		"ViVu phải dừng đúng ô kẹt xe")
+
+	board.tile_at(first).states = ["POWER_OUTAGE"]
+	board.tile_at(first).road_event_configs = [{"event_id": "power_outage", "probability": 1.0}]
+	var passer := Player.create("power-pass", "Power Pass", Player.NO_JOB, start)
+	_assert(engine.try_trigger(passer, [first, second], board, [], 5, 4242).is_empty(),
+		"đi qua ô mất điện không được kích hoạt hiệu ứng")
+	var stopper := Player.create("power-stop", "Power Stop", Player.NO_JOB, start)
+	_assert(not engine.try_trigger(stopper, [first], board, [], 5, 4242).is_empty(),
+		"dừng tại ô mất điện phải kích hoạt biến cố")
+
+
+func _test_event_tasks_and_penalties(engine: RoadEventEngine, board: Board) -> void:
+	var actor := Player.create("escort-test", "Escort Test", Player.NO_JOB, Vector2i.ZERO)
+	actor.pending_road_event = {
+		"event_id": "stranger_help", "case_id": "lost_elder", "tile": actor.coord,
+		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
+	}
+	var result := engine.resolve_action(actor, engine.encode_action("escort"), board, [],
+		6, 4242)
+	_assert(result.get("task_created", false) and actor.missions.size() == 1,
+		"dẫn người lạ phải tạo nhiệm vụ trên taskboard")
+	var escort: Mission = actor.missions[0]
+	_assert(escort.event == Missions.EV_VISIT and not escort.tag.is_empty()
+		and escort.duration == 4, "nhiệm vụ dẫn đường phải có đích cụ thể và hạn 4 lượt")
+
+	var helper := Player.create("aid-test", "Aid Test", Player.NO_JOB, Vector2i.ZERO)
+	var mission := Missions.create(helper, {
+		"title": "Hỗ trợ người bị thương", "event": Missions.EV_VISIT,
+		"tag": "hospital", "accepted": true,
+		"recurring_penalty": {"reputation": 10},
+	}, 7)
+	var before := helper.reputation
+	Missions.advance_turn(helper, 8)
+	_assert(mission != null and helper.reputation == before - 10,
+		"mỗi lượt trễ đưa người bị thương tới viện phải trừ 10 uy tín")
+
+
+func _test_updated_definitions(engine: RoadEventEngine) -> void:
+	_assert(engine.definitions.has("ghost_encounter"), "phải có biến cố gặp ma")
+	_assert(not engine.definitions.has("road_breakdown"),
+		"phải bỏ biến cố phương tiện hỏng giữa đường")
+	var ghost_probability := 0.0
+	for config: Dictionary in engine.pool:
+		if config.get("event_id", "") == "ghost_encounter":
+			ghost_probability = float(config.get("probability", 0.0))
+	_assert(is_equal_approx(ghost_probability, 0.05), "xác suất gặp ma phải là 5%")
+
+	var accident: Dictionary = engine.event_definition("traffic_accident")
+	var involved: Dictionary = engine._case_by_id(accident, "involved")
+	_assert((involved.get("actions", []) as Array).size() == 2,
+		"gặp tai nạn chỉ còn Tự xử lý và Đi viện")

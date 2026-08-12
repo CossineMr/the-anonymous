@@ -263,7 +263,7 @@ func _history_row(entry: Dictionary) -> PanelContainer:
 	var coord: Variant = entry.get("coord", null)
 	if coord is Vector2i:
 		var at: Vector2i = coord
-		head.add_child(PhoneData.line("(%d, %d)" % [at.x, at.y], MUTED, 11))
+		head.add_child(PhoneData.line(Board.coord_label(at), MUTED, 11))
 	# Việc có người khác trong cuộc thì đánh dấu, vì giờ giấc của nó là giờ giấc
 	# chung của cả hai bên chứ không phải giờ riêng của mình.
 	if entry.get("shared", false):

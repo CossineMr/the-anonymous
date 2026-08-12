@@ -87,6 +87,10 @@ var deadline_turn: int = 0
 var reward: Dictionary = {}
 var penalty: Dictionary = {}
 
+## Hình phạt áp dụng ở đầu mỗi lượt nhiệm vụ vẫn còn ACTIVE. Dùng cho việc mà
+## mỗi lượt chậm trễ đều gây hậu quả, khác với `penalty` chỉ áp dụng khi quá hạn.
+var recurring_penalty: Dictionary = {}
+
 ## Việc bắt buộc hay không. Trò chơi không ép ai làm gì — cờ này để giao diện
 ## nói rõ mức hệ trọng, và để các hệ thống sau này tra hỏi.
 var mandatory: bool = false
@@ -179,6 +183,7 @@ func to_dict() -> Dictionary:
 		"deadline_turn": deadline_turn,
 		"reward": reward.duplicate(true),
 		"penalty": penalty.duplicate(true),
+		"recurring_penalty": recurring_penalty.duplicate(true),
 		"mandatory": mandatory,
 		"rewarded": rewarded,
 		"penalized": penalized,
@@ -208,6 +213,7 @@ static func from_dict(data: Dictionary) -> Mission:
 	mission.deadline_turn = int(data.get("deadline_turn", 0))
 	mission.reward = (data.get("reward", {}) as Dictionary).duplicate(true)
 	mission.penalty = (data.get("penalty", {}) as Dictionary).duplicate(true)
+	mission.recurring_penalty = (data.get("recurring_penalty", {}) as Dictionary).duplicate(true)
 	mission.mandatory = bool(data.get("mandatory", false))
 	mission.rewarded = bool(data.get("rewarded", false))
 	mission.penalized = bool(data.get("penalized", false))

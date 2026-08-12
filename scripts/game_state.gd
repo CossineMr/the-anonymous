@@ -1282,14 +1282,32 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in active:
 		results.append_array(_apply_orders(id, parsed[id]))
 
+	# Bốc biến cố trước khi dời quân để những biến cố có quyền chặn giữa hành trình
+	# (kẹt xe khi đi ViVu) cắt đúng phần đường, tiền xe và hoạt ảnh còn lại.
+	var road_triggers := {}
+	for id: String in active:
+		if not routes.has(id):
+			continue
+		var road_result := road_events.try_trigger(players[id], routes[id], board, feed,
+			round_number, match_seed, by_car[id])
+		if road_result.is_empty():
+			continue
+		road_triggers[id] = road_result
+		if road_result.get("stop_travel", false):
+			var stop_at: Vector2i = road_result.get("tile", routes[id][-1])
+			var stopped_path: Array = []
+			for step: Vector2i in routes[id]:
+				stopped_path.append(step)
+				if step == stop_at:
+					break
+			routes[id] = stopped_path
+
 	# Rồi mới dời quân, tất cả cùng lúc.
 	for id: String in active:
 		if routes.has(id):
 			results.append(_apply_move(id, routes[id], by_car[id]))
-			var road_result := road_events.try_trigger(players[id], routes[id], board, feed,
-				round_number, match_seed)
-			if not road_result.is_empty():
-				results.append(road_result)
+			if road_triggers.has(id):
+				results.append(road_triggers[id])
 		elif parsed[id].is_travel():
 			results.append({
 				"player": id,
@@ -1753,6 +1771,14 @@ func _advance_missions(player_id: String, results: Array) -> Array:
 		match result.get("kind", ""):
 			"move":
 				Missions.record(actor, Missions.EV_WALK, (result.get("path", []) as Array).size())
+				# Nhiệm vụ tới nơi hoàn thành ngay cả khi công trình chỉ nằm giữa
+				# lộ trình; không bắt người chơi kết thúc lượt đúng trên ô đó.
+				for coord: Vector2i in result.get("path", []):
+					var passed := board.tile_at(coord)
+					if passed == null:
+						continue
+					for building_id: String in passed.buildings:
+						Missions.record(actor, Missions.EV_VISIT, 1, building_id)
 			"phone":
 				if result.get("order", "") == ORDER_BUY:
 					Missions.record(actor, Missions.EV_BUY)
@@ -1766,7 +1792,8 @@ func _advance_missions(player_id: String, results: Array) -> Array:
 				if not action_id.is_empty():
 					Missions.record(actor, Missions.EV_ACTION, 1, action_id)
 			"road_event_action":
-				Missions.record(actor, Missions.EV_EVENT, 1, result.get("event_id", ""))
+				if result.get("resolved", true):
+					Missions.record(actor, Missions.EV_EVENT, 1, result.get("event_id", ""))
 
 	var tile := board.tile_at(actor.coord)
 	if tile != null:
@@ -2033,6 +2060,7 @@ func _settle_life() -> void:
 	for id: String in player_order:
 		var actor: Player = players[id]
 		if actor.is_dead():
+			_eliminate(id)
 			continue
 		var told: PackedStringArray = []
 		var lost := 0
@@ -2042,8 +2070,16 @@ func _settle_life() -> void:
 		if not reached_hospital(actor):
 			for hit: Dictionary in actor.tick_statuses():
 				lost += actor.lose_life(int(hit["damage"]))
-				told.append("%s không được chữa kịp, bạn mất %d%%♥."
-					% [Statuses.name_of(hit["id"]), int(hit["damage"])])
+				told.append("%s không được chữa kịp, bạn mất %d♥."
+					% [Statuses.name_of(hit["id"]), int(hit["hearts"])])
+
+			# Mỗi trạng thái đang mang cũng ăn dần vào đói và khát từng lượt, không
+			# đợi tới hạn mới hành hạ người chơi.
+			var vital_hit := 0
+			for status: String in actor.statuses:
+				vital_hit += Statuses.tick_of(status)
+			if vital_hit > 0:
+				actor.spend_vitals(vital_hit)
 
 		if actor.is_exhausted():
 			lost += actor.lose_life(Player.STARVATION_DAMAGE)
@@ -2178,7 +2214,7 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 		# Mỗi ô đi bộ ngốn một khoản đói khát bốc riêng, cộng vào cả hai thanh.
 		# Cái giá của riêng người này: ai rèn được sải chân dài thì đi rẻ hơn hẳn.
 		cost = actor.travel_cost(path.size(), _walk_rng(player_id))
-		actor.add_travel_cost(cost)
+		actor.spend_vitals(cost)
 
 	# Đã bước khỏi ô cũ thì mọi chuyện gặp ở đó mới thành chuyện đã qua, giờ mới
 	# chép được vào nhật ký. Rồi tới lượt chính lộ trình này thành một dòng.
@@ -2188,9 +2224,9 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 		"time": personal_stamp(player_id, "dichuyen"),
 		"coord": actor.coord,
 		"kind": LOG_MOVE,
-		"text": "%s %d ô, từ (%d, %d) tới (%d, %d)" % [
+		"text": "%s %d ô, từ %s tới %s" % [
 			"Gọi xe đi" if by_car else "Đi bộ", path.size(),
-			from.x, from.y, actor.coord.x, actor.coord.y],
+			Board.coord_label(from), Board.coord_label(actor.coord)],
 	})
 
 	var where := board.tile_at(actor.coord).display_name

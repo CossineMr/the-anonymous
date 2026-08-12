@@ -30,6 +30,7 @@ signal walk_stepped(coord: Vector2i)
 ## nên nhìn xuyên qua cũng không biết thêm gì về bản đồ.
 const UNKNOWN_FILL := Color(0.039, 0.039, 0.051, 0.5)
 const UNKNOWN_LINE := Color(0.075, 0.078, 0.098, 0.5)
+const SUPERNATURAL_DARKNESS := Color(0.0, 0.0, 0.025, 0.88)
 const GRID_LINE := Color("#15161a")
 const HOVER_LINE := Color("#e8e8ec")
 
@@ -334,6 +335,7 @@ func _gui_input(event: InputEvent) -> void:
 		if at == _hovered:
 			return
 		_hovered = at
+		_update_cursor()
 		queue_redraw()
 		if not _dragging:
 			return
@@ -362,6 +364,7 @@ func _gui_input(event: InputEvent) -> void:
 			# Đang vẽ dở thì bấm phải để trả đường đi về như trước khi đặt bút.
 			if _dragging:
 				_dragging = false
+				_update_cursor()
 				if _drag_changed:
 					path_drawn.emit(_drag_undo.duplicate(), true)
 			else:
@@ -445,6 +448,7 @@ func _begin_drag(at: Vector2i) -> void:
 	_drag_undo = path_preview.duplicate()
 	_drag_changed = false
 	_dragging = true
+	_update_cursor()
 
 
 ## Nhấc tay khỏi bản đồ: chốt lại nét vừa vẽ.
@@ -452,6 +456,7 @@ func _finish_drag() -> void:
 	if not _dragging:
 		return
 	_dragging = false
+	_update_cursor()
 	if _drag_changed:
 		path_drawn.emit(_drag_path.duplicate(), true)
 
@@ -528,7 +533,23 @@ func _on_mouse_exited() -> void:
 	_hovered = Vector2i(-1, -1)
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_finish_drag()
+	_update_cursor()
 	queue_redraw()
+
+
+## Con trỏ trên bàn ô là cái kính lúp: rê tới đâu là đang soi ô đó.
+##
+## Kính lúp chỉ hiện khi con trỏ nằm đúng trên một ô. Control này phủ cả khoảng
+## trống quanh lưới, và ở khoảng trống ấy thì chẳng có gì để soi — cùng lý do
+## với `_get_tooltip`.
+##
+## Lúc đang kéo vẽ thì cũng trả lại bàn tay: khi ấy con trỏ không còn để soi nữa
+## mà là để cầm lấy cây bút. Godot giữ hình con trỏ theo Control đang giữ chuột,
+## nên kéo ra khỏi hẳn bàn ô thì bàn tay vẫn còn đó suốt cả nét vẽ.
+func _update_cursor() -> void:
+	var searching := not _dragging and board != null and board.in_bounds(_hovered)
+	var shape: int = Cursors.SEARCH_SHAPE if searching else Cursors.HAND_SHAPE
+	mouse_default_cursor_shape = shape as Control.CursorShape
 
 
 ## Đường đi đã chạm mức tối đa cho phép chưa.
@@ -659,6 +680,12 @@ func _draw() -> void:
 		var tint := FLASH_LINE
 		tint.a = (0.35 + 0.65 * beat) * minf(_flash_left / FLASH_SECONDS * 2.0, 1.0)
 		draw_rect(_rect_of(_flash_at).grow(2.0), tint, false, 4.0)
+
+	# Cơn choáng do gặp ma che tối riêng bàn cờ của người gặp; các bảng điều
+	# khiển vẫn đọc được để họ hiểu mình đang chịu hiệu ứng gì.
+	if viewer != null and Game.road_events.has_effect(viewer, "board_darkness",
+			Game.round_number):
+		draw_rect(Rect2(Vector2.ZERO, size), SUPERNATURAL_DARKNESS)
 
 
 ## Lộ trình của lượt. Lúc đang chọn thì đó là đường người chơi vẽ ra; lúc chạy
@@ -956,9 +983,10 @@ func _car_angle() -> float:
 	return step.angle() + PI * 0.5
 
 
-## Số cột chạy dọc mép trên, số hàng chạy dọc mép trái, mỗi số nằm giữa dải
-## dành riêng cho nó chứ không đè lên lưới. Đánh số từ 0 để khớp với toạ độ ô
-## thật sự dùng trong code (`Vector2i`), tránh lệch một số so với dữ liệu.
+## Cột chạy dọc mép trên đánh bằng chữ cái, hàng chạy dọc mép trái đánh bằng
+## số, mỗi nhãn nằm giữa dải dành riêng cho nó chứ không đè lên lưới. Đánh từ
+## A / 0 để khớp với toạ độ ô thật sự dùng trong code (`Vector2i`), tránh lệch
+## một nhãn so với dữ liệu.
 func _draw_coord_labels(font: Font) -> void:
 	var gutter := _coord_gutter()
 	if gutter <= 0.0 or _cell < COORD_MIN_CELL:
@@ -968,7 +996,7 @@ func _draw_coord_labels(font: Font) -> void:
 	var label_left := _origin.x - gutter
 	for x in board.size:
 		var rect := Rect2(_origin.x + float(x) * _cell, label_top, _cell, gutter)
-		_draw_centered(font, rect, str(x), font_size, COORD_COLOR)
+		_draw_centered(font, rect, Board.column_label(x), font_size, COORD_COLOR)
 	for y in board.size:
 		var rect := Rect2(label_left, _origin.y + float(y) * _cell, gutter, _cell)
 		_draw_centered(font, rect, str(y), font_size, COORD_COLOR)

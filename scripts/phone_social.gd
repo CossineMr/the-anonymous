@@ -85,6 +85,10 @@ func _build() -> void:
 	if tab == INBOX and not open_id.is_empty():
 		_build_letter()
 		return
+	# Cũng vậy với một bài trên BUBBLE đang mở ra xem chi tiết.
+	if tab == BUBBLE and not open_id.is_empty():
+		_build_bubble_detail()
+		return
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -395,8 +399,9 @@ func _answer_button(label: String, letter_id: String, act: String) -> Button:
 
 # --- BUBBLE ----------------------------------------------------------------
 
-## Bài của người chơi: tên người đăng (hoặc dấu ẩn danh), giờ ngày, chỗ được
-## nhắc tới nếu người đăng chịu kèm, rồi tới nội dung.
+## Bài của người chơi trong danh sách: chỉ tên người đăng (hoặc dấu ẩn danh),
+## độ tin cậy lúc đăng và một dòng tiêu đề rút gọn — bấm "Xem chi tiết" mới
+## đọc được toàn văn, chỗ được nhắc tới và các nút tương tác.
 func _bubble_card(post: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
@@ -408,11 +413,9 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	var anonymous: bool = post.get("anonymous", false)
-	head.add_child(PhoneData.line(post.get("author", ""),
-		ANON if anonymous else TEXT, 12))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
+	var author := PhoneData.line(post.get("author", ""), ANON if anonymous else TEXT, 12)
+	author.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(author)
 	head.add_child(PhoneData.line("%s · %s" % [
 		post.get("time", ""), post.get("date", "")], MUTED, 10))
 	column.add_child(head)
@@ -423,6 +426,100 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 		var score := int(post["credibility"])
 		column.add_child(PhoneData.line(
 			tr("Độ tin cậy lúc đăng: %d") % score, _trust_color(score), 10))
+
+	column.add_child(PhoneData.line(_bubble_title(post), TEXT, 12, true))
+
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(spacer)
+	var id: String = post.get("id", "")
+	var open := Button.new()
+	open.text = tr("Xem chi tiết")
+	open.add_theme_font_size_override("font_size", 11)
+	open.pressed.connect(func() -> void:
+		open_id = id
+		call_deferred("_build")
+	)
+	foot.add_child(open)
+	column.add_child(foot)
+	return card
+
+
+## Tiêu đề rút gọn cho danh sách: bài chưa có tiêu đề riêng. Bài kèm chỗ chốn
+## — báo cáo một ô hoặc kể lại chuyện có gắn nơi xảy ra — thì lấy thẳng tên
+## chỗ đó làm tiêu đề; còn lại thì tạm lấy câu đầu tiên của nội dung, cắt bớt
+## nếu vẫn còn dài.
+func _bubble_title(post: Dictionary) -> String:
+	var place: String = post.get("place", "")
+	if not place.is_empty():
+		var coord: Variant = post.get("coord", null)
+		if coord is Vector2i:
+			# Toạ độ hiển thị theo đúng cách máy này đọc được — máy nhiễm COS thấy
+			# một ô khác với ô thật, y hệt chỗ toạ độ được vẽ ở phần chi tiết.
+			var at := Cos.coord_seen(player, Cos.post_key(post.get("id", "")), coord)
+			return tr("Đã đi qua %s %s") % [place, Board.coord_label(at)]
+		return tr("Đã đi qua %s") % place
+	var text := String(post.get("text", "")).strip_edges()
+	if text.is_empty():
+		return tr("(Không có nội dung)")
+	var end := text.length()
+	for mark: String in [".", "!", "?", "\n"]:
+		var at := text.find(mark)
+		if at != -1 and at < end:
+			end = at
+	var title := text.substr(0, end).strip_edges()
+	if title.is_empty():
+		title = text
+	const MAX_LEN := 60
+	if title.length() > MAX_LEN:
+		title = "%s…" % title.substr(0, MAX_LEN).strip_edges()
+	elif end < text.length():
+		title = "%s…" % title
+	return title
+
+
+## Đọc toàn văn một bài trên BUBBLE: mở ra từ thẻ tóm tắt, có nút quay lại
+## danh sách, chỗ được nhắc tới nếu có, và các nút tương tác (tán thành /
+## phản đối).
+func _build_bubble_detail() -> void:
+	var post := Game.find_post(open_id) if player != null else {}
+	if post.is_empty():
+		open_id = ""
+		_build()
+		return
+
+	var back := Button.new()
+	back.text = tr("‹ BUBBLE")
+	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	back.flat = true
+	back.add_theme_font_size_override("font_size", 12)
+	back.add_theme_color_override("font_color", MUTED)
+	back.pressed.connect(func() -> void:
+		open_id = ""
+		call_deferred("_build")
+	)
+	add_child(back)
+
+	var parts := PhoneData.scroll_column(6)
+	add_child(parts[0])
+	var column: VBoxContainer = parts[1]
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var anonymous: bool = post.get("anonymous", false)
+	var author := PhoneData.line(post.get("author", ""), ANON if anonymous else TEXT, 13)
+	author.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(author)
+	head.add_child(PhoneData.line("%s · %s" % [
+		post.get("time", ""), post.get("date", "")], MUTED, 10))
+	column.add_child(head)
+
+	if post.has("credibility"):
+		var score := int(post["credibility"])
+		column.add_child(PhoneData.line(
+			tr("Độ tin cậy lúc đăng: %d") % score, _trust_color(score), 11))
 
 	var coord: Variant = post.get("coord", null)
 	if coord is Vector2i:
@@ -435,22 +532,37 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 		# Bấm vào toạ độ là gập máy lại và ô ấy nháy sáng trên bản đồ: đọc xong
 		# muốn biết chỗ đó nằm đâu thì khỏi tự dò.
 		var jump := Button.new()
-		jump.text = "📍 (%d, %d)%s" % [at.x, at.y,
+		jump.text = "%s%s" % [Board.coord_label(at),
 			"" if place.is_empty() else " · %s" % place]
+		jump.icon = Sticker.texture(Sticker.SEARCH)
+		jump.expand_icon = true
+		jump.add_theme_constant_override("icon_max_width", 16)
+		jump.add_theme_constant_override("h_separation", 6)
+		jump.custom_minimum_size = Vector2(0.0, 34.0)
 		jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		jump.focus_mode = Control.FOCUS_NONE
 		jump.tooltip_text = tr("Gập máy lại và soi ô này trên bản đồ.")
-		jump.add_theme_font_size_override("font_size", 10)
+		jump.add_theme_font_size_override("font_size", 12)
 		jump.add_theme_color_override("font_color", PLACE)
 		jump.add_theme_color_override("font_hover_color", TEXT)
+		# Vùng bấm rộng hơn hẳn chữ để ngón tay chạm không cần trúng ngay chữ,
+		# nền hơi sáng lên khi rê tới để người chơi biết đang khoanh đúng chỗ.
 		var flat := StyleBoxFlat.new()
 		flat.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-		flat.content_margin_left = 0.0
-		flat.content_margin_right = 0.0
-		flat.content_margin_top = 1.0
-		flat.content_margin_bottom = 1.0
-		for slot: String in ["normal", "hover", "pressed", "focus"]:
-			jump.add_theme_stylebox_override(slot, flat)
+		flat.content_margin_left = 8.0
+		flat.content_margin_right = 8.0
+		flat.content_margin_top = 6.0
+		flat.content_margin_bottom = 6.0
+		flat.corner_radius_top_left = 6
+		flat.corner_radius_top_right = 6
+		flat.corner_radius_bottom_left = 6
+		flat.corner_radius_bottom_right = 6
+		var lit := flat.duplicate() as StyleBoxFlat
+		lit.bg_color = Color(PLACE.r, PLACE.g, PLACE.b, 0.12)
+		jump.add_theme_stylebox_override("normal", flat)
+		jump.add_theme_stylebox_override("focus", flat)
+		jump.add_theme_stylebox_override("hover", lit)
+		jump.add_theme_stylebox_override("pressed", lit)
 		jump.pressed.connect(func() -> void: show_place.emit.call_deferred(at))
 		column.add_child(jump)
 
@@ -465,7 +577,6 @@ func _bubble_card(post: Dictionary) -> PanelContainer:
 			FAKE if fake else REAL, 11))
 
 	column.add_child(_bubble_foot(post))
-	return card
 
 
 ## Hàng cuối của một bài: số lượt phản đối và nút phản đối của chính mình.
