@@ -285,8 +285,8 @@ static func npc_orders(rng: RandomNumberGenerator) -> Array:
 
 ## Khoác lên một đơn trần đủ tên khách và số tiền.
 ##
-## `total` là tiền theo giá niêm yết cho đúng những món ĐANG GHI trên đơn — luôn
-## tính đúng, không ai bẻ cong được. `items` và `paid` thì có thể đã bị COS nướng
+## `total` giữ nguyên tổng tiền của đơn gốc. Nhờ vậy nếu COS đổi món thì nó không
+## kéo theo đổi luôn một loại thông tin thứ hai là giá. `items` hoặc `paid` có thể
 ## sẵn vào qua hai lớp độc lập, giống hệt cách `RestaurantEvent.dress_order()` làm:
 ##
 ##   lớp khách mua — nếu người đặt là một người chơi và máy HỌ đang nhiễm;
@@ -301,27 +301,31 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 	var order_id: String = raw.get("id", "")
 	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
 	var pool := dish_ids()
+	var real_total := 0
+	for id: String in real_items:
+		real_total += dish_price(id)
+	var mutation_field := Cos.ORDER_FIELD_PRICE \
+		if int(raw.get("paid", real_total)) != real_total \
+		else Cos.order_mutation_field(order_id)
 
 	var shown_items: Array = []
 	for i in real_items.size():
 		var shown: String = String(real_items[i])
-		if buyer != null:
+		if buyer != null and mutation_field == Cos.ORDER_FIELD_ITEM:
 			shown = Cos.order_dish_seen(buyer,
 				Cos.order_field_key("%s:%d" % [order_id, i], "mua", "mon"), shown, pool)
-		if actor != null:
+		if actor != null and mutation_field == Cos.ORDER_FIELD_ITEM:
 			shown = Cos.order_dish_seen(actor,
 				Cos.order_field_key("%s:%d" % [order_id, i], "quay", "mon"), shown, pool)
 		shown_items.append(shown)
 
-	var total := 0
-	for id: String in shown_items:
-		total += dish_price(id)
-	var real_paid := int(raw.get("paid", total))
+	var total := real_total
+	var real_paid := int(raw.get("paid", real_total))
 	var shown_paid := real_paid
-	if buyer != null:
+	if buyer != null and mutation_field == Cos.ORDER_FIELD_PRICE:
 		shown_paid = Cos.order_paid_seen(buyer,
 			Cos.order_field_key(order_id, "mua", "tien"), shown_paid)
-	if actor != null:
+	if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
 		shown_paid = Cos.order_paid_seen(actor,
 			Cos.order_field_key(order_id, "quay", "tien"), shown_paid)
 
@@ -341,6 +345,8 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 		"customer": who,
 		"total": total,
 		"paid": maxi(shown_paid, 0),
+		"_cos_original_items": real_items.duplicate(),
+		"_cos_original_paid": real_total,
 		"take": TAKE_NONE,
 		"served": [],
 	}

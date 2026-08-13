@@ -33,7 +33,7 @@ extends RefCounted
 ##
 ## Người bị nhiễm KHÔNG được báo gì cả: không dấu trên thanh trạng thái, không khoá
 ## nào trong `Game.observe()`. Đường duy nhất để biết là tự đối chiếu với người
-## khác, hoặc tới tận Trung tâm An toàn Mạng mà rà — xem `CyberEvent`.
+## khác, hoặc dùng dịch vụ Tự kiểm tra COS trong ReportCOS.
 
 ## Khả năng COS chặn một luồng tin và đổi nó. Mỗi mẩu tin thử riêng một lần, nên
 ## người bị nhiễm vừa nhận được tin đúng vừa nhận được tin sai, và không thể phát
@@ -54,6 +54,13 @@ const SEED_CHANCE := 0.04
 ##
 ## Nó KHÔNG tắt bản thân cơ chế: máy đã nhiễm rồi thì vẫn bị bẻ như thường.
 static var seeding_on: bool = true
+
+## Ba trạng thái công dân trong luật COS. Trạng thái Đen dùng một cờ riêng để
+## luồng hợp tác với COS có thể được bổ sung độc lập về sau.
+const STATE_WHITE := "white"
+const STATE_GRAY := "gray"
+const STATE_BLACK := "black"
+const FLAG_COLLABORATOR := "cos_collaborator"
 
 ## Giá bị kéo lệch trong khoảng này, tính theo phần của giá thật. Không bao giờ
 ## quá nửa: một con số vô lý thì ai cũng nhận ra ngay.
@@ -76,6 +83,9 @@ const COORD_SKEW_MAX := 3
 ## lệch — toạ độ sai một nửa trông thật hơn toạ độ sai cả hai bên.
 const COORD_HOLD_CHANCE := 0.3
 
+const ORDER_FIELD_ITEM := "mon"
+const ORDER_FIELD_PRICE := "tien"
+
 
 # --- Máy này có nhiễm không -------------------------------------------------
 
@@ -87,6 +97,28 @@ static func infected(actor: Player) -> bool:
 	return actor != null and actor.phone != null and actor.phone.cos_since > 0
 
 
+static func state_of(actor: Player) -> String:
+	if actor != null and actor.flags.has(FLAG_COLLABORATOR):
+		return STATE_BLACK
+	if infected(actor):
+		return STATE_GRAY
+	return STATE_WHITE
+
+
+static func reportable(actor: Player) -> bool:
+	var state := state_of(actor)
+	return state == STATE_GRAY or state == STATE_BLACK
+
+
+static func mark_collaborator(actor: Player) -> void:
+	if actor == null:
+		return
+	# Đen là đã hợp tác với COS, do đó đương nhiên cũng đang mang COS.
+	infect(actor, Game.round_number)
+	if not actor.flags.has(FLAG_COLLABORATOR):
+		actor.flags.append(FLAG_COLLABORATOR)
+
+
 ## Gieo COS vào máy của người này. Đã nhiễm rồi thì không ghi đè, để cái mốc lượt
 ## nhiễm vẫn là lần đầu tiên.
 static func infect(actor: Player, round_number: int) -> void:
@@ -95,15 +127,21 @@ static func infect(actor: Player, round_number: int) -> void:
 	actor.phone.cos_since = maxi(round_number, 1)
 
 
-## Gỡ COS khỏi máy. Chỉ Trung tâm An toàn Mạng gọi tới đây.
+## Gỡ COS khỏi máy nhưng không thay đổi việc nhân vật đã cộng tác hay chưa.
 static func cleanse(actor: Player) -> void:
 	if actor == null or actor.phone == null:
 		return
 	actor.phone.cos_since = 0
 
 
-## Đã nhiễm được mấy lượt rồi, 0 khi máy sạch. Chỉ Trung tâm An toàn Mạng đọc con
-## số này — nó không bao giờ đi ra giao diện của chính người bị nhiễm.
+## Quy trình tự kiểm tra của ReportCOS đưa tài khoản hoàn toàn về trạng thái Trắng.
+static func restore_white(actor: Player) -> void:
+	cleanse(actor)
+	if actor != null:
+		actor.flags.erase(FLAG_COLLABORATOR)
+
+
+## Đã nhiễm được mấy lượt rồi, 0 khi máy sạch.
 static func age(actor: Player, round_number: int) -> int:
 	if not infected(actor):
 		return 0
@@ -239,6 +277,15 @@ static func reward_key(letter_id: String) -> String:
 ##   ô chữ nào  — tiền hay tên món, để bẻ tiền không kéo theo bẻ luôn tên món.
 static func order_field_key(order_id: String, side: String, field: String) -> String:
 	return "don:%s:%s:%s" % [order_id, side, field]
+
+
+## Một đơn chỉ được COS đụng vào MỘT loại thông tin. Lựa chọn này dùng chung cho
+## cả phía người mua và người đứng quầy, nên hai thiết bị nhiễm cũng không thể làm
+## tên món lẫn số tiền cùng đổi trên một đơn.
+static func order_mutation_field(order_id: String) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("cos:don:truong:%d:%s:%d" % [Game.match_seed, order_id, Game.round_number])
+	return ORDER_FIELD_ITEM if rng.randi_range(0, 1) == 0 else ORDER_FIELD_PRICE
 
 
 # --- Đường dẫn đáng ngờ -----------------------------------------------------

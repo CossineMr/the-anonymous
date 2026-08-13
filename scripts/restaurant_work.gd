@@ -159,6 +159,8 @@ func begin(player_: Player, orders_: Array, wanted_: Array) -> void:
 	_stove.reset()
 	visible = true
 	refresh()
+	if is_done():
+		finish.call_deferred()
 
 
 ## Đơn nào còn phải làm: chưa nhận, hoặc đã nhận mà chưa gửi món.
@@ -718,9 +720,8 @@ func _on_take(order_id: String, choice: String) -> void:
 ## sẽ thấy điều đó khi mở túi ra — đó là cái giá của việc tin vào con chữ trên
 ## màn hình mình đang nhìn.
 ##
-## Gửi hết đơn KHÔNG tự động chốt ca nữa: người chơi có thể còn muốn ở lại xem
-## bếp, chờ đơn mới, hay đơn giản là chưa muốn rời màn hình này. Ca chỉ khép lại
-## khi hết giờ suy nghĩ, hết hai mươi giây làm bù, hoặc người chơi tự bấm rời.
+## Gửi đơn cuối sẽ chốt ca ngay. Trong lượt ra quyết định, MatchUI đồng thời chốt
+## lượt; trong lượt thực thi, việc này kết thúc ngay khoảng làm bù còn thừa.
 func _on_dish_served(order_id: String) -> void:
 	# Đơn chưa nhận thì chưa gửi được: phải quyết chuyện tiền nong trước đã.
 	if plated.is_empty() or served.has(order_id) or not takes.has(order_id):
@@ -728,6 +729,8 @@ func _on_dish_served(order_id: String) -> void:
 	served[order_id] = plated
 	plated = ""
 	refresh()
+	if is_done():
+		finish.call_deferred()
 
 
 # --- Vẽ lại ------------------------------------------------------------------

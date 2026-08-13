@@ -12,6 +12,8 @@ const MISSION := "mission"
 const LIKE := "like"
 const SOS := "sos"
 const LINK := "link"
+const COS_INFECT := "cos_infect"
+const COS_CLEANSE := "cos_cleanse"
 
 const MISSION_ACCEPT := "accept"
 const MISSION_CLAIM := "claim"

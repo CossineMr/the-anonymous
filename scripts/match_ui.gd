@@ -204,6 +204,7 @@ func _ready() -> void:
 	_skills.setup(_viewer)
 	_cos_admin.setup(_viewer)
 	_cos_admin.infect_requested.connect(_on_cos_infect_requested)
+	_cos_admin.cleanse_requested.connect(_on_cos_cleanse_requested)
 	_phone.setup(_viewer)
 	_board_view.setup(Game.board, _viewer)
 	_board_view.tile_clicked.connect(_on_tile_clicked)
@@ -232,6 +233,8 @@ func _ready() -> void:
 	_phone.liked.connect(_on_liked)
 	_phone.show_place.connect(_on_show_place)
 	_phone.shared_wrong_order.connect(_on_shared_wrong_order)
+	_phone.player_report_requested.connect(_on_player_report_requested)
+	_phone.self_scan_requested.connect(_on_self_scan_requested)
 	_pocket.setup(_viewer, _phone)
 	_pocket.use_item.connect(_on_use_item)
 	_pocket.post_entry.connect(_on_post_log)
@@ -265,6 +268,8 @@ func _ready() -> void:
 	Lobby.disconnected.connect(_leave_match)
 	Lobby.roster_changed.connect(_on_roster_changed)
 	Lobby.departed_changed.connect(_on_roster_changed)
+	Lobby.player_report_resolved.connect(_on_player_report_resolved)
+	Lobby.self_scan_registered.connect(_on_self_scan_registered)
 	I18n.language_changed.connect(_on_language_changed)
 
 	_build_player_avatars()
@@ -496,6 +501,40 @@ func _on_cos_infect_requested() -> void:
 	if not _queue_order_entry({"kind": Game.ORDER_COS_INFECT, "id": ""}):
 		return
 	_notice = "[Kiểm thử] Đã xếp lệnh gieo COS — có hiệu lực khi chốt lượt này."
+	_refresh()
+
+
+func _on_cos_cleanse_requested() -> void:
+	if not Cos.infected(_viewer):
+		_notice = "Máy này đang sạch."
+		_refresh()
+		return
+	if not _queue_order_entry({"kind": Game.ORDER_COS_CLEANSE, "id": ""}):
+		return
+	_notice = "[Kiểm thử] Đã xếp lệnh gỡ COS — có hiệu lực khi chốt lượt này."
+	_refresh()
+
+
+func _on_player_report_requested(target_id: String) -> void:
+	Lobby.report_player(target_id)
+
+
+func _on_self_scan_requested() -> void:
+	Lobby.request_self_scan()
+
+
+func _on_self_scan_registered(player_id: String, result: Dictionary) -> void:
+	if player_id == _viewer.id:
+		_phone.show_scan_registration(result)
+	_refresh()
+
+
+func _on_player_report_resolved(reporter_id: String, _target_id: String,
+		result: Dictionary) -> void:
+	# Mọi máy đều áp dụng loại người và điểm uy tín; chỉ máy của người gửi mới
+	# chuyển điện thoại sang trang kết quả.
+	if reporter_id == _viewer.id:
+		_phone.show_report_result(result)
 	_refresh()
 
 
@@ -1132,16 +1171,6 @@ func _hospital_rng() -> RandomNumberGenerator:
 	return Game.event_rng(Game.HOSPITAL_PURPOSE, _viewer.id)
 
 
-## Người chơi có đang đứng trên ô Trung tâm An toàn Mạng không.
-func _at_cyber() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == CyberEvent.BUILDING_ID
-
-
-func _cyber_rng() -> RandomNumberGenerator:
-	return Game.event_rng(Game.CYBER_PURPOSE, _viewer.id)
-
-
 ## Người chơi có đang đứng trên ô nhà trọ không.
 func _at_rent_house() -> bool:
 	var tile := Game.board.tile_at(_viewer.coord)
@@ -1161,7 +1190,7 @@ func _building_offer() -> bool:
 		return false
 	return (_at_school() or _at_newsroom() or _at_sports() or _at_restaurant()
 			or _at_fastfood() or _at_tea_stall() or _at_cafe() or _at_hospital()
-			or _at_rent_house() or _at_cyber()) \
+			or _at_rent_house()) \
 		and _pinned == _viewer.coord
 
 
@@ -1183,8 +1212,6 @@ func _building_intro() -> String:
 		return HospitalEvent.data().get("intro", "")
 	if _at_rent_house():
 		return RentHouseEvent.data().get("intro", "")
-	if _at_cyber():
-		return CyberEvent.data().get("intro", "")
 	return SchoolEvent.data().get("intro", "")
 
 
@@ -1213,9 +1240,6 @@ func _open_event(page_id: String) -> void:
 		return
 	if page_id.begins_with("rent_"):
 		_event.show_page(RentHouseEvent.page(page_id, _viewer, _rent_rng(), _rent_turns))
-		return
-	if page_id.begins_with("cyber_"):
-		_event.show_page(CyberEvent.page(page_id, _viewer, _cyber_rng()))
 		return
 	_event.show_page(SchoolEvent.page(page_id, _viewer, _school_rng()))
 
@@ -1303,9 +1327,6 @@ func _on_event_choice(pick: String) -> void:
 		return
 	if _event_page.begins_with("rent_"):
 		_on_rent_house_choice(pick)
-		return
-	if _event_page.begins_with("cyber_"):
-		_on_cyber_choice(pick)
 		return
 
 	if pick.begins_with(SchoolEvent.PICK_TEACH_PREFIX):
@@ -1500,44 +1521,6 @@ func _on_restaurant_choice(pick: String) -> void:
 ## Người đang khoẻ thì chỉ có lối rời đi; người đang mang bệnh thì có thêm lối
 ## nhập viện. Đang nằm viện rồi thì cửa sổ của lượt là một ngày nằm viện, đọc
 ## xong là hết lượt.
-## Lựa chọn trong cửa sổ Trung tâm An toàn Mạng.
-##
-## Cả bốn việc ở quầy đều kết thúc lượt: mang máy đi rà hay ngồi chờ phòng kỹ
-## thuật thì cũng mất trọn một lượt, y như mọi việc ở công trình khác.
-func _on_cyber_choice(pick: String) -> void:
-	match _event_page:
-		CyberEvent.PAGE_INTRO:
-			if pick == CyberEvent.PICK_ENTER:
-				_open_event(CyberEvent.PAGE_SITUATION)
-			else:
-				_close_event()
-				_event_dismissed = true
-				_rebuild_actions()
-
-		CyberEvent.PAGE_SITUATION:
-			if pick == CyberEvent.PICK_DESK:
-				_open_event(CyberEvent.PAGE_DESK)
-			else:
-				_close_event()
-				_event_dismissed = true
-				_rebuild_actions()
-
-		CyberEvent.PAGE_DESK:
-			match pick:
-				CyberEvent.PICK_CHECK:
-					_submit_event(TurnIntent.interact(CyberEvent.ACT_CHECK))
-				CyberEvent.PICK_CLEAN:
-					_submit_event(TurnIntent.interact(CyberEvent.ACT_CLEAN))
-				CyberEvent.PICK_ALERTS:
-					_submit_event(TurnIntent.interact(CyberEvent.ACT_ALERTS))
-				CyberEvent.PICK_VERIFY:
-					_submit_event(TurnIntent.interact(CyberEvent.ACT_VERIFY))
-				_:
-					_close_event()
-					_event_dismissed = true
-					_rebuild_actions()
-
-
 func _on_hospital_choice(pick: String) -> void:
 	match _event_page:
 		HospitalEvent.PAGE_INTRO:
@@ -1992,17 +1975,6 @@ func _show_hospital_result(result: Dictionary) -> void:
 	_add_notice(result.get("text", ""))
 
 
-## Kết quả một lượt ở Trung tâm An toàn Mạng.
-##
-## Kể cả câu trả lời "máy anh chị sạch" cũng mở hẳn một cửa sổ chứ không rúc vào
-## một dòng nhắc: người chơi vừa đi hết một lượt và trả tiền cho đúng câu ấy.
-func _show_cyber_result(result: Dictionary) -> void:
-	if String(result.get("text", "")).is_empty():
-		return
-	_open_result(result.get("title", "Trung tâm An toàn Mạng"),
-		result.get("text", ""), true)
-
-
 func _open_result(title: String, body: String, typing: bool, label: String = "Đóng") -> void:
 	_event_page = "result"
 	_event.show_page({
@@ -2088,8 +2060,6 @@ func _on_round_executed(results: Array) -> void:
 			_show_hospital_result(result)
 		elif result.get("kind", "") == "rent":
 			_show_rent_result(result)
-		elif result.get("kind", "") == "cyber":
-			_show_cyber_result(result)
 		elif result.get("kind", "") == "eatery":
 			# Ca chưa xong lúc hết giờ suy nghĩ: người chơi được làm nốt ngay trong
 			# Giai đoạn Thực thi, chỉ khác là giờ có đồng hồ 20 giây trên đầu.
@@ -2695,7 +2665,6 @@ func _add_event_buttons() -> void:
 		_actions.add_child(_text_button(_busy_label(),
 			func() -> void: _open_event(_busy_page())))
 		return
-
 	# Đang trú trong phòng trọ thì đây không phải một lời mời nữa mà là chỗ ở của
 	# mình, nên nút vào phòng đứng trước cả `_building_offer()`: bấm "Không quan
 	# tâm" ở lượt trước cũng không được cắt đường về phòng.
@@ -2732,8 +2701,7 @@ func _add_event_buttons() -> void:
 					else (FastfoodEvent.PAGE_SITUATION if _at_fastfood()
 						else (TeaStallEvent.PAGE_SITUATION if _at_tea_stall()
 							else (CafeEvent.PAGE_SITUATION if _at_cafe()
-								else (CyberEvent.PAGE_SITUATION if _at_cyber()
-									else HospitalEvent.PAGE_SITUATION))))))
+								else HospitalEvent.PAGE_SITUATION)))))
 		_actions.add_child(_text_button("Vào tìm hiểu",
 			func() -> void: _open_event(enter)))
 		_actions.add_child(_text_button("Không quan tâm", func() -> void:

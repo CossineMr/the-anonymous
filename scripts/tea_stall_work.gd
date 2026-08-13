@@ -120,6 +120,8 @@ func begin(player_: Player, orders_: Array) -> void:
 	overtime_left = 0.0
 	visible = true
 	refresh()
+	if is_done():
+		finish.call_deferred()
 
 
 ## Còn mấy khách chưa có nước.
@@ -730,8 +732,7 @@ func _on_cup_clear() -> void:
 
 ## Kéo ly vào một thẻ đơn.
 ##
-## Giao hết khách KHÔNG tự động chốt lượt nữa — xem chú thích tương ứng ở
-## `RestaurantWork._on_dish_served()`.
+## Giao ly cuối tự động chốt ca — xem `RestaurantWork._on_dish_served()`.
 func _on_order_given(order_id: String, drink_id: String) -> void:
 	if reported:
 		return
@@ -747,6 +748,8 @@ func _on_order_given(order_id: String, drink_id: String) -> void:
 	if current == order_id:
 		current = ""
 	refresh()
+	if is_done():
+		finish.call_deferred()
 
 
 # --- Khu 1: một nguyên liệu trên kệ -----------------------------------------

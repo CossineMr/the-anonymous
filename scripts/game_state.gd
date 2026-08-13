@@ -24,6 +24,13 @@ signal match_over()
 ## Một ca làm ở quán ăn vừa được chấm xong, trên mọi máy cùng lúc.
 signal shift_resolved(player_id: String, result: Dictionary)
 
+## Một báo cáo của Bộ Công an vừa được giải quyết tức thời.
+signal player_report_resolved(reporter_id: String, target_id: String, result: Dictionary)
+
+const REPORT_COST := 20
+const FALSE_REPORT_PENALTY := 30
+const SELF_SCAN_COOLDOWN_ROUNDS := 3
+
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
 ## bằng thời gian hoạt ảnh cần, nên con số này quyết định lượt nhanh hay chậm.
 ## Đi bộ chỉ vài ô nên nhanh; chuyến xe dài thì lượt lâu hơn hẳn.
@@ -64,9 +71,6 @@ const HOSPITAL_PURPOSE := "benhvien"
 ## Việc bốc nội dung của sự kiện nhà trọ.
 const RENT_PURPOSE := "nhatro"
 
-## Ô Trung tâm An toàn Mạng — chỗ duy nhất nói thật về COS.
-const CYBER_PURPOSE := "antoanmang"
-
 ## Việc bốc thư gửi tới hộp thư INBOX của một người.
 const MAIL_PURPOSE := "thu"
 
@@ -91,6 +95,8 @@ const ORDER_MISSION := TurnOrderKinds.MISSION   ## trả lời một việc trê
 const ORDER_LIKE := TurnOrderKinds.LIKE         ## tán thành một bài trên BUBBLE
 const ORDER_SOS := TurnOrderKinds.SOS           ## gọi xe cấp cứu, tỉnh dậy ở bệnh viện
 const ORDER_LINK := TurnOrderKinds.LINK          ## mở một đường dẫn kèm trong thư INBOX
+const ORDER_COS_INFECT := TurnOrderKinds.COS_INFECT ## công cụ kiểm thử của chủ phòng
+const ORDER_COS_CLEANSE := TurnOrderKinds.COS_CLEANSE
 
 ## Ba cách trả lời một việc trên bảng nhiệm vụ. Chúng đi kèm quyết định của lượt
 ## chứ không chiếm chỗ của nó, và chỉ thành sự thật ở Giai đoạn Thực thi.
@@ -177,6 +183,14 @@ var drafts: Dictionary = {}
 ## Giai đoạn Thực thi của lượt vừa rồi kéo dài bao lâu, tính từ hoạt ảnh dài
 ## nhất phải chạy.
 var execution_seconds: float = 0.0
+
+## Thời lượng thực thi thật sự cần cho hoạt ảnh, không tính 20 giây làm bù ở quầy.
+## Lobby dùng mốc này để bỏ phần chờ thừa ngay khi ca làm bù cuối cùng hoàn tất.
+var execution_base_seconds: float = 0.0
+
+## Những thay đổi COS đã tạo ra khi dựng đơn cho lượt hiện tại. Chúng được dựng ở
+## cuối lượt thực thi trước và chỉ khung quản lý của chủ phòng được phép hiển thị.
+var cos_last_order_changes: Array[Dictionary] = []
 
 ## Mục BUBBLE của ứng dụng FLOW: những bài do chính người chơi đăng lên, mới
 ## nhất nằm đầu. Mỗi bài:
@@ -326,6 +340,8 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	_order_serial = 0
 	_feed_serial = 0
 	execution_seconds = 0.0
+	execution_base_seconds = 0.0
+	cos_last_order_changes.clear()
 	round_number = 1
 	phase = Phase.PLANNING
 
@@ -418,6 +434,85 @@ func living() -> Array[String]:
 		if players[id].is_playing():
 			out.append(id)
 	return out
+
+
+## Những công dân còn sống mà một người có thể chọn báo cáo. Không bao giờ đưa
+## chính người báo cáo hoặc người đã bị loại vào danh sách.
+func report_targets(reporter_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in living():
+		if id == reporter_id:
+			continue
+		var target: Player = players[id]
+		out.append({"id": id, "name": target.display_name, "color": target.color})
+	return out
+
+
+## Kiểm tra rồi giải quyết báo cáo ngay. Chỉ Lobby gọi hàm này để máy chủ có thể
+## tuần tự hoá hai báo cáo cùng nhắm một người.
+func apply_player_report(reporter_id: String, target_id: String) -> Dictionary:
+	var reporter := player(reporter_id)
+	var target := player(target_id)
+	if reporter == null or not reporter.is_playing():
+		return {"ok": false, "text": "Người báo cáo không còn trong ván."}
+	if target == null or target_id == reporter_id or not target.is_playing():
+		return {"ok": false, "text": "Công dân được chọn không còn có thể bị báo cáo."}
+	if reporter.reputation < REPORT_COST:
+		return {"ok": false, "text":
+			"Bạn cần ít nhất %d điểm Uy tín công dân để gửi báo cáo." % REPORT_COST}
+
+	# Khoản 20 điểm được thu đúng lúc báo cáo được xác nhận cuối cùng.
+	reporter.change_reputation(-REPORT_COST)
+	var correct := Cos.reportable(target)
+	if correct:
+		reporter.change_reputation(REPORT_COST)
+		_eliminate_reported(target_id, reporter.display_name)
+		var success := {
+			"ok": true,
+			"correct": true,
+			"title": "Báo cáo chính xác",
+			"text": "%s thuộc trạng thái Xám hoặc Đen và đã bị loại khỏi ván. " \
+				+ "Bạn được hoàn lại %d điểm Uy tín công dân.",
+			"target_name": target.display_name,
+			"reputation": reporter.reputation,
+		}
+		success["text"] = String(success["text"]) % [target.display_name, REPORT_COST]
+		player_report_resolved.emit(reporter_id, target_id, success)
+		return success
+
+	reporter.change_reputation(-FALSE_REPORT_PENALTY)
+	var failed := {
+		"ok": true,
+		"correct": false,
+		"title": "Báo cáo sai",
+		"text": "%s thuộc trạng thái Trắng và không bị loại. Bạn mất tổng cộng " \
+			+ "%d điểm Uy tín công dân: %d điểm phí báo cáo và %d điểm phạt thêm.",
+		"target_name": target.display_name,
+		"reputation": reporter.reputation,
+	}
+	failed["text"] = String(failed["text"]) % [target.display_name,
+		REPORT_COST + FALSE_REPORT_PENALTY, REPORT_COST, FALSE_REPORT_PENALTY]
+	player_report_resolved.emit(reporter_id, target_id, failed)
+	return failed
+
+
+func _eliminate_reported(player_id: String, reporter_name: String) -> void:
+	var actor: Player = players[player_id]
+	var tile := board.tile_at(actor.coord)
+	if tile != null:
+		tile.remove_occupant(player_id)
+	# `Player.eliminate()` dọn nghề và việc nhưng các ca loại thông thường gọi nó
+	# sau khi life đã về 0. Báo cáo là nguyên nhân loại độc lập nên phải hạ life tại đây.
+	actor.life = 0
+	actor.eliminate()
+	clear_intent(player_id)
+	round_notices[player_id] = {
+		"title": "Bạn đã bị loại",
+		"text": "Bộ Công an xác nhận tài khoản của bạn thuộc trạng thái Xám hoặc Đen " \
+			+ "sau báo cáo của %s. Bạn đã bị loại khỏi ván." % reporter_name,
+		"label": "Đã hiểu",
+	}
+	player_eliminated.emit(player_id)
 
 
 ## Ván đã hết người chơi. Ván một mình thì đây chính là lúc thua.
@@ -777,6 +872,22 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				if intent.is_travel():
 					return {"ok": false, "reason":
 						"Đã gọi cấp cứu thì ngồi yên chờ xe, không đi đâu nữa."}
+			ORDER_COS_INFECT:
+				if answered.has("cos_admin"):
+					return {"ok": false, "reason": "Bạn đã xếp một thay đổi COS trong lượt này."}
+				answered["cos_admin"] = true
+				if actor.id != "1":
+					return {"ok": false, "reason": "Chỉ chủ phòng được dùng khung quản lý COS."}
+				if Cos.infected(actor):
+					return {"ok": false, "reason": "Máy chủ phòng đã nhiễm COS."}
+			ORDER_COS_CLEANSE:
+				if answered.has("cos_admin"):
+					return {"ok": false, "reason": "Bạn đã xếp một thay đổi COS trong lượt này."}
+				answered["cos_admin"] = true
+				if actor.id != "1":
+					return {"ok": false, "reason": "Chỉ chủ phòng được dùng khung quản lý COS."}
+				if not Cos.infected(actor):
+					return {"ok": false, "reason": "Máy chủ phòng đang sạch."}
 			_:
 				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
 
@@ -1152,7 +1263,8 @@ func execute_round(all_intents: Dictionary) -> Array:
 		by_car[id] = intent.kind == TurnIntent.Kind.RIDE
 		longest = maxi(longest, travelled.size())
 
-	execution_seconds = MOVE_STEP_SECONDS * float(longest) + EXECUTION_TAIL_SECONDS
+	execution_base_seconds = MOVE_STEP_SECONDS * float(longest) + EXECUTION_TAIL_SECONDS
+	execution_seconds = execution_base_seconds
 
 	# Người đang bận thì cả lượt của họ trôi qua trong buổi học hoặc ca làm.
 	# Người rảnh thì tương tác được giải quyết tại chỗ họ đứng đầu lượt.
@@ -1167,9 +1279,10 @@ func execute_round(all_intents: Dictionary) -> Array:
 			# thi, nên giai đoạn này không được kết thúc trước nó.
 			if done.get("action", "") == SchoolEvent.ACT_APPLY \
 					or done.get("action", "") == NewsroomEvent.ACT_APPLY:
-				execution_seconds = maxf(execution_seconds,
-					PROCESS_STEP_SECONDS * float((done.get("steps", []) as Array).size())
-					+ EXECUTION_TAIL_SECONDS)
+				var process_seconds := PROCESS_STEP_SECONDS \
+					* float((done.get("steps", []) as Array).size()) + EXECUTION_TAIL_SECONDS
+				execution_base_seconds = maxf(execution_base_seconds, process_seconds)
+				execution_seconds = maxf(execution_seconds, process_seconds)
 
 	# Việc bấm trong điện thoại giải quyết trước khi dời quân: người chơi đặt
 	# hàng lúc còn đang đứng ở chỗ cũ.
@@ -1448,6 +1561,12 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			done.append(_open_link(player_id, id))
 		elif entry.get("kind", "") == ORDER_SOS:
 			done.append(_apply_sos(player_id))
+		elif entry.get("kind", "") == ORDER_COS_INFECT:
+			Cos.infect(actor, round_number)
+			done.append({"player": player_id, "kind": "cos_admin", "ok": true, "text": ""})
+		elif entry.get("kind", "") == ORDER_COS_CLEANSE:
+			Cos.cleanse(actor)
+			done.append({"player": player_id, "kind": "cos_admin", "ok": true, "text": ""})
 	return done
 
 
@@ -1819,9 +1938,10 @@ func begin_next_round() -> void:
 	# Cái giá của một lượt trôi qua mà không lo cho thân mình: đồng hồ của mọi
 	# trạng thái bất lợi nhích một nấc, và ai để cả hai thanh cạn thì mất tim.
 	_settle_life()
-	# COS đi tìm máy mới. Không lời báo nào, không dấu nào trên màn hình — người
-	# vừa dính nó vẫn mở điện thoại ra như mọi lượt khác.
+	# COS đi tìm máy mới trước khi Trung tâm trả kết quả. Nếu đúng lúc chờ quét mà
+	# tài khoản vừa chuyển Xám thì lần quét đã đăng ký vẫn phát hiện và loại bỏ nó.
 	_spread_cos()
+	_resolve_self_scans()
 	# Pin của lượt vừa khép lại: ai qua đêm trong phòng trọ thì máy được cắm sạc,
 	# còn lại thì hao như thường. Phải đọc trạng thái trú TRƯỚC `_settle_rent()`,
 	# vì chính hàm ấy có thể vừa kết thúc hợp đồng của họ.
@@ -1863,10 +1983,12 @@ func begin_next_round() -> void:
 	_build_fastfood_orders()
 	_build_tea_stall_orders()
 	_build_cafe_orders()
+	_collect_cos_order_changes()
 	intents.clear()
 	drafts.clear()
 	confirmed.clear()
 	execution_seconds = 0.0
+	execution_base_seconds = 0.0
 	phase = Phase.PLANNING
 	round_started.emit(round_number)
 	# Lượt vừa mở ra không còn ai để chơi nó. Báo sau `round_started` để giao diện
@@ -2207,8 +2329,6 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 		return _apply_hospital_action(player_id, action_id)
 	if tile.building_id() == RentHouseEvent.BUILDING_ID:
 		return _apply_rent_house_action(player_id, action_id, choice)
-	if tile.building_id() == CyberEvent.BUILDING_ID:
-		return _apply_cyber_action(player_id, action_id)
 	return {
 		"player": player_id,
 		"kind": "action",
@@ -2699,6 +2819,78 @@ func _build_fastfood_orders() -> void:
 		fastfood_orders[i]["color"] = FastfoodEvent.index_color(i)
 
 
+## Chụp lại đúng những sai lệch COS vừa nướng vào hàng đơn. Danh sách này thuộc
+## lượt thực thi vừa khép và được giữ nguyên suốt lượt ra quyết định kế tiếp.
+func _collect_cos_order_changes() -> void:
+	cos_last_order_changes.clear()
+	_collect_cos_queue(restaurant_orders, RestaurantEvent.BUILDING_ID, restaurant_staff(), "dish")
+	_collect_cos_queue(fastfood_orders, FastfoodEvent.BUILDING_ID, fastfood_staff(), "items")
+	_collect_cos_queue(tea_stall_orders, TeaStallEvent.BUILDING_ID, tea_stall_staff(), "drink")
+	_collect_cos_queue(cafe_orders, CafeEvent.BUILDING_ID, cafe_staff(), "drink")
+
+
+func _collect_cos_queue(queue: Array, building_id: String, staff: Player,
+		item_key: String) -> void:
+	# Không có người đứng quầy thì không có thiết bị nhận đơn để COS can thiệp,
+	# đồng thời khung quản lý cũng không ghi một thay đổi giả nào.
+	if staff == null:
+		return
+	for order: Dictionary in queue:
+		var sender := String(order.get("customer", "Khách"))
+		var buyer_id: String = order.get("buyer", "")
+		if not buyer_id.is_empty() and players.has(buyer_id):
+			sender = players[buyer_id].display_name
+		var common := {
+			"order_id": String(order.get("id", "")),
+			"from": sender,
+			"to": staff.display_name,
+			"building": catalog.building_name(building_id),
+		}
+
+		if item_key == "items":
+			var before_items: Array = order.get("_cos_original_items", [])
+			var after_items: Array = order.get("items", [])
+			if before_items != after_items:
+				var change := common.duplicate()
+				change["field"] = "item"
+				change["before"] = _fastfood_item_names(before_items)
+				change["after"] = _fastfood_item_names(after_items)
+				cos_last_order_changes.append(change)
+		else:
+			var before_item: String = order.get("_cos_original_item", "")
+			var after_item: String = order.get(item_key, "")
+			if before_item != after_item:
+				var change := common.duplicate()
+				change["field"] = "item"
+				change["before"] = _order_item_name(building_id, before_item)
+				change["after"] = _order_item_name(building_id, after_item)
+				cos_last_order_changes.append(change)
+
+		var before_paid := int(order.get("_cos_original_paid", order.get("paid", 0)))
+		var after_paid := int(order.get("paid", before_paid))
+		if before_paid != after_paid:
+			var change := common.duplicate()
+			change["field"] = "price"
+			change["before"] = before_paid
+			change["after"] = after_paid
+			cos_last_order_changes.append(change)
+
+
+func _order_item_name(building_id: String, item_id: String) -> String:
+	if building_id == RestaurantEvent.BUILDING_ID:
+		return RestaurantEvent.dish_name(item_id)
+	if building_id == TeaStallEvent.BUILDING_ID:
+		return TeaStallEvent.drink_name(item_id)
+	return CafeEvent.drink_name(item_id)
+
+
+func _fastfood_item_names(ids: Array) -> String:
+	var names: PackedStringArray = []
+	for id: String in ids:
+		names.append(FastfoodEvent.dish_name(id))
+	return ", ".join(names)
+
+
 ## Khép lại hàng đơn Fast Food của lượt vừa qua.
 ##
 ## Đơn nào nhân viên đã giao thì khách nhận đúng thứ trong túi ấy — kể cả khi họ
@@ -2951,33 +3143,46 @@ func _apply_rent_house_action(player_id: String, action_id: String,
 	return _rent_result(player_id, action_id, outcome)
 
 
-## Xử lý một lựa chọn ở quầy Trung tâm An toàn Mạng.
-##
-## Đây là chỗ duy nhất trong ván trả lời thật về COS, nên không một con số nào ở
-## đây đi qua `Cos`: người chơi mang máy tới tận nơi chứ không đọc qua luồng tin.
-func _apply_cyber_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var outcome := {}
-	match action_id:
-		CyberEvent.ACT_CHECK:
-			outcome = CyberEvent.resolve_check(actor, round_number)
-		CyberEvent.ACT_CLEAN:
-			outcome = CyberEvent.resolve_clean(actor)
-		CyberEvent.ACT_ALERTS:
-			outcome = CyberEvent.resolve_alerts(actor)
-		CyberEvent.ACT_VERIFY:
-			outcome = CyberEvent.resolve_verify(actor)
-		_:
-			outcome = CyberEvent.resolve_leave(actor)
-	return {
-		"player": player_id,
-		"kind": "cyber",
-		"ok": true,
-		"action": action_id,
-		"success": outcome.get("ok", true),
-		"title": outcome.get("title", ""),
-		"text": outcome.get("text", ""),
-	}
+## Đăng ký tự kiểm tra ở lượt hiện tại. Dịch vụ miễn phí, không tiêu tốn quyết
+## định của lượt và chỉ cho đăng ký lại sau ba lượt tính từ lần gần nhất.
+func request_self_scan(player_id: String) -> Dictionary:
+	var actor := player(player_id)
+	if actor == null or not actor.is_playing():
+		return {"ok": false, "text": "Tài khoản không còn hoạt động trong ván."}
+	var phone := actor.phone
+	if phone.cos_self_scan_result_round > 0:
+		return {"ok": false, "text": "Một yêu cầu tự kiểm tra đang chờ kết quả."}
+	if round_number < phone.cos_self_scan_available_round:
+		return {"ok": false, "text": "Tính năng sẽ khả dụng lại sau %d lượt."
+			% (phone.cos_self_scan_available_round - round_number)}
+	phone.cos_self_scan_result_round = round_number + 1
+	phone.cos_self_scan_available_round = round_number + SELF_SCAN_COOLDOWN_ROUNDS
+	return {"ok": true, "title": "Đã tiếp nhận yêu cầu",
+		"text": "ReportCOS sẽ trả kết quả tự kiểm tra vào lượt tiếp theo."}
+
+
+## Trả kết quả yêu cầu lượt n ở đầu lượt n+1 và lưu lại trong ReportCOS.
+func _resolve_self_scans() -> void:
+	for id: String in player_order:
+		var actor: Player = players[id]
+		var phone := actor.phone
+		if phone.cos_self_scan_result_round <= 0 \
+				or round_number < phone.cos_self_scan_result_round:
+			continue
+		var detected := Cos.reportable(actor)
+		var message := "Quá trình tự kiểm tra đã hoàn tất. Không phát hiện dấu hiệu COS; tài khoản của bạn hiện an toàn."
+		if detected:
+			Cos.restore_white(actor)
+			message = "Hệ thống đã phát hiện dấu hiệu COS trong tài khoản. Quy trình cô lập và loại bỏ đã hoàn tất; tài khoản của bạn hiện đã trở về trạng thái an toàn."
+		phone.cos_self_scan_result = {
+			"detected": detected,
+			"round": round_number,
+			"title": "Kết quả tự kiểm tra COS",
+			"text": message,
+		}
+		phone.cos_self_scan_result_round = 0
+		round_notices[id] = {"title": "Kết quả tự kiểm tra COS",
+			"text": message, "label": "Đã hiểu"}
 
 
 ## Gói kết quả của một sự kiện nhà trọ về đúng một dạng cho giao diện đọc.

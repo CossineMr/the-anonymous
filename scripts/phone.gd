@@ -34,6 +34,12 @@ var apps: Array[String] = []
 ## không được báo gì cả. Xem `Cos`.
 var cos_since: int = 0
 
+## Trạng thái dịch vụ Tự kiểm tra COS trong ReportCOS. Yêu cầu ở lượt n được
+## trả ở lượt n+1; lần tiếp theo chỉ được đăng ký từ n+3.
+var cos_self_scan_result_round: int = 0
+var cos_self_scan_available_round: int = 0
+var cos_self_scan_result: Dictionary = {}
+
 
 ## Hao pin sau một lượt. Gọi trong Giai đoạn Thực thi nên máy nào cũng ra cùng
 ## một con số.

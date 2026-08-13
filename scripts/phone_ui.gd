@@ -36,6 +36,10 @@ signal liked(post_id: String)
 ## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
 signal show_place(at: Vector2i)
 
+## Người chơi xác nhận cuối cùng một báo cáo gửi tới Bộ Công an.
+signal player_report_requested(target_id: String)
+signal self_scan_requested()
+
 ## Máy vừa bung ra hoặc vừa gập lại. Hàng vật dụng nghe hai tín hiệu này để tô
 ## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
 signal opened()
@@ -113,6 +117,7 @@ const APP_SOCIAL := "social"
 ## Nút gọi cấp cứu. Không phải một ứng dụng có trang riêng: bấm là gọi xe luôn,
 ## và nó chỉ sáng khi trong người đang có thương tích hoặc bệnh.
 const APP_SOS := "sos"
+const APP_REPORT := "report"
 
 const APPS: Array[Dictionary] = [
 	{"id": APP_SOCIAL, "label": "FLOW", "glyph": "chat", "color": Color("#5b9dd9")},
@@ -120,6 +125,8 @@ const APPS: Array[Dictionary] = [
 	{"id": "ride", "label": "ViVu", "art": "res://art/UTILITIES/GREEN_SM.png",
 		"color": Color("#dff3ef")},
 	{"id": APP_SOS, "label": "Cấp cứu", "glyph": "medical", "color": Color("#e0574f")},
+	{"id": APP_REPORT, "label": "ReportCOS", "glyph": "shield",
+		"color": Color("#d59a55")},
 	{"id": "settings", "label": "Cài đặt", "glyph": "gear", "color": Color("#6d717c")},
 	{"id": "arcade", "label": "Ăn Chấm", "glyph": "pacman", "color": Color("#e8c96a")},
 ]
@@ -209,6 +216,20 @@ func clear_cart() -> void:
 	var page: Control = _pages.get("food", null)
 	if page is PhoneFood:
 		(page as PhoneFood).clear_cart()
+
+
+func show_report_result(result: Dictionary) -> void:
+	_show_page(APP_REPORT)
+	var page: Control = _pages.get(APP_REPORT, null)
+	if page is PhoneReport:
+		(page as PhoneReport).show_result(result)
+
+
+func show_scan_registration(result: Dictionary) -> void:
+	_show_page(APP_REPORT)
+	var page: Control = _pages.get(APP_REPORT, null)
+	if page is PhoneReport:
+		(page as PhoneReport).show_scan_registration(result)
 
 
 ## Số việc đang chờ trong máy: thư chưa đọc, chưa trả lời, hoặc việc đã xong mà
@@ -699,6 +720,12 @@ func _page_node(page_id: String) -> Control:
 			page = ride
 		"settings":
 			page = PhoneSettings.new()
+		APP_REPORT:
+			var report := PhoneReport.new()
+			report.report_requested.connect(func(target_id: String) -> void:
+				player_report_requested.emit(target_id))
+			report.self_scan_requested.connect(func() -> void: self_scan_requested.emit())
+			page = report
 		"arcade":
 			page = PhoneArcade.new()
 		_:

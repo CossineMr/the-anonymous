@@ -18,6 +18,8 @@ signal match_started()
 ## Quyết định bị từ chối, kèm lời giải thích để đưa lại cho người chơi.
 signal intent_rejected(reason: String)
 signal chat_received(player_id: String, text: String)
+signal player_report_resolved(reporter_id: String, target_id: String, result: Dictionary)
+signal self_scan_registered(player_id: String, result: Dictionary)
 
 const PORT := 24565
 const MAX_PLAYERS := 8
@@ -58,6 +60,7 @@ var paused: bool = false
 ## Thời gian còn lại của Giai đoạn Thực thi, tức là hoạt ảnh còn phải chạy bao
 ## lâu nữa trước khi mở lượt mới.
 var _execution_left: float = 0.0
+var _execution_elapsed: float = 0.0
 
 ## Godot luôn gán sẵn một OfflineMultiplayerPeer nên không thể dựa vào
 ## `multiplayer.multiplayer_peer != null` để biết có đang nối mạng hay không.
@@ -94,6 +97,7 @@ func _process(delta: float) -> void:
 			_finish_round()
 		return
 
+	_execution_elapsed += delta
 	_execution_left = maxf(_execution_left - delta, 0.0)
 	if is_authority() and _execution_left <= 0.0:
 		if is_online():
@@ -294,6 +298,72 @@ func say(line_id: String) -> void:
 		_chat(local_player_id(), line_id)
 
 
+## Gửi báo cáo tới máy chủ để xử lý ngay, không đi cùng quyết định của lượt.
+func report_player(target_id: String) -> void:
+	if not in_match:
+		return
+	if is_authority():
+		_broadcast_player_report(local_player_id(), target_id)
+	elif is_online():
+		_request_player_report.rpc_id(1, target_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_player_report(target_id: String) -> void:
+	if not is_host:
+		return
+	_broadcast_player_report(str(multiplayer.get_remote_sender_id()), target_id)
+
+
+func _broadcast_player_report(reporter_id: String, target_id: String) -> void:
+	# Host phát từng yêu cầu theo thứ tự nhận. Nếu hai người cùng nhắm một mục tiêu,
+	# yêu cầu thứ hai sẽ thấy người đó đã bị loại và bị từ chối mà không mất điểm.
+	if is_online():
+		_apply_player_report.rpc(reporter_id, target_id)
+	_apply_player_report(reporter_id, target_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _apply_player_report(reporter_id: String, target_id: String) -> void:
+	var result: Dictionary
+	if departed.has(target_id):
+		result = {"ok": false, "text": "Công dân được chọn đã rời khỏi ván."}
+	else:
+		result = Game.apply_player_report(reporter_id, target_id)
+	player_report_resolved.emit(reporter_id, target_id, result)
+	if is_authority():
+		_check_round_end()
+
+
+## Tự kiểm tra COS là thao tác tức thời của điện thoại; kết quả kiểm tra thật sự
+## chỉ được Game giải quyết khi lượt kế tiếp bắt đầu.
+func request_self_scan() -> void:
+	if not in_match:
+		return
+	if is_authority():
+		_broadcast_self_scan(local_player_id())
+	elif is_online():
+		_request_self_scan.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_self_scan() -> void:
+	if is_host:
+		_broadcast_self_scan(str(multiplayer.get_remote_sender_id()))
+
+
+func _broadcast_self_scan(player_id: String) -> void:
+	if is_online():
+		_apply_self_scan.rpc(player_id)
+	_apply_self_scan(player_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _apply_self_scan(player_id: String) -> void:
+	var result := Game.request_self_scan(player_id)
+	self_scan_registered.emit(player_id, result)
+
+
 ## Gửi bản báo cáo một ca làm ở quán ăn cho cả bàn.
 ##
 ## Đây là thứ duy nhất trong ván không dựng lại được từ hạt giống: kết quả một ca
@@ -474,6 +544,7 @@ func _peer_confirmed(player_id: String) -> void:
 func _run_round(all_intents: Dictionary) -> void:
 	Game.execute_round(all_intents)
 	_execution_left = Game.execution_seconds
+	_execution_elapsed = 0.0
 
 
 ## Trả lời lời mời ở lại quán thêm một chặng.
@@ -487,6 +558,11 @@ func send_extend(accept: bool) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _shift_report(player_id: String, report: Dictionary) -> void:
 	Game.apply_shift(player_id, report)
+	# Ca làm bù cuối cùng vừa xong: bỏ ngay phần 20 giây được cộng riêng cho quầy,
+	# nhưng vẫn giữ đủ thời gian cho hoạt ảnh bình thường chưa chạy hết.
+	if Game.phase == Game.Phase.EXECUTING and Game.shift_overtime.is_empty():
+		_execution_left = minf(_execution_left,
+			maxf(Game.execution_base_seconds - _execution_elapsed, 0.0))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -499,6 +575,7 @@ func _extend_reply(player_id: String, accept: bool) -> void:
 func _next_round() -> void:
 	planning_left = PLANNING_SECONDS
 	_execution_left = 0.0
+	_execution_elapsed = 0.0
 	Game.begin_next_round()
 
 

@@ -31,6 +31,8 @@ signal show_place(at: Vector2i)
 
 const INBOX := "inbox"
 const BUBBLE := "bubble"
+const BUBBLE_ALL := "all"
+const BUBBLE_ANONYMOUS := "anonymous"
 
 const CARD := Color("#181c24")
 const TAB_ON := Color("#1d2836")
@@ -59,6 +61,10 @@ var tab: String = INBOX
 
 ## Bức thư đang đọc, chuỗi rỗng khi đang xem cả hộp thư.
 var open_id: String = ""
+
+## Tag đang lọc trong BUBBLE. Bộ lọc chỉ thay đổi danh sách cục bộ, không đụng
+## vào bảng tin chung hay trạng thái đã đọc của bài.
+var bubble_filter: String = BUBBLE_ALL
 
 ## Những bức thư đã trả lời trong lượt này nhưng chưa tới Giai đoạn Thực thi:
 ## letter_id -> cách trả lời. Câu trả lời chỉ thành sự thật ở cuối lượt, nên
@@ -105,11 +111,14 @@ func _build() -> void:
 		_build_mail_list(column)
 		return
 
-	var feed: Array = Game.feed
+	column.add_child(_bubble_filters())
+	var feed: Array = _filtered_bubble_feed()
 	if feed.is_empty():
-		column.add_child(PhoneData.line(tr("Chưa ai đăng gì lên BUBBLE. "
+		var empty_text := tr("Không có bài đăng ẩn danh nào.") \
+			if bubble_filter == BUBBLE_ANONYMOUS else tr("Chưa ai đăng gì lên BUBBLE. "
 			+ "Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký "
-			+ "hoạt động rồi đăng lại một chuyện mình đã trải qua."), MUTED, 11, true))
+			+ "hoạt động rồi đăng lại một chuyện mình đã trải qua.")
+		column.add_child(PhoneData.line(empty_text, MUTED, 11, true))
 		return
 	for post: Dictionary in feed:
 		column.add_child(_bubble_card(post))
@@ -134,6 +143,38 @@ func _tab(id: String, label: String) -> Button:
 		call_deferred("_build")
 	)
 	return button
+
+
+func _bubble_filters() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(_bubble_filter_button(BUBBLE_ALL, tr("Tất cả")))
+	row.add_child(_bubble_filter_button(BUBBLE_ANONYMOUS, tr("Ẩn danh · Anonymous")))
+	return row
+
+
+func _bubble_filter_button(id: String, label: String) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.toggle_mode = true
+	button.button_pressed = bubble_filter == id
+	button.disabled = bubble_filter == id
+	button.add_theme_font_size_override("font_size", 11)
+	button.pressed.connect(func() -> void:
+		bubble_filter = id
+		call_deferred("_build")
+	)
+	return button
+
+
+func _filtered_bubble_feed() -> Array:
+	if bubble_filter == BUBBLE_ALL:
+		return Game.feed
+	var filtered: Array = []
+	for post: Dictionary in Game.feed:
+		if post.get("anonymous", false):
+			filtered.append(post)
+	return filtered
 
 
 # --- Hộp thư ---------------------------------------------------------------
@@ -369,7 +410,7 @@ func _link_button(letter: Dictionary) -> Button:
 	if letter.get("link_checked", false):
 		var hostile: bool = letter.get("link_hostile", false)
 		button.text = tr("Mở đường dẫn · %s") % (
-			tr("Trung tâm đã báo: ĐỘC") if hostile else tr("Trung tâm đã báo: sạch"))
+			tr("Hệ thống kiểm tra: ĐỘC") if hostile else tr("Hệ thống kiểm tra: sạch"))
 		button.add_theme_color_override("font_color", FAKE if hostile else REAL)
 	else:
 		button.text = tr("Mở đường dẫn · %s") % letter.get("link", "")
