@@ -111,8 +111,9 @@ const GRIP_HINT := "Kéo để dời cả chiếc máy. Lăn chuột để thu p
 ## Màn hình chính: mỗi ứng dụng một ô vuông bo góc kèm tên bên dưới. Ứng dụng
 ## nào có hình vẽ tay riêng thì ghi đường dẫn vào "art" và nền ô để màu nhạt cho
 ## hình nổi lên.
-## Ứng dụng có hộp thư: tên của nó trên màn hình chính mang thêm số thư đang chờ.
+## FLOW giữ hộp thư riêng của người chơi; BUBBLE là bảng tin cộng đồng riêng.
 const APP_SOCIAL := "social"
+const APP_BUBBLE := "bubble"
 
 ## Nút gọi cấp cứu. Không phải một ứng dụng có trang riêng: bấm là gọi xe luôn,
 ## và nó chỉ sáng khi trong người đang có thương tích hoặc bệnh.
@@ -121,6 +122,8 @@ const APP_REPORT := "report"
 
 const APPS: Array[Dictionary] = [
 	{"id": APP_SOCIAL, "label": "FLOW", "glyph": "chat", "color": Color("#5b9dd9")},
+	{"id": APP_BUBBLE, "label": "BUBBLE", "art": "res://art/UTILITIES/bubble.png",
+		"color": Color("#64c2a7"), "art_inset": 0.10},
 	{"id": "food", "label": "NgonGo", "glyph": "meal", "color": Color("#d97757")},
 	{"id": "ride", "label": "ViVu", "art": "res://art/UTILITIES/GREEN_SM.png",
 		"color": Color("#dff3ef")},
@@ -696,8 +699,9 @@ func _page_node(page_id: String) -> Control:
 
 	var page: Control
 	match page_id:
-		"social":
+		APP_SOCIAL, APP_BUBBLE:
 			var social := PhoneSocial.new()
+			social.tab = PhoneSocial.BUBBLE if page_id == APP_BUBBLE else PhoneSocial.INBOX
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
 			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))
@@ -765,6 +769,7 @@ func _build_home_page() -> Control:
 		var icon := PhoneAppIcon.new()
 		icon.glyph = app.get("glyph", "")
 		icon.art = app.get("art", "")
+		icon.art_inset = float(app.get("art_inset", 0.14))
 		icon.tint = app["color"]
 		var id: String = app["id"]
 		# Nút cấp cứu không mở trang nào: bấm là gọi xe. Và nó chỉ bấm được khi

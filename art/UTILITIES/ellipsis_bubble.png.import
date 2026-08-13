@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmpt8fmi8y3ng"
-path="res://.godot/imported/ellipsis_bubble.png-15a60b961327344b027b636a78057893.ctex"
+path="res://.godot/imported/ellipsis_bubble.png-429ddf9ec4ddd08872ec6653f4ee785c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ellipsis_bubble.png"
-dest_files=["res://.godot/imported/ellipsis_bubble.png-15a60b961327344b027b636a78057893.ctex"]
+source_file="res://art/UTILITIES/ellipsis_bubble.png"
+dest_files=["res://.godot/imported/ellipsis_bubble.png-429ddf9ec4ddd08872ec6653f4ee785c.ctex"]
 
 [params]
 

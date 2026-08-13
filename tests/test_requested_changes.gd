@@ -9,6 +9,7 @@ func _ready() -> void:
 	_test_player_reporting()
 	_test_execution_overtime_can_end_early()
 	_test_anonymous_filter()
+	_test_flow_and_bubble_apps_are_split()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -90,6 +91,33 @@ func _test_anonymous_filter() -> void:
 	_assert(filtered.size() == 1 and filtered[0].get("id", "") == "anon",
 		"tag Anonymous phải chỉ giữ bài đăng ẩn danh")
 	social.free()
+
+
+func _test_flow_and_bubble_apps_are_split() -> void:
+	var flow_app: Dictionary = {}
+	var bubble_app: Dictionary = {}
+	for app: Dictionary in PhoneUI.APPS:
+		if app.get("id", "") == PhoneUI.APP_SOCIAL:
+			flow_app = app
+		elif app.get("id", "") == PhoneUI.APP_BUBBLE:
+			bubble_app = app
+	_assert(not flow_app.is_empty(), "FLOW phải còn là một ứng dụng riêng")
+	_assert(bubble_app.get("art", "") == "res://art/UTILITIES/bubble.png",
+		"BUBBLE phải là ứng dụng riêng dùng biểu tượng bubble.png")
+	_assert(is_equal_approx(float(bubble_app.get("art_inset", 0.0)), 0.10),
+		"hình Bubble phải được thu nhỏ cân đối trong nền biểu tượng")
+
+	var phone := PhoneUI.new()
+	phone.player = Player.create("phone-app-test", "Phone App Test", Player.NO_JOB,
+		Vector2i.ZERO)
+	var flow_page := phone._page_node(PhoneUI.APP_SOCIAL) as PhoneSocial
+	var bubble_page := phone._page_node(PhoneUI.APP_BUBBLE) as PhoneSocial
+	_assert(flow_page != bubble_page, "FLOW và BUBBLE phải có hai khung độc lập")
+	_assert(flow_page.tab == PhoneSocial.INBOX, "FLOW chỉ được mở hộp thư INBOX")
+	_assert(bubble_page.tab == PhoneSocial.BUBBLE, "app BUBBLE chỉ được mở bảng tin")
+	flow_page.free()
+	bubble_page.free()
+	phone.free()
 
 
 func _test_player_reporting() -> void:

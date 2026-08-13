@@ -1,7 +1,7 @@
 class_name PhoneSocial
 extends VBoxContainer
 
-## Ứng dụng FLOW, hai mục tách bạch:
+## Nội dung dùng chung cho hai ứng dụng độc lập trên điện thoại:
 ##
 ##   INBOX  — hộp thư riêng của người chơi: thông báo của hệ thống, thư thuê việc
 ##            và thư cốt truyện. Chỉ mình chủ máy đọc được.
@@ -35,8 +35,6 @@ const BUBBLE_ALL := "all"
 const BUBBLE_ANONYMOUS := "anonymous"
 
 const CARD := Color("#181c24")
-const TAB_ON := Color("#1d2836")
-const TAB_OFF := Color("#15171d")
 const TEXT := Color("#dfe3ea")
 const MUTED := Color("#7f838d")
 const VERIFIED := Color("#5b9dd9")
@@ -56,7 +54,8 @@ const FAKE := Color("#e0574f")
 
 var player: Player
 
-## Mục đang mở.
+## Nội dung mà phiên bản ứng dụng này hiển thị. PhoneUI tạo một phiên bản cố
+## định ở INBOX cho FLOW và một phiên bản cố định ở BUBBLE cho app BUBBLE.
 var tab: String = INBOX
 
 ## Bức thư đang đọc, chuỗi rỗng khi đang xem cả hộp thư.
@@ -87,7 +86,7 @@ func _build() -> void:
 		child.queue_free()
 	add_theme_constant_override("separation", 8)
 
-	# Đang đọc dở một bức thư thì cả màn hình dành cho nó, không còn hàng mục.
+	# Đang đọc dở một bức thư thì cả màn hình dành cho nó.
 	if tab == INBOX and not open_id.is_empty():
 		_build_letter()
 		return
@@ -95,13 +94,6 @@ func _build() -> void:
 	if tab == BUBBLE and not open_id.is_empty():
 		_build_bubble_detail()
 		return
-
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	var waiting := Inbox.attention_count(player) if player != null else 0
-	tabs.add_child(_tab(INBOX, "INBOX" if waiting <= 0 else "INBOX · %d" % waiting))
-	tabs.add_child(_tab(BUBBLE, "BUBBLE"))
-	add_child(tabs)
 
 	var parts := PhoneData.scroll_column()
 	add_child(parts[0])
@@ -122,29 +114,6 @@ func _build() -> void:
 		return
 	for post: Dictionary in feed:
 		column.add_child(_bubble_card(post))
-
-
-## Một cái thẻ tên mục. Mục đang mở thì nền sáng hơn và không bấm được nữa.
-func _tab(id: String, label: String) -> Button:
-	var button := Button.new()
-	button.text = label
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 13)
-	button.add_theme_stylebox_override("normal",
-		PhoneData.card_style(TAB_ON if tab == id else TAB_OFF))
-	button.add_theme_stylebox_override("hover", PhoneData.card_style(TAB_ON))
-	button.add_theme_stylebox_override("pressed", PhoneData.card_style(TAB_ON))
-	button.add_theme_color_override("font_color", TEXT if tab == id else MUTED)
-	button.pressed.connect(func() -> void:
-		tab = id
-		open_id = ""
-		# Bấm xong là cả trang dựng lại, nên dựng ở khung hình sau để cái nút
-		# không tự xoá mình ngay giữa lúc đang xử lý cú bấm.
-		call_deferred("_build")
-	)
-	return button
-
-
 func _bubble_filters() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://455hpsu1lfin"
-path="res://.godot/imported/exclamation.png-92709529cca36403092fbc74d7c9de04.ctex"
+uid="uid://8ms15mhbbjsd"
+path="res://.godot/imported/bubble.png-2f20c86e9d7bc3688543fb20912bafb0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://exclamation.png"
-dest_files=["res://.godot/imported/exclamation.png-92709529cca36403092fbc74d7c9de04.ctex"]
+source_file="res://art/UTILITIES/bubble.png"
+dest_files=["res://.godot/imported/bubble.png-2f20c86e9d7bc3688543fb20912bafb0.ctex"]
 
 [params]
 

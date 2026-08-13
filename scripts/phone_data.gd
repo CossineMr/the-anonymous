@@ -26,9 +26,9 @@ static func data() -> Dictionary:
 	return _data
 
 
-## Ứng dụng FLOW: tên và phần đuôi tài khoản. Hai mục của nó không nằm ở đây —
-## thư của mục INBOX do Inbox bốc ra cho từng người, còn bài của mục BUBBLE thì
-## do chính người chơi viết trong lúc chơi, giữ ở Game.feed.
+## Tài khoản dùng chung cho FLOW và BUBBLE: tên và phần đuôi tài khoản. Thư trong
+## FLOW do Inbox bốc ra cho từng người, còn bài trong BUBBLE do chính người chơi
+## viết trong lúc chơi và được giữ ở Game.feed.
 static func flow() -> Dictionary:
 	return data().get("flow", {})
 

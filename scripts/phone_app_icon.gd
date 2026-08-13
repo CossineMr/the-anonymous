@@ -18,6 +18,10 @@ const INK := Color("#14161b")
 @export var art: String = ""
 @export var tint: Color = Color.WHITE
 
+## Khoảng đệm quanh ảnh vẽ trong ô. Nền của ô vẫn do `tint` phủ kín, nên một ảnh
+## có nền riêng như bubble.png có thể thu nhỏ mà không làm lộ nền trắng phía sau.
+@export var art_inset: float = 0.14
+
 ## Số việc đang chờ trong ứng dụng này, vẽ thành chấm báo ở góc biểu tượng. 0 là
 ## không có gì mới, không vẽ gì cả.
 var waiting: int = 0:
@@ -52,6 +56,6 @@ func _draw() -> void:
 	if art.is_empty():
 		Glyph.draw_glyph(self, glyph, Rect2(Vector2.ZERO, size).grow(-size.y * 0.26), INK)
 	else:
-		Sticker.draw_on(self, art, Rect2(Vector2.ZERO, size).grow(-size.y * 0.14))
+		Sticker.draw_on(self, art, Rect2(Vector2.ZERO, size).grow(-size.y * art_inset))
 	# Chấm báo vẽ sau cùng để nó nằm trên hình của ứng dụng.
 	Badge.draw_on(self, Rect2(Vector2.ZERO, size), waiting, get_theme_default_font())

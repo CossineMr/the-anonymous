@@ -43,15 +43,15 @@ const HERE_LINE := Color("#f0c674")
 
 ## Biến cố không chặn hành trình để lại dấu trên chính ô đã đi ngang qua. Dấu
 ## tồn tại trong `marked_road_events` tới khi người chơi quay lại dừng tại ô đó.
-const EVENT_MARK_TEXTURE := "res://exclamation.png"
+const EVENT_MARK_TEXTURE := "res://art/UTILITIES/exclamation.png"
 const EVENT_MARK_HEIGHT_RATIO := 0.62
 const EVENT_MARK_WIDTH_RATIO := 0.48
 const EVENT_MARK_MARGIN_RATIO := 0.06
 
 ## Bong bóng cạnh quân cờ cho biết biến cố ngay dưới chân đang ở bước nào:
 ## dấu chấm than là chưa chọn, dấu ba chấm là đã chọn nháp và đang chờ xác nhận.
-const EVENT_BUBBLE_EXCLAMATION := "res://exclamation_bubble.png"
-const EVENT_BUBBLE_ELLIPSIS := "res://ellipsis_bubble.png"
+const EVENT_BUBBLE_EXCLAMATION := "res://art/UTILITIES/exclamation_bubble.png"
+const EVENT_BUBBLE_ELLIPSIS := "res://art/UTILITIES/ellipsis_bubble.png"
 const EVENT_BUBBLE_WIDTH_RADIUS := 1.85
 const EVENT_BUBBLE_HEIGHT_RADIUS := 1.27
 const EVENT_BUBBLE_OFFSET := Vector2(0.95, -1.0)

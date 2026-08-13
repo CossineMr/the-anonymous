@@ -253,7 +253,7 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 				_assert(definition.get("id", "") == "flood" or (definition.get("id", "") \
 					== "traffic_accident" and event_case.get("id", "") == "involved"),
 					"chỉ flood và traffic_accident/involved được phép buộc dừng")
-	_assert(ResourceLoader.exists("res://exclamation.png"),
+	_assert(ResourceLoader.exists("res://art/UTILITIES/exclamation.png"),
 		"ảnh exclamation.png dùng để đánh dấu biến cố phải nạp được")
 	var mugged: Dictionary = engine._case_by_id(engine.event_definition("robbery"), "mugged")
 	var chase: Dictionary = (mugged.get("actions", []) as Array)[0]
