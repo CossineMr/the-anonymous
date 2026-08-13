@@ -29,6 +29,7 @@ signal player_report_resolved(reporter_id: String, target_id: String, result: Di
 
 const REPORT_COST := 20
 const FALSE_REPORT_PENALTY := 30
+const SELF_SCAN_COST := 140
 const SELF_SCAN_COOLDOWN_ROUNDS := 3
 
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
@@ -828,23 +829,40 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 				if posted > POST_LIMIT:
 					return {"ok": false, "reason":
 						"Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % POST_LIMIT}
+				var source_key := ""
+				if not String(entry.get("receipt_id", "")).is_empty():
+					source_key = "receipt:%s" % entry.get("receipt_id", "")
+				elif not String(entry.get("staff_order_id", "")).is_empty():
+					source_key = "staff:%s:%s" % [entry.get("staff_order_scope", ""),
+						entry.get("staff_order_id", "")]
+				if not source_key.is_empty():
+					if answered.has(source_key):
+						return {"ok": false, "reason": "Thông tin đơn này đã được xếp đăng trong lượt."}
+					answered[source_key] = true
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
 					return post_check
 			ORDER_MAIL:
 				# Mỗi bức thư chỉ trả lời một lần trong một lượt: bấm nhận rồi lại
-				# bấm từ chối thì hai câu trả lời chọi nhau.
-				if answered.has(id):
+				# bấm từ chối thì hai câu trả lời chọi nhau. Thư giao nhiệm vụ và
+				# thẻ tương ứng trên Bảng nhiệm vụ dùng chung một khóa.
+				var letter := Inbox.find(actor, id)
+				var mail_mission_id: String = letter.get("mission", "")
+				var mail_key := "mission::%s" % mail_mission_id \
+					if not mail_mission_id.is_empty() else "mail::%s" % id
+				if answered.has(mail_key):
 					return {"ok": false, "reason": "Bức thư này bạn đã trả lời trong lượt rồi."}
-				answered[id] = true
+				answered[mail_key] = true
 				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
 				if not mail_check["ok"]:
 					return mail_check
 			ORDER_MISSION:
-				# Một nhiệm vụ cũng chỉ được trả lời một lần trong một lượt.
-				if answered.has(id):
+				# Một nhiệm vụ cũng chỉ được trả lời một lần trong một lượt, kể cả
+				# lần bấm kia đến từ chính lá thư đã giao nó.
+				var mission_key := "mission::%s" % id
+				if answered.has(mission_key):
 					return {"ok": false, "reason": "Nhiệm vụ này bạn đã trả lời trong lượt rồi."}
-				answered[id] = true
+				answered[mission_key] = true
 				var mission_check := check_mission_act(actor, id, entry.get("act", ""))
 				if not mission_check["ok"]:
 					return mission_check
@@ -925,7 +943,57 @@ func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictio
 ## Soát một bài sắp đăng: người chơi chỉ kể được về nơi mình đã thấy, và bài
 ## chép từ nhật ký thì phải có chữ.
 func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
+	var receipt_id: String = entry.get("receipt_id", "")
+	if not receipt_id.is_empty():
+		var receipt := _shareable_receipt(actor, receipt_id)
+		if receipt.is_empty():
+			return {"ok": false, "reason":
+				"Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE."}
+
+	var staff_order_id: String = entry.get("staff_order_id", "")
+	if not staff_order_id.is_empty():
+		if entry.get("anon", false):
+			return {"ok": false, "reason": "Người đứng quầy phải đăng bài này công khai."}
+		var order := staff_order_for(actor, entry.get("staff_order_scope", ""), staff_order_id)
+		if order.is_empty() or not Cos.order_has_error(order) or order.get("bubble_shared", false):
+			return {"ok": false, "reason":
+				"Chỉ thẻ đơn có thông tin bị sai và chưa chia sẻ mới có thể đăng lên BUBBLE."}
 	return BubbleRules.check_post(actor, entry, board)
+
+
+func _shareable_receipt(actor: Player, receipt_id: String) -> Dictionary:
+	if actor == null:
+		return {}
+	for receipt: Dictionary in actor.receipts:
+		if receipt.get("order_id", "") != receipt_id:
+			continue
+		var ordered_id: String = receipt.get("ordered", "")
+		if not ordered_id.is_empty() and receipt.get("sent", "") != ordered_id \
+				and not receipt.get("shared", false):
+			return receipt
+	return {}
+
+
+## Tìm thẻ đơn trong đúng quầy mà người chơi đang làm. Không trả dữ liệu quầy
+## cho người ngoài nghề, nên metadata gửi từ máy khách không thể dùng để đăng
+## tùy tiện một đơn của người khác.
+func staff_order_for(actor: Player, scope: String, order_id: String) -> Dictionary:
+	if actor == null or order_id.is_empty():
+		return {}
+	var queue: Array = []
+	match scope:
+		Readout.SCOPE_RESTAURANT:
+			queue = restaurant_order_queue(actor.id)
+		Readout.SCOPE_FASTFOOD:
+			queue = fastfood_order_queue(actor.id)
+		Readout.SCOPE_TEA_STALL:
+			queue = tea_stall_order_queue(actor.id)
+		Readout.SCOPE_CAFE:
+			queue = cafe_order_queue(actor.id)
+	for order: Dictionary in queue:
+		if order.get("id", "") == order_id:
+			return order
+	return {}
 
 
 ## Một bài trên bảng tin theo mã của nó, rỗng nếu không có.
@@ -1157,8 +1225,14 @@ func record_draft(player_id: String, intent: TurnIntent) -> void:
 	# Đứng yên mà có bấm điện thoại thì vẫn là một bản nháp đáng giữ.
 	if intent.kind == TurnIntent.Kind.WAIT and intent.orders.is_empty():
 		drafts.erase(player_id)
-	else:
+	elif check_legality(player_id, intent).get("ok", false):
 		drafts[player_id] = intent
+	else:
+		drafts.erase(player_id)
+
+
+func clear_draft(player_id: String) -> void:
+	drafts.erase(player_id)
 
 
 func has_confirmed(player_id: String) -> bool:
@@ -1205,6 +1279,10 @@ func collect_intents() -> Dictionary:
 			var draft: TurnIntent = drafts.get(id, null)
 			if draft != null and check_legality(id, draft)["ok"]:
 				intent = draft
+		if intent == null and not players[id].pending_road_event.is_empty():
+			var fallback := road_events.fallback_action(players[id])
+			if not fallback.is_empty():
+				intent = TurnIntent.interact(fallback)
 		full[id] = intent.to_dict() if intent != null else TurnIntent.wait_turn().to_dict()
 	return full
 
@@ -1390,6 +1468,17 @@ func execute_round(all_intents: Dictionary) -> Array:
 ## dạng nào — có ghi kèm rồi giấu đi thì máy nào cũng đọc ra được.
 func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 	var actor: Player = players[player_id]
+	var receipt_id: String = entry.get("receipt_id", "")
+	if not receipt_id.is_empty():
+		var receipt := _shareable_receipt(actor, receipt_id)
+		if not receipt.is_empty():
+			receipt["shared"] = true
+	var staff_order_id: String = entry.get("staff_order_id", "")
+	if not staff_order_id.is_empty():
+		var staff_order := staff_order_for(actor, entry.get("staff_order_scope", ""),
+			staff_order_id)
+		if not staff_order.is_empty():
+			staff_order["bubble_shared"] = true
 	_feed_serial += 1
 	return BubbleRules.publish(player_id, entry, index, actor, board, world, feed,
 		_feed_serial, shared_stamp("bai:%d:%s" % [index, player_id], player_order))
@@ -1696,20 +1785,32 @@ func _answer_mission(player_id: String, entry: Dictionary) -> Dictionary:
 	var mission := Missions.find(actor, mission_id)
 	var title := mission.title
 	var text := ""
-	match act:
-		MISSION_ACCEPT:
-			Missions.accept(actor, mission_id, round_number)
-			text = "Bạn đã nhận nhiệm vụ: %s." % title
-		MISSION_ABANDON:
-			Missions.remove(actor, mission_id)
-			text = "Bạn đã bỏ qua nhiệm vụ: %s." % title
-		MISSION_CLAIM:
-			var paid := Missions.claim(actor, mission_id)
-			if not paid["ok"]:
-				return {"player": player_id, "kind": "mission", "ok": false,
-					"text": paid["reason"]}
-			text = "Đã xong: %s.%s" % [title,
-				"" if String(paid["text"]).is_empty() else " %s" % paid["text"]]
+	# Nếu thẻ do INBOX giao, xử lý qua chính lá thư để trạng thái/reply của cả hai
+	# giao diện đổi cùng lúc. Nhiệm vụ giao trực tiếp vẫn đi lối Missions bên dưới.
+	var source_letter := Inbox.find(actor, mission.source_id)
+	if not source_letter.is_empty():
+		var inbox_act := Inbox.ACT_ACCEPT
+		match act:
+			MISSION_ABANDON:
+				inbox_act = Inbox.ACT_DECLINE
+			MISSION_CLAIM:
+				inbox_act = Inbox.ACT_CLAIM
+		text = Inbox.answer(actor, source_letter.get("id", ""), inbox_act, round_number)
+	else:
+		match act:
+			MISSION_ACCEPT:
+				Missions.accept(actor, mission_id, round_number)
+				text = "Bạn đã nhận nhiệm vụ: %s." % title
+			MISSION_ABANDON:
+				Missions.remove(actor, mission_id)
+				text = "Bạn đã bỏ qua nhiệm vụ: %s." % title
+			MISSION_CLAIM:
+				var paid := Missions.claim(actor, mission_id)
+				if not paid["ok"]:
+					return {"player": player_id, "kind": "mission", "ok": false,
+						"text": paid["reason"]}
+				text = "Đã xong: %s.%s" % [title,
+					"" if String(paid["text"]).is_empty() else " %s" % paid["text"]]
 	# Việc này có thể là việc một bức thư đã nhờ, nên hộp thư phải nghe ngóng theo.
 	Inbox.sync(actor)
 	return {
@@ -3163,10 +3264,15 @@ func request_self_scan(player_id: String) -> Dictionary:
 	if round_number < phone.cos_self_scan_available_round:
 		return {"ok": false, "text": "Tính năng sẽ khả dụng lại sau %d lượt."
 			% (phone.cos_self_scan_available_round - round_number)}
+	if actor.money < SELF_SCAN_COST:
+		return {"ok": false, "text": "Bạn cần %d $ để tự kiểm tra COS, nhưng hiện chỉ có %d $."
+			% [SELF_SCAN_COST, actor.money]}
+	actor.spend(SELF_SCAN_COST)
 	phone.cos_self_scan_result_round = round_number + 1
 	phone.cos_self_scan_available_round = round_number + SELF_SCAN_COOLDOWN_ROUNDS
 	return {"ok": true, "title": "Đã tiếp nhận yêu cầu",
-		"text": "ReportCOS sẽ trả kết quả tự kiểm tra vào lượt tiếp theo."}
+		"text": "Đã thanh toán %d $. ReportCOS sẽ trả kết quả tự kiểm tra vào lượt tiếp theo."
+			% SELF_SCAN_COST, "money": actor.money}
 
 
 ## Trả kết quả yêu cầu lượt n ở đầu lượt n+1 và lưu lại trong ReportCOS.

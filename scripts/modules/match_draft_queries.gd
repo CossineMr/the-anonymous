@@ -49,11 +49,25 @@ static func placed_lines(orders: Array) -> Array:
 	return out
 
 
-static func pending_mail(orders: Array) -> Dictionary:
+static func pending_mail(orders: Array, viewer: Player = null) -> Dictionary:
 	var waiting := {}
 	for entry: Dictionary in orders:
 		if entry.get("kind", "") == TurnOrderKinds.MAIL:
 			waiting[entry.get("id", "")] = entry.get("act", "")
+		elif entry.get("kind", "") == TurnOrderKinds.MISSION and viewer != null:
+			var mission := Missions.find(viewer, entry.get("id", ""))
+			if mission == null:
+				continue
+			var letter := Inbox.find(viewer, mission.source_id)
+			if letter.is_empty():
+				continue
+			match entry.get("act", ""):
+				TurnOrderKinds.MISSION_ACCEPT:
+					waiting[letter.get("id", "")] = Inbox.ACT_ACCEPT
+				TurnOrderKinds.MISSION_ABANDON:
+					waiting[letter.get("id", "")] = Inbox.ACT_DECLINE
+				TurnOrderKinds.MISSION_CLAIM:
+					waiting[letter.get("id", "")] = Inbox.ACT_CLAIM
 		elif entry.get("kind", "") == TurnOrderKinds.DISLIKE \
 				or entry.get("kind", "") == TurnOrderKinds.LIKE:
 			waiting[entry.get("id", "")] = entry.get("kind", "")

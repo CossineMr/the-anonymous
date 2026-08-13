@@ -118,7 +118,7 @@ func _bubble_filters() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(_bubble_filter_button(BUBBLE_ALL, tr("Tất cả")))
-	row.add_child(_bubble_filter_button(BUBBLE_ANONYMOUS, tr("Ẩn danh · Anonymous")))
+	row.add_child(_bubble_filter_button(BUBBLE_ANONYMOUS, tr("Ẩn danh")))
 	return row
 
 

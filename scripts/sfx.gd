@@ -10,10 +10,12 @@ extends Node
 const CLICK := preload("res://audio/click.mp3")
 const PRESS := preload("res://audio/press.mp3")
 const NOTIFY := preload("res://audio/notify.mp3")
+const CLOCK := preload("res://audio/CLOCK.mp3")
 
 var _click: AudioStreamPlayer
 var _press: AudioStreamPlayer
 var _notify: AudioStreamPlayer
+var _clock: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -31,6 +33,10 @@ func _ready() -> void:
 	_notify = AudioStreamPlayer.new()
 	_notify.stream = NOTIFY
 	add_child(_notify)
+
+	_clock = AudioStreamPlayer.new()
+	_clock.stream = CLOCK
+	add_child(_clock)
 
 
 ## Gắn tiếng bấm cho mọi nút nằm dưới `root`. Gọi một lần trong _ready() của
@@ -77,6 +83,23 @@ func play_press() -> void:
 ## Có thông báo hay nhiệm vụ mới chờ người chơi.
 func play_notify() -> void:
 	_notify.play()
+
+
+## Bản CLOCK dài cho hai mươi giây cuối lượt. Nếu vào lại màn hình giữa đoạn
+## đếm ngược thì phát từ đúng vị trí tương ứng thay vì luôn quay về đầu.
+func play_clock(seconds_elapsed: float = 0.0) -> void:
+	_clock.stream_paused = false
+	_clock.play(clampf(seconds_elapsed, 0.0, maxf(CLOCK.get_length() - 0.05, 0.0)))
+
+
+func pause_clock(paused: bool) -> void:
+	if _clock.playing:
+		_clock.stream_paused = paused
+
+
+func stop_clock() -> void:
+	_clock.stop()
+	_clock.stream_paused = false
 
 
 ## Chờ nghe hết tiếng bấm. Dành cho hành động kết thúc ngay lập tức — không

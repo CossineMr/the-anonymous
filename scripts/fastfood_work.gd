@@ -535,8 +535,6 @@ func _order_card(order: Dictionary) -> Control:
 	column.add_theme_constant_override("separation", 3)
 	card.add_child(column)
 
-	column.add_child(PhoneData.line(order.get("customer", ""),
-		MUTED if settled else (tint if mine else TEXT), FONT_BODY))
 	for dish_id: String in order.get("items", []):
 		column.add_child(PhoneData.line("· %s — %s" % [
 			Readout.name_of(SCOPE, dish_id, FastfoodEvent.dish_name(dish_id)),
@@ -579,11 +577,12 @@ func _order_card(order: Dictionary) -> Control:
 		pick.pressed.connect(func() -> void: _on_pick_order.call_deferred(id))
 		column.add_child(pick)
 
-	var share := Button.new()
-	share.text = tr("Chia sẻ lên BUBBLE")
-	share.add_theme_font_size_override("font_size", FONT_NOTE)
-	share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
-	column.add_child(share)
+	if Cos.order_has_error(order):
+		var share := Button.new()
+		share.text = tr("Chia sẻ lên BUBBLE")
+		share.add_theme_font_size_override("font_size", FONT_NOTE)
+		share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
+		column.add_child(share)
 	return card
 
 

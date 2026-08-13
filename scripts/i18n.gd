@@ -35,6 +35,7 @@ const EN := {
 	"Thoát game": "Quit the game",
 	"Đóng": "Close",
 	"Tính sau": "Decide later",
+	"Quyết định sau": "Decide later",
 	"Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.":
 		"Close this window for now. The incident will remain pending.",
 
@@ -416,7 +417,13 @@ func text(source: String) -> String:
 			continue
 		var translated: String = message["translation"]
 		for index in range(1, matched.get_group_count() + 1):
-			translated = _replace_first_placeholder(translated, matched.get_string(index))
+			var replacement := matched.get_string(index)
+			# Giá trị điền vào %s thường cũng là nội dung game lấy từ dữ liệu, như
+			# tên món, tên nhiệm vụ hoặc trạng thái. Dịch tiếp phần lồng này để câu
+			# ngoài không giữ lại một mẩu tiếng Việt khi đang dùng tiếng Anh.
+			if replacement != source:
+				replacement = text(replacement)
+			translated = _replace_first_placeholder(translated, replacement)
 		return translated.replace("%%", "%")
 	return source
 

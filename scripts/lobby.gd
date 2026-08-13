@@ -242,6 +242,7 @@ func submit_intent(intent: TurnIntent) -> Dictionary:
 	if is_authority():
 		var result := Game.record_intent(id, intent)
 		if not result["ok"]:
+			Game.clear_draft(id)
 			intent_rejected.emit(result["reason"])
 			return result
 		if is_online():
@@ -252,6 +253,7 @@ func submit_intent(intent: TurnIntent) -> Dictionary:
 	# Máy khách kiểm tra tại chỗ để phản hồi ngay, rồi chờ chủ phòng xác nhận.
 	var check := Game.validate(id, intent)
 	if not check["ok"]:
+		clear_draft()
 		intent_rejected.emit(check["reason"])
 		return check
 	Game.intents[id] = intent
@@ -269,6 +271,16 @@ func set_draft(intent: TurnIntent) -> void:
 	Game.record_draft(id, intent)
 	if is_online() and not is_host:
 		_submit_draft.rpc_id(1, intent.to_dict())
+
+
+## Xóa cả bản nháp cục bộ lẫn bản sao trên máy chủ. Cần cho trường hợp lựa
+## chọn của biến cố đã lỗi thời: nếu chỉ xóa giao diện, máy chủ vẫn có thể đem
+## bản nháp cũ ra thực thi khi hết giờ.
+func clear_draft() -> void:
+	var id := local_player_id()
+	Game.clear_draft(id)
+	if is_online() and not is_host:
+		_clear_draft.rpc_id(1)
 
 
 ## Lấy một món trong túi ra dùng. Khác với mọi thứ khác trong lượt, việc này có
@@ -518,6 +530,8 @@ func _submit_intent(data: Dictionary) -> void:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	var result := Game.record_intent(str(sender), TurnIntent.from_dict(data))
+	if not result["ok"]:
+		Game.clear_draft(str(sender))
 	_intent_reply.rpc_id(sender, result["ok"], result["reason"])
 	if result["ok"]:
 		_peer_confirmed.rpc(str(sender))
@@ -585,6 +599,12 @@ func _submit_draft(data: Dictionary) -> void:
 	if not is_host:
 		return
 	Game.record_draft(str(multiplayer.get_remote_sender_id()), TurnIntent.from_dict(data))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _clear_draft() -> void:
+	if is_host:
+		Game.clear_draft(str(multiplayer.get_remote_sender_id()))
 
 
 ## Có người vừa lấy đồ trong túi ra dùng. Mỗi máy tự áp dụng vào bản sao nhân

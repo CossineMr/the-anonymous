@@ -535,6 +535,13 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 	elif actor != null:
 		shown_drink = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
 			shown_drink, pool)
+	var cos_touched := (buyer != null and Cos.infected(buyer)) \
+		or (actor != null and Cos.infected(actor))
+	if cos_touched and mutation_field == Cos.ORDER_FIELD_PRICE \
+			and shown_paid == official * qty:
+		shown_paid = official * qty + 1
+	elif cos_touched and mutation_field == Cos.ORDER_FIELD_ITEM:
+		shown_drink = Cos.ensure_different_order_item(shown_drink, real_drink, pool, order_id)
 	return {
 		"id": order_id,
 		"drink": shown_drink,

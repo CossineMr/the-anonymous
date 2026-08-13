@@ -582,8 +582,8 @@ func _refresh_orders() -> void:
 		_order_box.add_child(_order_card(order))
 
 
-## Một thẻ đơn, cùng khuôn với Quán ăn / Fast Food / Quán Cà phê: tên khách, món
-## gọi, giá niêm yết, số tiền khách đã trả. Bấm vào thẻ để chọn nó, kéo ly thả
+## Một thẻ đơn, cùng khuôn với Quán ăn / Fast Food / Quán Cà phê: món gọi, giá
+## niêm yết, số tiền khách đã trả. Bấm vào thẻ để chọn nó, kéo ly thả
 ## vào để giao — không có nút báo lỗi nào ở đây, quầy này chưa từng có.
 func _order_card(order: Dictionary) -> Control:
 	var id: String = order.get("id", "")
@@ -618,8 +618,6 @@ func _order_card(order: Dictionary) -> Control:
 	var qty := int(order.get("qty", 1))
 	var official := int(order.get("price", 0)) * qty
 	var paid := int(order.get("paid", official))
-	column.add_child(PhoneData.line(String(order.get("customer", "Khách")),
-		MUTED if done else (tint if picked else TEXT), FONT_BODY))
 	column.add_child(PhoneData.line("%s ×%d" % [TeaStallEvent.drink_name(order.get("drink", "")), qty],
 		MUTED if done else TEXT, FONT_BODY))
 	column.add_child(PhoneData.line("Giá niêm yết: %s" % Readout.plain_money(official),
@@ -632,11 +630,12 @@ func _order_card(order: Dictionary) -> Control:
 	elif picked:
 		column.add_child(PhoneData.line(TeaStallEvent.say("order_picked"), tint, FONT_NOTE, true))
 
-	var share := Button.new()
-	share.text = tr("Chia sẻ lên BUBBLE")
-	share.add_theme_font_size_override("font_size", FONT_NOTE)
-	share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
-	column.add_child(share)
+	if Cos.order_has_error(order):
+		var share := Button.new()
+		share.text = tr("Chia sẻ lên BUBBLE")
+		share.add_theme_font_size_override("font_size", FONT_NOTE)
+		share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
+		column.add_child(share)
 	return card
 
 

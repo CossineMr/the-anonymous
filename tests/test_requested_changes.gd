@@ -5,11 +5,16 @@ var _failed := false
 
 func _ready() -> void:
 	_test_cos_changes_only_one_field()
+	_test_order_sharing_rules()
+	_test_road_event_stale_choice_fallback()
+	_test_all_road_event_cards()
 	_test_reportcos_self_scan()
 	_test_player_reporting()
 	_test_execution_overtime_can_end_early()
 	_test_anonymous_filter()
 	_test_flow_and_bubble_apps_are_split()
+	_test_mission_actions_from_inbox_and_board()
+	_test_overlay_click_closes_windows()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -18,6 +23,8 @@ func _ready() -> void:
 
 
 func _test_cos_changes_only_one_field() -> void:
+	_assert(is_equal_approx(Cos.INTERCEPT_CHANCE, 1.0),
+		"thiết bị nhiễm COS phải bị can thiệp với xác suất 100%")
 	Game.start_game([
 		{"id": "1", "name": "Chủ phòng"},
 		{"id": "2", "name": "Người mua"},
@@ -42,6 +49,115 @@ func _test_cos_changes_only_one_field() -> void:
 		var price_changed: bool = int(order.get("paid", 0)) != official
 		_assert(not (item_changed and price_changed),
 			"COS không được đổi cả món và giá trên cùng một đơn")
+		_assert(item_changed or price_changed,
+			"đơn đi qua người nhiễm COS phải thực sự sai một trường")
+
+
+func _test_order_sharing_rules() -> void:
+	Game.start_game([{"id": "1", "name": "Người đứng quầy"}], 20260813, 11)
+	var actor: Player = Game.players["1"]
+	actor.job = RestaurantEvent.JOB
+	var dish_id: String = RestaurantEvent.menu()[0]
+	var official := RestaurantEvent.official_price(dish_id)
+	var clean := {
+		"id": "clean-order", "dish": dish_id, "qty": 1, "official": official,
+		"paid": official, "_cos_original_item": dish_id, "_cos_original_paid": official,
+	}
+	var wrong: Dictionary = clean.duplicate(true)
+	wrong["id"] = "wrong-order"
+	wrong["paid"] = official + 1
+	Game.restaurant_orders.assign([clean, wrong])
+
+	var clean_post := TurnIntent.wait_turn()
+	clean_post.orders.append({
+		"kind": Game.ORDER_POST, "post": Game.POST_LOG, "text": "Đơn sạch",
+		"anon": false, "staff_order_scope": Readout.SCOPE_RESTAURANT,
+		"staff_order_id": "clean-order",
+	})
+	_assert(not Game.check_orders(actor, clean_post).get("ok", true),
+		"người đứng quầy không được chia sẻ thẻ đơn đúng")
+
+	var wrong_post := TurnIntent.wait_turn()
+	wrong_post.orders.append({
+		"kind": Game.ORDER_POST, "post": Game.POST_LOG, "text": "Đơn sai",
+		"anon": false, "staff_order_scope": Readout.SCOPE_RESTAURANT,
+		"staff_order_id": "wrong-order",
+	})
+	_assert(Game.check_orders(actor, wrong_post).get("ok", false),
+		"người đứng quầy phải chia sẻ được thẻ đơn sai dưới tên công khai")
+	wrong_post.orders[0]["anon"] = true
+	_assert(not Game.check_orders(actor, wrong_post).get("ok", true),
+		"bài chia sẻ của người đứng quầy không được ẩn danh")
+
+	actor.receipts.assign([
+		{"order_id": "right-delivery", "ordered": "food-a", "sent": "food-a", "shared": false},
+		{"order_id": "wrong-delivery", "ordered": "food-a", "sent": "food-b", "shared": false},
+	])
+	var receipt_post := TurnIntent.wait_turn()
+	receipt_post.orders.append({
+		"kind": Game.ORDER_POST, "post": Game.POST_LOG, "text": "Giao sai món",
+		"anon": true, "receipt_id": "wrong-delivery",
+	})
+	_assert(Game.check_orders(actor, receipt_post).get("ok", false),
+		"khách phải chia sẻ được đơn giao sai món dưới dạng ẩn danh")
+	receipt_post.orders[0]["receipt_id"] = "right-delivery"
+	_assert(not Game.check_orders(actor, receipt_post).get("ok", true),
+		"khách không được chia sẻ đơn đã giao đúng món")
+
+
+func _test_road_event_stale_choice_fallback() -> void:
+	Game.start_game([{"id": "1", "name": "Người gặp biến cố"}], 20260813, 11)
+	var actor: Player = Game.players["1"]
+	actor.pending_road_event = {
+		"event_id": "flood", "case_id": "flooded_road", "tile": actor.coord,
+		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": ["warn"],
+	}
+	# Giả lập bản nháp cũ còn sót trên máy chủ: hành động "warn" đã làm rồi nên
+	# giờ không còn thuộc danh sách lựa chọn hợp lệ trên cửa sổ.
+	Game.drafts[actor.id] = TurnIntent.interact(Game.road_events.encode_action("warn"))
+	var collected: Dictionary = Game.collect_intents()
+	var recovered := TurnIntent.from_dict(collected[actor.id])
+	_assert(Game.road_events.decode_action(recovered.action_id) in ["wait", "another_way"],
+		"hết giờ phải thay lựa chọn biến cố cũ bằng lựa chọn kết thúc hợp lệ")
+	_assert(Game.check_legality(actor.id, recovered).get("ok", false),
+		"phương án tự phục hồi của biến cố phải hợp lệ trước khi thực thi")
+
+
+func _test_all_road_event_cards() -> void:
+	Game.start_game([{"id": "road-card", "name": "Người xem thẻ"}], 20260817, 11)
+	var actor: Player = Game.players["road-card"]
+	var bubble_actions := 0
+	for definition: Dictionary in Game.road_events.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			actor.pending_road_event = {
+				"event_id": definition.get("id", ""),
+				"case_id": event_case.get("id", ""),
+				"tile": actor.coord,
+				"status": RoadEventEngine.STATUS_WAITING,
+				"selected_actions": [],
+			}
+			var shown := RoadEventPresenter.with_decide_later(
+				Game.road_events.pending_page(actor), "later")
+			var choices: Array = shown.get("choices", [])
+			_assert(not choices.is_empty()
+				and (choices[-1] as Dictionary).get("label", "") == "Quyết định sau",
+				"mọi thẻ road event phải có lựa chọn Quyết định sau")
+			var shown_ids: Array[String] = []
+			for choice: Dictionary in choices:
+				shown_ids.append(choice.get("id", ""))
+			for action: Dictionary in event_case.get("actions", []):
+				if not Game.road_events._action_posts_to_bubble(action):
+					continue
+				bubble_actions += 1
+				var action_id: String = action.get("id", "")
+				_assert(not shown_ids.has(action_id),
+					"thẻ road event vẫn còn lựa chọn chia sẻ BUBBLE: %s/%s/%s" % [
+						definition.get("id", ""), event_case.get("id", ""), action_id])
+				_assert(not Game.road_events.check_action(actor,
+					Game.road_events.encode_action(action_id)).get("ok", true),
+					"máy chủ vẫn nhận lựa chọn BUBBLE đã gỡ")
+	_assert(bubble_actions > 0,
+		"dữ liệu road event phải có hành động BUBBLE cũ để test xác nhận đã gỡ")
 
 
 func _test_execution_overtime_can_end_early() -> void:
@@ -59,9 +175,12 @@ func _test_reportcos_self_scan() -> void:
 	Cos.seeding_on = false
 	Game.start_game([{"id": "1", "name": "Người quét"}], 15082026, 11)
 	var actor: Player = Game.players["1"]
+	actor.money = 200
 	Cos.mark_collaborator(actor)
 	var registered := Game.request_self_scan(actor.id)
 	_assert(registered.get("ok", false), "ReportCOS phải tiếp nhận yêu cầu tự kiểm tra")
+	_assert(actor.money == 200 - Game.SELF_SCAN_COST,
+		"ReportCOS phải trừ đúng 140 $ ngay khi nhận yêu cầu")
 	_assert(actor.phone.cos_self_scan_result_round == Game.round_number + 1,
 		"kết quả phải được hẹn đúng lượt kế tiếp")
 	_assert(Cos.infected(actor), "COS không được gỡ ngay trong lượt đăng ký")
@@ -76,6 +195,10 @@ func _test_reportcos_self_scan() -> void:
 	_assert(not Game.request_self_scan(actor.id).get("ok", true),
 		"chưa đủ ba lượt phải còn hồi chiêu")
 	Game.round_number = actor.phone.cos_self_scan_available_round
+	actor.money = Game.SELF_SCAN_COST - 1
+	_assert(not Game.request_self_scan(actor.id).get("ok", true),
+		"không đủ 140 $ thì không được tự quét")
+	actor.money = Game.SELF_SCAN_COST
 	_assert(Game.request_self_scan(actor.id).get("ok", false),
 		"đúng lượt n+3 phải tự kiểm tra lại được")
 
@@ -118,6 +241,80 @@ func _test_flow_and_bubble_apps_are_split() -> void:
 	flow_page.free()
 	bubble_page.free()
 	phone.free()
+func _test_mission_actions_from_inbox_and_board() -> void:
+	Game.start_game([{"id": "mission-ui", "name": "Người nhận việc"}], 20260818, 11)
+	var actor: Player = Game.players["mission-ui"]
+	var letter := Inbox._open(actor, {
+		"id": "npc-job", "from": "Người giao việc", "subject": "Đi bộ thử",
+		"body": "Đi qua một ô.", "goal": {"kind": Inbox.GOAL_WALK, "count": 1},
+		"reward": {"money": 25}, "deadline": 3,
+	}, Inbox.KIND_QUEST, Game.round_number)
+	actor.mail.push_front(letter)
+	var mission := Inbox.mission_of(actor, letter)
+	_assert(mission != null, "thư nhiệm vụ phải tạo thẻ tương ứng trên bảng")
+
+	var board := MissionBoard.new()
+	board.setup(actor)
+	var available_buttons := board._buttons(mission)
+	_assert(available_buttons.size() == 3 and not (available_buttons[0] as Button).disabled,
+		"nhiệm vụ đến từ INBOX cũng phải nhận được ngay trên Bảng nhiệm vụ")
+
+	var board_order := {"kind": Game.ORDER_MISSION, "id": mission.id,
+		"act": Game.MISSION_ACCEPT}
+	var mail_order := {"kind": Game.ORDER_MAIL, "id": letter.get("id", ""),
+		"act": Inbox.ACT_ACCEPT}
+	var duplicate := TurnIntent.wait_turn()
+	duplicate.orders.assign([board_order, mail_order])
+	_assert(not Game.check_orders(actor, duplicate).get("ok", true),
+		"không được xác nhận cùng một nhiệm vụ ở INBOX và Bảng trong một lượt")
+	_assert(MatchDraftQueries.pending_mail([board_order], actor).get(letter.get("id", ""), "")
+		== Inbox.ACT_ACCEPT,
+		"bấm ở Bảng phải khóa ngay nút của cùng nhiệm vụ trong INBOX")
+	_assert(MatchDraftQueries.pending_missions([mail_order], actor).get(mission.id, "")
+		== Game.MISSION_ACCEPT,
+		"bấm ở INBOX phải khóa ngay nút của cùng nhiệm vụ trên Bảng")
+
+	var accepted := Game._answer_mission(actor.id, board_order)
+	_assert(accepted.get("ok", false) and mission.status == Mission.Status.ACTIVE
+		and letter.get("state", "") == Inbox.STATE_ACCEPTED,
+		"xác nhận từ Bảng phải đồng bộ trạng thái nhiệm vụ về INBOX")
+	Missions.set_progress(actor, mission.id, mission.target)
+	Missions.settle(actor)
+	Inbox.sync(actor)
+	var completed_buttons := board._buttons(mission)
+	_assert(completed_buttons.size() == 2 and not (completed_buttons[0] as Button).disabled,
+		"nhiệm vụ hoàn thành phải có nút Nhận thưởng trên Bảng")
+	var before := actor.money
+	var claimed := Game._answer_mission(actor.id, {
+		"kind": Game.ORDER_MISSION, "id": mission.id, "act": Game.MISSION_CLAIM,
+	})
+	_assert(claimed.get("ok", false) and actor.money == before + 25
+		and mission.status == Mission.Status.CLAIMED
+		and letter.get("state", "") == Inbox.STATE_CLAIMED,
+		"nhận thưởng từ Bảng phải trao thưởng và khép lá thư tương ứng")
+	board.free()
+
+
+func _test_overlay_click_closes_windows() -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+
+	var board := MissionBoard.new()
+	add_child(board)
+	board.setup(Player.create("board-close", "Board Close", Player.NO_JOB, Vector2i.ZERO))
+	board.show_board()
+	board._on_dim_input(click)
+	_assert(not board.is_open(), "bấm ngoài Bảng nhiệm vụ phải đóng cửa sổ")
+	board.free()
+
+	var pocket := PocketWindow.new()
+	add_child(pocket)
+	pocket.setup(Player.create("pocket-close", "Pocket Close", Player.NO_JOB, Vector2i.ZERO))
+	pocket.show_bag()
+	pocket._on_dim_input(click)
+	_assert(not pocket.is_open(), "bấm ngoài Túi đồ/Nhật ký phải đóng cửa sổ")
+	pocket.free()
 
 
 func _test_player_reporting() -> void:

@@ -453,18 +453,6 @@ func _buttons(mission: Mission) -> Array[Button]:
 		buttons.append(_share_button(mission.id))
 		return buttons
 
-	# Việc do một lá thư nhờ tới thì chỉ trả lời được trong hộp thư — bảng chỉ
-	# còn để theo dõi. Không thì cùng một quyết định có tới hai chỗ bấm, bấm chỗ
-	# này xong sang hộp thư vẫn thấy còn nguyên, rối cho người chơi.
-	if mission.source == Mission.SRC_NPC and (mission.status == Mission.Status.AVAILABLE
-			or mission.status == Mission.Status.COMPLETED):
-		var note := _paper_button(tr("Việc gửi qua hộp thư — trả lời trong hộp thư INBOX"),
-			Callable(), true)
-		note.disabled = true
-		buttons.append(note)
-		buttons.append(_share_button(mission.id))
-		return buttons
-
 	match mission.status:
 		Mission.Status.AVAILABLE:
 			buttons.append(_answer_button(tr("Nhận nhiệm vụ"), mission.id,
@@ -517,6 +505,8 @@ func _ready() -> void:
 	var dim := ColorRect.new()
 	dim.color = DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(_on_dim_input)
 	add_child(dim)
 
 	# Canh giữa bằng CenterContainer chứ không tự tính lề: tấm bảng lúc dựng còn
@@ -531,6 +521,7 @@ func _ready() -> void:
 	# nó mà không phải kéo méo hình.
 	_paper = Control.new()
 	_paper.custom_minimum_size = PANEL_SIZE
+	_paper.mouse_filter = Control.MOUSE_FILTER_STOP
 	_paper.draw.connect(func() -> void:
 		Sticker.draw_on(_paper, Sticker.TASK_BOARD, Rect2(Vector2.ZERO, _paper.size))
 	)
@@ -582,6 +573,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
+		accept_event()
+		close()
+
+
+## Lớp nền mờ chỉ nhận chuột ở ngoài tờ giấy; bấm trái vào đó thì đóng bảng.
+func _on_dim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		close()
 

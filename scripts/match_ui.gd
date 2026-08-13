@@ -35,6 +35,9 @@ const SCENERY_SNAP_SECONDS := 0.0
 const BLACKOUT_SECONDS := 0.7
 const BLACKOUT_HOLD := 0.5
 
+## Bản đếm ngược bắt đầu đúng lúc đồng hồ suy nghĩ còn 20 giây.
+const COUNTDOWN_SECONDS := 20.0
+
 ## Bốn trang hỏi đăng bài, dùng chung cửa sổ sự kiện.
 const PAGE_POST_TILE := "post_tile"
 const PAGE_POST_LOG := "post_log"
@@ -158,6 +161,8 @@ var _share_receipt_id: String = ""
 ## chứ không tra lại đơn lúc chọn công khai/ẩn danh: đơn hàng của quán có thể
 ## đã đổi khác nếu người chơi ngồi nhìn cửa sổ chọn quá lâu.
 var _share_order_text: String = ""
+var _share_order_scope: String = ""
+var _share_order_id: String = ""
 
 ## Nội dung của một bài kể lại việc trên bảng nhiệm vụ — cùng lý do chốt sẵn
 ## với `_share_order_text`.
@@ -177,6 +182,7 @@ var _pinned: Vector2i = Vector2i(-1, -1)
 ## Ảnh nền đang hiện, giữ lại để không dựng hoạt ảnh mờ dần khi chẳng có gì đổi.
 var _scenery_path: String = ""
 var _scenery_tween: Tween
+var _countdown_round: int = -1
 
 
 func _ready() -> void:
@@ -286,6 +292,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Sfx.stop_clock()
 	Game.round_started.disconnect(_on_round_started)
 	Game.intent_recorded.disconnect(_on_intent_recorded)
 	Game.round_executed.disconnect(_on_round_executed)
@@ -318,6 +325,20 @@ func _on_language_changed(_locale: String) -> void:
 func _process(_delta: float) -> void:
 	_refresh_phase()
 	_refresh_clock()
+	_update_countdown_sound()
+
+
+func _update_countdown_sound() -> void:
+	var active := Game.phase == Game.Phase.PLANNING and not Game.is_over() \
+		and Lobby.planning_left > 0.0 and Lobby.planning_left <= COUNTDOWN_SECONDS
+	if not active:
+		Sfx.stop_clock()
+		_countdown_round = -1
+		return
+	if _countdown_round != Game.round_number:
+		_countdown_round = Game.round_number
+		Sfx.play_clock(COUNTDOWN_SECONDS - Lobby.planning_left)
+	Sfx.pause_clock(Lobby.paused)
 
 
 ## Còn một biến cố trên đường chưa xử lý thì lượt chỉ còn đúng một việc được
@@ -350,7 +371,7 @@ func _on_tile_clicked(coord: Vector2i) -> void:
 	_refresh_info()
 	_rebuild_actions()
 	# Pending event chỉ được tạo khi người chơi đã dừng tại ô phát sinh. Bấm lại
-	# ô mình đang đứng sẽ mở khung sau khi họ đã chọn "Tính sau".
+	# ô mình đang đứng sẽ mở khung sau khi họ đã chọn "Quyết định sau".
 	var pending_tile: Variant = _viewer.pending_road_event.get("tile", null)
 	var clicked_pending: bool = coord == _viewer.coord or (pending_tile is Vector2i \
 		and coord == pending_tile)
@@ -785,6 +806,11 @@ func _on_shared_wrong_order(receipt_id: String) -> void:
 		_notice = _locked_reason()
 		_refresh()
 		return
+	var receipt := _receipt_for_share(receipt_id)
+	if receipt.is_empty():
+		_notice = "Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE."
+		_refresh()
+		return
 	_share_receipt_id = receipt_id
 	_event_page = PAGE_POST_RECEIPT
 	_event.show_page({
@@ -795,18 +821,14 @@ func _on_shared_wrong_order(receipt_id: String) -> void:
 		"choices": [
 			{"id": PICK_SHARE_OPEN, "label": "Công khai"},
 			{"id": PICK_SHARE_ANON, "label": "Ẩn danh"},
-			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Từ bỏ"},
 		],
 	})
 
 
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một biên nhận giao sai.
 func _submit_share(pick: String) -> void:
-	var receipt := {}
-	for entry: Dictionary in _viewer.receipts:
-		if entry.get("order_id", "") == _share_receipt_id:
-			receipt = entry
-			break
+	var receipt := _receipt_for_share(_share_receipt_id)
 	_close_event()
 	if receipt.is_empty():
 		return
@@ -833,9 +855,21 @@ func _submit_share(pick: String) -> void:
 	_refresh()
 
 
+func _receipt_for_share(receipt_id: String) -> Dictionary:
+	for receipt: Dictionary in _viewer.receipts:
+		if receipt.get("order_id", "") != receipt_id:
+			continue
+		var ordered_id: String = receipt.get("ordered", "")
+		var sent_id: String = receipt.get("sent", "")
+		if not ordered_id.is_empty() and sent_id != ordered_id \
+				and not receipt.get("shared", false):
+			return receipt
+	return {}
+
+
 ## Người đứng quầy bấm chia sẻ thông tin một thẻ đơn đang nằm trên bàn của
-## chính họ. Khác chỗ than phiền giao sai của khách hàng: đây là NGƯỜI BÁN kể
-## lại thứ họ đang thấy trên đơn, dù đơn ấy khớp giá hay không.
+## chính họ. Chỉ đơn có thông tin sai mới được đăng; người đứng quầy luôn ký tên
+## công khai, còn danh tính khách không bao giờ được đưa vào nội dung.
 func _on_order_shared(scope: String, order_id: String) -> void:
 	if _is_locked():
 		_notice = _locked_reason()
@@ -843,18 +877,21 @@ func _on_order_shared(scope: String, order_id: String) -> void:
 		return
 	var text := _order_share_text(scope, order_id)
 	if text.is_empty():
+		_notice = "Chỉ thẻ đơn có thông tin bị sai mới có thể đăng lên BUBBLE."
+		_refresh()
 		return
 	_share_order_text = text
+	_share_order_scope = scope
+	_share_order_id = order_id
 	_event_page = PAGE_POST_ORDER
 	_event.show_page({
 		"title": "Chia sẻ lên BUBBLE",
-		"body": "%s\n\nĐăng lên BUBBLE, cả bàn đều đọc được. Bài lên vào cuối lượt."
-			% text,
+		"body": ("%s\n\nBài sẽ đăng công khai dưới tên bạn; danh tính khách hàng luôn "
+			+ "được ẩn. Bài lên vào cuối lượt.") % text,
 		"typing": false,
 		"choices": [
 			{"id": PICK_SHARE_OPEN, "label": "Công khai"},
-			{"id": PICK_SHARE_ANON, "label": "Ẩn danh"},
-			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
+			{"id": SchoolEvent.PICK_CLOSE, "label": "Từ bỏ"},
 		],
 	})
 
@@ -869,8 +906,10 @@ func _order_share_text(scope: String, order_id: String) -> String:
 				if order.get("id", "") != order_id:
 					continue
 				var qty := maxi(int(order.get("qty", 1)), 1)
-				return "Tại %s: đơn của %s — %s ×%d — giá niêm yết %d $, khách đã trả %d $." % [
-					PhoneData.shop_name(), order.get("customer", "khách"),
+				if not Cos.order_has_error(order):
+					return ""
+				return "Tại %s: đơn của một khách ẩn danh — %s ×%d — giá niêm yết %d $, khách đã trả %d $." % [
+					PhoneData.shop_name(),
 					RestaurantEvent.dish_name(order.get("dish", "")), qty,
 					int(order.get("official", 0)) * qty, int(order.get("paid", 0))]
 		Readout.SCOPE_FASTFOOD:
@@ -880,17 +919,20 @@ func _order_share_text(scope: String, order_id: String) -> String:
 				var names: PackedStringArray = []
 				for dish_id: String in order.get("items", []):
 					names.append(FastfoodEvent.dish_name(dish_id))
-				return "Tại %s: đơn của %s — %s — giá niêm yết %d $, khách đã trả %d $." % [
-					PhoneData.fast_shop_name(), order.get("customer", "khách"),
+				if not Cos.order_has_error(order):
+					return ""
+				return "Tại %s: đơn của một khách ẩn danh — %s — giá niêm yết %d $, khách đã trả %d $." % [
+					PhoneData.fast_shop_name(),
 					", ".join(names), int(order.get("total", 0)), int(order.get("paid", 0))]
 		Readout.SCOPE_TEA_STALL:
 			for order: Dictionary in Game.tea_stall_order_queue(_viewer.id):
 				if order.get("id", "") != order_id:
 					continue
 				var official := int(order.get("price", 0))
-				return "Tại %s: đơn của %s — %s — giá niêm yết %d $, khách đã trả %d $." % [
+				if not Cos.order_has_error(order):
+					return ""
+				return "Tại %s: đơn của một khách ẩn danh — %s — giá niêm yết %d $, khách đã trả %d $." % [
 					Game.catalog.building_name(TeaStallEvent.BUILDING_ID),
-					order.get("customer", "khách"),
 					TeaStallEvent.drink_name(order.get("drink", "")),
 					official, int(order.get("paid", official))]
 		Readout.SCOPE_CAFE:
@@ -898,16 +940,17 @@ func _order_share_text(scope: String, order_id: String) -> String:
 				if order.get("id", "") != order_id:
 					continue
 				var official := int(order.get("price", 0))
-				return "Tại %s: đơn của %s — %s — giá niêm yết %d $, khách đã trả %d $." % [
+				if not Cos.order_has_error(order):
+					return ""
+				return "Tại %s: đơn của một khách ẩn danh — %s — giá niêm yết %d $, khách đã trả %d $." % [
 					Game.catalog.building_name(CafeEvent.BUILDING_ID),
-					order.get("customer", "khách"),
 					CafeEvent.drink_name(order.get("drink", "")),
 					official, int(order.get("paid", official))]
 	return ""
 
 
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một thẻ đơn.
-func _submit_order_share(pick: String) -> void:
+func _submit_order_share(_pick: String) -> void:
 	var text := _share_order_text
 	_close_event()
 	if text.is_empty():
@@ -916,14 +959,15 @@ func _submit_order_share(pick: String) -> void:
 		"kind": Game.ORDER_POST,
 		"id": "",
 		"post": Game.POST_LOG,
-		"anon": pick == PICK_SHARE_ANON,
+		"anon": false,
 		"where": false,
 		"text": text,
+		"staff_order_scope": _share_order_scope,
+		"staff_order_id": _share_order_id,
 	}
 	if not _queue_order_entry(order):
 		return
-	_notice = "Cuối lượt bài sẽ lên BUBBLE %s." % [
-		"dưới tên Người ẩn danh" if pick == PICK_SHARE_ANON else "dưới tên bạn"]
+	_notice = "Cuối lượt bài sẽ lên BUBBLE công khai dưới tên bạn; khách hàng vẫn ẩn danh."
 	_refresh()
 
 
@@ -1039,7 +1083,7 @@ func _placed_lines() -> Array:
 ## Những việc trên BUBBLE và trong hộp thư đã bấm trong lượt này nhưng chưa tới
 ## Giai đoạn Thực thi: mã thư hoặc mã bài -> việc đã chọn.
 func _pending_mail() -> Dictionary:
-	return MatchDraftQueries.pending_mail(_orders)
+	return MatchDraftQueries.pending_mail(_orders, _viewer)
 
 
 ## Những việc trên bảng nhiệm vụ đã trả lời trong lượt này nhưng chưa tới Giai
@@ -1800,10 +1844,20 @@ func _submit_event(intent: TurnIntent) -> void:
 ## dấu chấm than sang dấu ba chấm; bấm lại ô đang đứng để mở cửa sổ và đổi ý,
 ## cho tới khi người chơi bấm "Xác nhận" hoặc hết giờ suy nghĩ.
 func _draft_road_event(action_id: String) -> void:
+	var intent := _with_orders(TurnIntent.interact(Game.road_events.encode_action(action_id)))
+	var legality: Dictionary = Game.check_legality(_viewer.id, intent)
+	if not legality.get("ok", false):
+		_road_event_choice = ""
+		_road_action_pending = ""
+		Lobby.clear_draft()
+		_notice = str(legality.get("reason", tr("Hành động không hợp lệ.")))
+		_reopen_road_event()
+		_refresh()
+		return
 	_road_event_choice = action_id
 	_road_action_pending = ""
 	_close_event()
-	Lobby.set_draft(_with_orders(TurnIntent.interact(Game.road_events.encode_action(action_id))))
+	Lobby.set_draft(intent)
 	_refresh()
 
 
@@ -1814,18 +1868,11 @@ func _reopen_road_event() -> void:
 	_event.show_page(_road_event_page())
 
 
-## Trang trình bày thêm một lựa chọn thuần UI. "Tính sau" không phải action
+## Trang trình bày thêm một lựa chọn thuần UI. "Quyết định sau" không phải action
 ## gameplay: nó chỉ đóng khung, không xóa pending event và không chốt lượt.
 func _road_event_page() -> Dictionary:
-	var page := Game.road_events.pending_page(_viewer)
-	var choices: Array = (page.get("choices", []) as Array).duplicate(true)
-	choices.append({
-		"id": PICK_ROAD_LATER,
-		"label": "Tính sau",
-		"desc": "Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.",
-	})
-	page["choices"] = choices
-	return page
+	return RoadEventPresenter.with_decide_later(
+		Game.road_events.pending_page(_viewer), PICK_ROAD_LATER)
 
 
 ## Tên của lựa chọn đang được chọn dở cho biến cố, để nhắc lại ở hàng nút của
@@ -2020,6 +2067,11 @@ func _submit(intent: TurnIntent) -> void:
 
 func _on_intent_rejected(reason: String) -> void:
 	_notice = reason
+	if Game.road_events.has_pending(_viewer):
+		_road_event_choice = ""
+		_road_action_pending = ""
+		Lobby.clear_draft()
+		_reopen_road_event()
 	_refresh()
 
 
@@ -2067,7 +2119,9 @@ func _on_round_executed(results: Array) -> void:
 			if not result.get("defer_notice_until_stopped", false):
 				_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "road_event_action":
-			_open_result("Kết quả biến cố", result.get("text", ""), false)
+			# Kết quả biến cố chỉ được ghi ở bảng thông tin. Không mở modal
+			# "Incident results" chặn toàn bộ bàn ô sau mỗi lựa chọn nữa.
+			_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "school":
 			_show_event_result(result)
 		elif result.get("kind", "") == "sports":
@@ -2561,7 +2615,7 @@ func _rebuild_actions() -> void:
 	# công trình còn đang chờ thiết kế. Dữ liệu và khâu kiểm tra hợp lệ vẫn giữ
 	# nguyên trong Game.observe()/validate(), chỉ chưa có nút để bấm.
 
-	var end_button := ActionButton.make("hourglass", "Đứng yên",
+	var end_button := ActionButton.make("hourglass", "Kết thúc lượt",
 		"Kết thúc lượt và đứng yên tại chỗ." if _path.is_empty()
 		else "Kết thúc lượt và đứng yên, bỏ đường đi đang chọn.", ActionButton.WAIT)
 	end_button.pressed.connect(func() -> void:

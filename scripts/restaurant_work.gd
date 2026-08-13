@@ -650,8 +650,6 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	# ĐỘNG được: không có nút báo lỗi, chỉ có màu để mắt người chơi nhận ra.
 	column.add_child(PhoneData.line("%s ×%d" % [RestaurantEvent.dish_name(shown), qty],
 		tint if card.accepts else TEXT, FONT_BIG))
-	column.add_child(PhoneData.line(order.get("customer", ""), MUTED, FONT_NOTE))
-
 	column.add_child(PhoneData.line("%s: %s" % [
 		RestaurantEvent.say("order_menu_price"),
 		Readout.plain_money(listed)], PRICE, FONT_BODY))
@@ -677,11 +675,11 @@ func _order_card(order: Dictionary, index: int) -> Control:
 		column.add_child(PhoneData.line("Công thức: %s" % _recipe_line(shown),
 			MUTED, FONT_NOTE, true))
 
-	# Chia sẻ thông tin thẻ đơn lên BUBBLE — luôn có mặt, không phụ thuộc đơn
-	# này đã xử lý tới đâu, để người chơi tự do lên tiếng về bất cứ đơn nào họ
-	# thấy đáng nói.
-	column.add_child(_card_button(tr("Chia sẻ lên BUBBLE"),
-		func() -> void: shared_order.emit.call_deferred(id)))
+	# Chỉ thẻ đã bị COS làm sai thông tin mới được chia sẻ. Tên khách không xuất
+	# hiện trên thẻ và cũng không đi vào bài đăng.
+	if Cos.order_has_error(order):
+		column.add_child(_card_button(tr("Chia sẻ lên BUBBLE"),
+			func() -> void: shared_order.emit.call_deferred(id)))
 	return card
 
 
