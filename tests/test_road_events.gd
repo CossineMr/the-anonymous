@@ -1,9 +1,11 @@
-extends SceneTree
+extends Node
 
 var _failed := false
 
 
-func _init() -> void:
+func _ready() -> void:
+	var original_locale := I18n.current_locale()
+	I18n.set_locale("vi")
 	var engine := RoadEventEngine.load_default()
 	_assert(engine.definitions.size() == 9, "phải nạp đủ 9 Event Definition")
 	_assert(engine.event_definition("rumor").is_empty(), "biến cố tin đồn đã bị gỡ")
@@ -93,12 +95,13 @@ func _init() -> void:
 	_test_event_tasks_and_penalties(engine, board)
 	_test_updated_definitions(engine)
 	_test_robbery_money_percentage(engine, board)
+	I18n.set_locale(original_locale)
 
 	if _failed:
-		quit(1)
+		get_tree().quit(1)
 	else:
 		print("ROAD_EVENT_TESTS_OK")
-		quit(0)
+		get_tree().quit(0)
 
 
 func _assert(condition: bool, message: String) -> void:
@@ -261,7 +264,10 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 			witness_ignore = action
 	_assert(witness_ignore.get("name", "") == "Không quan tâm",
 		"Chứng kiến tai nạn phải có hành động Không quan tâm")
-	_assert(witness_ignore.get("effects", []) == [{"type": "modify_reputation", "amount": -10}],
+	var ignore_effects: Array = witness_ignore.get("effects", [])
+	_assert(ignore_effects.size() == 1
+		and ignore_effects[0].get("type", "") == "modify_reputation"
+		and int(ignore_effects[0].get("amount", 0)) == -10,
 		"Không quan tâm phải trừ 10 uy tín và không gây choáng")
 	var flood: Dictionary = engine._case_by_id(engine.event_definition("flood"), "flooded_road")
 	_assert(flood.get("stop_travel", false), "ngập lụt phải buộc dừng hành trình")

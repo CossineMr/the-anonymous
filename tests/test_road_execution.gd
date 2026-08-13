@@ -13,6 +13,8 @@ func _ready() -> void:
 func _test_flood_stops() -> void:
 	Game.start_game([{"id": "route-test", "name": "Route Test"}], 97531)
 	var actor: Player = Game.players["route-test"]
+	assert(not Game.road_events.has_pending(actor),
+		"Người chơi mới không được có biến cố đường đang chờ")
 	var start := actor.coord
 	var first := Game.board.step_from(start, "dong")
 	var second := Game.board.step_from(first, "dong")
@@ -51,7 +53,7 @@ func _test_flood_stops() -> void:
 	assert(triggered.get("event_id", "") == "flood"
 		and triggered.get("defer_notice_until_stopped", false),
 		"Biến cố ngập phải kích hoạt nhưng không được báo trước lúc hoạt ảnh dừng")
-	assert(not actor.pending_road_event.is_empty(),
+	assert(Game.road_events.has_pending(actor),
 		"Biến cố phải chờ người chơi xử lý sau khi quân đặt chân tới")
 
 

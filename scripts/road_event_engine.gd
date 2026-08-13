@@ -108,6 +108,10 @@ func event_definition(event_id: String) -> Dictionary:
 	return definitions.get(event_id, {})
 
 
+func has_pending(actor: Player) -> bool:
+	return actor != null and not actor.pending_road_event.is_empty()
+
+
 func pending_page(actor: Player) -> Dictionary:
 	var pending: Dictionary = actor.pending_road_event
 	if pending.is_empty():

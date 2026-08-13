@@ -1,1 +1,198 @@
+/////////////////MÔ TẢ SƠ BỘ/////////////////
 **COS** là một thực thể có khả năng trú trong thiết bị hoặc tài khoản của người chơi và can thiệp vào luồng thông tin mà người chơi nhận được. COS không trực tiếp thay đổi dữ liệu thật của thế giới game mà tạo ra sự sai lệch giữa **thông tin thực tế của hệ thống** và **thông tin được hiển thị trên thiết bị của người chơi bị ảnh hưởng**. Ở phiên bản hiện tại, COS chủ yếu can thiệp vào các thông tin có giá trị cụ thể như **giá giao dịch** và **tọa độ của địa điểm hoặc ô trên bản đồ được nhắc đến trong thông tin/bài đăng**. Ví dụ, nếu tọa độ thật của một bệnh viện là 63, người chơi không bị COS có thể nhìn thấy tọa độ 63, trong khi người chơi bị COS có thể nhìn thấy tọa độ khác như 72. Tương tự, nếu giá thật của một món hàng là 20$, COS có thể khiến người chơi bị ảnh hưởng nhìn thấy giá 10$ và thực hiện thanh toán theo mức giá sai đó, trong khi phía người bán vẫn nhận được dữ liệu theo giá thật là 20$. COS không nhất thiết can thiệp mọi lần; mỗi luồng thông tin có thể có xác suất bị COS chặn và thay đổi trước khi đến người chơi. Vì vậy, người chơi không thể đơn giản kết luận rằng mọi thông tin mình nhìn thấy đều sai. Sự khác biệt giữa thông tin mà những người chơi khác nhau nhìn thấy sẽ tạo ra các mâu thuẫn, tranh chấp và nghi ngờ, khiến người chơi phải suy luận xem **ai đang nói sai, ai đang bị COS can thiệp, hoặc liệu chính thiết bị của mình có đang chứa COS hay không**.
+
+////////////////MÔ TẢ CỤ THỂ////////////////
+----------------------Giới thiệu về cơ chế tố cáo và TRẮNG-XÁM-ĐEN-------------------------------
+
+### 1. Phân loại người chơi
+
+| Trạng thái | Định nghĩa                                                 |
+| ---------- | ---------------------------------------------------------- |
+| **Trắng**  | Người chơi **chưa bị nhiễm COS**.                          |
+| **Xám**    | Người chơi **đã bị nhiễm COS nhưng chưa hợp tác với COS**. |
+| **Đen**    | Người chơi **đã hợp tác với COS**.                         |
+
+Điểm quan trọng là **“bị nhiễm COS” và “hợp tác với COS” là hai trạng thái khác nhau**: người chơi bị nhiễm nhưng chưa hợp tác vẫn được xem là **Xám**, chỉ khi bắt đầu hợp tác với COS mới trở thành **Đen**.
+
+### 2. Cơ chế tố cáo
+
+Mỗi người chơi có **50 điểm Uy tín công dân ban đầu**.
+
+Khi người chơi thực hiện tố cáo một người chơi khác:
+
+**Bước 1 — Thực hiện tố cáo**
+
+* Người tố cáo bị **trừ 20 điểm Uy tín công dân** ngay khi tố cáo.
+* Sau đó kết quả tố cáo mới được xác định.
+
+**Bước 2 — Nếu tố cáo đúng**
+
+Nếu người bị tố cáo thực sự là **Xám hoặc Đen**, và việc tố cáo dẫn đến loại người đó:
+
+* Người tố cáo **được cộng lại 20 điểm Uy tín công dân**.
+
+→ Xét riêng khoản tố cáo, người chơi **không bị thiệt điểm uy tín**.
+
+**Bước 3 — Nếu tố cáo sai**
+
+Nếu người bị tố cáo không phải Xám/Đen theo điều kiện để tố cáo đúng:
+
+* Người tố cáo **mất thêm 30 điểm Uy tín công dân**.
+
+Do trước đó đã mất 20 điểm khi thực hiện tố cáo:
+
+**Tố cáo sai = −20 −30 = −50 Uy tín công dân.**
+
+Vì người chơi ban đầu có **50 Uy tín công dân**, một lần tố cáo sai có thể khiến:
+
+**50 → 30 → 0 điểm Uy tín công dân.**
+
+### 3. Tóm tắt cơ chế
+
+| Hành động                                 | Uy tín công dân |
+| ----------------------------------------- | --------------: |
+| Uy tín ban đầu                            |          **50** |
+| Thực hiện tố cáo                          |         **−20** |
+| Tố cáo đúng Xám/Đen và loại được người đó |         **+20** |
+| Tố cáo sai                                |    **−30 thêm** |
+| Tổng thiệt hại khi tố cáo sai             |         **−50** |
+| 50 điểm → tố cáo sai                      |      **0 điểm** |
+
+Như vậy, cơ chế này tạo ra một **rủi ro rất lớn khi tố cáo**: người chơi không thể tùy tiện tố cáo vì một lần tố cáo sai có thể làm **Uy tín công dân giảm từ 50 xuống 0**. Ngược lại, nếu xác định đúng một người **Xám hoặc Đen**, khoản −20 ban đầu được hoàn lại bằng +20.
+
+-------------------------Cơ chế hình thành Xám và Đen trong giai đoạn đầu của ván đấu------------------------
+
+Trong mỗi trận đấu, ở giai đoạn đầu hệ thống chỉ có **một người Xám duy nhất**. Hệ thống thực hiện hai bước lựa chọn ngẫu nhiên. Trước tiên, hệ thống ngẫu nhiên chọn **một lượt từ lượt 5 đến lượt 20** để COS bắt đầu lây nhiễm. Sau đó, tại lượt đã được chọn, hệ thống tiếp tục ngẫu nhiên chọn **một người trong tổng số N người chơi** để nhiễm COS. Người được chọn chuyển từ **Trắng → Xám**. Vì lượt lây nhiễm được chọn ngẫu nhiên nên Xám không nhất thiết xuất hiện ở lượt 5 mà có thể xuất hiện ở bất kỳ lượt nào trong khoảng từ lượt 5 đến lượt 20.
+
+Khi đang là **Xám**, người chơi có ba hướng xử lý tình trạng của mình. Thứ nhất, người chơi có thể đến **Trung tâm An ninh mạng** để quét và loại bỏ COS. Khi đó COS bị loại khỏi người chơi và người chơi trở lại trạng thái **Trắng**; tuy nhiên COS không biến mất khỏi trận đấu mà sẽ tự động chuyển sang **một người chơi Trắng ngẫu nhiên khác**. Thứ hai, người chơi có thể **chấp nhận hợp tác với COS** và chuyển sang trạng thái **Đen**. Thứ ba, người chơi có thể tiếp tục ở trạng thái Xám và đối mặt với nguy cơ bị những người chơi khác phát hiện và tố cáo.
+
+**Bất kỳ người chơi nào đang ở trạng thái Xám**, không phân biệt đó là Xám đầu tiên hay Xám được tạo ra về sau, nếu **chấp nhận hợp tác với COS thì đều được chuyển thành Đen ngay lập tức** và **không phải trải qua quy trình nhiệm vụ tuyển dụng của tổ chức**. Đây là quyền lợi đặc biệt gắn với việc người chơi đã bị COS nhiễm trước đó. Ngược lại, đối với một người chơi **Trắng** được tổ chức tiếp cận và mời hợp tác, người chơi phải trải qua quy trình tuyển dụng và hoàn thành các yêu cầu của tổ chức trước khi chính thức trở thành Đen.
+
+Khi một người chơi trở thành **Đen**, họ nhận được toàn bộ quyền lợi của phe Đen. Tất cả người Đen đều có **cùng một quyền lợi và quyền hạn**, bất kể họ trở thành Đen từ trạng thái Xám hay thông qua quy trình tuyển dụng. Mỗi người Đen nhận **150 đô mỗi lượt**, được biết **ai đang là Đen và ai đang là Trắng**, đồng thời có quyền tham gia quyết định người Trắng nào sẽ trở thành Xám tiếp theo.
+
+Nếu chỉ có **một người Đen**, người đó được quyền chọn **một người Trắng** để COS lây nhiễm và biến thành Xám. Nếu có **từ hai người Đen trở lên**, mỗi người Đen chỉ được đề xuất **một người Trắng**, sau đó những người Đen phải **biểu quyết để lựa chọn một người duy nhất** trở thành Xám tiếp theo. Vì vậy, dù có bao nhiêu người Đen, mỗi lần lây nhiễm theo cơ chế này cũng chỉ tạo ra **một Xám mới**.
+
+Một quyền lợi quan trọng khác của phe Đen là **khả năng liên lạc riêng với nhau**. Sau khi trở thành Đen, người chơi có thể **chat hoặc nhắn tin riêng với những người Đen khác**. Đây là kênh liên lạc đặc biệt chỉ dành cho phe Đen, cho phép họ trao đổi thông tin và phối hợp với nhau mà những người Trắng và Xám không có quyền truy cập.
+
+Đối với người chơi **Trắng** được tổ chức tuyển dụng về sau, họ sẽ nhận được một thư mời trong Inbox từ một tổ chức ẩn danh. Thư cho biết tổ chức đã quan sát người chơi trong một thời gian và xem họ là một ứng viên tiềm năng; nếu chấp nhận tham gia và hoàn thành các yêu cầu, người chơi sẽ trở thành thành viên của tổ chức và nhận **150 đô mỗi lượt**. Sau khi chấp nhận, người chơi sẽ bắt đầu nhận các nhiệm vụ do tổ chức giao. Các nhiệm vụ này mang tính **phản động, bạo động**. Người chơi phải hoàn thành toàn bộ các yêu cầu/chỉ tiêu được giao; sau khi hoàn thành đầy đủ, **sang lượt tiếp theo người chơi sẽ chuyển thành Đen** và nhận toàn bộ quyền lợi của phe Đen.
+
+Như vậy, điểm khác biệt quan trọng là: **Xám → Đen bằng cách chấp nhận hợp tác với COS thì không cần thực hiện chuỗi nhiệm vụ tuyển dụng**, trong khi **Trắng → Đen thông qua lời mời tuyển dụng của tổ chức thì phải hoàn thành các nhiệm vụ được giao trước khi trở thành Đen**.
+
+Cuối cùng, việc một Xám bị tố cáo và bị loại **không đồng nghĩa trận đấu lập tức kết thúc**. Nếu sau khi Xám bị loại vẫn còn người Đen, trận đấu tiếp tục và những người chơi còn lại phải tiếp tục tìm ra phe Đen. Chỉ khi **Xám bị loại là Xám cuối cùng, không còn người Đen nào và tất cả người chơi còn lại đều là Trắng** thì trận đấu mới kết thúc. Cơ chế tố cáo hiện tại quy định người tố cáo mất 20 điểm Uy tín công dân khi thực hiện tố cáo; nếu tố cáo đúng Xám/Đen và loại được người đó thì nhận lại 20 điểm, còn nếu tố cáo sai thì bị trừ thêm 30 điểm, tức một lần tố cáo sai khiến tổng cộng mất 50 điểm Uy tín công dân. 
+
+------------------------------------ “Hợp tác với COS”--------------------------------------------
+
+Cơ chế thư mời hợp tác với COS
+
+Trong game, COS không công khai danh tính khi gửi lời mời. Ở giai đoạn đầu của trận đấu, người chơi có thể ngẫu nhiên nhận được một bức thư mời từ một tổ chức ẩn danh trong mục Inbox. Bức thư này không nói trực tiếp rằng tổ chức là COS. Nội dung thư mang tính bí mật và có thể được viết theo hướng:
+
+“Chúng tôi đã quan sát bạn trong một thời gian dài. Bạn là một trong những người mà chúng tôi đặc biệt chú ý. Nếu bạn cảm thấy hứng thú với chúng tôi, bạn có thể liên lạc với chúng tôi.”
+
+Bức thư này thực chất là lời mời gia nhập COS, nhưng danh tính COS phải được giữ kín đối với người chơi chưa biết về tổ chức.
+
+1. Thư mời không có thời hạn
+
+Sau khi bức thư xuất hiện trong Inbox, bức thư sẽ không tự động biến mất theo thời gian hoặc số lượt chơi.
+
+Người chơi có thể:
+
+Chấp nhận ngay khi nhận được thư.
+Giữ thư lại và chấp nhận ở bất kỳ lượt nào sau đó.
+Từ chối lời mời ngay lập tức.
+Nếu chưa từ chối, người chơi vẫn có thể mở lại bức thư và đưa ra quyết định ở các lượt sau.
+
+Không áp dụng cơ chế giảm tiền theo thời gian và không có mốc hết hạn của lời mời.
+
+2. Hai lựa chọn của người chơi
+
+Khi mở thư, người chơi được cung cấp hai lựa chọn chính:
+
+“Chấp nhận lời mời”
+
+hoặc
+
+“Từ chối lời mời”.
+
+Nếu người chơi chọn Từ chối, lời mời bị từ chối và người chơi không gia nhập COS thông qua bức thư này.
+
+Nếu người chơi chưa từ chối, họ có thể giữ bức thư và quyết định chấp nhận ở một lượt bất kỳ sau đó.
+
+3. Nếu người chơi đang là Xám
+
+Nếu người nhận thư hiện tại đang ở trạng thái Xám, việc chấp nhận lời mời có hiệu lực ngay lập tức.
+
+Luồng xử lý:
+
+Xám → Chấp nhận lời mời → Trở thành Đen ngay lập tức.
+
+Người chơi Xám không cần thực hiện quy trình tuyển dụng hoặc chuỗi nhiệm vụ.
+
+Đây là con đường gia nhập COS trực tiếp dành cho người chơi đã trở thành vật chủ của COS.
+
+Sau khi chuyển thành Đen, người chơi nhận đầy đủ quyền lợi và quyền hạn của phe Đen.
+
+4. Nếu người chơi đang là Trắng
+
+Nếu người nhận thư vẫn đang là Trắng, việc chấp nhận lời mời không khiến người chơi trở thành Đen ngay lập tức.
+
+Thay vào đó, người chơi phải trải qua quy trình tuyển dụng/tuân dụng của COS.
+
+Quy trình này bao gồm một chuỗi nhiệm vụ do tổ chức giao. Các nhiệm vụ có thể mang tính phản động, bạo động theo thiết kế của game.
+
+Luồng xử lý:
+
+Trắng → Chấp nhận lời mời → Thực hiện quy trình tuyển dụng → Hoàn thành toàn bộ nhiệm vụ → Sang lượt tiếp theo trở thành Đen.
+
+Người chơi chỉ chính thức trở thành thành viên phe Đen sau khi hoàn thành đầy đủ quy trình.
+
+5. Quyền lợi sau khi trở thành Đen
+
+Bất kể người chơi trở thành Đen bằng cách nào, sau khi chính thức gia nhập phe Đen, họ có cùng quyền lợi và quyền hạn như những người Đen khác.
+
+Đặc biệt, người chơi Đen nhận:
+
+120$ mỗi lượt chơi.
+
+Mức 120$/lượt là mức cố định, không giảm theo thời gian và không phụ thuộc vào thời điểm người chơi chấp nhận lời mời.
+
+Ngoài khoản tiền này, Đen có các quyền hạn của phe Đen theo cơ chế game, bao gồm khả năng nhận biết thành viên Trắng/Đen, phối hợp với những người Đen khác và tham gia vào các quyết định của phe Đen theo luật của game.
+
+6. Nguyên tắc quan trọng cho hệ thống game
+
+Hệ thống cần đảm bảo các quy tắc sau:
+
+Bức thư phải được thể hiện là lời mời từ một tổ chức ẩn danh, không trực tiếp tiết lộ COS nếu người chơi chưa biết danh tính tổ chức.
+Thư được lưu trong Inbox.
+Thư không có thời hạn.
+Thư không tự biến mất theo số lượt.
+Không có cơ chế giảm 3% tiền thưởng theo thời gian.
+Người chơi có thể từ chối ngay lập tức.
+Nếu chưa từ chối, người chơi có thể chấp nhận ở bất kỳ lượt nào sau đó.
+Nếu người chơi là Xám, chấp nhận lời mời → Đen ngay lập tức.
+Nếu người chơi là Trắng, chấp nhận lời mời → phải thực hiện quy trình tuyển dụng.
+Trắng chỉ trở thành Đen ở lượt tiếp theo sau khi hoàn thành toàn bộ quy trình tuyển dụng.
+Sau khi trở thành Đen, người chơi nhận 120$/lượt cố định.
+Không được áp dụng lại mức cũ 150$/lượt, mức 90$, thời hạn 50 lượt hoặc cơ chế giảm tiền theo lượt.
+Tóm tắt logic
+
+THƯ MỜI COS
+↓
+Inbox — không hết hạn
+↓
+Người chơi quyết định
+
+TỪ CHỐI
+→ Không gia nhập COS.
+
+CHẤP NHẬN + XÁM
+→ ĐEN NGAY LẬP TỨC
+→ 120$/lượt
+
+CHẤP NHẬN + TRẮNG
+→ QUY TRÌNH TUYỂN DỤNG
+→ Hoàn thành nhiệm vụ
+→ LƯỢT SAU: ĐEN
+→ 120$/lượt.
+
+------------------------------------------
+

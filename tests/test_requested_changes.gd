@@ -258,6 +258,7 @@ func _test_mission_actions_from_inbox_and_board() -> void:
 	var available_buttons := board._buttons(mission)
 	_assert(available_buttons.size() == 3 and not (available_buttons[0] as Button).disabled,
 		"nhiệm vụ đến từ INBOX cũng phải nhận được ngay trên Bảng nhiệm vụ")
+	_free_controls(available_buttons)
 
 	var board_order := {"kind": Game.ORDER_MISSION, "id": mission.id,
 		"act": Game.MISSION_ACCEPT}
@@ -284,6 +285,7 @@ func _test_mission_actions_from_inbox_and_board() -> void:
 	var completed_buttons := board._buttons(mission)
 	_assert(completed_buttons.size() == 2 and not (completed_buttons[0] as Button).disabled,
 		"nhiệm vụ hoàn thành phải có nút Nhận thưởng trên Bảng")
+	_free_controls(completed_buttons)
 	var before := actor.money
 	var claimed := Game._answer_mission(actor.id, {
 		"kind": Game.ORDER_MISSION, "id": mission.id, "act": Game.MISSION_CLAIM,
@@ -311,6 +313,7 @@ func _test_mission_actions_from_inbox_and_board() -> void:
 	var pending_share_buttons := board._buttons(mission)
 	_assert((pending_share_buttons[-1] as Button).disabled,
 		"nút chia sẻ phải mờ và khóa ngay khi bài đã được xếp đăng")
+	_free_controls(pending_share_buttons)
 	board.pending_shared.clear()
 
 	Game._publish(actor.id, share_order, 0)
@@ -318,6 +321,7 @@ func _test_mission_actions_from_inbox_and_board() -> void:
 	var shared_buttons := board._buttons(mission)
 	_assert((shared_buttons[-1] as Button).disabled,
 		"nút chia sẻ phải tiếp tục mờ và khóa sau khi bài đã đăng")
+	_free_controls(shared_buttons)
 	_assert(not Game.check_orders(actor, share_intent).get("ok", true),
 		"máy chủ phải từ chối chia sẻ lại nhiệm vụ đã đăng")
 	_assert(Mission.from_dict(mission.to_dict()).bubble_shared,
@@ -390,3 +394,8 @@ func _assert(condition: bool, message: String) -> void:
 		return
 	_failed = true
 	push_error("REQUESTED CHANGE TEST FAILED: %s" % message)
+
+
+func _free_controls(controls: Array) -> void:
+	for control: Control in controls:
+		control.free()
