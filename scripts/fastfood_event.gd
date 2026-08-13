@@ -328,6 +328,14 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 	if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
 		shown_paid = Cos.order_paid_seen(actor,
 			Cos.order_field_key(order_id, "quay", "tien"), shown_paid)
+	var cos_touched := (buyer != null and Cos.infected(buyer)) \
+		or (actor != null and Cos.infected(actor))
+	if cos_touched and mutation_field == Cos.ORDER_FIELD_PRICE and shown_paid == real_total:
+		shown_paid = real_total + 1
+	elif cos_touched and mutation_field == Cos.ORDER_FIELD_ITEM:
+		for i in shown_items.size():
+			shown_items[i] = Cos.ensure_different_order_item(shown_items[i], real_items[i], pool,
+				"%s:%d" % [order_id, i])
 
 	var who: String = raw.get("customer", "")
 	if who.is_empty():

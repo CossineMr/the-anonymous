@@ -35,10 +35,9 @@ extends RefCounted
 ## nào trong `Game.observe()`. Đường duy nhất để biết là tự đối chiếu với người
 ## khác, hoặc dùng dịch vụ Tự kiểm tra COS trong ReportCOS.
 
-## Khả năng COS chặn một luồng tin và đổi nó. Mỗi mẩu tin thử riêng một lần, nên
-## người bị nhiễm vừa nhận được tin đúng vừa nhận được tin sai, và không thể phát
-## hiện ra COS chỉ bằng cách soi một mẩu tin duy nhất.
-const INTERCEPT_CHANCE := 0.5
+## Thiết bị đã nhiễm thì COS chặn mọi luồng thông tin thuộc phạm vi của nó.
+## Giữ hằng số thay vì trả thẳng `true` để luật 100% được kiểm thử rõ ràng.
+const INTERCEPT_CHANCE := 1.0
 
 ## Khả năng một máy sạch dính COS trong một lượt, không do ai ra tay cả.
 const SEED_CHANCE := 0.04
@@ -182,14 +181,17 @@ static func _skew(rng: RandomNumberGenerator, low: float, high: float) -> float:
 ## Một khoản tiền như người này nhìn thấy: giá món trên ứng dụng, tiền thưởng
 ## trong thư, con số trên một đơn hàng.
 ##
-## Trả về đúng `real` khi máy sạch hoặc khi COS không chặn lần này. Số đã bẻ thì
-## luôn từ 1 $ trở lên — một món 0 $ không lừa được ai.
+## Trả về đúng `real` khi máy sạch. Máy nhiễm luôn bị chặn; số đã bẻ luôn từ
+## 1 $ trở lên — một món 0 $ không lừa được ai.
 static func price_seen(actor: Player, key: String, real: int) -> int:
 	if real <= 0 or not intercepts(actor, key):
 		return real
 	var rng := _rng(actor, key)
 	var shown := int(round(float(real) * (1.0 + _skew(rng, PRICE_SKEW_MIN, PRICE_SKEW_MAX))))
-	return maxi(shown, 1)
+	shown = maxi(shown, 1)
+	# Giá nhỏ có thể bị làm tròn về đúng giá gốc. COS đã chặn thì thông tin phải
+	# thật sự khác, không chỉ “trúng xác suất” trên giấy.
+	return shown if shown != real else real + 1
 
 
 ## Số tiền khách đã trả, như nó đọc được trên một đơn hàng.
@@ -204,7 +206,8 @@ static func order_paid_seen(actor: Player, key: String, real: int) -> int:
 		return real
 	var rng := _rng(actor, key)
 	var shown := int(round(float(real) * (1.0 + _skew(rng, PAID_SKEW_MIN, PAID_SKEW_MAX))))
-	return maxi(shown, 1)
+	shown = maxi(shown, 1)
+	return shown if shown != real else real + 1
 
 
 ## Món/đồ uống mà một đơn hàng ghi, như nó đọc được trên màn hình của `actor`.
@@ -226,6 +229,24 @@ static func order_dish_seen(actor: Player, key: String, real_id: String, pool: A
 	return String(choices[rng.randi_range(0, choices.size() - 1)])
 
 
+## Hai thiết bị nhiễm nối tiếp có thể cùng đổi một trường và lần thứ hai vô tình
+## đưa nó về giá trị ban đầu. Chọn lại theo khóa chung để kết quả cuối của luồng
+## vẫn chắc chắn khác dữ liệu gốc.
+static func ensure_different_order_item(shown_id: String, original_id: String,
+		pool: Array, key: String) -> String:
+	if shown_id != original_id:
+		return shown_id
+	var choices: Array = []
+	for id: Variant in pool:
+		if String(id) != original_id:
+			choices.append(id)
+	if choices.is_empty():
+		return shown_id
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("cos:chot:%d:%s:%d" % [Game.match_seed, key, Game.round_number])
+	return String(choices[rng.randi_range(0, choices.size() - 1)])
+
+
 ## Toạ độ mà một mẩu tin nhắc tới, như người này nhìn thấy.
 ##
 ## Toạ độ giả vẫn được cuộn về một ô CÓ THẬT trên bản đồ: người bị nhiễm phải tới
@@ -235,7 +256,10 @@ static func coord_seen(actor: Player, key: String, real: Vector2i) -> Vector2i:
 	if Game.board == null or not intercepts(actor, key):
 		return real
 	var rng := _rng(actor, key)
-	return Game.board.wrapped(real + Vector2i(_step(rng), _step(rng)))
+	var shown := Game.board.wrapped(real + Vector2i(_step(rng), _step(rng)))
+	if shown == real:
+		shown = Game.board.wrapped(real + Vector2i(COORD_SKEW_MIN, 0))
+	return shown
 
 
 ## Một bước đẩy trên một trục.
@@ -286,6 +310,22 @@ static func order_mutation_field(order_id: String) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("cos:don:truong:%d:%s:%d" % [Game.match_seed, order_id, Game.round_number])
 	return ORDER_FIELD_ITEM if rng.randi_range(0, 1) == 0 else ORDER_FIELD_PRICE
+
+
+## Thẻ đơn có khác dữ liệu gốc hay không. Chỉ các đơn đã đi qua lớp dựng COS mới
+## có trường `_cos_original_*`; hàm này dùng chung cho cả bốn cửa sổ làm việc và
+## cho bước kiểm tra bài đăng ở GameState.
+static func order_has_error(order: Dictionary) -> bool:
+	if order.has("_cos_original_items"):
+		if (order.get("items", []) as Array) != (order.get("_cos_original_items", []) as Array):
+			return true
+	elif order.has("_cos_original_item"):
+		var shown: String = order.get("dish", order.get("drink", ""))
+		if shown != String(order.get("_cos_original_item", shown)):
+			return true
+	if order.has("_cos_original_paid"):
+		return int(order.get("paid", 0)) != int(order.get("_cos_original_paid", 0))
+	return false
 
 
 # --- Đường dẫn đáng ngờ -----------------------------------------------------

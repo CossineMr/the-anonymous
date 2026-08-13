@@ -8,6 +8,7 @@ signal self_scan_requested()
 
 const HOME := "home"
 const SELF_SCAN := "self_scan"
+const SELF_SCAN_CONFIRM := "self_scan_confirm"
 const LIST := "list"
 const CONFIRM_COST := "confirm_cost"
 const CONFIRM_PENALTY := "confirm_penalty"
@@ -67,6 +68,7 @@ func _build() -> void:
 	match stage:
 		HOME: _build_home()
 		SELF_SCAN: _build_self_scan()
+		SELF_SCAN_CONFIRM: _build_self_scan_confirmation()
 		LIST: _build_list()
 		CONFIRM_COST: _build_cost_confirmation()
 		CONFIRM_PENALTY: _build_penalty_confirmation()
@@ -98,13 +100,16 @@ func _build_self_scan() -> void:
 			add_child(PhoneData.line(tr("Hồi chiêu · còn %d lượt") % (phone.cos_self_scan_available_round - Game.round_number), MUTED, 12, true))
 		elif scan_request_waiting:
 			add_child(PhoneData.line(tr("Đang gửi yêu cầu tự kiểm tra…"), MUTED, 12, true))
+		elif player.money < Game.SELF_SCAN_COST:
+			add_child(PhoneData.line(tr("Phí tự kiểm tra: %d $") % Game.SELF_SCAN_COST,
+				WARN, 12, true))
+			add_child(PhoneData.line(tr("Bạn chưa đủ tiền để sử dụng dịch vụ này."),
+				BAD, 11, true))
 		else:
-			add_child(_button(tr("Bắt đầu tự kiểm tra"), func() -> void:
-				registration.clear()
-				scan_request_waiting = true
-				_build()
-				self_scan_requested.emit()
-			))
+			add_child(PhoneData.line(tr("Phí tự kiểm tra: %d $") % Game.SELF_SCAN_COST,
+				WARN, 12, true))
+			add_child(_button(tr("Tiếp tục · %d $") % Game.SELF_SCAN_COST,
+				func() -> void: _go(SELF_SCAN_CONFIRM)))
 		if not phone.cos_self_scan_result.is_empty():
 			var latest: Dictionary = phone.cos_self_scan_result
 			add_child(PhoneData.line(tr("KẾT QUẢ GẦN NHẤT · LƯỢT %d") % int(latest.get("round", 0)), GOOD, 11, true))
@@ -112,6 +117,20 @@ func _build_self_scan() -> void:
 	if not registration.is_empty():
 		add_child(PhoneData.line(String(registration.get("text", "")), GOOD if registration.get("ok", false) else BAD, 11, true))
 	add_child(_button(tr("Quay lại ReportCOS"), func() -> void: _go(HOME)))
+
+
+func _build_self_scan_confirmation() -> void:
+	add_child(PhoneData.line(tr("XÁC NHẬN TỰ KIỂM TRA"), WARN, 15, true))
+	add_child(PhoneData.line(tr("Bạn sẽ thanh toán ngay %d $. Kết quả tự kiểm tra "
+		+ "được trả vào lượt tiếp theo.") % Game.SELF_SCAN_COST, TEXT, 12, true))
+	add_child(_button(tr("Xác nhận quét · %d $") % Game.SELF_SCAN_COST, func() -> void:
+		registration.clear()
+		scan_request_waiting = true
+		stage = SELF_SCAN
+		_build()
+		self_scan_requested.emit()
+	))
+	add_child(_button(tr("Huỷ"), func() -> void: _go(SELF_SCAN)))
 
 
 func _build_list() -> void:

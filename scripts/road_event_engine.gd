@@ -260,8 +260,40 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 		if action.get("id", "") == action_id:
 			if selected_actions.has(action_id):
 				return {"ok": false, "reason": "Bạn đã chọn hành động này rồi."}
+			if not conditions_met(action.get("conditions", []), actor,
+					actor.pending_road_event.get("tile", null), [], Game.round_number):
+				return {"ok": false, "reason": "Lựa chọn này không còn khả dụng."}
 			return {"ok": true, "reason": ""}
 	return {"ok": false, "reason": "Lựa chọn không thuộc biến cố đang diễn ra."}
+
+
+## Hành động an toàn khi hết giờ hoặc bản nháp từ máy khách đã lỗi thời. Ưu tiên
+## lựa chọn kết thúc biến cố để không giữ cả bàn ở trạng thái chờ thêm một lượt.
+func fallback_action(actor: Player) -> String:
+	if actor == null or actor.pending_road_event.is_empty():
+		return ""
+	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
+	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
+	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
+	var available: Array[Dictionary] = []
+	for action: Dictionary in selected_case.get("actions", []):
+		var action_id: String = action.get("id", "")
+		if action_id.is_empty() or selected_actions.has(action_id):
+			continue
+		if conditions_met(action.get("conditions", []), actor,
+			actor.pending_road_event.get("tile", null), [], Game.round_number):
+			available.append(action)
+	# Nếu có lối kết thúc không gây hậu quả thì đó là phương án ít bất ngờ nhất
+	# khi hệ thống buộc phải quyết định thay người chơi lúc hết giờ.
+	for action: Dictionary in available:
+		if not action.get("continue_event", false) \
+				and (action.get("effects", []) as Array).is_empty() \
+				and (action.get("outcomes", []) as Array).is_empty():
+			return encode_action(action.get("id", ""))
+	for action: Dictionary in available:
+		if not action.get("continue_event", false):
+			return encode_action(action.get("id", ""))
+	return encode_action(available[0].get("id", "")) if not available.is_empty() else ""
 
 
 func action_creates_task(actor: Player, action_id: String) -> bool:

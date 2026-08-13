@@ -14,6 +14,11 @@ func _ready() -> void:
 		== "Mission \"Ca trực\" — Jobs · In progress.")
 	assert(I18n.text("Vòng 7 · còn 12 giây để quyết định")
 		== "Round 7 · 12 seconds left to decide")
+	assert(I18n.text("Phí tự kiểm tra: 140 $") == "Self-scan fee: 140 $")
+	assert(I18n.text("Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE.")
+		== "Only an unshared order containing the wrong item can be posted to BUBBLE.")
+	assert(I18n.text("Cuối lượt bài sẽ lên BUBBLE công khai dưới tên bạn; khách hàng vẫn ẩn danh.")
+		== "At the end of the round, the post will go live publicly under your name; the customer remains anonymous.")
 	# Chuỗi lấy từ dữ liệu, không nằm trong bảng dịch UI viết tay.
 	assert(I18n.text("Trà đá") == "Iced tea")
 	assert(I18n.text("Trạm xe buýt") == "Bus station")
