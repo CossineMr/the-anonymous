@@ -7,10 +7,13 @@ func _ready() -> void:
 	_test_cos_changes_only_one_field()
 	_test_order_sharing_rules()
 	_test_road_event_stale_choice_fallback()
+	_test_all_road_event_cards()
 	_test_reportcos_self_scan()
 	_test_player_reporting()
 	_test_execution_overtime_can_end_early()
 	_test_anonymous_filter()
+	_test_mission_actions_from_inbox_and_board()
+	_test_overlay_click_closes_windows()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -119,6 +122,43 @@ func _test_road_event_stale_choice_fallback() -> void:
 		"phương án tự phục hồi của biến cố phải hợp lệ trước khi thực thi")
 
 
+func _test_all_road_event_cards() -> void:
+	Game.start_game([{"id": "road-card", "name": "Người xem thẻ"}], 20260817, 11)
+	var actor: Player = Game.players["road-card"]
+	var bubble_actions := 0
+	for definition: Dictionary in Game.road_events.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			actor.pending_road_event = {
+				"event_id": definition.get("id", ""),
+				"case_id": event_case.get("id", ""),
+				"tile": actor.coord,
+				"status": RoadEventEngine.STATUS_WAITING,
+				"selected_actions": [],
+			}
+			var shown := RoadEventPresenter.with_decide_later(
+				Game.road_events.pending_page(actor), "later")
+			var choices: Array = shown.get("choices", [])
+			_assert(not choices.is_empty()
+				and (choices[-1] as Dictionary).get("label", "") == "Quyết định sau",
+				"mọi thẻ road event phải có lựa chọn Quyết định sau")
+			var shown_ids: Array[String] = []
+			for choice: Dictionary in choices:
+				shown_ids.append(choice.get("id", ""))
+			for action: Dictionary in event_case.get("actions", []):
+				if not Game.road_events._action_posts_to_bubble(action):
+					continue
+				bubble_actions += 1
+				var action_id: String = action.get("id", "")
+				_assert(not shown_ids.has(action_id),
+					"thẻ road event vẫn còn lựa chọn chia sẻ BUBBLE: %s/%s/%s" % [
+						definition.get("id", ""), event_case.get("id", ""), action_id])
+				_assert(not Game.road_events.check_action(actor,
+					Game.road_events.encode_action(action_id)).get("ok", true),
+					"máy chủ vẫn nhận lựa chọn BUBBLE đã gỡ")
+	_assert(bubble_actions > 0,
+		"dữ liệu road event phải có hành động BUBBLE cũ để test xác nhận đã gỡ")
+
+
 func _test_execution_overtime_can_end_early() -> void:
 	Game.phase = Game.Phase.EXECUTING
 	Game.execution_base_seconds = 3.0
@@ -173,6 +213,82 @@ func _test_anonymous_filter() -> void:
 	_assert(filtered.size() == 1 and filtered[0].get("id", "") == "anon",
 		"tag Anonymous phải chỉ giữ bài đăng ẩn danh")
 	social.free()
+
+
+func _test_mission_actions_from_inbox_and_board() -> void:
+	Game.start_game([{"id": "mission-ui", "name": "Người nhận việc"}], 20260818, 11)
+	var actor: Player = Game.players["mission-ui"]
+	var letter := Inbox._open(actor, {
+		"id": "npc-job", "from": "Người giao việc", "subject": "Đi bộ thử",
+		"body": "Đi qua một ô.", "goal": {"kind": Inbox.GOAL_WALK, "count": 1},
+		"reward": {"money": 25}, "deadline": 3,
+	}, Inbox.KIND_QUEST, Game.round_number)
+	actor.mail.push_front(letter)
+	var mission := Inbox.mission_of(actor, letter)
+	_assert(mission != null, "thư nhiệm vụ phải tạo thẻ tương ứng trên bảng")
+
+	var board := MissionBoard.new()
+	board.setup(actor)
+	var available_buttons := board._buttons(mission)
+	_assert(available_buttons.size() == 3 and not (available_buttons[0] as Button).disabled,
+		"nhiệm vụ đến từ INBOX cũng phải nhận được ngay trên Bảng nhiệm vụ")
+
+	var board_order := {"kind": Game.ORDER_MISSION, "id": mission.id,
+		"act": Game.MISSION_ACCEPT}
+	var mail_order := {"kind": Game.ORDER_MAIL, "id": letter.get("id", ""),
+		"act": Inbox.ACT_ACCEPT}
+	var duplicate := TurnIntent.wait_turn()
+	duplicate.orders.assign([board_order, mail_order])
+	_assert(not Game.check_orders(actor, duplicate).get("ok", true),
+		"không được xác nhận cùng một nhiệm vụ ở INBOX và Bảng trong một lượt")
+	_assert(MatchDraftQueries.pending_mail([board_order], actor).get(letter.get("id", ""), "")
+		== Inbox.ACT_ACCEPT,
+		"bấm ở Bảng phải khóa ngay nút của cùng nhiệm vụ trong INBOX")
+	_assert(MatchDraftQueries.pending_missions([mail_order], actor).get(mission.id, "")
+		== Game.MISSION_ACCEPT,
+		"bấm ở INBOX phải khóa ngay nút của cùng nhiệm vụ trên Bảng")
+
+	var accepted := Game._answer_mission(actor.id, board_order)
+	_assert(accepted.get("ok", false) and mission.status == Mission.Status.ACTIVE
+		and letter.get("state", "") == Inbox.STATE_ACCEPTED,
+		"xác nhận từ Bảng phải đồng bộ trạng thái nhiệm vụ về INBOX")
+	Missions.set_progress(actor, mission.id, mission.target)
+	Missions.settle(actor)
+	Inbox.sync(actor)
+	var completed_buttons := board._buttons(mission)
+	_assert(completed_buttons.size() == 2 and not (completed_buttons[0] as Button).disabled,
+		"nhiệm vụ hoàn thành phải có nút Nhận thưởng trên Bảng")
+	var before := actor.money
+	var claimed := Game._answer_mission(actor.id, {
+		"kind": Game.ORDER_MISSION, "id": mission.id, "act": Game.MISSION_CLAIM,
+	})
+	_assert(claimed.get("ok", false) and actor.money == before + 25
+		and mission.status == Mission.Status.CLAIMED
+		and letter.get("state", "") == Inbox.STATE_CLAIMED,
+		"nhận thưởng từ Bảng phải trao thưởng và khép lá thư tương ứng")
+	board.free()
+
+
+func _test_overlay_click_closes_windows() -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+
+	var board := MissionBoard.new()
+	add_child(board)
+	board.setup(Player.create("board-close", "Board Close", Player.NO_JOB, Vector2i.ZERO))
+	board.show_board()
+	board._on_dim_input(click)
+	_assert(not board.is_open(), "bấm ngoài Bảng nhiệm vụ phải đóng cửa sổ")
+	board.free()
+
+	var pocket := PocketWindow.new()
+	add_child(pocket)
+	pocket.setup(Player.create("pocket-close", "Pocket Close", Player.NO_JOB, Vector2i.ZERO))
+	pocket.show_bag()
+	pocket._on_dim_input(click)
+	_assert(not pocket.is_open(), "bấm ngoài Túi đồ/Nhật ký phải đóng cửa sổ")
+	pocket.free()
 
 
 func _test_player_reporting() -> void:

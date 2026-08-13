@@ -9,6 +9,21 @@ static func _tr(source: String) -> String:
 	return TranslationServer.translate(source)
 
 
+## Mọi thẻ road event đều có cùng lối tạm đóng, bất kể dữ liệu của từng case có
+## bao nhiêu hành động. Đây là lựa chọn UI nên không ghi vào JSON hay gửi tới
+## máy chủ như một hành động gameplay.
+static func with_decide_later(page: Dictionary, pick_id: String) -> Dictionary:
+	var shown := page.duplicate(true)
+	var choices: Array = (shown.get("choices", []) as Array).duplicate(true)
+	choices.append({
+		"id": pick_id,
+		"label": "Quyết định sau",
+		"desc": "Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.",
+	})
+	shown["choices"] = choices
+	return shown
+
+
 static func effect_summary(effects: Array) -> String:
 	var parts: PackedStringArray = []
 	for effect: Dictionary in effects:

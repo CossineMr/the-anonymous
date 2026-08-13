@@ -137,6 +137,8 @@ func _ready() -> void:
 	var dim := ColorRect.new()
 	dim.color = DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(_on_dim_input)
 	add_child(dim)
 
 	# Canh giữa bằng CenterContainer chứ không tự tính lề: cửa sổ này lúc dựng
@@ -190,6 +192,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
+		accept_event()
+		close()
+
+
+## Lớp nền mờ chỉ lộ ra ngoài khung; bấm trái vào đó thì đóng túi/nhật ký.
+func _on_dim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		close()
 

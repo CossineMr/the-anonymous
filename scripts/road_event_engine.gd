@@ -119,6 +119,10 @@ func pending_page(actor: Player) -> Dictionary:
 	var choices: Array[Dictionary] = []
 	var selected_actions: Array = pending.get("selected_actions", [])
 	for action: Dictionary in selected_case.get("actions", []):
+		# Road event không còn cho đăng bài lên BUBBLE. Lọc theo hiệu ứng thay vì
+		# theo tên/id để mọi thẻ hiện tại và thẻ bổ sung sau này cùng tuân một luật.
+		if _action_posts_to_bubble(action):
+			continue
 		if selected_actions.has(action.get("id", "")):
 			continue
 		if conditions_met(action.get("conditions", []), actor, pending.get("tile", null), [], 0):
@@ -316,6 +320,9 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
 	for action: Dictionary in selected_case.get("actions", []):
 		if action.get("id", "") == action_id:
+			if _action_posts_to_bubble(action):
+				return {"ok": false, "reason":
+					"Lựa chọn đăng lên BUBBLE đã được gỡ khỏi biến cố trên đường."}
 			if selected_actions.has(action_id):
 				return {"ok": false, "reason": "Bạn đã chọn hành động này rồi."}
 			if not conditions_met(action.get("conditions", []), actor,
@@ -336,7 +343,8 @@ func fallback_action(actor: Player) -> String:
 	var available: Array[Dictionary] = []
 	for action: Dictionary in selected_case.get("actions", []):
 		var action_id: String = action.get("id", "")
-		if action_id.is_empty() or selected_actions.has(action_id):
+		if action_id.is_empty() or selected_actions.has(action_id) \
+				or _action_posts_to_bubble(action):
 			continue
 		if conditions_met(action.get("conditions", []), actor,
 			actor.pending_road_event.get("tile", null), [], Game.round_number):
@@ -352,6 +360,24 @@ func fallback_action(actor: Player) -> String:
 		if not action.get("continue_event", false):
 			return encode_action(action.get("id", ""))
 	return encode_action(available[0].get("id", "")) if not available.is_empty() else ""
+
+
+## Một lựa chọn có đăng bài trực tiếp hoặc qua một kết quả ngẫu nhiên/đặc quyền
+## nghề nghiệp hay không. Dùng chung cho trang hiển thị, kiểm tra phía máy chủ và
+## phương án tự chọn lúc hết giờ để lựa chọn đã gỡ không lọt qua đường nào khác.
+func _action_posts_to_bubble(action: Dictionary) -> bool:
+	for effect: Dictionary in action.get("effects", []):
+		if effect.get("type", "") == "bubble_post":
+			return true
+	for outcome: Dictionary in action.get("outcomes", []):
+		for effect: Dictionary in outcome.get("effects", []):
+			if effect.get("type", "") == "bubble_post":
+				return true
+	var bonus: Dictionary = action.get("profession_bonus", {})
+	for effect: Dictionary in bonus.get("effects", []):
+		if effect.get("type", "") == "bubble_post":
+			return true
+	return false
 
 
 func action_creates_task(actor: Player, action_id: String) -> bool:

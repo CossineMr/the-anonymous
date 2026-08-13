@@ -35,6 +35,7 @@ const EN := {
 	"Thoát game": "Quit the game",
 	"Đóng": "Close",
 	"Tính sau": "Decide later",
+	"Quyết định sau": "Decide later",
 	"Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.":
 		"Close this window for now. The incident will remain pending.",
 

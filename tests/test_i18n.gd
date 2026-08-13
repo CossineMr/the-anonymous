@@ -7,6 +7,7 @@ func _ready() -> void:
 	I18n.set_locale("en")
 	assert(I18n.text("Ngôn ngữ") == "Language")
 	assert(I18n.text("Tính sau") == "Decide later")
+	assert(I18n.text("Quyết định sau") == "Decide later")
 	assert(I18n.text("Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.")
 		== "Close this window for now. The incident will remain pending.")
 	assert(I18n.text("Kết thúc lượt") == "End turn")

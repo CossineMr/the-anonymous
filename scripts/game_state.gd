@@ -844,18 +844,25 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 					return post_check
 			ORDER_MAIL:
 				# Mỗi bức thư chỉ trả lời một lần trong một lượt: bấm nhận rồi lại
-				# bấm từ chối thì hai câu trả lời chọi nhau.
-				if answered.has(id):
+				# bấm từ chối thì hai câu trả lời chọi nhau. Thư giao nhiệm vụ và
+				# thẻ tương ứng trên Bảng nhiệm vụ dùng chung một khóa.
+				var letter := Inbox.find(actor, id)
+				var mail_mission_id: String = letter.get("mission", "")
+				var mail_key := "mission::%s" % mail_mission_id \
+					if not mail_mission_id.is_empty() else "mail::%s" % id
+				if answered.has(mail_key):
 					return {"ok": false, "reason": "Bức thư này bạn đã trả lời trong lượt rồi."}
-				answered[id] = true
+				answered[mail_key] = true
 				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
 				if not mail_check["ok"]:
 					return mail_check
 			ORDER_MISSION:
-				# Một nhiệm vụ cũng chỉ được trả lời một lần trong một lượt.
-				if answered.has(id):
+				# Một nhiệm vụ cũng chỉ được trả lời một lần trong một lượt, kể cả
+				# lần bấm kia đến từ chính lá thư đã giao nó.
+				var mission_key := "mission::%s" % id
+				if answered.has(mission_key):
 					return {"ok": false, "reason": "Nhiệm vụ này bạn đã trả lời trong lượt rồi."}
-				answered[id] = true
+				answered[mission_key] = true
 				var mission_check := check_mission_act(actor, id, entry.get("act", ""))
 				if not mission_check["ok"]:
 					return mission_check
@@ -1778,20 +1785,32 @@ func _answer_mission(player_id: String, entry: Dictionary) -> Dictionary:
 	var mission := Missions.find(actor, mission_id)
 	var title := mission.title
 	var text := ""
-	match act:
-		MISSION_ACCEPT:
-			Missions.accept(actor, mission_id, round_number)
-			text = "Bạn đã nhận nhiệm vụ: %s." % title
-		MISSION_ABANDON:
-			Missions.remove(actor, mission_id)
-			text = "Bạn đã bỏ qua nhiệm vụ: %s." % title
-		MISSION_CLAIM:
-			var paid := Missions.claim(actor, mission_id)
-			if not paid["ok"]:
-				return {"player": player_id, "kind": "mission", "ok": false,
-					"text": paid["reason"]}
-			text = "Đã xong: %s.%s" % [title,
-				"" if String(paid["text"]).is_empty() else " %s" % paid["text"]]
+	# Nếu thẻ do INBOX giao, xử lý qua chính lá thư để trạng thái/reply của cả hai
+	# giao diện đổi cùng lúc. Nhiệm vụ giao trực tiếp vẫn đi lối Missions bên dưới.
+	var source_letter := Inbox.find(actor, mission.source_id)
+	if not source_letter.is_empty():
+		var inbox_act := Inbox.ACT_ACCEPT
+		match act:
+			MISSION_ABANDON:
+				inbox_act = Inbox.ACT_DECLINE
+			MISSION_CLAIM:
+				inbox_act = Inbox.ACT_CLAIM
+		text = Inbox.answer(actor, source_letter.get("id", ""), inbox_act, round_number)
+	else:
+		match act:
+			MISSION_ACCEPT:
+				Missions.accept(actor, mission_id, round_number)
+				text = "Bạn đã nhận nhiệm vụ: %s." % title
+			MISSION_ABANDON:
+				Missions.remove(actor, mission_id)
+				text = "Bạn đã bỏ qua nhiệm vụ: %s." % title
+			MISSION_CLAIM:
+				var paid := Missions.claim(actor, mission_id)
+				if not paid["ok"]:
+					return {"player": player_id, "kind": "mission", "ok": false,
+						"text": paid["reason"]}
+				text = "Đã xong: %s.%s" % [title,
+					"" if String(paid["text"]).is_empty() else " %s" % paid["text"]]
 	# Việc này có thể là việc một bức thư đã nhờ, nên hộp thư phải nghe ngóng theo.
 	Inbox.sync(actor)
 	return {

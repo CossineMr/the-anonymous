@@ -88,7 +88,7 @@ func _init() -> void:
 	_assert(actor.pending_road_event.is_empty(), "biến cố đã giải quyết phải rời pending state")
 	_assert(actor.completed_road_events.has("robbery"), "lịch sử hoàn thành phải được lưu")
 
-	_test_bubble_action_stays_open(engine, board)
+	_test_bubble_actions_are_removed(engine)
 	_test_travel_specific_events(engine, board)
 	_test_event_tasks_and_penalties(engine, board)
 	_test_updated_definitions(engine)
@@ -108,36 +108,50 @@ func _assert(condition: bool, message: String) -> void:
 	push_error("ROAD EVENT TEST FAILED: %s" % message)
 
 
-func _test_bubble_action_stays_open(engine: RoadEventEngine, board: Board) -> void:
+func _test_bubble_actions_are_removed(engine: RoadEventEngine) -> void:
 	var actor := Player.create("bubble-test", "Bubble Test", Player.NO_JOB, Vector2i.ZERO)
+	var removed := 0
+	for definition: Dictionary in engine.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			actor.pending_road_event = {
+				"event_id": definition.get("id", ""),
+				"case_id": event_case.get("id", ""),
+				"tile": actor.coord,
+				"status": RoadEventEngine.STATUS_WAITING,
+				"selected_actions": [],
+			}
+			var page := engine.pending_page(actor)
+			var shown_ids: Array[String] = []
+			for choice: Dictionary in page.get("choices", []):
+				shown_ids.append(choice.get("id", ""))
+				_assert(not String(choice.get("desc", "")).is_empty(),
+					"trang biến cố phải chuyển mô tả tới giao diện cho mọi lựa chọn")
+			for action: Dictionary in event_case.get("actions", []):
+				if not engine._action_posts_to_bubble(action):
+					continue
+				removed += 1
+				var action_id: String = action.get("id", "")
+				_assert(not shown_ids.has(action_id),
+					"lựa chọn BUBBLE không được hiện trên thẻ: %s/%s/%s" % [
+						definition.get("id", ""), event_case.get("id", ""), action_id])
+				_assert(not engine.check_action(actor, engine.encode_action(action_id)).get(
+					"ok", true), "máy chủ không được nhận lựa chọn BUBBLE đã gỡ")
+	_assert(removed > 0, "bộ dữ liệu thử phải có lựa chọn BUBBLE để kiểm tra")
+
 	actor.pending_road_event = {
 		"event_id": "flood", "case_id": "flooded_road", "tile": actor.coord,
 		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
 	}
-	var page := engine.pending_page(actor)
-	for choice: Dictionary in page.get("choices", []):
-		_assert(not String(choice.get("desc", "")).is_empty(),
-			"trang biến cố phải chuyển mô tả tới giao diện cho mọi lựa chọn")
-	var before := actor.reputation
-	var feed: Array = []
-	var posted := engine.resolve_action(actor, engine.encode_action("warn"), board, feed,
-		2, 4242)
-	_assert(posted.get("ok", false) and not posted.get("resolved", true),
-		"đăng Bubble phải giữ biến cố mở")
-	_assert(not actor.pending_road_event.is_empty(),
-		"sau bài Bubble vẫn phải còn các hành động khác")
-	_assert(actor.reputation == before + 5, "cảnh báo ngập phải cộng 5 uy tín")
-	_assert(feed.size() == 1, "hành động Bubble phải tạo đúng một bài đăng")
-	_assert(not engine.check_action(actor, engine.encode_action("warn")).get("ok", true),
-		"không được đăng lặp lại cùng một hành động")
+	var page := RoadEventPresenter.with_decide_later(engine.pending_page(actor), "later")
+	var choices: Array = page.get("choices", [])
+	var later: Dictionary = choices[-1] if not choices.is_empty() else {}
+	_assert(later.get("id", "") == "later"
+		and later.get("label", "") == "Quyết định sau",
+		"mọi thẻ road event phải được bổ sung lựa chọn Quyết định sau")
 	var fallback := engine.fallback_action(actor)
 	_assert(engine.decode_action(fallback) in ["wait", "another_way"]
 		and engine.check_action(actor, fallback).get("ok", false),
-		"hết giờ phải tự chọn một hành động hợp lệ có thể kết thúc biến cố")
-	var closed := engine.resolve_action(actor, engine.encode_action("another_way"), board,
-		feed, 3, 4242)
-	_assert(closed.get("resolved", false) and actor.pending_road_event.is_empty(),
-		"một hành động thường phải kết thúc biến cố")
+		"hết giờ phải tự chọn một hành động hợp lệ không đăng BUBBLE")
 
 
 func _test_travel_specific_events(engine: RoadEventEngine, board: Board) -> void:

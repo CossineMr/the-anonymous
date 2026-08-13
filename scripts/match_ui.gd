@@ -371,7 +371,7 @@ func _on_tile_clicked(coord: Vector2i) -> void:
 	_refresh_info()
 	_rebuild_actions()
 	# Pending event chỉ được tạo khi người chơi đã dừng tại ô phát sinh. Bấm lại
-	# ô mình đang đứng sẽ mở khung sau khi họ đã chọn "Tính sau".
+	# ô mình đang đứng sẽ mở khung sau khi họ đã chọn "Quyết định sau".
 	var pending_tile: Variant = _viewer.pending_road_event.get("tile", null)
 	var clicked_pending: bool = coord == _viewer.coord or (pending_tile is Vector2i \
 		and coord == pending_tile)
@@ -1083,7 +1083,7 @@ func _placed_lines() -> Array:
 ## Những việc trên BUBBLE và trong hộp thư đã bấm trong lượt này nhưng chưa tới
 ## Giai đoạn Thực thi: mã thư hoặc mã bài -> việc đã chọn.
 func _pending_mail() -> Dictionary:
-	return MatchDraftQueries.pending_mail(_orders)
+	return MatchDraftQueries.pending_mail(_orders, _viewer)
 
 
 ## Những việc trên bảng nhiệm vụ đã trả lời trong lượt này nhưng chưa tới Giai
@@ -1868,18 +1868,11 @@ func _reopen_road_event() -> void:
 	_event.show_page(_road_event_page())
 
 
-## Trang trình bày thêm một lựa chọn thuần UI. "Tính sau" không phải action
+## Trang trình bày thêm một lựa chọn thuần UI. "Quyết định sau" không phải action
 ## gameplay: nó chỉ đóng khung, không xóa pending event và không chốt lượt.
 func _road_event_page() -> Dictionary:
-	var page := Game.road_events.pending_page(_viewer)
-	var choices: Array = (page.get("choices", []) as Array).duplicate(true)
-	choices.append({
-		"id": PICK_ROAD_LATER,
-		"label": "Tính sau",
-		"desc": "Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.",
-	})
-	page["choices"] = choices
-	return page
+	return RoadEventPresenter.with_decide_later(
+		Game.road_events.pending_page(_viewer), PICK_ROAD_LATER)
 
 
 ## Tên của lựa chọn đang được chọn dở cho biến cố, để nhắc lại ở hàng nút của
@@ -2126,7 +2119,9 @@ func _on_round_executed(results: Array) -> void:
 			if not result.get("defer_notice_until_stopped", false):
 				_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "road_event_action":
-			_open_result("Kết quả biến cố", result.get("text", ""), false)
+			# Kết quả biến cố chỉ được ghi ở bảng thông tin. Không mở modal
+			# "Incident results" chặn toàn bộ bàn ô sau mỗi lựa chọn nữa.
+			_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "school":
 			_show_event_result(result)
 		elif result.get("kind", "") == "sports":
