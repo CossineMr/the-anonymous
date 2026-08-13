@@ -830,14 +830,18 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 					return {"ok": false, "reason":
 						"Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % POST_LIMIT}
 				var source_key := ""
-				if not String(entry.get("receipt_id", "")).is_empty():
+				var duplicate_reason := "Thông tin đơn này đã được xếp đăng trong lượt."
+				if not String(entry.get("mission_id", "")).is_empty():
+					source_key = "mission_share:%s" % entry.get("mission_id", "")
+					duplicate_reason = "Nhiệm vụ này đã được xếp chia sẻ trong lượt."
+				elif not String(entry.get("receipt_id", "")).is_empty():
 					source_key = "receipt:%s" % entry.get("receipt_id", "")
 				elif not String(entry.get("staff_order_id", "")).is_empty():
 					source_key = "staff:%s:%s" % [entry.get("staff_order_scope", ""),
 						entry.get("staff_order_id", "")]
 				if not source_key.is_empty():
 					if answered.has(source_key):
-						return {"ok": false, "reason": "Thông tin đơn này đã được xếp đăng trong lượt."}
+						return {"ok": false, "reason": duplicate_reason}
 					answered[source_key] = true
 				var post_check := _check_post(actor, entry)
 				if not post_check["ok"]:
@@ -943,6 +947,12 @@ func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictio
 ## Soát một bài sắp đăng: người chơi chỉ kể được về nơi mình đã thấy, và bài
 ## chép từ nhật ký thì phải có chữ.
 func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
+	var mission_id: String = entry.get("mission_id", "")
+	if not mission_id.is_empty():
+		var mission := Missions.find(actor, mission_id)
+		if mission == null or mission.bubble_shared:
+			return {"ok": false, "reason": "Nhiệm vụ này đã được chia sẻ lên BUBBLE."}
+
 	var receipt_id: String = entry.get("receipt_id", "")
 	if not receipt_id.is_empty():
 		var receipt := _shareable_receipt(actor, receipt_id)
@@ -1468,6 +1478,11 @@ func execute_round(all_intents: Dictionary) -> Array:
 ## dạng nào — có ghi kèm rồi giấu đi thì máy nào cũng đọc ra được.
 func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 	var actor: Player = players[player_id]
+	var mission_id: String = entry.get("mission_id", "")
+	if not mission_id.is_empty():
+		var mission := Missions.find(actor, mission_id)
+		if mission != null:
+			mission.bubble_shared = true
 	var receipt_id: String = entry.get("receipt_id", "")
 	if not receipt_id.is_empty():
 		var receipt := _shareable_receipt(actor, receipt_id)

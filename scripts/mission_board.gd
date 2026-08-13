@@ -85,6 +85,10 @@ var player: Player
 ## nữa.
 var pending: Dictionary = {}
 
+## Những việc đã xếp chia sẻ trong lượt nhưng bài chưa được đăng ở cuối lượt.
+## Tách khỏi `pending` vì nhận/bỏ/nhận thưởng và chia sẻ là hai hành động độc lập.
+var pending_shared: Dictionary = {}
+
 ## Lượt đang bị khoá: hết giờ suy nghĩ hoặc đã chốt quyết định. Lúc ấy bảng vẫn
 ## đọc được, chỉ không bấm được nữa.
 var locked: bool = false
@@ -450,7 +454,7 @@ func _buttons(mission: Mission) -> Array[Button]:
 		var waiting := _paper_button(_pending_text(pending[mission.id]), Callable(), true)
 		waiting.disabled = true
 		buttons.append(waiting)
-		buttons.append(_share_button(mission.id))
+		buttons.append(_share_button(mission))
 		return buttons
 
 	match mission.status:
@@ -465,15 +469,17 @@ func _buttons(mission: Mission) -> Array[Button]:
 			buttons.append(_answer_button(
 				tr("Nhận thưởng") if reward.is_empty() else tr("Nhận thưởng · %s") % reward,
 				mission.id, Game.MISSION_CLAIM))
-	buttons.append(_share_button(mission.id))
+	buttons.append(_share_button(mission))
 	return buttons
 
 
-## Nút chia sẻ một việc lên BUBBLE — luôn có mặt, bất kể việc đang ở trạng thái
-## nào, giống nút chia sẻ thẻ đơn ở bốn màn làm việc.
-func _share_button(mission_id: String) -> Button:
-	return _paper_button(tr("Chia sẻ lên BUBBLE"), func() -> void:
-		shared.emit.call_deferred(mission_id))
+## Nút chia sẻ luôn có mặt, nhưng mờ đi và không nhận thêm cú bấm sau khi việc đã
+## được xếp đăng trong lượt hoặc đã thật sự xuất hiện trên BUBBLE.
+func _share_button(mission: Mission) -> Button:
+	var button := _paper_button(tr("Chia sẻ lên BUBBLE"), func() -> void:
+		shared.emit.call_deferred(mission.id))
+	button.disabled = locked or mission.bubble_shared or pending_shared.has(mission.id)
+	return button
 
 
 func _pending_text(act: String) -> String:

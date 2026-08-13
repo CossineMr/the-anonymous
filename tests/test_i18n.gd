@@ -21,6 +21,10 @@ func _ready() -> void:
 	assert(I18n.text("Phí tự kiểm tra: 140 $") == "Self-scan fee: 140 $")
 	assert(I18n.text("Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE.")
 		== "Only an unshared order containing the wrong item can be posted to BUBBLE.")
+	assert(I18n.text("Nhiệm vụ này đã được chia sẻ lên BUBBLE.")
+		== "This mission has already been shared on BUBBLE.")
+	assert(I18n.text("Nhiệm vụ này đã được xếp chia sẻ trong lượt.")
+		== "This mission is already queued to be shared this turn.")
 	assert(I18n.text("Cuối lượt bài sẽ lên BUBBLE công khai dưới tên bạn; khách hàng vẫn ẩn danh.")
 		== "At the end of the round, the post will go live publicly under your name; the customer remains anonymous.")
 	# Chuỗi lấy từ dữ liệu, không nằm trong bảng dịch UI viết tay.

@@ -292,6 +292,36 @@ func _test_mission_actions_from_inbox_and_board() -> void:
 		and mission.status == Mission.Status.CLAIMED
 		and letter.get("state", "") == Inbox.STATE_CLAIMED,
 		"nhận thưởng từ Bảng phải trao thưởng và khép lá thư tương ứng")
+
+	var share_order := {
+		"kind": Game.ORDER_POST, "id": "", "post": Game.POST_LOG,
+		"anon": false, "where": false, "text": "Chia sẻ nhiệm vụ thử.",
+		"mission_id": mission.id,
+	}
+	var share_intent := TurnIntent.wait_turn()
+	share_intent.orders.assign([share_order])
+	_assert(Game.check_orders(actor, share_intent).get("ok", false),
+		"nhiệm vụ chưa chia sẻ phải được phép xếp đăng lên BUBBLE")
+	var duplicate_share := TurnIntent.wait_turn()
+	duplicate_share.orders.assign([share_order, share_order.duplicate(true)])
+	_assert(not Game.check_orders(actor, duplicate_share).get("ok", true),
+		"không được xếp cùng một nhiệm vụ lên BUBBLE hai lần trong một lượt")
+
+	board.pending_shared = MatchDraftQueries.pending_mission_shares([share_order])
+	var pending_share_buttons := board._buttons(mission)
+	_assert((pending_share_buttons[-1] as Button).disabled,
+		"nút chia sẻ phải mờ và khóa ngay khi bài đã được xếp đăng")
+	board.pending_shared.clear()
+
+	Game._publish(actor.id, share_order, 0)
+	_assert(mission.bubble_shared, "đăng bài phải đánh dấu nhiệm vụ đã chia sẻ")
+	var shared_buttons := board._buttons(mission)
+	_assert((shared_buttons[-1] as Button).disabled,
+		"nút chia sẻ phải tiếp tục mờ và khóa sau khi bài đã đăng")
+	_assert(not Game.check_orders(actor, share_intent).get("ok", true),
+		"máy chủ phải từ chối chia sẻ lại nhiệm vụ đã đăng")
+	_assert(Mission.from_dict(mission.to_dict()).bubble_shared,
+		"trạng thái đã chia sẻ phải còn nguyên khi lưu và dựng lại nhiệm vụ")
 	board.free()
 
 

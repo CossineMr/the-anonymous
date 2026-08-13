@@ -1486,6 +1486,8 @@
   "Đã bấm, gửi đi cuối lượt": "Clicked, sent at the end of the turn",
   "Đã canh lửa %d lần trong ca này.": "Watched the %d fire several times during this shift.",
   "Đã chia sẻ lên BUBBLE.": "Shared on BUBBLE.",
+  "Nhiệm vụ này đã được chia sẻ lên BUBBLE.": "This mission has already been shared on BUBBLE.",
+  "Nhiệm vụ này đã được xếp chia sẻ trong lượt.": "This mission is already queued to be shared this turn.",
   "Đã chọn: %s": "Selected: %s",
   "Đã chốt ca": "Shift ended",
   "Đã ghi nhận. Từ giờ bạn sẽ nhận được thư của chúng tôi thường xuyên hơn — và sẽ dần hiểu vì sao chúng tôi phải viết theo kiểu này.": "Noted. From now on you will receive our letters more often — and will gradually understand why we have to write this way.",

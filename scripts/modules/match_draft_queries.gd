@@ -28,6 +28,20 @@ static func pending_history_posts(orders: Array) -> Dictionary:
 	return out
 
 
+## Những nhiệm vụ đã được xếp đăng lên BUBBLE trong bản nháp của lượt hiện tại.
+## Dữ liệu nhiệm vụ chỉ được chốt ở Giai đoạn Thực thi, nên UI đọc bảng này để
+## khoá nút ngay sau cú bấm xác nhận chia sẻ.
+static func pending_mission_shares(orders: Array) -> Dictionary:
+	var out := {}
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") != TurnOrderKinds.POST:
+			continue
+		var mission_id: String = entry.get("mission_id", "")
+		if not mission_id.is_empty():
+			out[mission_id] = true
+	return out
+
+
 static func goods_cost(orders: Array, viewer: Player) -> int:
 	var total := 0
 	for entry: Dictionary in orders:

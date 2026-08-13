@@ -100,6 +100,10 @@ var mandatory: bool = false
 var rewarded: bool = false
 var penalized: bool = false
 
+## Nhiệm vụ đã được người chơi chia sẻ lên BUBBLE chưa. Đây là chốt vĩnh viễn:
+## một nhiệm vụ chỉ được đăng đúng một lần, bất kể công khai hay ẩn danh.
+var bubble_shared: bool = false
+
 ## Người chơi đã mở bảng nhìn thấy việc này chưa. Việc vừa được giao thì chưa,
 ## và chấm báo trên biểu tượng bảng nhiệm vụ đếm đúng những cái chưa ấy — nhận
 ## được việc mới mà bảng thì nằm im một chỗ, không có cái chấm thì chẳng ai biết
@@ -187,6 +191,7 @@ func to_dict() -> Dictionary:
 		"mandatory": mandatory,
 		"rewarded": rewarded,
 		"penalized": penalized,
+		"bubble_shared": bubble_shared,
 		"seen": seen,
 	}
 
@@ -217,5 +222,6 @@ static func from_dict(data: Dictionary) -> Mission:
 	mission.mandatory = bool(data.get("mandatory", false))
 	mission.rewarded = bool(data.get("rewarded", false))
 	mission.penalized = bool(data.get("penalized", false))
+	mission.bubble_shared = bool(data.get("bubble_shared", false))
 	mission.seen = bool(data.get("seen", false))
 	return mission

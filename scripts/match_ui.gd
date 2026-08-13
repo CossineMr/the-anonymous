@@ -167,6 +167,7 @@ var _share_order_id: String = ""
 ## Nội dung của một bài kể lại việc trên bảng nhiệm vụ — cùng lý do chốt sẵn
 ## với `_share_order_text`.
 var _share_mission_text: String = ""
+var _share_mission_id: String = ""
 
 ## Gói lượt thuê vừa bấm trên bảng giá nhà trọ, để bảng xác nhận biết đang hỏi
 ## về gói nào. Chỉ sống giữa hai trang cửa sổ ấy; con số thật đi theo quyết định
@@ -981,6 +982,11 @@ func _on_mission_shared(mission_id: String) -> void:
 	var mission := Missions.find(_viewer, mission_id)
 	if mission == null:
 		return
+	if mission.bubble_shared or MatchDraftQueries.pending_mission_shares(_orders).has(mission_id):
+		_notice = "Nhiệm vụ này đã được chia sẻ lên BUBBLE."
+		_refresh()
+		return
+	_share_mission_id = mission_id
 	_share_mission_text = "Việc \"%s\" — %s · %s." % [
 		mission.title, Missions.source_text(mission), Missions.status_text(mission)]
 	_event_page = PAGE_POST_MISSION
@@ -1000,8 +1006,17 @@ func _on_mission_shared(mission_id: String) -> void:
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một việc trên bảng nhiệm vụ.
 func _submit_mission_share(pick: String) -> void:
 	var text := _share_mission_text
+	var mission_id := _share_mission_id
+	_share_mission_text = ""
+	_share_mission_id = ""
 	_close_event()
-	if text.is_empty():
+	if text.is_empty() or mission_id.is_empty():
+		return
+	var mission := Missions.find(_viewer, mission_id)
+	if mission == null or mission.bubble_shared \
+			or MatchDraftQueries.pending_mission_shares(_orders).has(mission_id):
+		_notice = "Nhiệm vụ này đã được chia sẻ lên BUBBLE."
+		_refresh()
 		return
 	var order := {
 		"kind": Game.ORDER_POST,
@@ -1010,6 +1025,7 @@ func _submit_mission_share(pick: String) -> void:
 		"anon": pick == PICK_SHARE_ANON,
 		"where": false,
 		"text": text,
+		"mission_id": mission_id,
 	}
 	if not _queue_order_entry(order):
 		return
@@ -2262,6 +2278,7 @@ func _refresh() -> void:
 	# Bảng nhiệm vụ phải kể đúng trạng thái ván ngay khi có gì đó đổi: tiến độ
 	# nhích một nấc là con số trên bảng đổi theo, không chờ mở lại mới thấy.
 	_missions.pending = _pending_missions()
+	_missions.pending_shared = MatchDraftQueries.pending_mission_shares(_orders)
 	_missions.locked = _is_locked()
 	_missions.refresh()
 	_refresh_board_button()
