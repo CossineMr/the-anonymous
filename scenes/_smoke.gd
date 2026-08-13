@@ -4100,7 +4100,7 @@ func _check_history() -> void:
 	assert(walk_time != mine, "Hai việc khác nhau trong cùng lượt không được trùng giờ")
 
 
-## COS: toạ độ trong bài đăng, hai đường lây, và đường gỡ ở Trung tâm An toàn Mạng.
+## COS: toạ độ trong bài đăng, hai đường lây, và đường gỡ trong ReportCOS.
 ##
 ## Phần tiền của COS đã được soi ở màn quán ăn và ở ứng dụng Ngon Go; chỗ này lo
 ## nốt những mảnh còn lại.
@@ -4217,30 +4217,15 @@ func _check_cos() -> void:
 	assert(replay_at == caught_at, "Cùng hạt giống thì mọi máy phải gieo trúng cùng một lượt")
 
 	var an2: Player = Game.players["p1"]
-	print("\n=== COS: TRUNG TÂM AN TOÀN MẠNG NÓI THẬT, VÀ GỠ ĐƯỢC ===")
+	print("\n=== COS: REPORTCOS TỰ KIỂM TRA Ở LƯỢT KẾ TIẾP ===")
 	an = an2
-	an.money = 1000
-	# Chưa đi rà thì phòng kỹ thuật không nhận máy — cái nút gỡ mà tự sáng lên là
-	# nó tố cáo máy đang nhiễm, mà người bị nhiễm thì không được báo gì cả.
-	assert(not CyberEvent.has_report(an), "Chưa rà thì chưa có phiếu")
-	var locked := CyberEvent.resolve_clean(an)
-	assert(not locked["ok"] and Cos.infected(an), "Chưa có phiếu thì chưa gỡ được")
-	var found := CyberEvent.resolve_check(an, Game.round_number)
-	print("  rà máy nhiễm -> tìm thấy=%s, phiếu=%s"
-		% [found["found"], CyberEvent.has_report(an)])
-	assert(found["found"] and CyberEvent.has_report(an),
-		"Máy nhiễm thì trung tâm phải nói thật là có")
-	var purse := an.money
-	var cleaned := CyberEvent.resolve_clean(an)
-	print("  gỡ COS -> %s, ví %d -> %d $" % [cleaned["ok"], purse, an.money])
-	assert(cleaned["ok"] and not Cos.infected(an), "Gỡ xong thì máy phải sạch")
-	assert(an.money == purse - CyberEvent.clean_fee(), "Gỡ xong thì trừ đúng phí")
-	assert(not CyberEvent.has_report(an),
-		"Phiếu phải hết giá trị cùng lúc với con COS nó nói về")
-	# Và máy sạch thì trung tâm cũng nói thật đúng như vậy.
-	var clean_check := CyberEvent.resolve_check(an, Game.round_number)
-	assert(not clean_check["found"], "Máy sạch thì trung tâm phải nói là sạch")
-	assert(not CyberEvent.has_report(an), "Rà máy sạch thì không sinh ra phiếu nào")
+	var registered := Game.request_self_scan(an.id)
+	assert(registered["ok"], "Yêu cầu tự kiểm tra phải được ghi nhận")
+	assert(Cos.infected(an), "Đăng ký không được gỡ COS ngay trong lượt hiện tại")
+	Game.phase = Game.Phase.EXECUTING
+	Game.begin_next_round()
+	assert(not Cos.infected(an), "Lượt sau ReportCOS phải phát hiện và gỡ COS")
+	assert(not an.phone.cos_self_scan_result.is_empty(), "Kết quả phải được lưu trong ReportCOS")
 	Readout.clear()
 
 

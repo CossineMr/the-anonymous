@@ -400,12 +400,21 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for i in order_count(actor, rng):
 		var entry: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		var original_drink: String = entry.get("id", "")
 		var order_id := "cafe%d" % i
 		var price := int(entry.get("price", 0))
 		var paid := price
 		if actor != null:
-			paid = Cos.order_paid_seen(actor,
-				Cos.order_field_key(order_id, "quay", "tien"), paid)
+			if Cos.order_mutation_field(order_id) == Cos.ORDER_FIELD_PRICE:
+				paid = Cos.order_paid_seen(actor,
+					Cos.order_field_key(order_id, "quay", "tien"), paid)
+			else:
+				var ids: Array = []
+				for drink: Dictionary in pool:
+					ids.append(drink.get("id", ""))
+				entry = entry.duplicate()
+				entry["id"] = Cos.order_dish_seen(actor,
+					Cos.order_field_key(order_id, "quay", "mon"), original_drink, ids)
 		out.append({
 			"id": order_id,
 			"drink": entry.get("id", ""),
@@ -414,6 +423,8 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 			"color": index_color(i),
 			"price": price,
 			"paid": maxi(paid, 0),
+			"_cos_original_item": original_drink,
+			"_cos_original_paid": price,
 			"served": "",
 		})
 	return out
@@ -440,18 +451,22 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 	var order_id: String = raw.get("id", "")
 	var shown_paid := int(raw.get("paid", official * qty))
 	var shown_drink := real_drink
+	var mutation_field := Cos.ORDER_FIELD_PRICE if shown_paid != official * qty \
+		else Cos.order_mutation_field(order_id)
 	var pool: Array = []
 	for entry: Dictionary in drinks():
 		pool.append(entry.get("id", ""))
 	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
-	if buyer != null:
+	if buyer != null and mutation_field == Cos.ORDER_FIELD_PRICE:
 		shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
 			shown_paid)
+	elif buyer != null:
 		shown_drink = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
 			shown_drink, pool)
-	if actor != null:
+	if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
 		shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
 			shown_paid)
+	elif actor != null:
 		shown_drink = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
 			shown_drink, pool)
 	return {
@@ -462,6 +477,8 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 		"customer": who,
 		"price": official,
 		"paid": maxi(shown_paid, 0),
+		"_cos_original_item": real_drink,
+		"_cos_original_paid": official * qty,
 		"served": "",
 	}
 

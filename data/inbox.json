@@ -6,20 +6,6 @@
       "from": "Đội ngũ FLOW",
       "subject": "Bản cập nhật 3.2: hộp thư INBOX",
       "body": "Từ bản này, mọi thư gửi riêng cho bạn đều nằm ở mục INBOX. Mục BUBBLE vẫn giữ nguyên: đó là chỗ người trong thành phố đăng công khai cho tất cả cùng đọc.\n\nMột lưu ý: FLOW không kiểm duyệt thư của người gửi bên thứ ba và cũng không xác minh danh tính của họ. Ai gửi gì tới hộp thư của bạn là chuyện của họ; nhận lời hay không là chuyện của bạn."
-    },
-    {
-      "id": "sys_event",
-      "round": 24,
-      "from": "Ban Truyền thông Thành phố",
-      "subject": "Tuần lễ Kiểm chứng Thông tin",
-      "body": "Thành phố mở Tuần lễ Kiểm chứng Thông tin. Trong tuần này, mọi bài đăng có dẫn nguồn rõ ràng đều được ưu tiên hiển thị, còn tin chưa kiểm chứng sẽ bị hạ xuống cuối bảng.\n\nTòa soạn Báo chí và Trung tâm An toàn Mạng mở cửa cho người dân tới hỏi trực tiếp."
-    },
-    {
-      "id": "sys_scam",
-      "round": 32,
-      "from": "Trung tâm An toàn Mạng",
-      "subject": "Cảnh báo: thư giả danh cơ quan nhà nước",
-      "body": "Gần đây xuất hiện nhiều thư tự xưng là cơ quan nhà nước, hứa trả một khoản tiền lớn cho những việc rất nhỏ. Cơ quan nhà nước không bao giờ thuê người dân làm việc qua hộp thư cá nhân.\n\nNếu một bức thư trả công cao bất thường cho một việc dễ bất thường, hãy đọc lại nó thêm một lần nữa."
     }
   ],
 
@@ -33,16 +19,6 @@
       "needs": "cos_contacted",
       "goal": {"kind": "visit", "target": "newsroom"},
       "reward": {"money": 150, "reputation": 2},
-      "deadline": 4
-    },
-    {
-      "id": "q_safety",
-      "from": "Người gửi ẩn danh",
-      "subject": "Trung tâm ấy còn mở cửa chứ?",
-      "body": "Có người nói Trung tâm An toàn Mạng đã đóng cửa từ tuần trước. Có người lại vừa đi qua đó hôm kia và thấy đèn vẫn sáng.\n\nTôi trả tiền cho một câu trả lời của người đã đứng trước cửa, không phải của người nghe kể lại.",
-      "min_round": 3,
-      "goal": {"kind": "visit", "target": "cyber_safety_center"},
-      "reward": {"money": 130, "reputation": 1},
       "deadline": 4
     },
     {

@@ -406,17 +406,25 @@ static func dress_order(actor: Player, raw: Dictionary,
 	# từ lúc họ bấm đặt trong Ngon Go — xem `GameState._queue_delivery()`.
 	var shown_paid := int(raw.get("paid", official * qty))
 	var shown_dish := real_dish
+	# Giá người mua đã trả có thể đã bị COS bẻ ngay trên Ngon Go. Khi đó đơn này
+	# đã dùng hết "một loại thông tin" được phép đổi, nên không được đổi thêm món.
+	var mutation_field := Cos.ORDER_FIELD_PRICE if shown_paid != official * qty \
+		else Cos.order_mutation_field(order_id)
 	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
 	if buyer != null:
-		shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
-			shown_paid)
-		shown_dish = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
-			shown_dish, menu())
+		if mutation_field == Cos.ORDER_FIELD_PRICE:
+			shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
+				shown_paid)
+		else:
+			shown_dish = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
+				shown_dish, menu())
 	if actor != null:
-		shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
-			shown_paid)
-		shown_dish = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
-			shown_dish, menu())
+		if mutation_field == Cos.ORDER_FIELD_PRICE:
+			shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
+				shown_paid)
+		else:
+			shown_dish = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
+				shown_dish, menu())
 	return {
 		"id": order_id,
 		"dish": shown_dish,
@@ -425,6 +433,8 @@ static func dress_order(actor: Player, raw: Dictionary,
 		"customer": who,
 		"official": official,
 		"paid": maxi(shown_paid, 0),
+		"_cos_original_item": real_dish,
+		"_cos_original_paid": official * qty,
 		# Nhân viên đã xử lý đơn này chưa, và đã bỏ món gì vào hộp.
 		"take": TAKE_NONE,
 		"served": "",

@@ -149,54 +149,6 @@
       ]
     },
     {
-      "id": "cyber_safety_center",
-      "name": "Trung tâm An toàn Mạng",
-      "short": "trung tâm an toàn mạng",
-      "abbr": "MẠNG",
-      "color": "#5b9dd9",
-      "icon": "res://art/CONSTRUCTION/CYBER_SECURITY CENTER_icon.png",
-      "image": "res://art/CONSTRUCTION/CYBER_SECURITY_CENTER.png",
-      "description": "Sảnh chính mang đậm không khí khoa học công nghệ, hiện đại với ánh sáng tự nhiên và cây xanh. Các nhân viên an ninh mạng làm việc tập trung, chuyên nghiệp tại các trạm điều khiển thông minh.",
-      "actions": [
-        {
-          "id": "check_attack_signs",
-          "label": "Kiểm tra dấu hiệu tấn công mạng",
-          "icon": "shield",
-          "description": "Rà soát thiết bị và tài khoản của bạn để tìm dấu hiệu bị xâm nhập.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "verify_link_or_app",
-          "label": "Xác minh ứng dụng hoặc đường dẫn đáng ngờ",
-          "icon": "link",
-          "description": "Gửi một đường dẫn hoặc ứng dụng để trung tâm đối chiếu danh sách rủi ro.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "read_security_alerts",
-          "label": "Xem cảnh báo bảo mật",
-          "icon": "alert",
-          "description": "Đọc các cảnh báo bảo mật đang có hiệu lực trong thành phố.",
-          "jobs": [],
-          "requires_flags": [],
-          "requires_statuses": []
-        },
-        {
-          "id": "analyze_malware",
-          "label": "Phân tích mã độc",
-          "icon": "bug",
-          "description": "Nhờ phòng kỹ thuật bóc tách mẫu mã độc bạn đang giữ.",
-          "jobs": [],
-          "requires_flags": ["has_malware_sample"],
-          "requires_statuses": []
-        }
-      ]
-    },
-    {
       "id": "hospital",
       "name": "Bệnh viện",
       "short": "bệnh viện",

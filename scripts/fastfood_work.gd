@@ -604,8 +604,7 @@ func _on_pick_order(order_id: String) -> void:
 ## Thả gói hàng lên một thẻ đơn. Không kiểm xem có đúng đơn không — thả nhầm thẻ
 ## là giao nhầm khách, y như bên Quán ăn.
 ##
-## Giao hết đơn KHÔNG tự động chốt ca nữa — xem chú thích tương ứng ở
-## `RestaurantWork._on_dish_served()`.
+## Giao đơn cuối tự động chốt ca — xem `RestaurantWork._on_dish_served()`.
 func _on_parcel_dropped(order_id: String) -> void:
 	if packed.is_empty() or served.has(order_id):
 		return
@@ -614,6 +613,8 @@ func _on_parcel_dropped(order_id: String) -> void:
 	if current == order_id:
 		current = ""
 	refresh()
+	if is_done():
+		finish.call_deferred()
 
 
 # --- Vẽ lại ------------------------------------------------------------------
