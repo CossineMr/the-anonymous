@@ -30,8 +30,8 @@ var events: Array[Dictionary] = []
 ##
 ## Danh sách này không đi vào observe()/UI: nhìn lên bản đồ thì ô ngập, ô cháy
 ## hay ô mất điện trông y hệt mọi ô khác. Người chơi vẽ lộ trình xuyên qua chúng
-## mà không hay biết, và chỉ tới Giai đoạn Thực thi, khi quân cờ đặt chân lên,
-## chuyến đi mới bị cắt ngang — xem `RoadEventEngine.trace_route()`.
+## mà không hay biết. Khi thực thi, chỉ Ngập tự cắt đường; các biến cố khác tuân
+## theo `stop_travel` của tình huống đã bốc — xem `RoadEventEngine.try_trigger()`.
 var states: Array[String] = []
 
 ## Tối đa hai record { event_id, probability } được RoadEventEngine gắn khi dựng bàn.

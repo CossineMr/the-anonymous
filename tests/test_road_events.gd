@@ -5,7 +5,8 @@ var _failed := false
 
 func _init() -> void:
 	var engine := RoadEventEngine.load_default()
-	_assert(engine.definitions.size() == 10, "phải nạp đủ 10 Event Definition")
+	_assert(engine.definitions.size() == 9, "phải nạp đủ 9 Event Definition")
+	_assert(engine.event_definition("rumor").is_empty(), "biến cố tin đồn đã bị gỡ")
 
 	var board := Board.custom(11, 4242, Catalog.shared())
 	engine.configure_board(board, 4242)
@@ -14,6 +15,10 @@ func _init() -> void:
 		for x in board.size:
 			var tile := board.tile_at(Vector2i(x, y))
 			_assert(tile.road_event_configs.size() <= 2, "mỗi ô chỉ có tối đa hai biến cố")
+			for config: Dictionary in tile.road_event_configs:
+				if config.get("event_id", "") == "robbery":
+					_assert(is_equal_approx(float(config.get("probability", -1.0)), 0.12),
+						"mọi ô robbery phải dùng xác suất 12%")
 			if tile.states.has("FLOODED"):
 				flooded = tile
 
@@ -32,10 +37,11 @@ func _init() -> void:
 		var out_trip := engine.trace_route(flooded.coord, [blocked], board)
 		_assert((out_trip["path"] as Array).is_empty() and out_trip.get("stopped", false),
 			"đi ra theo lối bị nước cuốn thì không rời được ô")
-		# Còn đi VÀO ô ngập thì bước vào được, rồi kẹt lại ngay tại đó.
+		# Việc bước VÀO ô ngập được trace trọn vẹn; case `flooded_road` mới là
+		# nguồn quyết định cắt hành trình trong RoadEventEngine/Game.
 		var into := engine.trace_route(blocked, [flooded.coord], board)
-		_assert(into.get("stopped", false) and (into["path"] as Array) == [flooded.coord],
-			"đi vào ô ngập phải dừng lại đúng tại ô đó")
+		_assert(not into.get("stopped", false) and (into["path"] as Array) == [flooded.coord],
+			"trace_route không được thay quyền quyết định stop_travel của case")
 	else:
 		_assert(false, "bàn test phải sinh ít nhất một ô ngập")
 
@@ -51,22 +57,22 @@ func _init() -> void:
 		_assert((clear_trip["path"] as Array).size() == clear_path.size(),
 			"lộ trình không gặp trạng thái nào phải đi trọn vẹn")
 
-	# Ô cháy nằm giữa đường: chuyến đi dừng lại đúng tại đó, những ô phía sau coi
-	# như chưa từng được đi tới.
+	# Các biến cố không có `stop_travel` không được cắt lộ trình chỉ vì trạng thái
+	# ô của chúng. Hỏa hoạn và mất điện đều phải cho phép đi xuyên qua.
 	var burning := board.tile_at(clear_path[0])
 	burning.states = ["FIRE"]
 	var burnt_trip := engine.trace_route(clear_from, clear_path, board)
-	_assert(burnt_trip.get("stopped", false) and (burnt_trip["path"] as Array) == [clear_path[0]],
-		"gặp ô cháy giữa đường thì chuyến đi dừng lại ngay tại ô đó")
+	_assert(not burnt_trip.get("stopped", false)
+		and (burnt_trip["path"] as Array) == clear_path,
+		"hỏa hoạn không có stop_travel phải cho phép đi xuyên qua")
 	burning.states = []
 
-	# Mất điện cũng là hiểm họa chỉ lộ khi đặt chân tới, kể cả ban đầu người chơi
-	# đã chọn một đích xa hơn ô đó.
 	var dark := board.tile_at(clear_path[0])
 	dark.states = ["POWER_OUTAGE"]
 	var dark_trip := engine.trace_route(clear_from, clear_path, board)
-	_assert(dark_trip.get("stopped", false) and (dark_trip["path"] as Array) == [clear_path[0]],
-		"gặp ô mất điện giữa đường thì chuyến đi dừng lại ngay tại ô đó")
+	_assert(not dark_trip.get("stopped", false)
+		and (dark_trip["path"] as Array) == clear_path,
+		"mất điện không có stop_travel phải cho phép đi xuyên qua")
 	dark.states = []
 
 	var actor := Player.create("p1", "Người thử", Player.NO_JOB, Vector2i.ZERO)
@@ -86,6 +92,7 @@ func _init() -> void:
 	_test_travel_specific_events(engine, board)
 	_test_event_tasks_and_penalties(engine, board)
 	_test_updated_definitions(engine)
+	_test_robbery_money_percentage(engine, board)
 
 	if _failed:
 		quit(1)
@@ -138,16 +145,21 @@ func _test_travel_specific_events(engine: RoadEventEngine, board: Board) -> void
 	board.tile_at(second).road_event_configs = []
 	var rider := Player.create("jam-car", "Jam Car", Player.NO_JOB, start)
 	var jam := engine.try_trigger(rider, [first, second], board, [], 4, 4242, true)
-	_assert(jam.get("case_id", "") == "jam_car" and jam.get("stop_travel", false),
-		"kẹt xe ViVu phải chọn case xe và chặn giữa lộ trình")
-	_assert(jam.get("tile", Vector2i(-1, -1)) == first,
-		"ViVu phải dừng đúng ô kẹt xe")
+	_assert(jam.is_empty() and rider.pending_road_event.is_empty(),
+		"đi ngang qua biến cố thường không được mở khung sự kiện")
+	_assert(rider.marked_road_events.has(first),
+		"đi ngang qua phải ghi nhớ đúng ô để đặt dấu chấm than")
+	var stopped_jam := engine.try_trigger(rider, [first], board, [], 5, 4242, true)
+	_assert(stopped_jam.get("case_id", "") == "jam_car"
+		and not rider.marked_road_events.has(first),
+		"quay lại dừng ở ô đã đánh dấu phải mở đúng tình huống đã bốc")
 
 	board.tile_at(first).states = ["POWER_OUTAGE"]
 	board.tile_at(first).road_event_configs = [{"event_id": "power_outage", "probability": 1.0}]
 	var passer := Player.create("power-pass", "Power Pass", Player.NO_JOB, start)
-	_assert(engine.try_trigger(passer, [first, second], board, [], 5, 4242).is_empty(),
-		"đi qua ô mất điện không được kích hoạt hiệu ứng")
+	_assert(engine.try_trigger(passer, [first, second], board, [], 5, 4242).is_empty()
+		and passer.marked_road_events.has(first),
+		"đi qua ô mất điện chỉ được đánh dấu, chưa được hiển thị")
 	var stopper := Player.create("power-stop", "Power Stop", Player.NO_JOB, start)
 	_assert(not engine.try_trigger(stopper, [first], board, [], 5, 4242).is_empty(),
 		"dừng tại ô mất điện phải kích hoạt biến cố")
@@ -198,10 +210,51 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 			ghost_probability = float(config.get("probability", 0.0))
 	_assert(is_equal_approx(ghost_probability, 0.05), "xác suất gặp ma phải là 5%")
 
+	var robbery_probability := 0.0
+	for config: Dictionary in engine.pool:
+		if config.get("event_id", "") == "robbery":
+			robbery_probability = float(config.get("probability", 0.0))
+			_assert(not config.has("probabilities"),
+				"robbery must not be split into probability tiers")
+	_assert(is_equal_approx(robbery_probability, 0.12),
+		"robbery probability must always be 12%")
+
+	var blackout: Dictionary = engine._case_by_id(
+		engine.event_definition("power_outage"), "blackout")
+	var blackout_actions: Array = blackout.get("actions", [])
+	var skip_action: Dictionary = blackout_actions[0] if not blackout_actions.is_empty() else {}
+	_assert(skip_action.get("id", "") == "ignore"
+		and skip_action.get("name", "") == "Bỏ qua và tiếp tục di chuyển"
+		and (skip_action.get("effects", []) as Array).is_empty(),
+		"power outage must offer a no-stun continue action")
+
 	var accident: Dictionary = engine.event_definition("traffic_accident")
 	var involved: Dictionary = engine._case_by_id(accident, "involved")
 	_assert((involved.get("actions", []) as Array).size() == 2,
 		"gặp tai nạn chỉ còn Tự xử lý và Đi viện")
+	_assert(involved.get("stop_travel", false),
+		"tình huống Gặp tai nạn phải buộc dừng hành trình")
+	var witness: Dictionary = engine._case_by_id(accident, "witness")
+	_assert(not witness.get("stop_travel", false),
+		"tình huống Chứng kiến tai nạn phải cho phép đi xuyên qua")
+	var witness_ignore: Dictionary = {}
+	for action: Dictionary in witness.get("actions", []):
+		if action.get("id", "") == "ignore":
+			witness_ignore = action
+	_assert(witness_ignore.get("name", "") == "Không quan tâm",
+		"Chứng kiến tai nạn phải có hành động Không quan tâm")
+	_assert(witness_ignore.get("effects", []) == [{"type": "modify_reputation", "amount": -10}],
+		"Không quan tâm phải trừ 10 uy tín và không gây choáng")
+	var flood: Dictionary = engine._case_by_id(engine.event_definition("flood"), "flooded_road")
+	_assert(flood.get("stop_travel", false), "ngập lụt phải buộc dừng hành trình")
+	for definition: Dictionary in engine.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			if event_case.get("stop_travel", false):
+				_assert(definition.get("id", "") == "flood" or (definition.get("id", "") \
+					== "traffic_accident" and event_case.get("id", "") == "involved"),
+					"chỉ flood và traffic_accident/involved được phép buộc dừng")
+	_assert(ResourceLoader.exists("res://exclamation.png"),
+		"ảnh exclamation.png dùng để đánh dấu biến cố phải nạp được")
 	var mugged: Dictionary = engine._case_by_id(engine.event_definition("robbery"), "mugged")
 	var chase: Dictionary = (mugged.get("actions", []) as Array)[0]
 	var chase_preview := engine._action_preview(preview_actor, chase)
@@ -212,3 +265,13 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 	var escort: Dictionary = (lost_elder.get("actions", []) as Array)[0]
 	_assert(engine._action_preview(preview_actor, escort).contains("Nhận một nhiệm vụ"),
 		"mô tả hành động tạo nhiệm vụ phải báo trước cho người chơi")
+
+
+func _test_robbery_money_percentage(engine: RoadEventEngine, board: Board) -> void:
+	var actor := Player.create("robbery-money-test", "Robbery Money Test", Player.NO_JOB,
+		Vector2i.ZERO)
+	actor.money = 500
+	var mugged: Dictionary = engine._case_by_id(engine.event_definition("robbery"), "mugged")
+	engine._apply_effects(actor, mugged.get("initial_effects", []), board, [], 1, 4242,
+		"robbery", "", {})
+	_assert(actor.money == 100, "bị cướp trấn áp phải mất 80% số tiền hiện có")

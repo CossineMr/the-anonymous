@@ -34,6 +34,9 @@ const EN := {
 	"Hướng dẫn chơi": "How to play",
 	"Thoát game": "Quit the game",
 	"Đóng": "Close",
+	"Tính sau": "Decide later",
+	"Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.":
+		"Close this window for now. The incident will remain pending.",
 
 	# Bảng vào ván
 	"Tạo phòng rồi gửi mã cho người cùng chơi.":

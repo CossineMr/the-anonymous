@@ -123,6 +123,7 @@ var _walk_notice: String = ""
 
 ## Trang sự kiện đang mở, chuỗi rỗng nếu cửa sổ đang đóng.
 var _event_page: String = ""
+const PICK_ROAD_LATER := "__road_event_later"
 var _road_action_pending: String = ""
 
 ## Hành động biến cố đang được chọn nhưng chưa chốt lượt, chuỗi rỗng nếu chưa
@@ -343,10 +344,12 @@ func _on_tile_clicked(coord: Vector2i) -> void:
 	_pin(coord)
 	_refresh_info()
 	_rebuild_actions()
-	# Dấu chấm than của biến cố nằm ngay trên quân cờ của mình, nên bấm đúng ô
-	# mình đang đứng lúc còn biến cố chưa xong là mở lại cửa sổ để xem hoặc đổi
-	# lựa chọn — kể cả khi đã chọn một lần rồi, miễn là lượt chưa thật sự chốt.
-	if coord == _viewer.coord and not _viewer.pending_road_event.is_empty() \
+	# Pending event chỉ được tạo khi người chơi đã dừng tại ô phát sinh. Bấm lại
+	# ô mình đang đứng sẽ mở khung sau khi họ đã chọn "Tính sau".
+	var pending_tile: Variant = _viewer.pending_road_event.get("tile", null)
+	var clicked_pending: bool = coord == _viewer.coord or (pending_tile is Vector2i \
+		and coord == pending_tile)
+	if clicked_pending and not _viewer.pending_road_event.is_empty() \
 			and not Game.has_confirmed(_viewer.id) and not _event.is_open():
 		_reopen_road_event()
 
@@ -1229,6 +1232,10 @@ func _close_event() -> void:
 ## quyết định của lượt; lựa chọn chỉ để xem tiếp thì đổi trang tại chỗ.
 func _on_event_choice(pick: String) -> void:
 	if _event_page == "road_event":
+		if pick == PICK_ROAD_LATER:
+			_close_event()
+			_refresh()
+			return
 		if Game.road_events.action_creates_task(_viewer, pick):
 			_road_action_pending = pick
 			_event_page = "road_event_confirm"
@@ -1250,7 +1257,7 @@ func _on_event_choice(pick: String) -> void:
 		else:
 			_road_action_pending = ""
 			_event_page = "road_event"
-			_event.show_page(Game.road_events.pending_page(_viewer))
+			_event.show_page(_road_event_page())
 		return
 	# Cửa sổ hỏi đăng bài dùng chung khung với sự kiện, nhưng lựa chọn của nó
 	# không dính gì tới trường học nên tách ra xử lý trước.
@@ -1806,9 +1813,9 @@ func _submit_event(intent: TurnIntent) -> void:
 
 
 ## Chọn một hành động cho biến cố đang chờ, nhưng CHƯA chốt lượt: chỉ ghi làm
-## bản nháp rồi đóng cửa sổ, quay lại bản đồ. Dấu chấm than trên quân cờ vẫn
-## còn đó — bấm lại vào quân cờ là mở đúng cửa sổ này ra để đổi ý, cho tới khi
-## người chơi bấm "Xác nhận" hoặc hết giờ suy nghĩ.
+## bản nháp rồi đóng cửa sổ, quay lại bản đồ. Bong bóng cạnh quân cờ chuyển từ
+## dấu chấm than sang dấu ba chấm; bấm lại ô đang đứng để mở cửa sổ và đổi ý,
+## cho tới khi người chơi bấm "Xác nhận" hoặc hết giờ suy nghĩ.
 func _draft_road_event(action_id: String) -> void:
 	_road_event_choice = action_id
 	_road_action_pending = ""
@@ -1821,7 +1828,21 @@ func _draft_road_event(action_id: String) -> void:
 ## hay chưa chọn gì cả.
 func _reopen_road_event() -> void:
 	_event_page = "road_event"
-	_event.show_page(Game.road_events.pending_page(_viewer))
+	_event.show_page(_road_event_page())
+
+
+## Trang trình bày thêm một lựa chọn thuần UI. "Tính sau" không phải action
+## gameplay: nó chỉ đóng khung, không xóa pending event và không chốt lượt.
+func _road_event_page() -> Dictionary:
+	var page := Game.road_events.pending_page(_viewer)
+	var choices: Array = (page.get("choices", []) as Array).duplicate(true)
+	choices.append({
+		"id": PICK_ROAD_LATER,
+		"label": "Tính sau",
+		"desc": "Tạm đóng khung này; biến cố vẫn chờ bạn xử lý.",
+	})
+	page["choices"] = choices
+	return page
 
 
 ## Tên của lựa chọn đang được chọn dở cho biến cố, để nhắc lại ở hàng nút của
@@ -2171,7 +2192,7 @@ func _on_round_started(round_number: int) -> void:
 	var notice: Dictionary = Game.round_notices.get(_viewer.id, {})
 	if not _viewer.pending_road_event.is_empty():
 		_event_page = "road_event"
-		_event.show_page(Game.road_events.pending_page(_viewer))
+		_event.show_page(_road_event_page())
 	elif not notice.is_empty():
 		_open_result(notice.get("title", ""), notice.get("text", ""), false,
 			notice.get("label", "Đóng"))
@@ -2204,6 +2225,7 @@ func _refresh() -> void:
 	_refresh_info()
 	_refresh_players()
 	_rebuild_actions()
+	_board_view.road_event_action_selected = not _road_event_choice.is_empty()
 	_board_view.refresh()
 	# Điện thoại chỉ đọc lại ở đây chứ không theo bảng thông tin: nội dung trong
 	# máy đổi theo lượt, không đổi theo việc đang xem ô nào.

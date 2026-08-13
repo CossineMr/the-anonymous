@@ -242,6 +242,11 @@ var pending_road_event: Dictionary = {}
 var event_history: Array[Dictionary] = []
 var completed_road_events: Array[String] = []
 
+## Biến cố không buộc dừng mà nhân vật đã đi ngang qua nhưng chưa dừng lại để
+## xem. Khóa là tọa độ ô, giá trị giữ event/case đã bốc để lần quay lại không
+## đổi thành một tình huống khác. BoardView dùng chính danh sách này để vẽ dấu !.
+var marked_road_events: Dictionary = {}
+
 ## Hiệu ứng nhiều lượt dạng { type, value, duration, expires_turn, active,
 ## source_event_id }. Engine dọn các hiệu ứng hết hạn khi mở lượt mới.
 var temporary_effects: Array[Dictionary] = []

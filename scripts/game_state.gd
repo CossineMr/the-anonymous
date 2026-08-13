@@ -1140,8 +1140,8 @@ func execute_round(all_intents: Dictionary) -> Array:
 			continue
 		if not check_legality(id, intent)["ok"]:
 			continue
-		# Trạng thái Ngập/Cháy/Mất điện là thông tin ẩn trong lúc chọn đường. Chỉ
-		# tới đây, khi hệ thống bắt đầu cho quân đi từng bước, lộ trình mới bị cắt.
+		# Lối ra bị dòng nước chặn là thông tin ẩn trong lúc chọn đường. Việc một
+		# biến cố buộc dừng khi bước vào ô được xử lý bên dưới bằng `stop_travel`.
 		var traced := road_events.trace_route(players[id].coord, intent.path, board)
 		var travelled: Array = traced.get("path", [])
 		if traced.get("stopped", false):
@@ -1176,8 +1176,8 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in active:
 		results.append_array(_apply_orders(id, parsed[id]))
 
-	# Bốc biến cố trước khi dời quân để những biến cố có quyền chặn giữa hành trình
-	# (kẹt xe khi đi ViVu) cắt đúng phần đường, tiền xe và hoạt ảnh còn lại.
+	# Bốc biến cố trước khi dời quân để case có `stop_travel` cắt đúng phần đường,
+	# tiền xe và hoạt ảnh còn lại.
 	var road_triggers := {}
 	for id: String in active:
 		if not routes.has(id):
@@ -1200,6 +1200,14 @@ func execute_round(all_intents: Dictionary) -> Array:
 				if step == stop_at:
 					break
 			routes[id] = stopped_path
+			# Case là nguồn quyết định việc dừng. Ghi cùng dạng với một lối ngập bị
+			# chặn để kết quả move, hoạt ảnh và lời báo đều biết chuyến đi đã đứt.
+			if not interrupted_routes.has(id):
+				interrupted_routes[id] = {
+					"tile": stop_at,
+					"reason": "%s phải dừng hành trình tại đây." \
+						% road_result.get("text", "Biến cố trên đường"),
+				}
 
 	# Rồi mới dời quân, tất cả cùng lúc.
 	for id: String in active:

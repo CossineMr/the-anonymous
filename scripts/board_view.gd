@@ -41,16 +41,20 @@ const SELECTED_WIDTH := 3.0
 
 const HERE_LINE := Color("#f0c674")
 
-## Dấu chấm than báo biến cố đang chờ xử lý, chờm lên góc trên bên phải quân
-## cờ. Dùng chung màu với chấm báo tin mới ở hàng vật dụng, để người chơi nhận
-## ra cùng một ý nghĩa "có gì đó đang chờ" dù gặp ở đâu trong trò chơi.
-##
-## Dấu này chỉ tắt khi `pending_road_event` của người chơi rỗng — tức là biến
-## cố đã được giải quyết xong ở Giai đoạn Thực thi — nên không cần tự dọn dẹp gì
-## cả, vẽ lại theo đúng dữ liệu hiện có là đủ.
-const EVENT_MARK_RADIUS_RATIO := 0.5
-const EVENT_MARK_MIN_RADIUS := 6.0
-const EVENT_MARK_RING_WIDTH := 1.5
+## Biến cố không chặn hành trình để lại dấu trên chính ô đã đi ngang qua. Dấu
+## tồn tại trong `marked_road_events` tới khi người chơi quay lại dừng tại ô đó.
+const EVENT_MARK_TEXTURE := "res://exclamation.png"
+const EVENT_MARK_HEIGHT_RATIO := 0.62
+const EVENT_MARK_WIDTH_RATIO := 0.48
+const EVENT_MARK_MARGIN_RATIO := 0.06
+
+## Bong bóng cạnh quân cờ cho biết biến cố ngay dưới chân đang ở bước nào:
+## dấu chấm than là chưa chọn, dấu ba chấm là đã chọn nháp và đang chờ xác nhận.
+const EVENT_BUBBLE_EXCLAMATION := "res://exclamation_bubble.png"
+const EVENT_BUBBLE_ELLIPSIS := "res://ellipsis_bubble.png"
+const EVENT_BUBBLE_WIDTH_RADIUS := 1.85
+const EVENT_BUBBLE_HEIGHT_RADIUS := 1.27
+const EVENT_BUBBLE_OFFSET := Vector2(0.95, -1.0)
 
 ## Ô kề ngay người chơi — bước một bước chân là tới — dùng cùng màu vàng với ô
 ## người chơi đang đứng, để phân biệt với những ô còn lại trên bản đồ.
@@ -170,6 +174,10 @@ var route_note: String = ""
 ## Quân cờ đang được xe chở đi chứ không phải tự đi bộ.
 var riding: bool = false
 
+## MatchUI giữ bản nháp lựa chọn sự kiện, còn BoardView chỉ cần biết đã có lựa
+## chọn hay chưa để đổi bong bóng từ ! sang ….
+var road_event_action_selected: bool = false
+
 var _hovered: Vector2i = Vector2i(-1, -1)
 
 ## Ô đang nháy sáng và còn nháy bao lâu nữa. Bấm vào toạ độ trong một bài BUBBLE
@@ -194,6 +202,11 @@ var _drag_undo: Array[Vector2i] = []
 ## Nét vẽ đã đổi được ô nào chưa. Bấm một cái rồi nhấc tay ngay thì không tính
 ## là vẽ, đường đi cũ phải được giữ nguyên.
 var _drag_changed: bool = false
+
+## Ô nhận lần nhấn chuột trái gần nhất. Xem ô/chọn ô chỉ được phát lúc nhấc
+## chuột trên chính ô này; trong khoảng đang giữ không có signal click nào.
+var _left_press_at: Vector2i = Vector2i(-1, -1)
+var _left_double_click: bool = false
 
 # Hoạt ảnh di chuyển của quân cờ người xem.
 var _walk: Array[Vector2i] = []
@@ -278,6 +291,7 @@ func _process(delta: float) -> void:
 	# chốt chặn này, nét vẽ sẽ còn bám theo con trỏ mãi sau khi người chơi đã buông.
 	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_finish_drag()
+		_clear_left_press()
 	if _flash_left > 0.0:
 		_flash_left = maxf(_flash_left - delta, 0.0)
 		queue_redraw()
@@ -347,7 +361,17 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+			var released_at := _coord_at(button.position)
+			var pressed_at := _left_press_at
+			var was_double := _left_double_click
+			var changed := _drag_changed
 			_finish_drag()
+			_clear_left_press()
+			if pressed_at == released_at and board.in_bounds(released_at):
+				if was_double:
+					tile_activated.emit(released_at)
+				elif not changed:
+					tile_clicked.emit(released_at)
 			return
 		if not button.pressed:
 			return
@@ -355,15 +379,16 @@ func _gui_input(event: InputEvent) -> void:
 		if not board.in_bounds(at):
 			return
 		if button.button_index == MOUSE_BUTTON_LEFT:
-			if button.double_click:
-				tile_activated.emit(at)
-			else:
+			_left_press_at = at
+			_left_double_click = button.double_click
+			_drag_changed = false
+			if not button.double_click:
 				_begin_drag(at)
-				tile_clicked.emit(at)
 		elif button.button_index == MOUSE_BUTTON_RIGHT:
 			# Đang vẽ dở thì bấm phải để trả đường đi về như trước khi đặt bút.
 			if _dragging:
 				_dragging = false
+				_clear_left_press()
 				_update_cursor()
 				if _drag_changed:
 					path_drawn.emit(_drag_undo.duplicate(), true)
@@ -461,6 +486,11 @@ func _finish_drag() -> void:
 		path_drawn.emit(_drag_path.duplicate(), true)
 
 
+func _clear_left_press() -> void:
+	_left_press_at = Vector2i(-1, -1)
+	_left_double_click = false
+
+
 ## Kéo tới một ô mới: nối thêm nếu ô đó đi tiếp được, cắt bớt nếu kéo ngược lại
 ## ô đã vẽ qua. Mỗi lần đường đổi thì báo ngay để bản xem trước chạy theo tay.
 ##
@@ -533,6 +563,7 @@ func _on_mouse_exited() -> void:
 	_hovered = Vector2i(-1, -1)
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_finish_drag()
+		_clear_left_press()
 	_update_cursor()
 	queue_redraw()
 
@@ -662,6 +693,8 @@ func _draw() -> void:
 	# Vùng nhìn từ cửa sổ nằm DƯỚI quân cờ: nó là một khoảng sáng trên nền bản đồ,
 	# không phải một thứ đè lên người.
 	_draw_watch_area()
+
+	_draw_event_marks()
 
 	_draw_tokens(font, here)
 
@@ -930,23 +963,42 @@ func _draw_tokens(font: Font, here: Vector2i) -> void:
 		if initial_size >= 8:
 			var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 			_draw_centered(font, box, player.initial(), initial_size, LABEL_DIM)
-		if not player.pending_road_event.is_empty():
-			_draw_event_mark(font, center, radius)
+		if not _walking and player == viewer:
+			var bubble := _event_bubble_path(player)
+			if not bubble.is_empty():
+				_draw_event_bubble(bubble, center, radius)
 
 
-## Dấu chấm than báo có biến cố đang chờ, chờm lên góc trên bên phải quân cờ.
-## Nằm ngay trên ô người chơi đang đứng nên bấm vào ô ấy cũng chính là bấm vào
-## dấu này — không cần dò đúng từng điểm ảnh của cái chấm nhỏ xíu.
-func _draw_event_mark(font: Font, token_center: Vector2, token_radius: float) -> void:
-	var mark_radius := maxf(token_radius * EVENT_MARK_RADIUS_RATIO, EVENT_MARK_MIN_RADIUS)
-	var mark_center := token_center + Vector2(token_radius, -token_radius) * 0.82
-	draw_circle(mark_center, mark_radius + EVENT_MARK_RING_WIDTH, Badge.RING)
-	draw_circle(mark_center, mark_radius, Badge.FILL)
-	var text_size := int(clampf(mark_radius * 1.3, 8.0, 16.0))
-	if text_size < 8:
+func _event_bubble_path(player: Player) -> String:
+	if player == null or player.pending_road_event.is_empty():
+		return ""
+	var event_tile: Variant = player.pending_road_event.get("tile", null)
+	if not event_tile is Vector2i or event_tile != player.coord:
+		return ""
+	return EVENT_BUBBLE_ELLIPSIS if road_event_action_selected \
+		else EVENT_BUBBLE_EXCLAMATION
+
+
+func _draw_event_bubble(path: String, token_center: Vector2, token_radius: float) -> void:
+	var span := Vector2(token_radius * EVENT_BUBBLE_WIDTH_RADIUS,
+		token_radius * EVENT_BUBBLE_HEIGHT_RADIUS)
+	var center := token_center + EVENT_BUBBLE_OFFSET * token_radius
+	Sticker.draw_on(self, path, Rect2(center - span * 0.5, span))
+
+
+## Đánh dấu các ô có biến cố thường mà người chơi đã đi ngang qua. Khi họ quay
+## lại và dừng đúng ô, engine lấy marker ra để mở tình huống đã bốc trước đó.
+func _draw_event_marks() -> void:
+	if viewer == null:
 		return
-	var box := Rect2(mark_center - Vector2(mark_radius, mark_radius), Vector2(mark_radius, mark_radius) * 2.0)
-	_draw_centered(font, box, "!", text_size, Badge.INK)
+	for at: Variant in viewer.marked_road_events:
+		if not at is Vector2i or not board.in_bounds(at) or not is_revealed(at):
+			continue
+		var tile_rect := _rect_of(at)
+		var span := Vector2(_cell * EVENT_MARK_WIDTH_RATIO, _cell * EVENT_MARK_HEIGHT_RATIO)
+		var margin := _cell * EVENT_MARK_MARGIN_RATIO
+		var box := Rect2(tile_rect.end - span - Vector2(margin, margin), span)
+		Sticker.draw_on(self, EVENT_MARK_TEXTURE, box)
 
 
 ## Chiếc xe của dịch vụ tài xế online, đầu xe quay theo hướng đang chạy, chở

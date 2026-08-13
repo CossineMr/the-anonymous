@@ -142,15 +142,22 @@ func pending_page(actor: Player) -> Dictionary:
 
 
 ## Roll theo thứ tự các ô thật sự đã đi vào. Một nước đi chỉ mở tối đa một biến
-## cố để không chồng nhiều modal; các ô còn lại vẫn đã được khám phá bình thường.
+## cố để không chồng nhiều modal. Tình huống có `stop_travel` được mở ngay và
+## cắt đường. Tình huống thường chỉ mở nếu nó nằm ở ô cuối; đi ngang qua thì lưu
+## vào `marked_road_events` để đánh dấu và chờ lần người chơi thật sự dừng ở đó.
 func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 		round_number: int, match_seed: int, by_car: bool = false) -> Dictionary:
 	if actor == null or not actor.pending_road_event.is_empty():
 		return {}
+	var first_non_stopping: Dictionary = {}
 	for at: Vector2i in entered:
 		var tile := board.tile_at(at)
 		if tile == null:
 			continue
+		if at == entered[-1] and actor.marked_road_events.has(at):
+			first_non_stopping = _marked_candidate(actor.marked_road_events[at], at)
+			if first_non_stopping.is_empty():
+				actor.marked_road_events.erase(at)
 		for config: Dictionary in tile.road_event_configs:
 			var event_id: String = config.get("event_id", "")
 			var definition := event_definition(event_id)
@@ -174,30 +181,81 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 			var selected_case := _pick_weighted(eligible_cases, rng)
 			if selected_case.is_empty():
 				continue
-			actor.pending_road_event = {
+			var stops_travel := bool(selected_case.get("stop_travel", false))
+			var candidate := {
+				"at": at,
 				"event_id": event_id,
-				"case_id": selected_case.get("id", ""),
-				"tile": at,
-				"status": STATUS_TRIGGERED,
-				"triggered_turn": round_number,
-				"travel_mode": context["travel_mode"],
-				"selected_actions": [],
+				"definition": definition,
+				"selected_case": selected_case,
+				"context": context,
 			}
-			_apply_effects(actor, selected_case.get("initial_effects", []), board, feed,
-				round_number, match_seed, event_id, "", {})
-			actor.pending_road_event["status"] = STATUS_WAITING
-			actor.event_history.append(actor.pending_road_event.duplicate(true))
-			return {
-				"player": actor.id,
-				"kind": "road_event",
-				"ok": true,
-				"event_id": event_id,
-				"case_id": selected_case.get("id", ""),
-				"text": "Biến cố: %s" % definition.get("name", event_id),
-				"stop_travel": bool(selected_case.get("stop_travel", false)),
-				"tile": at,
-			}
+			if stops_travel:
+				return _activate_trigger(actor, candidate, board, feed, round_number, match_seed)
+			if at == entered[-1] and first_non_stopping.is_empty():
+				first_non_stopping = candidate
+			elif at != entered[-1] and not actor.marked_road_events.has(at):
+				actor.marked_road_events[at] = {
+					"event_id": event_id,
+					"case_id": selected_case.get("id", ""),
+					"travel_mode": context["travel_mode"],
+				}
+	if not first_non_stopping.is_empty():
+		return _activate_trigger(actor, first_non_stopping, board, feed, round_number,
+			match_seed)
 	return {}
+
+
+func _marked_candidate(marked: Dictionary, at: Vector2i) -> Dictionary:
+	var event_id: String = marked.get("event_id", "")
+	var definition := event_definition(event_id)
+	var selected_case := _case_by_id(definition, marked.get("case_id", ""))
+	if definition.is_empty() or selected_case.is_empty():
+		return {}
+	return {
+		"at": at,
+		"event_id": event_id,
+		"definition": definition,
+		"selected_case": selected_case,
+		"context": {
+			"travel_mode": marked.get("travel_mode", "walk"),
+			"stopped_on_tile": true,
+		},
+	}
+
+
+func _activate_trigger(actor: Player, candidate: Dictionary, board: Board, feed: Array,
+		round_number: int, match_seed: int) -> Dictionary:
+	var at: Vector2i = candidate.get("at", actor.coord)
+	var event_id: String = candidate.get("event_id", "")
+	var definition: Dictionary = candidate.get("definition", {})
+	var selected_case: Dictionary = candidate.get("selected_case", {})
+	var context: Dictionary = candidate.get("context", {})
+	var stops_travel := bool(selected_case.get("stop_travel", false))
+	actor.marked_road_events.erase(at)
+	actor.pending_road_event = {
+		"event_id": event_id,
+		"case_id": selected_case.get("id", ""),
+		"tile": at,
+		"stop_travel": stops_travel,
+		"status": STATUS_TRIGGERED,
+		"triggered_turn": round_number,
+		"travel_mode": context.get("travel_mode", "walk"),
+		"selected_actions": [],
+	}
+	_apply_effects(actor, selected_case.get("initial_effects", []), board, feed,
+		round_number, match_seed, event_id, "", {})
+	actor.pending_road_event["status"] = STATUS_WAITING
+	actor.event_history.append(actor.pending_road_event.duplicate(true))
+	return {
+		"player": actor.id,
+		"kind": "road_event",
+		"ok": true,
+		"event_id": event_id,
+		"case_id": selected_case.get("id", ""),
+		"text": "Biến cố: %s" % definition.get("name", event_id),
+		"stop_travel": stops_travel,
+		"tile": at,
+	}
 
 
 func conditions_met(conditions: Array, actor: Player, tile: Variant, feed: Array,
@@ -371,6 +429,8 @@ func _apply_effects(actor: Player, effects: Array, board: Board, feed: Array,
 			"modify_vitals_with_overflow": _modify_vitals_with_overflow(actor,
 				int(effect.get("amount", 0)))
 			"modify_money": actor.earn(int(effect.get("amount", 0)))
+			"modify_money_percent": actor.earn(int(float(actor.money) \
+				* float(effect.get("percent", 0.0)) / 100.0))
 			"modify_reputation": actor.change_reputation(int(effect.get("amount", 0)))
 			"set_profession": actor.job = String(effect.get("value", Player.NO_JOB))
 			"add_flag": actor.add_flag(String(effect.get("value", "")))

@@ -19,6 +19,7 @@ static func effect_summary(effects: Array) -> String:
 			"modify_vitals_with_overflow": parts.append(
 				_tr("Đói %+d · Khát %+d; vượt 100 mất 1♥") % [amount, amount])
 			"modify_money": parts.append(_tr("Tiền %+d $") % amount)
+			"modify_money_percent": parts.append(_tr("Tiền %+d%%") % int(effect.get("percent", 0)))
 			"modify_reputation": parts.append(_tr("Uy tín %+d") % amount)
 			"random_status":
 				var category: String = effect.get("category", "")
