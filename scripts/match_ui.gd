@@ -2539,7 +2539,7 @@ func _rebuild_actions() -> void:
 	# công trình còn đang chờ thiết kế. Dữ liệu và khâu kiểm tra hợp lệ vẫn giữ
 	# nguyên trong Game.observe()/validate(), chỉ chưa có nút để bấm.
 
-	var end_button := ActionButton.make("hourglass", "Đứng yên",
+	var end_button := ActionButton.make("hourglass", "Kết thúc lượt",
 		"Kết thúc lượt và đứng yên tại chỗ." if _path.is_empty()
 		else "Kết thúc lượt và đứng yên, bỏ đường đi đang chọn.", ActionButton.WAIT)
 	end_button.pressed.connect(func() -> void:

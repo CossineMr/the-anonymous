@@ -6,6 +6,12 @@ func _ready() -> void:
 
 	I18n.set_locale("en")
 	assert(I18n.text("Ngôn ngữ") == "Language")
+	assert(I18n.text("Kết thúc lượt") == "End turn")
+	assert(I18n.text("Đang chờ kết quả · trả vào lượt 4")
+		== "Awaiting result · arrives in round 4")
+	assert(I18n.text("Minh — đang còn suy nghĩ.") == "Minh — still thinking.")
+	assert(I18n.text("Việc \"Ca trực\" — Nghề nghiệp · Đang làm.")
+		== "Mission \"Ca trực\" — Jobs · In progress.")
 	assert(I18n.text("Vòng 7 · còn 12 giây để quyết định")
 		== "Round 7 · 12 seconds left to decide")
 	# Chuỗi lấy từ dữ liệu, không nằm trong bảng dịch UI viết tay.
