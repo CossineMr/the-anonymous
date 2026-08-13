@@ -242,7 +242,7 @@ func _ready() -> void:
 	assert(an.hunger == 30, "Sàn mới của đói là mức khát vừa hạ")
 
 	print("\n=== HAI THANH DỪNG Ở %d ĐIỂM ===" % Player.VITAL_MAX)
-	an.add_travel_cost(Player.VITAL_MAX * 2)
+	an.spend_vitals(Player.VITAL_MAX * 2)
 	print("  đi thật xa -> đói %d, khát %d, kiệt sức=%s"
 		% [an.hunger, an.thirst, an.is_starving()])
 	assert(an.hunger == Player.VITAL_MAX and an.thirst == Player.VITAL_MAX)
@@ -1067,11 +1067,11 @@ func _check_restaurant() -> void:
 	assert(shown_now == shown_twice, "Trong một lượt thì con số phải đứng yên")
 	print("  %d/%d món bị bẻ trong lượt này (xác suất chặn %d %%)"
 		% [moved, shown_now.size(), int(Cos.INTERCEPT_CHANCE * 100.0)])
+	assert(moved == shown_now.size(),
+		"COS 100% phải bẻ mọi giá dương mà thiết bị nhiễm nhận được")
 
-	# Sang lượt khác là một lần truyền tin mới. Không đòi con số phải KHÁC — chặn
-	# hay không là chuyện của xác suất — nhưng qua nhiều lượt thì một mã hàng bất
-	# kỳ phải đọc ra được nhiều hơn một giá trị, không thì "mỗi lượt bốc lại" chỉ
-	# là lời nói suông.
+	# Sang lượt khác là một lần truyền tin mới. Giá trị bẻ có thể đổi theo lượt,
+	# nhưng với xác suất can thiệp 100% thì không lượt nào được trả về giá thật.
 	var probe_id: String = PhoneData.listing()[0].get("id", "")
 	var probe_real := int(PhoneData.listing()[0].get("price", 0))
 	var was_round := Game.round_number
@@ -1082,7 +1082,7 @@ func _check_restaurant() -> void:
 	Game.round_number = was_round
 	print("  qua 20 lượt, %s đọc ra %d giá trị khác nhau" % [probe_id, seen_values.size()])
 	assert(seen_values.size() > 1, "Mỗi lượt phải là một lần truyền tin mới")
-	assert(seen_values.has(probe_real), "Có lượt COS không chặn thì phải ra giá thật")
+	assert(not seen_values.has(probe_real), "Máy nhiễm không được có lượt đọc ra giá thật")
 
 	print("\n=== COS: ĐƠN GHI SẴN LỜI NÓI DỐI, NGƯỜI ĐỨNG QUẦY KHÔNG CÒN CÁCH NÀO BIẾT ===")
 	# Không còn Readout cho đơn hàng nữa: từ giờ COS nướng thẳng lệch giá / lệch
@@ -1652,8 +1652,8 @@ func _check_food_app() -> void:
 		Game.execute_round({"p1": TurnIntent.wait_turn().to_dict()})
 	print("  %d/20 lượt Ngon Go bị bẻ giá, %d/20 đơn tới quầy lệch giá niêm yết"
 		% [menu_bent, register_off])
-	assert(menu_bent > 0 and menu_clean > 0,
-		"Lớp bẻ giá Ngon Go chỉ chặn một phần, không phải mọi lần")
+	assert(menu_bent == 20 and menu_clean == 0,
+		"Lớp bẻ giá Ngon Go phải chặn đủ 100% các lượt thử")
 	assert(register_off > 0,
 		"Lớp bẻ số tiền ghi trong đơn phải tự nó ra tay được, độc lập với Ngon Go")
 	Cos.cleanse(buyer)
@@ -4123,7 +4123,8 @@ func _check_cos() -> void:
 	assert(post["coord"] == here, "Dữ liệu gốc của bài phải là toạ độ thật")
 
 	Cos.infect(binh, Game.round_number)
-	# Đi qua nhiều lượt để chắc chắn gặp cả lần bị chặn lẫn lần không.
+	# Đi qua nhiều lượt để chắc chắn giá trị giả vẫn đổi, nhưng không lần nào lọt
+	# về đúng toạ độ gốc.
 	var was_round := Game.round_number
 	var binh_reads := {}
 	var an_reads := {}
@@ -4137,7 +4138,7 @@ func _check_cos() -> void:
 	assert(an_reads.size() == 1 and an_reads.has(here),
 		"Máy sạch thì lượt nào cũng đọc ra đúng toạ độ thật")
 	assert(binh_reads.size() > 1, "Máy nhiễm phải có lượt đọc ra ô khác")
-	assert(binh_reads.has(here), "Và cũng phải có lượt COS không chặn, đọc ra ô thật")
+	assert(not binh_reads.has(here), "COS 100% không được để lọt toạ độ thật")
 	for at: Vector2i in binh_reads:
 		assert(Game.board.in_bounds(at), "Toạ độ giả vẫn phải là một ô có thật")
 	assert(post["coord"] == here, "Đọc bao nhiêu lần thì dữ liệu gốc vẫn nguyên")

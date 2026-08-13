@@ -130,6 +130,10 @@ func _test_bubble_action_stays_open(engine: RoadEventEngine, board: Board) -> vo
 	_assert(feed.size() == 1, "hành động Bubble phải tạo đúng một bài đăng")
 	_assert(not engine.check_action(actor, engine.encode_action("warn")).get("ok", true),
 		"không được đăng lặp lại cùng một hành động")
+	var fallback := engine.fallback_action(actor)
+	_assert(engine.decode_action(fallback) in ["wait", "another_way"]
+		and engine.check_action(actor, fallback).get("ok", false),
+		"hết giờ phải tự chọn một hành động hợp lệ có thể kết thúc biến cố")
 	var closed := engine.resolve_action(actor, engine.encode_action("another_way"), board,
 		feed, 3, 4242)
 	_assert(closed.get("resolved", false) and actor.pending_road_event.is_empty(),

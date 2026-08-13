@@ -127,10 +127,10 @@ static func from_dict(data: Dictionary) -> TurnIntent:
 func summary(catalog: Catalog) -> String:
 	match kind:
 		Kind.MOVE:
-			return "Đi %d ô" % path.size()
+			return I18n.text("Đi %d ô" % path.size())
 		Kind.RIDE:
-			return "Gọi xe đi %d ô (%d $)" % [path.size(), Game.ride_fare(path.size())]
+			return I18n.text("Gọi xe đi %d ô (%d $)" % [path.size(), Game.ride_fare(path.size())])
 		Kind.ACTION:
-			return catalog.action_label(action_id)
+			return I18n.text(catalog.action_label(action_id))
 		_:
-			return "Đứng yên hết lượt"
+			return I18n.text("Đứng yên hết lượt")

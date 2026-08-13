@@ -58,20 +58,25 @@ func set_state(value: State) -> void:
 	queue_redraw()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh_tooltip()
+
+
 func _refresh_tooltip() -> void:
 	if player == null:
 		return
-	var who := "%s (bạn)" % player.display_name if is_self else player.display_name
+	var who := I18n.text("%s (bạn)" % player.display_name) if is_self else player.display_name
 	match state:
 		State.CONFIRMED:
-			tooltip_text = "%s — đã chốt lượt." % who
+			tooltip_text = I18n.text("%s — đã chốt lượt." % who)
 		State.GONE:
-			tooltip_text = "%s — đang mất kết nối. Lượt của họ được tính là đứng yên, " \
-				% who + "và cả bàn không phải chờ họ nữa."
+			tooltip_text = I18n.text("%s — đang mất kết nối. Lượt của họ được tính là đứng yên, " \
+				% who + "và cả bàn không phải chờ họ nữa.")
 		State.OUT:
-			tooltip_text = "%s — đã mất trái tim cuối cùng và bị loại khỏi ván." % who
+			tooltip_text = I18n.text("%s — đã mất trái tim cuối cùng và bị loại khỏi ván." % who)
 		_:
-			tooltip_text = "%s — đang còn suy nghĩ." % who
+			tooltip_text = I18n.text("%s — đang còn suy nghĩ." % who)
 
 
 func _draw() -> void:
