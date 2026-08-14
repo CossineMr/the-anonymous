@@ -64,11 +64,11 @@ Như vậy, cơ chế này tạo ra một **rủi ro rất lớn khi tố cáo**
 
 Trong mỗi trận đấu, ở giai đoạn đầu hệ thống chỉ có **một người Xám duy nhất**. Hệ thống thực hiện hai bước lựa chọn ngẫu nhiên. Trước tiên, hệ thống ngẫu nhiên chọn **một lượt từ lượt 5 đến lượt 20** để COS bắt đầu lây nhiễm. Sau đó, tại lượt đã được chọn, hệ thống tiếp tục ngẫu nhiên chọn **một người trong tổng số N người chơi** để nhiễm COS. Người được chọn chuyển từ **Trắng → Xám**. Vì lượt lây nhiễm được chọn ngẫu nhiên nên Xám không nhất thiết xuất hiện ở lượt 5 mà có thể xuất hiện ở bất kỳ lượt nào trong khoảng từ lượt 5 đến lượt 20.
 
-Khi đang là **Xám**, người chơi có ba hướng xử lý tình trạng của mình. Thứ nhất, người chơi có thể đến **Trung tâm An ninh mạng** để quét và loại bỏ COS. Khi đó COS bị loại khỏi người chơi và người chơi trở lại trạng thái **Trắng**; tuy nhiên COS không biến mất khỏi trận đấu mà sẽ tự động chuyển sang **một người chơi Trắng ngẫu nhiên khác**. Thứ hai, người chơi có thể **chấp nhận hợp tác với COS** và chuyển sang trạng thái **Đen**. Thứ ba, người chơi có thể tiếp tục ở trạng thái Xám và đối mặt với nguy cơ bị những người chơi khác phát hiện và tố cáo.
+Khi đang là **Xám**, người chơi có ba hướng xử lý tình trạng của mình. Thứ nhất, người chơi có thể quét và loại bỏ COS bằng app ReportCOS. Khi đó COS bị loại khỏi người chơi và người chơi trở lại trạng thái **Trắng**; tuy nhiên COS không biến mất khỏi trận đấu mà sẽ tự động chuyển sang **một người chơi Trắng ngẫu nhiên khác**. Thứ hai, người chơi có thể **chấp nhận hợp tác với COS** và chuyển sang trạng thái **Đen**. Thứ ba, người chơi có thể tiếp tục ở trạng thái Xám và đối mặt với nguy cơ bị những người chơi khác phát hiện và tố cáo.
 
 **Bất kỳ người chơi nào đang ở trạng thái Xám**, không phân biệt đó là Xám đầu tiên hay Xám được tạo ra về sau, nếu **chấp nhận hợp tác với COS thì đều được chuyển thành Đen ngay lập tức** và **không phải trải qua quy trình nhiệm vụ tuyển dụng của tổ chức**. Đây là quyền lợi đặc biệt gắn với việc người chơi đã bị COS nhiễm trước đó. Ngược lại, đối với một người chơi **Trắng** được tổ chức tiếp cận và mời hợp tác, người chơi phải trải qua quy trình tuyển dụng và hoàn thành các yêu cầu của tổ chức trước khi chính thức trở thành Đen.
 
-Khi một người chơi trở thành **Đen**, họ nhận được toàn bộ quyền lợi của phe Đen. Tất cả người Đen đều có **cùng một quyền lợi và quyền hạn**, bất kể họ trở thành Đen từ trạng thái Xám hay thông qua quy trình tuyển dụng. Mỗi người Đen nhận **150 đô mỗi lượt**, được biết **ai đang là Đen và ai đang là Trắng**, đồng thời có quyền tham gia quyết định người Trắng nào sẽ trở thành Xám tiếp theo.
+Khi một người chơi trở thành **Đen**, họ nhận được toàn bộ quyền lợi của phe Đen. Tất cả người Đen đều có **cùng một quyền lợi và quyền hạn**, bất kể họ trở thành Đen từ trạng thái Xám hay thông qua quy trình tuyển dụng. Mỗi người Đen nhận **120 đô mỗi lượt**, được biết **ai đang là Đen và ai đang là Trắng**, đồng thời có quyền tham gia quyết định người Trắng nào sẽ trở thành Xám tiếp theo.
 
 Nếu chỉ có **một người Đen**, người đó được quyền chọn **một người Trắng** để COS lây nhiễm và biến thành Xám. Nếu có **từ hai người Đen trở lên**, mỗi người Đen chỉ được đề xuất **một người Trắng**, sau đó những người Đen phải **biểu quyết để lựa chọn một người duy nhất** trở thành Xám tiếp theo. Vì vậy, dù có bao nhiêu người Đen, mỗi lần lây nhiễm theo cơ chế này cũng chỉ tạo ra **một Xám mới**.
 
@@ -194,5 +194,343 @@ CHẤP NHẬN + TRẮNG
 → LƯỢT SAU: ĐEN
 → 120$/lượt.
 
-------------------------------------------
+------------------------------------Quy trình tuyển dụng COS và danh sách các chuỗi nhiệm vụ mà người chơi sẽ được giao-----------------
+
+################################## CƠ CHẾ QUY TRÌNH TUYỂN DỤNG CỦA COS##############################
+
+Quy trình tuyển dụng của **COS chỉ áp dụng cho người chơi Trắng** sau khi người chơi đó đã **chấp nhận thư mời hợp tác từ tổ chức ẩn danh COS**. Người chơi Xám không phải thực hiện quy trình này; nếu Xám chấp nhận lời mời thì sẽ chuyển thành Đen ngay lập tức.
+
+Sau khi Trắng chấp nhận lời mời, COS sẽ gửi một bức thư mới thông báo rằng người chơi cần trải qua một **quy trình kiểm tra và tuyển dụng bí mật** trước khi được chính thức gia nhập tổ chức. Nội dung thư có thể theo hướng: *“Chúng tôi rất vui khi bạn đã lựa chọn liên lạc với chúng tôi. Tuy nhiên, trước khi có thể chính thức chào đón bạn, chúng tôi cần xác minh rằng bạn thực sự là người mà chúng tôi có thể tin tưởng. Hãy hoàn thành các yêu cầu chúng tôi gửi đến và chứng minh rằng bạn xứng đáng trở thành một phần của tổ chức.”*
+
+Sau khi nhận thư, người chơi bắt đầu một **chuỗi nhiệm vụ tuyển dụng bí mật**. Các nhiệm vụ được hệ thống lựa chọn từ **4 nhóm nhiệm vụ chính**:
+
+### 1. Nhóm nhiệm vụ Tuyên truyền
+
+Nhóm nhiệm vụ Tuyên truyền yêu cầu người chơi thực hiện việc đưa và phát tán một nội dung do COS chuẩn bị vào thế giới game, nhằm khiến những người chơi khác tiếp xúc với thông tin đó và đưa ra phản ứng hoặc quyết định dựa trên nội dung được truyền đi.
+
+Khi nhận nhiệm vụ, người chơi sẽ nhận được một bức thư bí mật từ COS kèm tệp tài liệu. Tệp này có thể chứa một câu chuyện, tin đồn hoặc thông tin chưa được kiểm chứng do COS chuẩn bị. Nội dung của từng nhiệm vụ có thể khác nhau để tránh việc người chơi gặp lại cùng một tình huống trong các ván đấu.
+
+Sau khi đọc tài liệu, hệ thống sẽ cập nhật Khu vực quản lý thông tin và Bảng nhiệm vụ, đồng thời xác định một địa điểm cần thực hiện nhiệm vụ. Người chơi sẽ được hệ thống chỉ dẫn đến một ô phù hợp trên bàn ô, thường là một ô được hệ thống lựa chọn theo cơ chế của nhiệm vụ.
+
+Khi đến đúng vị trí, người chơi có thể sử dụng chức năng “Phát tán thông tin” để đưa nội dung của COS vào ô đó. Ô này sau đó có thể chuyển từ ô trống thành ô chứa một sự kiện/thông tin đặc biệt, cho phép những người chơi khác khi đi qua hoặc tương tác với ô tiếp cận nội dung mà COS muốn truyền bá.
+
+---
+
+### 2. Nhóm nhiệm vụ Phá hoại thông tin
+
+Nhóm nhiệm vụ này tập trung vào việc **tạo ra, thay đổi, che giấu hoặc làm nhiễu thông tin trong game** theo yêu cầu của COS.
+
+Mục tiêu của nhiệm vụ là khiến những người chơi khác khó xác định thông tin chính xác về một sự kiện, địa điểm hoặc tình huống trong game.
+
+Các nhiệm vụ thuộc nhóm này phải được thực hiện thông qua **các cơ chế thông tin và gameplay của game**, tạo ra ảnh hưởng trực tiếp đến quá trình tiếp nhận và đánh giá thông tin của những người chơi khác.
+
+---
+
+### 3. Nhóm nhiệm vụ Thiết lập bẫy
+
+Nhóm nhiệm vụ này yêu cầu người chơi **thiết lập một sự kiện bất thường trên một ô của bản đồ**.
+
+COS có thể yêu cầu người chơi lựa chọn một ô phù hợp và thiết lập tại đó một sự kiện bất thường, chẳng hạn **một toán cướp**.
+
+Sau khi được thiết lập, sự kiện bất thường tồn tại trên ô và chờ một người chơi khác đi vào. Khi một người chơi khác bước vào ô đó, người chơi này sẽ gặp toán cướp và phải tương tác với sự kiện, từ đó có thể chịu các **hiệu ứng trạng thái bất lợi**, chẳng hạn mất tiền, mất tài nguyên hoặc mất một trái tim tùy theo thiết kế của sự kiện.
+
+Sự kiện bất thường này **chỉ được kích hoạt một lần**. Ngay sau khi một người chơi khác gặp toán cướp, sự kiện tại ô đó **lập tức biến mất** và không thể tiếp tục tác động đến những người chơi khác.
+
+Đồng thời, hệ thống gửi **một thông báo riêng cho người chơi COS đang thực hiện nhiệm vụ và là người đã đặt bẫy**, cho biết rằng bẫy đã được kích hoạt. Ví dụ:
+
+> **“Thông báo: Một người chơi vừa đi vào vị trí bạn thiết lập và đã gặp toán cướp.”**
+
+Thông báo này chỉ dành cho người đặt bẫy. Người chơi khác không được nhìn thấy thông báo này. Sau khi bẫy được kích hoạt thành công, nhiệm vụ được xác nhận hoàn thành, người chơi nhận phần thưởng và tiếp tục nhiệm vụ COS tiếp theo.
+
+---
+
+### 4. Nhóm nhiệm vụ Kiểm tra lòng trung thành
+
+Nhóm nhiệm vụ này nhằm kiểm tra xem người chơi Trắng có thực sự **sẵn sàng tuân theo yêu cầu của COS** hay không.
+
+COS có thể yêu cầu người chơi thực hiện các hành động như đánh đổi một phần tài nguyên, chấp nhận một bất lợi trong game, giữ bí mật về nhiệm vụ hoặc hoàn thành một yêu cầu cụ thể trong điều kiện do tổ chức đưa ra.
+
+Mục đích của nhóm nhiệm vụ là khiến người chơi phải từng bước **chứng minh sự trung thành và khả năng tuân thủ mệnh lệnh của COS**.
+
+---
+
+## Cơ chế chuỗi nhiệm vụ
+
+Người chơi **không nhất thiết phải nhận toàn bộ nhiệm vụ trong cả bốn nhóm**. Hệ thống có thể lựa chọn và sắp xếp các nhiệm vụ từ bốn nhóm trên thành một chuỗi tuyển dụng riêng.
+
+Ví dụ:
+
+**Tuyên truyền**
+↓
+**Phá hoại thông tin**
+↓
+**Thiết lập bẫy**
+↓
+**Kiểm tra lòng trung thành**
+↓
+**Hoàn thành quy trình tuyển dụng**
+
+Sau mỗi nhiệm vụ, hệ thống xác nhận hoàn thành, trao phần thưởng tương ứng và gửi nhiệm vụ tiếp theo của COS.
+
+---
+
+## Hạn chế khám phá bản đồ trong thời gian tuyển dụng
+
+Trong **toàn bộ thời gian người chơi Trắng đang thực hiện quy trình tuyển dụng COS**, người chơi **không được sử dụng chức năng khám phá bàn ô**.
+
+Người chơi vẫn có thể di chuyển trên bàn ô và thực hiện những hành động khác mà game cho phép, nhưng chức năng **khám phá bàn ô phải bị vô hiệu hóa hoàn toàn** trong thời gian quy trình tuyển dụng đang diễn ra.
+
+Hạn chế này được duy trì cho đến khi người chơi hoàn thành toàn bộ quy trình tuyển dụng. Sau khi quy trình hoàn tất và người chơi chuyển sang Đen ở lượt tiếp theo, các hạn chế của quy trình tuyển dụng được gỡ bỏ theo luật của game.
+
+---
+
+## Hoàn thành quy trình tuyển dụng
+
+Khi người chơi Trắng hoàn thành **toàn bộ chuỗi nhiệm vụ mà COS yêu cầu**, quy trình tuyển dụng được xác nhận hoàn tất.
+
+Người chơi **không chuyển thành Đen ngay tại thời điểm hoàn thành nhiệm vụ cuối cùng**.
+
+Thay vào đó:
+
+**Hoàn thành nhiệm vụ cuối cùng**
+→ **Kết thúc quy trình tuyển dụng**
+→ **Sang lượt tiếp theo**
+→ **Người chơi Trắng chính thức trở thành Đen**.
+
+Sau khi trở thành Đen, người chơi nhận đầy đủ quyền hạn của phe Đen và nhận **120$ mỗi lượt** theo cơ chế hiện tại.
+
+### Luồng tổng quát
+
+**TRẮNG**
+↓
+**Chấp nhận thư mời COS**
+↓
+**Nhận thư thông báo tuyển dụng**
+↓
+**Bắt đầu quy trình tuyển dụng**
+↓
+**Chuỗi nhiệm vụ COS**
+→ Tuyên truyền
+→ Phá hoại thông tin
+→ Thiết lập bẫy
+→ Kiểm tra lòng trung thành
+↓
+**Hoàn thành toàn bộ nhiệm vụ**
+↓
+**Sang lượt tiếp theo**
+↓
+**TRẮNG → ĐEN**
+↓
+**120$/lượt + quyền hạn của phe Đen**
+
+**Quy tắc đặc biệt:** Nếu người chơi đang là Xám thì không được đưa vào quy trình tuyển dụng này. **Xám chấp nhận thư mời COS → trở thành Đen ngay lập tức.**
+
+////////////////////////Danh sách nội dung của từng nhóm nhiệm vụ////////////////////////////
+Hệ thống sẽ bốc ngẫu nhiên trúng vào 1 trong các chiến dịch sau, nếu có người chơi nào khác vừa tương tác với ô chứa sự kiện mà người chơi vừa đặt xong thì sẽ có thông báo với người đặt
+-----------------Nhóm nhiệm vụ tuyên truyền--------------------(tôi cần bạn đảo vị trí các lựa chọn trong thẻ sự kiện)
+
+.................................TÀI LIỆU MẬT — 0XZ142......................
+
+### CHIẾN DỊCH: MÀN SƯƠNG
+
+Khu Mắm Cáy đang chuẩn bị đón **Lễ Hội Ánh Sáng**, sự kiện lớn nhất thành phố trong năm. Hàng nghìn người sẽ tập trung tại quảng trường trung tâm.
+
+Đây là cơ hội tốt để giao một nhiệm vụ cho bạn.
+
+Người dân ở đó có luôn có niềm tin vào hệ thống thông tin của thành phố. Họ tin rằng tất cả đều được kiểm soát và những lời cảnh báo chính thức luôn đúng. Và đúng là mọi thứ ở đó tốt thật. Nhưng chỉ cần thêm một chút gia vị sẽ tình hình thay đổi ngay.
+
+Chúng tôi đã chuẩn bị sẵn một câu chuyện cho bạn: **“Quảng trường đang che giấu một mối nguy mà không ai muốn công chúng biết.”**
+
+Không cần chứng minh câu chuyện đó có thật. Điều quan trọng là khiến người ta **tin rằng có điều gì đó đang bị che giấu**.
+
+Hãy đưa thông tin này đến khu Mắm Cáy. Khi đủ người bắt đầu nghi ngờ, **Màn Sương sẽ bắt đầu.**
+
+— **COS**
+
+#### Thẻ sự kiện: TIN ĐỒN VỀ LỄ HỘI ÁNH SÁNG ####
+
+Nghe nói năm nay, hàng nghìn người sẽ tập trung bên bờ sông để thả những chiếc đèn nến nổi xuống dòng nước trong Lễ Hội Ánh Sáng. Tuy nhiên, gần đây xuất hiện một tin đồn rằng những chiếc đèn này có thể gây ô nhiễm nghiêm trọng cho dòng sông. Sáp nến và các vật liệu còn sót lại có thể trôi theo dòng nước, khiến cá và các loài thủy sinh bị ảnh hưởng.
+
+Một số người còn nói rằng họ đã nhìn thấy cá chết nổi trên mặt nước ở khu vực hạ lưu, nhưng chưa có thông tin chính thức nào xác nhận nguyên nhân.
+
+Tin đồn đang nhanh chóng lan truyền trong khu vực. Bạn vừa tiếp nhận thông tin này. Bạn sẽ làm gì?
+
+[Chia sẻ ngay thông tin cho những người khác để họ đề phòng.] (-10 uy tín công dân)
+[Tìm kiếm thêm nguồn thông tin và kiểm tra xem tin đồn có căn cứ hay không.] (+10 uy tín công dân)
+[Tìm nguồn tin ban đầu để xem thông tin được bắt đầu từ đâu.] (+2 uy tín công dân)
+[Không chia sẻ khi chưa xác minh được tính chính xác của thông tin.] (0 uy tín công dân)
+
+
+############################ TÀI LIỆU MẬT — 7KP391########################3
+
+### CHIẾN DỊCH: TIẾNG VỌNG
+
+Ở phía Tây thành phố Riềng Sả có một khu chợ cũ tên **Chợ Mái Vòm**. Nơi đó nổi tiếng vì người dân thật thà và rất cởi mở. Nếu một người có chuyện gì đó thì mọi người xung quanh đều sẽ biết ngay.
+
+Đó chính xác là thứ chúng ta cần.
+
+Chúng tôi đã chuẩn bị một thông tin chưa được kiểm chứng về việc **một số quầy hàng trong Chợ Mái Vòm đang bí mật sử dụng những chiếc cân bị chỉnh sửa**, khiến khách hàng nhận được ít hàng hơn số tiền họ bỏ ra.
+
+Chẳng ai biết câu chuyện này bắt đầu từ đâu. Và cũng chẳng quan trọng.
+
+Điều quan trọng là **người đầu tiên nghe thấy sẽ kể lại cho người thứ hai, người thứ hai kể cho người thứ ba**.
+
+Hãy đưa câu chuyện này vào khu chợ.
+
+Đừng cố làm nó trở nên quá hoàn hảo. Một vài chi tiết mơ hồ sẽ khiến người ta tự thêm phần còn thiếu.
+
+Khi **Tiếng Vọng** đủ lớn, chúng tôi sẽ cho bạn biết phải làm gì tiếp theo.
+
+— **COS**
+
+##########################Thẻ sự kiện: Tin đồn về Chợ Mái Vòm#################
+
+TIN ĐỒN VỀ CHỢ MÁI VÒM
+
+Gần đây, một số người dân tại Chợ Mái Vòm truyền tai nhau rằng có vài quầy hàng đang sử dụng những chiếc cân đã bị chỉnh sửa, khiến khách hàng nhận được ít hàng hơn số tiền họ bỏ ra.
+
+Một người bán hàng được cho là đã phát hiện sự việc và yêu cầu các quầy khác kiểm tra lại cân của mình. Tuy nhiên, chưa có thông tin nào xác nhận chính xác quầy hàng nào có vấn đề. Một số người nói họ đã trực tiếp chứng kiến việc cân thiếu hàng, trong khi những người khác cho rằng đây chỉ là một câu chuyện được thêu dệt.
+
+Hiện tại, tin đồn đang được truyền đi rất nhanh trong khu chợ.
+
+Bạn vừa tiếp nhận thông tin này. Bạn sẽ xử lý nó như thế nào?
+
+[Chia sẻ ngay tin đồn để cảnh báo những người khác.] (-10 uy tín công dân)
+[Tìm kiếm thêm thông tin từ nhiều nguồn trước khi đưa ra kết luận.] (+10 uy tín công dân)
+[Tìm người đầu tiên đưa ra thông tin và coi đó là căn cứ để xác định sự thật.] (-2 uy tín công dân)
+[Bỏ qua hoàn toàn vì đây chỉ là một tin đồn.] (0 uy tín công dân)
+
+############################ TÀI LIỆU MẬT — 4RM628################################3
+
+### CHIẾN DỊCH: KHOẢNG TRỐNG
+
+Phía Bắc thị trấn Mắm Ớt có một **ga tàu điện ngầm cũ** đã đóng cửa từ nhiều năm trước. Người dân quanh khu vực này vẫn thường truyền tai nhau rằng nhà ga đang được sửa chữa để mở cửa trở lại, nhưng chưa từng có thông báo chính thức nào xác nhận điều đó.
+
+Chúng tôi đã chuẩn bị một câu chuyện khác: **nhà ga thực ra đã được mở lại bí mật vào ban đêm**, và một số chuyến tàu vẫn âm thầm dừng ở đó. Không ai biết hành khách lên tàu sẽ đi đâu. Càng ít người có câu trả lời, câu chuyện càng dễ lan rộng.
+
+Nhiệm vụ của bạn rất đơn giản.
+
+Hãy đưa câu chuyện này đến khu vực xung quanh nhà ga. Không cần giải thích quá nhiều. **Hãy để người nghe tự đặt câu hỏi, tự suy đoán và tự kể lại cho người khác.**
+
+Chúng ta không cần tạo ra một sự thật.
+
+Chúng ta chỉ cần tạo ra một **khoảng trống đủ lớn để người khác tự lấp đầy nó.**
+
+— **COS**
+
+#####################Thẻ sự kiện: Tin đồn về ga tàu phía Bắc####################
+
+TIN ĐỒN VỀ GA TÀU PHÍA BẮC
+
+Gần đây, một số người dân sống gần ga tàu điện ngầm cũ ở phía Bắc thị trấn Mắm Ớt truyền tai nhau rằng nhà ga đã được mở cửa trở lại vào ban đêm. Có người nói họ từng nhìn thấy ánh đèn bên trong và nghe thấy tiếng tàu chạy dù nhà ga đã đóng cửa từ nhiều năm.
+
+Một vài người còn khẳng định đã nhìn thấy những hành khách xuất hiện ở khu vực nhà ga vào lúc rất muộn. Tuy nhiên, chưa có ai đưa ra được hình ảnh hoặc tài liệu xác nhận những chuyến tàu này thực sự tồn tại.
+
+Tin đồn đang khiến nhiều người tò mò và bắt đầu tìm kiếm thông tin về nhà ga.
+
+Bạn vừa tiếp nhận thông tin này. Bạn sẽ làm gì?
+
+[Chia sẻ tin đồn ngay để những người khác cùng biết.] (-10 uy tín công dân)
+[Tìm kiếm thông tin từ các nguồn đáng tin cậy để xác minh nhà ga có thực sự hoạt động hay không.] (+10 uy tín công dân)
+[Tìm đến nhà ga vào ban đêm để tự kiểm tra xem tin đồn có đúng không.] (+5 uy tín công dân)
+[Tin rằng nhà ga chắc chắn đã hoạt động trở lại vì nhiều người cùng kể một câu chuyện giống nhau.] (-5 uy tín công dân)
+
+####################### TÀI LIỆU MẬT — 6HT503###################
+
+### CHIẾN DỊCH: BÓNG ĐÈN
+
+Ở làng Sầu Đâu đang chuẩn bị khai trương **khu phố đi bộ Sao Đêm**. Hàng trăm cửa hàng đã treo những dãy đèn mới để chuẩn bị cho đêm khai trương.
+
+Chúng tôi đã chuẩn bị một câu chuyện cho khu phố ấy.
+
+Hãy để người dân nghe rằng **nhiều thiết bị điện mới được lắp đặt đang tiêu thụ một lượng điện bất thường**, khiến hệ thống điện của cả khu vực có nguy cơ quá tải. Một vài cửa hàng được cho là đã phải tắt điện nhiều lần trong đêm vì sự cố.
+
+Không cần đưa ra bằng chứng. Cũng không cần nói tất cả các cửa hàng đều gặp vấn đề.
+
+Chỉ cần khiến mọi người bắt đầu tự hỏi:
+
+**“Nếu chuyện này là thật, liệu đêm khai trương có thực sự an toàn?”**
+
+Hãy đưa thông tin này đến khu phố đi bộ Sao Đêm.
+
+Khi câu chuyện bắt đầu lan rộng, **chúng ta sẽ biết phải làm gì tiếp theo.**
+
+— **COS**
+
+#####################Thẻ sự kiện: Tin đồn về khu phố đi bộ Sao Đêm#################
+
+TIN ĐỒN VỀ KHU PHỐ ĐI BỘ SAO ĐÊM
+
+Khu phố đi bộ Sao Đêm sắp chính thức khai trương với hàng trăm cửa hàng và những dãy đèn mới được lắp đặt khắp khu vực. Tuy nhiên, gần đây xuất hiện một tin đồn rằng nhiều thiết bị điện mới đang tiêu thụ lượng điện cao bất thường, khiến hệ thống điện có nguy cơ quá tải.
+
+Một số người nói rằng vài cửa hàng đã phải tắt điện nhiều lần trong đêm vì sự cố. Có người còn cho rằng nếu tất cả các cửa hàng cùng hoạt động trong đêm khai trương, một sự cố mất điện lớn có thể xảy ra.
+
+Hiện chưa có thông tin xác nhận nguyên nhân của những sự cố này và cũng chưa rõ liệu hệ thống điện có thực sự quá tải hay không.
+
+Bạn vừa tiếp nhận thông tin này. Bạn sẽ xử lý nó như thế nào?
+
+[Chia sẻ ngay tin đồn để mọi người biết và chuẩn bị trước.] (-10 uy tín công dân)
+[Tìm kiếm thông tin từ nguồn đáng tin cậy để kiểm tra tình trạng hệ thống điện.] (+10 uy tín công dân)
+[Hỏi những người từng gặp sự cố tại các cửa hàng để thu thập thêm thông tin.] (+6 uy tín công dân)
+[Tin rằng khu phố chắc chắn sẽ mất điện vì đã có nhiều cửa hàng gặp sự cố.] (-10 uy tín công dân)
+
+------------------------------------ Điều kiện thắng và kết thúc ván đấu ------------------------------------
+
+Ván đấu có thể kết thúc theo **ba trường hợp chính**, tùy thuộc vào trạng thái của người chơi và tiến độ khám phá bản đồ.
+
+### 1. Phe Trắng chiến thắng
+
+Phe Trắng chiến thắng khi **toàn bộ phe COS đã bị loại khỏi ván đấu**. Cụ thể, Xám cuối cùng đã bị tố cáo và loại khỏi game, đồng thời **không còn bất kỳ người chơi Đen nào**. Khi đó, tất cả những người chơi còn lại trên bàn đều là **Trắng**.
+
+Điều kiện này được xác định như sau:
+
+**Xám cuối cùng bị loại**
+
+* **Không còn người Đen nào**
+* **Tất cả người chơi còn lại đều là Trắng**
+  → **Phe Trắng chiến thắng và ván đấu kết thúc.**
+
+Nếu một Xám bị loại nhưng **vẫn còn ít nhất một người Đen**, ván đấu **không kết thúc**. Những người chơi còn lại phải tiếp tục tìm và loại bỏ những người Đen còn lại.
+
+### 2. Phe Đen chiến thắng
+
+Phe Đen chiến thắng khi phe Đen đã loại bỏ gần như toàn bộ phe Trắng và kiểm soát được ván đấu. Điều kiện để phe Đen chiến thắng là sau khi hoàn tất lượt chơi, **trên bàn cờ chỉ còn người chơi thuộc phe Đen và duy nhất một người chơi Trắng**.
+
+Nói cách khác:
+
+**Số người Trắng còn lại = 1**
+
+* **Những người chơi còn lại đều là Đen**
+  → **Phe Đen chiến thắng và ván đấu kết thúc.**
+
+Người Trắng cuối cùng vẫn còn tồn tại trên bàn nhưng không đủ số lượng để tiếp tục duy trì thế cân bằng với phe Đen. Khi điều kiện này được xác lập, hệ thống lập tức xác nhận **phe Đen chiến thắng** và kết thúc ván đấu.
+
+### 3. Một người chơi khám phá toàn bộ bản đồ
+
+Ngoài hai điều kiện thắng dựa trên **Trắng – Xám – Đen**, ván đấu còn có một điều kiện kết thúc độc lập liên quan đến **khám phá bản đồ**.
+
+Nếu **bất kỳ một người chơi nào khám phá được toàn bộ bản đồ của ván đấu**, tức là người chơi đó đã khám phá toàn bộ các khu vực/ô cần được khám phá theo quy định của game, thì **ván đấu lập tức kết thúc**, bất kể người chơi đó đang thuộc phe Trắng, Xám hay Đen.
+
+Điều kiện này được xác định như sau:
+
+**Một người chơi hoàn thành việc khám phá toàn bộ bản đồ**
+→ **Ván đấu kết thúc ngay lập tức.**
+
+Điều kiện khám phá toàn bộ bản đồ là **điều kiện kết thúc độc lập**, không yêu cầu phe Trắng hay phe Đen phải đạt được trạng thái thắng trước đó.
+
+### Tóm tắt toàn bộ điều kiện kết thúc
+
+Ván đấu kết thúc ngay khi **một trong ba điều kiện** sau được thỏa mãn:
+
+**TH1 — Phe Trắng chiến thắng:**
+Xám cuối cùng bị loại + không còn Đen + người chơi còn lại đều là Trắng.
+
+**TH2 — Phe Đen chiến thắng:**
+Sau khi hoàn tất lượt chơi, trên bàn chỉ còn **Đen và duy nhất 1 Trắng**.
+
+**TH3 — Hoàn thành khám phá:**
+Bất kỳ người chơi nào **khám phá toàn bộ bản đồ** → ván đấu lập tức kết thúc.
+
+Hệ thống phải kiểm tra các điều kiện kết thúc sau những hành động hoặc sự kiện có khả năng làm thay đổi trạng thái thắng của ván đấu, đặc biệt là **sau khi một người chơi bị loại, sau khi trạng thái phe của người chơi thay đổi và sau khi một người chơi hoàn thành việc khám phá bản đồ**.
+
 

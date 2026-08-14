@@ -250,8 +250,9 @@ func _activate_trigger(actor: Player, candidate: Dictionary, board: Board, feed:
 		"travel_mode": context.get("travel_mode", "walk"),
 		"selected_actions": [],
 	}
-	_apply_effects(actor, selected_case.get("initial_effects", []), board, feed,
+	var initial_applied := _apply_effects(actor, selected_case.get("initial_effects", []), board, feed,
 		round_number, match_seed, event_id, "", {})
+	actor.pending_road_event["applied_statuses"] = initial_applied.get("statuses_added", [])
 	actor.pending_road_event["status"] = STATUS_WAITING
 	actor.event_history.append(actor.pending_road_event.duplicate(true))
 	return {
@@ -398,6 +399,19 @@ func action_creates_task(actor: Player, action_id: String) -> bool:
 	return false
 
 
+func action_calls_sos(actor: Player, encoded_or_plain_action: String) -> bool:
+	if actor == null or actor.pending_road_event.is_empty():
+		return false
+	var action_id := decode_action(encoded_or_plain_action) \
+		if is_road_action(encoded_or_plain_action) else encoded_or_plain_action
+	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
+	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
+	for action: Dictionary in selected_case.get("actions", []):
+		if action.get("id", "") == action_id:
+			return bool(action.get("calls_sos", false))
+	return false
+
+
 func resolve_action(actor: Player, encoded_action: String, board: Board, feed: Array,
 		round_number: int, match_seed: int) -> Dictionary:
 	var checked := check_action(actor, encoded_action)
@@ -427,7 +441,11 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 	if not outcome.is_empty():
 		effects = outcome.get("effects", [])
 		text = outcome.get("text", text)
-	var meta := {"date": "", "time": ""}
+	var meta := {
+		"date": "",
+		"time": "",
+		"event_statuses": (pending.get("applied_statuses", []) as Array).duplicate(),
+	}
 	var applied := _apply_effects(actor, effects, board, feed, round_number, match_seed,
 		event_id, action_id, meta)
 
@@ -483,7 +501,7 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 func _apply_effects(actor: Player, effects: Array, board: Board, feed: Array,
 		round_number: int, match_seed: int, event_id: String, action_id: String,
 		meta: Dictionary) -> Dictionary:
-	var result := {"task_created": false}
+	var result := {"task_created": false, "statuses_added": []}
 	for effect: Dictionary in effects:
 		match String(effect.get("type", "")):
 			"modify_hunger": actor.set_hunger(actor.hunger + int(effect.get("amount", 0)))
@@ -497,8 +515,15 @@ func _apply_effects(actor: Player, effects: Array, board: Board, feed: Array,
 			"set_profession": actor.job = String(effect.get("value", Player.NO_JOB))
 			"add_flag": actor.add_flag(String(effect.get("value", "")))
 			"temporary_effect": add_temporary_effect(actor, effect, round_number, event_id)
-			"random_status": _add_random_status(actor, effect, match_seed, round_number,
-				event_id, action_id)
+			"random_status":
+				var added_status := _add_random_status(actor, effect, match_seed, round_number,
+					event_id, action_id)
+				if not added_status.is_empty():
+					(result["statuses_added"] as Array).append(added_status)
+			"delay_event_statuses":
+				var delay := maxi(int(effect.get("amount", 1)), 1)
+				for status: String in meta.get("event_statuses", []):
+					actor.delay_status(status, delay)
 			"bubble_post": _create_bubble(feed, effect, actor, event_id, round_number, meta)
 			"create_task":
 				var task: Dictionary = (effect.get("task", {}) as Dictionary).duplicate(true)
@@ -557,7 +582,7 @@ func _modify_vitals_with_overflow(actor: Player, amount: int) -> void:
 
 
 func _add_random_status(actor: Player, effect: Dictionary, match_seed: int,
-		round_number: int, event_id: String, action_id: String) -> void:
+		round_number: int, event_id: String, action_id: String) -> String:
 	var candidates: Array = []
 	var category: String = effect.get("category", "")
 	for entry: Dictionary in Statuses.all():
@@ -565,11 +590,13 @@ func _add_random_status(actor: Player, effect: Dictionary, match_seed: int,
 				and not actor.has_status(String(entry.get("id", ""))):
 			candidates.append(entry)
 	if candidates.is_empty():
-		return
+		return ""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:road-status:%d:%s:%s:%s:%d" % [match_seed, round_number,
 		actor.id, event_id, action_id, actor.statuses.size()])
-	actor.add_status(String(candidates[rng.randi_range(0, candidates.size() - 1)].get("id", "")))
+	var status := String(candidates[rng.randi_range(0, candidates.size() - 1)].get("id", ""))
+	actor.add_status(status)
+	return status
 
 
 func add_temporary_effect(actor: Player, spec: Dictionary, round_number: int,

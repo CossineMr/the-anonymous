@@ -94,6 +94,7 @@ func _ready() -> void:
 	_test_travel_specific_events(engine, board)
 	_test_event_tasks_and_penalties(engine, board)
 	_test_updated_definitions(engine)
+	_test_accident_self_treatment(engine, board)
 	_test_robbery_money_percentage(engine, board)
 	I18n.set_locale(original_locale)
 
@@ -251,8 +252,30 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 
 	var accident: Dictionary = engine.event_definition("traffic_accident")
 	var involved: Dictionary = engine._case_by_id(accident, "involved")
-	_assert((involved.get("actions", []) as Array).size() == 2,
-		"gặp tai nạn chỉ còn Tự xử lý và Đi viện")
+	var involved_actions: Array = involved.get("actions", [])
+	_assert(involved_actions.size() == 2
+		and involved_actions[0].get("id", "") == "call_sos"
+		and involved_actions[0].get("name", "") == "Gọi cấp cứu"
+		and involved_actions[0].get("calls_sos", false)
+		and involved_actions[1].get("id", "") == "handle"
+		and involved_actions[1].get("name", "") == "Tự xử lí",
+		"gặp tai nạn phải có đúng hai lựa chọn Gọi cấp cứu và Tự xử lí")
+	_assert(String(involved_actions[0].get("description", "")).contains("điện thoại"),
+		"Gọi cấp cứu phải nói rõ dùng cùng cơ chế với app trong điện thoại")
+	var handle_effects: Array = involved_actions[1].get("effects", [])
+	_assert(handle_effects.size() == 1
+		and handle_effects[0].get("type", "") == "delay_event_statuses"
+		and int(handle_effects[0].get("amount", 0)) == 1,
+		"Tự xử lí chỉ được lùi hạn trạng thái tai nạn đúng 1 lượt")
+	for definition: Dictionary in engine.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			for action: Dictionary in event_case.get("actions", []):
+				_assert(action.get("id", "") != "hospital",
+					"road event không được còn lựa chọn Đi viện")
+				for effect: Dictionary in action.get("effects", []):
+					_assert(not (effect.get("type", "") == "teleport"
+						and effect.get("building_id", "") == "hospital"),
+						"road event không được tự dịch chuyển người chơi tới Bệnh viện")
 	_assert(involved.get("stop_travel", false),
 		"tình huống Gặp tai nạn phải buộc dừng hành trình")
 	var witness: Dictionary = engine._case_by_id(accident, "witness")
@@ -289,6 +312,29 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 	var escort: Dictionary = (lost_elder.get("actions", []) as Array)[0]
 	_assert(engine._action_preview(preview_actor, escort).contains("Nhận một nhiệm vụ"),
 		"mô tả hành động tạo nhiệm vụ phải báo trước cho người chơi")
+
+
+func _test_accident_self_treatment(engine: RoadEventEngine, board: Board) -> void:
+	var actor := Player.create("accident-delay-test", "Accident Delay Test", Player.NO_JOB,
+		Vector2i.ZERO)
+	var accident := engine.event_definition("traffic_accident")
+	var involved := engine._case_by_id(accident, "involved")
+	engine._activate_trigger(actor, {
+		"at": actor.coord,
+		"event_id": "traffic_accident",
+		"definition": accident,
+		"selected_case": involved,
+		"context": {},
+	}, board, [], 3, 4242)
+	var applied: Array = actor.pending_road_event.get("applied_statuses", [])
+	_assert(applied.size() == 1 and actor.has_status(applied[0]),
+		"tai nạn phải nhớ đúng trạng thái bất lợi vừa gây ra")
+	var status := String(applied[0])
+	var before := actor.status_left(status)
+	var result := engine.resolve_action(actor, engine.encode_action("handle"), board, [],
+		4, 4242)
+	_assert(result.get("ok", false) and actor.status_left(status) == before + 1,
+		"Tự xử lí phải cộng đúng 1 lượt vào đồng hồ của trạng thái do tai nạn gây ra")
 
 
 func _test_robbery_money_percentage(engine: RoadEventEngine, board: Board) -> void:

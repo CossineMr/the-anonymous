@@ -71,6 +71,18 @@ const BUSY_WORK := "work"           ## đang trong ca làm của nghề
 const BUSY_TRAINING := "training"   ## đang theo một chương trình rèn luyện thể lực
 const BUSY_TREATMENT := "treatment" ## đang nằm viện chữa trạng thái bất lợi
 
+## Ba loại ghi chú mà người chơi có thể tự gắn lên một ô chưa khám phá. Chúng
+## chỉ là trí nhớ cá nhân, không tham gia vào luật của lượt và không nói gì về
+## nội dung thật của ô.
+const TILE_FLAG_BUILDING := "building"
+const TILE_FLAG_NEUTRAL_EVENT := "neutral_event"
+const TILE_FLAG_HAZARD_EVENT := "hazard_event"
+const TILE_FLAG_KINDS: Array[String] = [
+	TILE_FLAG_BUILDING,
+	TILE_FLAG_NEUTRAL_EVENT,
+	TILE_FLAG_HAZARD_EVENT,
+]
+
 var id: String = ""
 var display_name: String = ""
 
@@ -255,6 +267,11 @@ var temporary_effects: Array[Dictionary] = []
 ## chơi không được thấy gì.
 var discovered: Dictionary = {}
 
+## Cờ ghi nhớ riêng của người chơi: tọa độ -> một trong TILE_FLAG_KINDS. Dữ
+## liệu này không được dùng để khám phá ô, bốc sự kiện hay xác nhận thông tin từ
+## BUBBLE; nó chỉ phục vụ cách bàn ô của chính người chơi này được vẽ.
+var tile_flags: Dictionary = {}
+
 ## Những ô mới chỉ NHÌN THẤY chứ chưa từng đặt chân lên: vùng quanh nhà trọ mà
 ## người đang trú nhìn ra được từ cửa sổ. Đây là trí nhớ đi mượn — hết hợp đồng
 ## thuê là trả lại, những ô này tối trở lại như chưa từng biết tới.
@@ -296,6 +313,9 @@ func initial() -> String:
 func discover(at: Vector2i) -> void:
 	discovered[at] = true
 	glimpsed.erase(at)
+	# Đã tự đặt chân tới thì dự đoán cũ hoàn thành vai trò của nó. Nội dung thật
+	# của ô từ đây được vẽ thay cho cờ ghi nhớ.
+	tile_flags.erase(at)
 
 
 ## Nhìn thấy một ô từ xa mà chưa đặt chân lên. Trả về true nếu đây là lần đầu ô
@@ -316,6 +336,23 @@ func forget_glimpses() -> int:
 
 func has_discovered(at: Vector2i) -> bool:
 	return discovered.has(at) or glimpsed.has(at)
+
+
+## Gắn hoặc đổi cờ của một ô còn kín. Trả false khi loại cờ không hợp lệ hoặc
+## ô đã được nhìn thấy; dù thành công cũng tuyệt đối không ghi vào `discovered`.
+func set_tile_flag(at: Vector2i, kind: String) -> bool:
+	if has_discovered(at) or not TILE_FLAG_KINDS.has(kind):
+		return false
+	tile_flags[at] = kind
+	return true
+
+
+func clear_tile_flag(at: Vector2i) -> void:
+	tile_flags.erase(at)
+
+
+func tile_flag(at: Vector2i) -> String:
+	return String(tile_flags.get(at, ""))
 
 
 # --- Đói và khát ----------------------------------------------------------
@@ -545,6 +582,14 @@ func add_status(status: String) -> void:
 		return
 	statuses.append(status)
 	status_clock[status] = Statuses.grace_of(status)
+
+
+## Lùi thời điểm một trạng thái bất lợi kích hoạt trừ mạng. Chỉ dùng cho những
+## trạng thái đã có trên người chơi; không tự tạo lại trạng thái đã được chữa.
+func delay_status(status: String, turns: int = 1) -> void:
+	if not statuses.has(status) or turns <= 0:
+		return
+	status_clock[status] = status_left(status) + turns
 
 
 func remove_status(status: String) -> void:

@@ -244,6 +244,8 @@ const EN := {
 	"Uy tín %+d": "Reputation %+d",
 	"Một trạng thái bất lợi ngẫu nhiên%s": "A random adverse status%s",
 	" thuộc nhóm %s": " in the %s category",
+	"Lùi thời điểm trừ mạng của trạng thái tai nạn +%d lượt":
+		"Delay the accident status's health loss by %d round(s)",
 	"Choáng, không thể di chuyển": "Stunned; cannot move",
 	"Bàn cờ tối": "Darkened board",
 	"Không tương tác được với công trình": "Cannot interact with buildings",
@@ -326,6 +328,38 @@ const EN := {
 	"Vùng chưa khám phá": "Unexplored ground",
 	"Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì.":
 		"You have never set foot on this tile, so you do not know what is there.",
+	"Bấm vào một ô chưa khám phá để mở hoặc đóng bộ chọn cờ ghi nhớ.":
+		"Click an unexplored tile to open or close its memory flag picker.",
+	"Công trình": "Building",
+	"Sự kiện không nguy hiểm": "Neutral event",
+	"Sự kiện nguy hiểm": "Hazard event",
+	"Cờ ghi nhớ: %s": "Memory flag: %s",
+	"Gắn cờ ghi nhớ cho ô %s": "Place a memory flag on tile %s",
+	"Chọn một loại cờ, hoặc bấm lại ô này để đóng.":
+		"Choose a flag, or click this tile again to close.",
+	"Gỡ cờ khỏi ô này": "Remove this tile's flag",
+	"Bạn gặp tai nạn trong lúc di chuyển và bị dính một trạng thái bất lợi. Hãy chọn cách xử lý.":
+		"You are injured in an accident while travelling and gain an adverse status. Choose how to respond.",
+	"Tự xử lí": "Treat it yourself",
+	"Tương đương với việc nhấn nút Cấp cứu trong điện thoại: xe cấp cứu sẽ đưa bạn tới Bệnh viện.":
+		"This is the same as pressing Emergency on the phone: an ambulance will take you to the Hospital.",
+	"Bạn đã gọi cấp cứu và chờ xe tới.": "You called emergency services and waited for the ambulance.",
+	"Tăng thêm 1 lượt trì hoãn trước khi trạng thái bất lợi do tai nạn này kích hoạt trừ mạng.":
+		"Adds one more round before the adverse status from this accident causes health loss.",
+	"Bạn đã tự xử lí vết thương trước mắt; thời điểm trạng thái bất lợi trừ mạng được lùi thêm 1 lượt.":
+		"You treated the immediate injury; the adverse status's health loss is delayed by one round.",
+	"Đã xác nhận: %s": "Confirmed: %s",
+	"Đã chọn: %s": "Selected: %s",
+	"Có một biến cố trên đường đang chờ bạn xử lý.":
+		"A road incident is waiting for your decision.",
+	"Chốt lựa chọn đã xác nhận và kết thúc lượt.":
+		"Lock in the confirmed choice and end the turn.",
+	"Xác nhận lựa chọn này. Bạn vẫn cần bấm Kết thúc lượt sau đó.":
+		"Confirm this choice. You will still need to press End turn afterwards.",
+	"Mở lại cửa sổ biến cố để xem hoặc đổi lựa chọn.":
+		"Reopen the incident window to review or change your choice.",
+	"Lựa chọn Gọi cấp cứu phải đi kèm đúng lệnh Cấp cứu trong điện thoại.":
+		"The Call emergency choice must include the phone's Emergency command.",
 	"Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó.":
 		"Click a tile you have visited to see its picture and description again.",
 	"Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi.":

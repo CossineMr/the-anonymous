@@ -1129,7 +1129,14 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 	if not actor.pending_road_event.is_empty():
 		if intent.kind != TurnIntent.Kind.ACTION or not road_events.is_road_action(intent.action_id):
 			return {"ok": false, "reason": "Bạn cần xử lý biến cố đang diễn ra trước."}
-		return road_events.check_action(actor, intent.action_id)
+		var action_check := road_events.check_action(actor, intent.action_id)
+		if not action_check.get("ok", false):
+			return action_check
+		var action_calls_sos := road_events.action_calls_sos(actor, intent.action_id)
+		if action_calls_sos != _called_sos(intent):
+			return {"ok": false, "reason":
+				"Lựa chọn Gọi cấp cứu phải đi kèm đúng lệnh Cấp cứu trong điện thoại."}
+		return {"ok": true, "reason": ""}
 
 	match intent.kind:
 		TurnIntent.Kind.WAIT:
@@ -1293,6 +1300,8 @@ func collect_intents() -> Dictionary:
 			var fallback := road_events.fallback_action(players[id])
 			if not fallback.is_empty():
 				intent = TurnIntent.interact(fallback)
+				if road_events.action_calls_sos(players[id], fallback):
+					intent.orders.append({"kind": ORDER_SOS, "id": ""})
 		full[id] = intent.to_dict() if intent != null else TurnIntent.wait_turn().to_dict()
 	return full
 

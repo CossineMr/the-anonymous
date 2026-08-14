@@ -83,6 +83,17 @@ func _test_accident_case_stops() -> void:
 	assert(triggered.get("case_id", "") == "involved"
 		and triggered.get("stop_travel", false),
 		"Kết quả Gặp tai nạn phải công bố stop_travel=true")
+	var plain_call := TurnIntent.interact(Game.road_events.encode_action("call_sos"))
+	assert(not Game.check_legality(actor.id, plain_call).get("ok", false),
+		"Lựa chọn Gọi cấp cứu không được bỏ sót lệnh SOS của app điện thoại")
+	var emergency_call := TurnIntent.interact(Game.road_events.encode_action("call_sos"))
+	emergency_call.orders.append({"kind": Game.ORDER_SOS, "id": ""})
+	assert(Game.check_legality(actor.id, emergency_call).get("ok", false),
+		"Gọi cấp cứu kèm ORDER_SOS phải là quyết định hợp lệ")
+	var emergency_results := Game.execute_round({actor.id: emergency_call.to_dict()})
+	assert(actor.coord == Game.board.coord_of_building(HospitalEvent.BUILDING_ID)
+		and not _result_of(emergency_results, actor.id, "sos").is_empty(),
+		"Gọi cấp cứu từ thẻ tai nạn phải dùng đúng luồng app và đưa người chơi tới Bệnh viện")
 
 
 func _test_non_stopping_event_passes() -> void:

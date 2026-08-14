@@ -23,12 +23,6 @@ Công thức:
 
 > **Tổng tiền thuê = Số lượt thuê × 5$**
 
-Ví dụ:
-
-* 1 lượt → 5$
-* 2 lượt → 10$
-* 3 lượt → 15$
-* 5 lượt → 25$
 
 Toàn bộ tiền thuê được trừ ngay khi người chơi xác nhận.
 

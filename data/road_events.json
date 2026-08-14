@@ -45,9 +45,9 @@
       "description": "Một vụ va chạm làm tuyến đường hỗn loạn.",
       "conditions": [{"type": "player_can_move"}],
       "cases": [
-        {"id": "involved", "name": "Gặp tai nạn", "weight": 1, "stop_travel": true, "description": "Bạn gặp tai nạn trong lúc di chuyển.", "initial_effects": [{"type": "modify_vitals_with_overflow", "amount": 30}, {"type": "temporary_effect", "effect": "stun", "duration": 1}, {"type": "random_status", "category": "tai_nan"}], "actions": [
-          {"id": "handle", "name": "Tự xử lý", "effects": [{"type": "random_status"}]},
-          {"id": "hospital", "name": "Đi viện", "effects": [{"type": "modify_money", "amount": -100}, {"type": "modify_reputation", "amount": -10}, {"type": "teleport", "target": "random_building", "building_id": "hospital"}]}
+        {"id": "involved", "name": "Gặp tai nạn", "weight": 1, "stop_travel": true, "description": "Bạn gặp tai nạn trong lúc di chuyển và bị dính một trạng thái bất lợi. Hãy chọn cách xử lý.", "initial_effects": [{"type": "modify_vitals_with_overflow", "amount": 30}, {"type": "temporary_effect", "effect": "stun", "duration": 1}, {"type": "random_status", "category": "tai_nan"}], "actions": [
+          {"id": "call_sos", "name": "Gọi cấp cứu", "calls_sos": true, "description": "Tương đương với việc nhấn nút Cấp cứu trong điện thoại: xe cấp cứu sẽ đưa bạn tới Bệnh viện.", "result_text": "Bạn đã gọi cấp cứu và chờ xe tới.", "effects": []},
+          {"id": "handle", "name": "Tự xử lí", "description": "Tăng thêm 1 lượt trì hoãn trước khi trạng thái bất lợi do tai nạn này kích hoạt trừ mạng.", "result_text": "Bạn đã tự xử lí vết thương trước mắt; thời điểm trạng thái bất lợi trừ mạng được lùi thêm 1 lượt.", "effects": [{"type": "delay_event_statuses", "amount": 1}]}
         ]},
         {"id": "witness", "name": "Chứng kiến tai nạn", "weight": 1, "description": "Bạn chứng kiến một vụ va chạm phía trước.", "initial_effects": [], "actions": [
           {"id": "first_aid", "name": "Giúp người bị thương", "effects": [{"type": "create_task", "task": {"title": "Hỗ trợ người bị thương", "description": "Di chuyển đến hoặc đi qua ô Bệnh viện để hoàn tất việc hỗ trợ. Mỗi lượt chậm trễ bị trừ 10 uy tín.", "kind": "reach", "event": "visit", "tag": "hospital", "reward": {"reputation": 2}, "penalty": {}, "recurring_penalty": {"reputation": 10}}}]},

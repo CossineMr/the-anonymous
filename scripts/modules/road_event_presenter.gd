@@ -41,6 +41,9 @@ static func effect_summary(effects: Array) -> String:
 				parts.append(_tr("Một trạng thái bất lợi ngẫu nhiên%s") % (
 					_tr(" thuộc nhóm %s") % _tr(Statuses.category_name(category))
 					if not category.is_empty() else ""))
+			"delay_event_statuses":
+				parts.append(_tr("Lùi thời điểm trừ mạng của trạng thái tai nạn +%d lượt")
+					% maxi(amount, 1))
 			"temporary_effect":
 				var effect_name: String = effect.get("effect", "hiệu ứng")
 				match effect_name:
@@ -76,12 +79,15 @@ static func action_preview(actor: Player, action: Dictionary,
 	var description: String = action.get("description", "")
 	if not description.is_empty():
 		lines.append(_tr(description))
+	var calls_sos := bool(action.get("calls_sos", false))
 
 	var outcomes: Array = action.get("outcomes", [])
 	if outcomes.is_empty():
 		var summary := effect_summary(action.get("effects", []))
-		lines.append(summary if not summary.is_empty()
-			else _tr("Không thay đổi chỉ số hay trạng thái."))
+		if not summary.is_empty():
+			lines.append(summary)
+		elif not calls_sos:
+			lines.append(_tr("Không thay đổi chỉ số hay trạng thái."))
 	else:
 		var total := 0.0
 		for outcome: Dictionary in outcomes:
