@@ -15,6 +15,7 @@ func _ready() -> void:
 	_test_flow_and_bubble_apps_are_split()
 	_test_mission_actions_from_inbox_and_board()
 	_test_overlay_click_closes_windows()
+	_test_event_video_layout()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -345,6 +346,29 @@ func _test_overlay_click_closes_windows() -> void:
 	pocket._on_dim_input(click)
 	_assert(not pocket.is_open(), "bấm ngoài Túi đồ/Nhật ký phải đóng cửa sổ")
 	pocket.free()
+
+
+func _test_event_video_layout() -> void:
+	var screen := Control.new()
+	add_child(screen)
+	screen.size = Vector2(1600.0, 900.0)
+	var event := EventWindow.new()
+	screen.add_child(event)
+	event.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	event.size = screen.size
+	event.setup_avatar(Player.create("event-layout", "Event Layout", Player.NO_JOB,
+		Vector2i.ZERO))
+	event._video_content_visible = false
+	event._layout_video_frame()
+	var before_center: Vector2 = event._avatar.position + event._avatar.size * 0.5
+	event._video_content_visible = true
+	event._layout_video_frame()
+	var after_center: Vector2 = event._avatar.position + event._avatar.size * 0.5
+	_assert(before_center == after_center,
+		"avatar sự kiện không được đổi vị trí khi video phát xong")
+	_assert(event._ellipses.content_rect().has_point(event._center.get_rect().get_center()),
+		"nội dung sự kiện phải được đặt bên trong elip lớn")
+	screen.free()
 
 
 func _test_player_reporting() -> void:

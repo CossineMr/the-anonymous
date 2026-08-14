@@ -137,12 +137,24 @@ func pending_page(actor: Player) -> Dictionary:
 	if not consequences.is_empty():
 		var consequence_line := tr("[color=#e0a85c]Hậu quả ban đầu: %s[/color]") % consequences
 		body += "\n\n" + consequence_line
-	return {
+	var page := {
 		"title": I18n.text(definition.get("name", pending.get("event_id", "Biến cố"))),
 		"body": body,
 		"typing": true,
 		"choices": choices,
 	}
+	# Video nằm trên từng case vì một Event Definition (cướp, tai nạn...) có thể có
+	# nhiều tình huống dùng cảnh quay khác nhau. Khoá gồm cả lượt và ô để mở lại cùng
+	# biến cố không phát lại, nhưng lần gặp tiếp theo vẫn được xem video mới.
+	var video: String = selected_case.get("video", definition.get("video", ""))
+	if not video.is_empty():
+		var tile: Variant = pending.get("tile", Vector2i.ZERO)
+		var coord: Vector2i = tile if tile is Vector2i else Vector2i.ZERO
+		page["video"] = video
+		page["video_key"] = "%s:%s:%d:%d:%d" % [
+			pending.get("event_id", ""), pending.get("case_id", ""),
+			int(pending.get("triggered_turn", 0)), coord.x, coord.y]
+	return page
 
 
 ## Roll theo thứ tự các ô thật sự đã đi vào. Một nước đi chỉ mở tối đa một biến

@@ -100,10 +100,10 @@ static func treat_fee(actor: Player) -> int:
 static func chart(actor: Player) -> String:
 	var lines: PackedStringArray = []
 	for alert: Dictionary in Statuses.alerts(actor.statuses, actor.status_clock):
-		lines.append("· %s (%s) — chữa %d lượt, %d $; %s" % [
-			alert["name"], alert["level"],
+		lines.append(I18n.text("· %s (%s) — chữa %d lượt, %d $; %s") % [
+			I18n.text(alert["name"]), I18n.text(alert["level"]),
 			Statuses.turns_of(alert["id"]), Statuses.fee_of(alert["id"]),
-			alert["text"]])
+			I18n.text(alert["text"])])
 	return "\n".join(lines)
 
 

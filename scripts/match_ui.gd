@@ -201,6 +201,7 @@ func _ready() -> void:
 	_viewer = Game.player(Lobby.local_player_id())
 	if _viewer == null:
 		_viewer = Game.players[Game.player_order[0]]
+	_event.setup_avatar(_viewer)
 
 	# Máy này là máy của ai thì COS bẻ màn hình của người ấy. Phải chạy trước mọi
 	# `setup()` bên dưới, vì chúng vẽ ngay lập tức.
