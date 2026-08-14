@@ -13,6 +13,8 @@ func _ready() -> void:
 func _test_flood_stops() -> void:
 	Game.start_game([{"id": "route-test", "name": "Route Test"}], 97531)
 	var actor: Player = Game.players["route-test"]
+	assert(not Game.road_events.has_pending(actor),
+		"Người chơi mới không được có biến cố đường đang chờ")
 	var start := actor.coord
 	var first := Game.board.step_from(start, "dong")
 	var second := Game.board.step_from(first, "dong")
@@ -51,7 +53,7 @@ func _test_flood_stops() -> void:
 	assert(triggered.get("event_id", "") == "flood"
 		and triggered.get("defer_notice_until_stopped", false),
 		"Biến cố ngập phải kích hoạt nhưng không được báo trước lúc hoạt ảnh dừng")
-	assert(not actor.pending_road_event.is_empty(),
+	assert(Game.road_events.has_pending(actor),
 		"Biến cố phải chờ người chơi xử lý sau khi quân đặt chân tới")
 
 
@@ -81,6 +83,37 @@ func _test_accident_case_stops() -> void:
 	assert(triggered.get("case_id", "") == "involved"
 		and triggered.get("stop_travel", false),
 		"Kết quả Gặp tai nạn phải công bố stop_travel=true")
+	var plain_call := TurnIntent.interact(Game.road_events.encode_action("call_sos"))
+	assert(not Game.check_legality(actor.id, plain_call).get("ok", false),
+		"Lựa chọn Gọi cấp cứu không được bỏ sót lệnh SOS của app điện thoại")
+	var emergency_call := TurnIntent.interact(Game.road_events.encode_action("call_sos"))
+	emergency_call.orders.append({"kind": Game.ORDER_SOS, "id": ""})
+	assert(Game.check_legality(actor.id, emergency_call).get("ok", false),
+		"Gọi cấp cứu kèm ORDER_SOS phải là quyết định hợp lệ")
+	var treatment_turns := HospitalEvent.treat_turns(actor)
+	var treatment_fee := HospitalEvent.treat_fee(actor)
+	var money_before := actor.money
+	var emergency_results := Game.execute_round({actor.id: emergency_call.to_dict()})
+	var road_action := _result_of(emergency_results, actor.id, "road_event_action")
+	var sos := _result_of(emergency_results, actor.id, "sos")
+	assert(road_action.get("ok", false) and actor.pending_road_event.is_empty(),
+		"Kiểm tra lại lúc thực thi phải giữ ORDER_SOS để giải quyết xong thẻ tai nạn")
+	assert(actor.coord == Game.board.coord_of_building(HospitalEvent.BUILDING_ID)
+		and sos.get("admitted", false),
+		"Gọi cấp cứu từ thẻ tai nạn phải dùng đúng luồng app và đưa người chơi tới Bệnh viện")
+	assert(actor.busy_kind == Player.BUSY_TREATMENT and actor.busy_left == treatment_turns,
+		"Xe cấp cứu phải làm thủ tục nhập viện và bắt đầu đủ số lượt điều trị")
+	var last_hospital_result: Dictionary = {}
+	for _turn in treatment_turns:
+		var treatment_results := Game.execute_round({
+			actor.id: TurnIntent.wait_turn().to_dict(),
+		})
+		last_hospital_result = _result_of(treatment_results, actor.id, "hospital")
+	assert(last_hospital_result.get("done", false) and actor.statuses.is_empty()
+		and not actor.is_busy(),
+		"Nằm viện đủ lượt phải chữa sạch trạng thái và cho người chơi xuất viện")
+	assert(actor.money == maxi(money_before - treatment_fee, 0),
+		"Phí điều trị cấp cứu phải được thu khi xuất viện theo luật Bệnh viện")
 
 
 func _test_non_stopping_event_passes() -> void:

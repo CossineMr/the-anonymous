@@ -13,7 +13,7 @@ func _ready() -> void:
 	_test_execution_overtime_can_end_early()
 	_test_anonymous_filter()
 	_test_flow_and_bubble_apps_are_split()
-	_test_mission_actions_from_inbox_and_board()
+	_test_flow_removes_missions_and_keeps_other_mail()
 	_test_overlay_click_closes_windows()
 	_test_event_video_layout()
 	if _failed:
@@ -242,89 +242,63 @@ func _test_flow_and_bubble_apps_are_split() -> void:
 	flow_page.free()
 	bubble_page.free()
 	phone.free()
-func _test_mission_actions_from_inbox_and_board() -> void:
-	Game.start_game([{"id": "mission-ui", "name": "Người nhận việc"}], 20260818, 11)
-	var actor: Player = Game.players["mission-ui"]
-	var letter := Inbox._open(actor, {
-		"id": "npc-job", "from": "Người giao việc", "subject": "Đi bộ thử",
-		"body": "Đi qua một ô.", "goal": {"kind": Inbox.GOAL_WALK, "count": 1},
-		"reward": {"money": 25}, "deadline": 3,
-	}, Inbox.KIND_QUEST, Game.round_number)
-	actor.mail.push_front(letter)
-	var mission := Inbox.mission_of(actor, letter)
-	_assert(mission != null, "thư nhiệm vụ phải tạo thẻ tương ứng trên bảng")
+func _test_flow_removes_missions_and_keeps_other_mail() -> void:
+	Game.start_game([{"id": "flow-cleanup", "name": "Người nhận thư"}], 20260818, 11)
+	var actor: Player = Game.players["flow-cleanup"]
 
-	var board := MissionBoard.new()
-	board.setup(actor)
-	var available_buttons := board._buttons(mission)
-	_assert(available_buttons.size() == 3 and not (available_buttons[0] as Button).disabled,
-		"nhiệm vụ đến từ INBOX cũng phải nhận được ngay trên Bảng nhiệm vụ")
-
-	var board_order := {"kind": Game.ORDER_MISSION, "id": mission.id,
-		"act": Game.MISSION_ACCEPT}
-	var mail_order := {"kind": Game.ORDER_MAIL, "id": letter.get("id", ""),
-		"act": Inbox.ACT_ACCEPT}
-	var duplicate := TurnIntent.wait_turn()
-	duplicate.orders.assign([board_order, mail_order])
-	_assert(not Game.check_orders(actor, duplicate).get("ok", true),
-		"không được xác nhận cùng một nhiệm vụ ở INBOX và Bảng trong một lượt")
-	_assert(MatchDraftQueries.pending_mail([board_order], actor).get(letter.get("id", ""), "")
-		== Inbox.ACT_ACCEPT,
-		"bấm ở Bảng phải khóa ngay nút của cùng nhiệm vụ trong INBOX")
-	_assert(MatchDraftQueries.pending_missions([mail_order], actor).get(mission.id, "")
-		== Game.MISSION_ACCEPT,
-		"bấm ở INBOX phải khóa ngay nút của cùng nhiệm vụ trên Bảng")
-
-	var accepted := Game._answer_mission(actor.id, board_order)
-	_assert(accepted.get("ok", false) and mission.status == Mission.Status.ACTIVE
-		and letter.get("state", "") == Inbox.STATE_ACCEPTED,
-		"xác nhận từ Bảng phải đồng bộ trạng thái nhiệm vụ về INBOX")
-	Missions.set_progress(actor, mission.id, mission.target)
-	Missions.settle(actor)
-	Inbox.sync(actor)
-	var completed_buttons := board._buttons(mission)
-	_assert(completed_buttons.size() == 2 and not (completed_buttons[0] as Button).disabled,
-		"nhiệm vụ hoàn thành phải có nút Nhận thưởng trên Bảng")
-	var before := actor.money
-	var claimed := Game._answer_mission(actor.id, {
-		"kind": Game.ORDER_MISSION, "id": mission.id, "act": Game.MISSION_CLAIM,
-	})
-	_assert(claimed.get("ok", false) and actor.money == before + 25
-		and mission.status == Mission.Status.CLAIMED
-		and letter.get("state", "") == Inbox.STATE_CLAIMED,
-		"nhận thưởng từ Bảng phải trao thưởng và khép lá thư tương ứng")
-
-	var share_order := {
-		"kind": Game.ORDER_POST, "id": "", "post": Game.POST_LOG,
-		"anon": false, "where": false, "text": "Chia sẻ nhiệm vụ thử.",
-		"mission_id": mission.id,
+	# Mô phỏng một ván cũ đã nhận thư nhiệm vụ trước khi tính năng này bị gỡ.
+	var old_mission := Missions.create(actor, {
+		"title": "Nhiệm vụ FLOW cũ",
+		"kind": Mission.KIND_ACTION,
+		"event": Missions.EV_WALK,
+		"target": 1,
+		"source": Mission.SRC_NPC,
+		"source_id": "legacy-flow-quest",
+	}, Game.round_number)
+	var quest := {
+		"id": "legacy-flow-quest",
+		"kind": Inbox.KIND_QUEST,
+		"mission": old_mission.id,
+		"state": Inbox.STATE_NEW,
+		"read": false,
 	}
-	var share_intent := TurnIntent.wait_turn()
-	share_intent.orders.assign([share_order])
-	_assert(Game.check_orders(actor, share_intent).get("ok", false),
-		"nhiệm vụ chưa chia sẻ phải được phép xếp đăng lên BUBBLE")
-	var duplicate_share := TurnIntent.wait_turn()
-	duplicate_share.orders.assign([share_order, share_order.duplicate(true)])
-	_assert(not Game.check_orders(actor, duplicate_share).get("ok", true),
-		"không được xếp cùng một nhiệm vụ lên BUBBLE hai lần trong một lượt")
+	actor.mail.push_front(quest)
+	_assert(old_mission != null and old_mission.source == Mission.SRC_NPC,
+		"thiết lập kiểm thử phải mô phỏng được nhiệm vụ FLOW cũ")
+	_assert(Inbox._open(actor, {"id": "blocked-flow-quest"}, Inbox.KIND_QUEST,
+		Game.round_number).is_empty(),
+		"chốt dựng thư phải từ chối mọi nhiệm vụ FLOW mới")
 
-	board.pending_shared = MatchDraftQueries.pending_mission_shares([share_order])
-	var pending_share_buttons := board._buttons(mission)
-	_assert((pending_share_buttons[-1] as Button).disabled,
-		"nút chia sẻ phải mờ và khóa ngay khi bài đã được xếp đăng")
-	board.pending_shared.clear()
+	var system_letter := Inbox._open(actor, {
+		"id": "keep-system", "from": "FLOW", "subject": "Thông báo hệ thống",
+		"body": "Nội dung không phải nhiệm vụ.",
+	}, Inbox.KIND_SYSTEM, Game.round_number)
+	var story_letter := Inbox._open(actor, {
+		"id": "keep-story", "from": "Người quan sát", "subject": "Thư cốt truyện",
+		"body": "Nội dung không phải nhiệm vụ.",
+	}, Inbox.KIND_STORY, Game.round_number)
+	actor.mail.push_front(system_letter)
+	actor.mail.push_front(story_letter)
 
-	Game._publish(actor.id, share_order, 0)
-	_assert(mission.bubble_shared, "đăng bài phải đánh dấu nhiệm vụ đã chia sẻ")
-	var shared_buttons := board._buttons(mission)
-	_assert((shared_buttons[-1] as Button).disabled,
-		"nút chia sẻ phải tiếp tục mờ và khóa sau khi bài đã đăng")
-	_assert(not Game.check_orders(actor, share_intent).get("ok", true),
-		"máy chủ phải từ chối chia sẻ lại nhiệm vụ đã đăng")
-	_assert(Mission.from_dict(mission.to_dict()).bubble_shared,
-		"trạng thái đã chia sẻ phải còn nguyên khi lưu và dựng lại nhiệm vụ")
-	board.free()
+	Inbox.remove_quest_content(actor)
+	_assert(Inbox.find(actor, "legacy-flow-quest").is_empty(),
+		"thư nhiệm vụ FLOW cũ phải bị gỡ khỏi hộp thư")
+	_assert(Inbox.find(actor, "keep-system") == system_letter
+		and Inbox.find(actor, "keep-story") == story_letter,
+		"thư hệ thống và thư cốt truyện không phải nhiệm vụ phải được giữ lại")
+	for mission: Mission in actor.missions:
+		_assert(mission.source != Mission.SRC_NPC,
+			"nhiệm vụ do FLOW tạo không được còn trên Bảng nhiệm vụ")
+	_assert((Inbox.data().get("quests", []) as Array).is_empty(),
+		"dữ liệu FLOW không được còn mẫu thư nhiệm vụ")
 
+	# Việc giao thư ở các lượt sau chỉ được trả về thư không phải nhiệm vụ.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260818
+	var arrived := Inbox.deliver(actor, 50, rng, Game.board)
+	for letter: Dictionary in arrived:
+		_assert(letter.get("kind", "") != Inbox.KIND_QUEST,
+			"FLOW không được phát sinh nhiệm vụ mới ở bất kỳ lượt nào")
 
 func _test_overlay_click_closes_windows() -> void:
 	var click := InputEventMouseButton.new()
@@ -414,3 +388,8 @@ func _assert(condition: bool, message: String) -> void:
 		return
 	_failed = true
 	push_error("REQUESTED CHANGE TEST FAILED: %s" % message)
+
+
+func _free_controls(controls: Array) -> void:
+	for control: Control in controls:
+		control.free()

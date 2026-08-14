@@ -17,6 +17,7 @@ signal match_started()
 
 ## Quyết định bị từ chối, kèm lời giải thích để đưa lại cho người chơi.
 signal intent_rejected(reason: String)
+signal purchase_amendment_rejected(reason: String)
 signal chat_received(player_id: String, text: String)
 signal player_report_resolved(reporter_id: String, target_id: String, result: Dictionary)
 signal self_scan_registered(player_id: String, result: Dictionary)
@@ -260,6 +261,23 @@ func submit_intent(intent: TurnIntent) -> Dictionary:
 	Game.mark_confirmed(id)
 	_submit_intent.rpc_id(1, intent.to_dict())
 	return check
+
+
+## Bổ sung đơn NgonGo vào quyết định đã chốt trong lúc bàn vẫn đang chờ người
+## khác. Quyết định chính và các lệnh cũ không được thay đổi; GameState kiểm tra
+## lại điều này ở cả máy người chơi lẫn máy chủ.
+func amend_confirmed_purchases(wanted_orders: Array) -> Dictionary:
+	var id := local_player_id()
+	if Game.phase != Game.Phase.PLANNING or waiting_for().is_empty():
+		var closed := {"ok": false,
+			"reason": tr("Không còn người chơi nào đang được chờ chốt lượt.")}
+		return closed
+	var result := Game.amend_confirmed_purchases(id, wanted_orders)
+	if not result.get("ok", false):
+		return result
+	if is_online() and not is_host:
+		_amend_confirmed_purchases.rpc_id(1, wanted_orders)
+	return result
 
 
 ## Ghi lại lựa chọn đang dở của người chơi cục bộ. Chưa khoá lượt, nhưng hết
@@ -536,6 +554,36 @@ func _submit_intent(data: Dictionary) -> void:
 	if result["ok"]:
 		_peer_confirmed.rpc(str(sender))
 	_check_round_end()
+
+
+## Máy khách đã chốt lượt gửi lại toàn bộ danh sách lệnh, trong đó chỉ được nối
+## thêm các đơn mua. Máy chủ là nơi quyết định cuối cùng pha còn đang chờ hay đã
+## chuyển sang thực thi.
+@rpc("any_peer", "call_remote", "reliable")
+func _amend_confirmed_purchases(wanted_orders: Array) -> void:
+	if not is_host:
+		return
+	var sender := str(multiplayer.get_remote_sender_id())
+	var result := {"ok": false,
+		"reason": "Không còn người chơi nào đang được chờ chốt lượt."}
+	if Game.phase == Game.Phase.PLANNING and not waiting_for().is_empty():
+		result = Game.amend_confirmed_purchases(sender, wanted_orders)
+	var authoritative: TurnIntent = Game.my_intent(sender)
+	_purchase_amendment_reply.rpc_id(int(sender), result.get("ok", false),
+		result.get("reason", ""), authoritative.to_dict() if authoritative != null else {})
+
+
+## Đồng bộ lại đúng quyết định máy chủ đang giữ. Trường hợp từ chối (ví dụ người
+## cuối cùng vừa chốt trước khi gói tin đặt hàng tới), bản lạc quan ở máy khách
+## cũng được trả về trạng thái thật.
+@rpc("authority", "call_remote", "reliable")
+func _purchase_amendment_reply(ok: bool, reason: String, authoritative: Dictionary) -> void:
+	var id := local_player_id()
+	if not authoritative.is_empty():
+		Game.intents[id] = TurnIntent.from_dict(authoritative)
+		Game.intent_recorded.emit(id)
+	if not ok:
+		purchase_amendment_rejected.emit(reason)
 
 
 ## Chủ phòng trả lời riêng cho người vừa gửi quyết định.

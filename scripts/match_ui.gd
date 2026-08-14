@@ -56,6 +56,17 @@ const PICK_POST_ANON_WHERE := "post_anon_where"
 const PICK_SHARE_OPEN := "share_open"
 const PICK_SHARE_ANON := "share_anon"
 
+## Ảnh của ba lựa chọn cờ. Thứ tự khớp với ba trạng thái mà thiết kế giao diện
+## cung cấp: công trình, sự kiện thường, sự kiện nguy hiểm.
+const TILE_FLAG_OPTIONS: Array[Dictionary] = [
+	{"kind": Player.TILE_FLAG_BUILDING, "label": "Công trình",
+		"art": "res://art/UTILITIES/FLAG1.png"},
+	{"kind": Player.TILE_FLAG_NEUTRAL_EVENT, "label": "Sự kiện không nguy hiểm",
+		"art": "res://art/UTILITIES/FLAG2.png"},
+	{"kind": Player.TILE_FLAG_HAZARD_EVENT, "label": "Sự kiện nguy hiểm",
+		"art": "res://art/UTILITIES/FLAG3.png"},
+]
+
 @onready var _board_view: BoardView = %BoardView
 @onready var _work: RestaurantWork = %Work
 @onready var _fast_work: FastfoodWork = %FastWork
@@ -134,6 +145,10 @@ var _road_action_pending: String = ""
 ## cửa sổ ra và đổi ý bất cứ lúc nào, miễn là lượt chưa thật sự chốt.
 var _road_event_choice: String = ""
 
+## Xác nhận ở bảng quản lý thông tin chỉ duyệt lựa chọn, không chốt lượt. Người
+## chơi phải bấm nút Kết thúc lượt riêng sau bước này.
+var _road_event_choice_confirmed: bool = false
+
 ## Lượt này người chơi đã bấm "Không quan tâm" trước cổng trường chưa. Bấm rồi
 ## thì thôi mời nữa cho tới lượt sau.
 var _event_dismissed: bool = false
@@ -179,6 +194,10 @@ var _rent_turns: int = 0
 ## không đụng tới nó: ảnh và lời dẫn của một ô chỉ hiện khi người chơi bấm hẳn
 ## vào ô đó, nên đưa chuột đi ngang không làm trôi mất nơi đang đọc dở.
 var _pinned: Vector2i = Vector2i(-1, -1)
+
+## Ô đang mở bộ chọn cờ. Gắn cờ là thao tác ghi nhớ cục bộ, không đi vào
+## TurnIntent và không bị tính là hành động của lượt.
+var _flag_picker_at: Vector2i = Vector2i(-1, -1)
 
 ## Ảnh nền đang hiện, giữ lại để không dựng hoạt ảnh mờ dần khi chẳng có gì đổi.
 var _scenery_path: String = ""
@@ -226,6 +245,7 @@ func _ready() -> void:
 	# khớp được với nó.
 	_board_view.tooltip_text = "\n".join([
 		tr("Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó."),
+		tr("Bấm vào một ô chưa khám phá để mở hoặc đóng bộ chọn cờ ghi nhớ."),
 		tr("Đi bộ mỗi lượt được nhiều nhất %d ô; muốn đi xa hơn thì gọi xe trong ViVu.")
 			% _viewer.walk_limit(),
 		tr("Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi."),
@@ -274,12 +294,19 @@ func _ready() -> void:
 	Game.round_executed.connect(_on_round_executed)
 	Game.shift_resolved.connect(_on_shift_resolved)
 	Lobby.intent_rejected.connect(_on_intent_rejected)
+	Lobby.purchase_amendment_rejected.connect(_on_purchase_amendment_rejected)
 	Lobby.disconnected.connect(_leave_match)
 	Lobby.roster_changed.connect(_on_roster_changed)
 	Lobby.departed_changed.connect(_on_roster_changed)
 	Lobby.player_report_resolved.connect(_on_player_report_resolved)
 	Lobby.self_scan_registered.connect(_on_self_scan_registered)
 	I18n.language_changed.connect(_on_language_changed)
+	# Khi dựng lại giao diện giữa một lượt đã chốt (chẳng hạn vừa nối lại phòng),
+	# lấy luôn các lệnh máy chủ đang giữ để NgonGo biết số tiền và đơn đã đặt.
+	if Game.has_confirmed(_viewer.id):
+		var recorded := Game.my_intent(_viewer.id)
+		if recorded != null:
+			_orders = recorded.orders.duplicate(true)
 
 	_build_player_avatars()
 	_bind_board_button()
@@ -300,6 +327,7 @@ func _exit_tree() -> void:
 	Game.round_executed.disconnect(_on_round_executed)
 	Game.shift_resolved.disconnect(_on_shift_resolved)
 	Lobby.intent_rejected.disconnect(_on_intent_rejected)
+	Lobby.purchase_amendment_rejected.disconnect(_on_purchase_amendment_rejected)
 	Lobby.disconnected.disconnect(_leave_match)
 	Lobby.roster_changed.disconnect(_on_roster_changed)
 	Lobby.departed_changed.disconnect(_on_roster_changed)
@@ -311,6 +339,7 @@ func _on_language_changed(_locale: String) -> void:
 	# dung ghép từ trạng thái ván nên phải dựng lại trong cùng khung hình.
 	_board_view.tooltip_text = "\n".join([
 		tr("Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó."),
+		tr("Bấm vào một ô chưa khám phá để mở hoặc đóng bộ chọn cờ ghi nhớ."),
 		tr("Đi bộ mỗi lượt được nhiều nhất %d ô; muốn đi xa hơn thì gọi xe trong ViVu.")
 			% _viewer.walk_limit(),
 		tr("Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi."),
@@ -369,6 +398,12 @@ func _locked_reason() -> String:
 ## tin đang tả đúng ô mình đứng, bấm sang ô khác là mất, bấm lại thì có lại.
 func _on_tile_clicked(coord: Vector2i) -> void:
 	_notice = ""
+	# Một cú bấm vào ô kín mở bộ chọn; bấm lại đúng ô ấy thì đóng mà không đổi
+	# cờ. Bấm sang ô kín khác chuyển thẳng bộ chọn sang ô mới.
+	if not _board_view.is_revealed(coord):
+		_flag_picker_at = Vector2i(-1, -1) if _flag_picker_at == coord else coord
+	else:
+		_flag_picker_at = Vector2i(-1, -1)
 	_pin(coord)
 	_refresh_info()
 	_rebuild_actions()
@@ -386,6 +421,7 @@ func _on_tile_clicked(coord: Vector2i) -> void:
 ## chọn thì cắt bớt từ đó; bấm đúp ô mình đang đứng thì bỏ hết.
 func _on_tile_activated(coord: Vector2i) -> void:
 	_notice = ""
+	_flag_picker_at = Vector2i(-1, -1)
 	_pin(coord)
 	if not _is_locked():
 		_update_path(coord)
@@ -480,18 +516,32 @@ func _travel_intent() -> TurnIntent:
 func _on_ordered(lines: Array) -> void:
 	var total := 0
 	var count := 0
+	var purchase_orders: Array[Dictionary] = []
 	for line: Dictionary in lines:
 		var goods := PhoneData.goods(line.get("id", ""))
 		if goods.is_empty():
 			continue
 		var qty := maxi(int(line.get("qty", 1)), 1)
-		if not _queue_order(Game.ORDER_BUY, line.get("id", ""), qty):
-			_refresh()
-			return
+		purchase_orders.append({"kind": Game.ORDER_BUY,
+			"id": line.get("id", ""), "qty": qty})
 		total += int(goods["price"]) * qty
 		count += qty
 	if count == 0:
 		return
+	if Game.has_confirmed(_viewer.id):
+		var wanted := _orders.duplicate(true)
+		wanted.append_array(purchase_orders)
+		var amended := Lobby.amend_confirmed_purchases(wanted)
+		if not amended.get("ok", false):
+			_notice = amended.get("reason", "")
+			_refresh()
+			return
+		_orders = wanted
+	else:
+		for order: Dictionary in purchase_orders:
+			if not _queue_order_entry(order):
+				_refresh()
+				return
 	_phone.clear_cart()
 	_notice = "Đã đặt %d món, hết %d $. Hàng về túi sau hai lượt nữa." % [count, total]
 	_refresh()
@@ -665,8 +715,11 @@ func _on_liked(post_id: String) -> void:
 ## Bấm vào toạ độ trong một bài BUBBLE: máy đã tự gập lại, giờ ghim ô ấy trên
 ## bảng thông tin và cho nó nháy lên để người đọc nhìn ra chỗ đó nằm đâu.
 func _on_show_place(at: Vector2i) -> void:
+	_flag_picker_at = Vector2i(-1, -1)
 	_pin(at)
 	_board_view.flash(at)
+	_refresh_info()
+	_rebuild_actions()
 
 
 ## Xếp thêm một việc vào lượt, nhưng chỉ khi nó vẫn hợp lệ khi đứng cùng những
@@ -826,8 +879,6 @@ func _on_shared_wrong_order(receipt_id: String) -> void:
 			{"id": SchoolEvent.PICK_CLOSE, "label": "Từ bỏ"},
 		],
 	})
-
-
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một biên nhận giao sai.
 func _submit_share(pick: String) -> void:
 	var receipt := _receipt_for_share(_share_receipt_id)
@@ -988,8 +1039,7 @@ func _on_mission_shared(mission_id: String) -> void:
 		_refresh()
 		return
 	_share_mission_id = mission_id
-	_share_mission_text = "Việc \"%s\" — %s · %s." % [
-		mission.title, Missions.source_text(mission), Missions.status_text(mission)]
+	_share_mission_text = Missions.share_text(mission, Game.round_number)
 	_event_page = PAGE_POST_MISSION
 	_event.show_page({
 		"title": "Chia sẻ lên BUBBLE",
@@ -1002,6 +1052,10 @@ func _on_mission_shared(mission_id: String) -> void:
 			{"id": SchoolEvent.PICK_CLOSE, "label": "Thôi"},
 		],
 	})
+	# MissionBoard được dựng bằng mã sau EventWindow nên mặc định nằm trên và che
+	# mất câu hỏi này. Chỉ đưa khung xác nhận lên trước; bảng vẫn mở nguyên trang
+	# nhiệm vụ ở phía sau để bấm "Thôi" là quay lại đúng chỗ đang đọc.
+	_event.move_to_front()
 
 
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một việc trên bảng nhiệm vụ.
@@ -1861,10 +1915,11 @@ func _submit_event(intent: TurnIntent) -> void:
 ## dấu chấm than sang dấu ba chấm; bấm lại ô đang đứng để mở cửa sổ và đổi ý,
 ## cho tới khi người chơi bấm "Xác nhận" hoặc hết giờ suy nghĩ.
 func _draft_road_event(action_id: String) -> void:
-	var intent := _with_orders(TurnIntent.interact(Game.road_events.encode_action(action_id)))
+	var intent := _road_event_intent(action_id)
 	var legality: Dictionary = Game.check_legality(_viewer.id, intent)
 	if not legality.get("ok", false):
 		_road_event_choice = ""
+		_road_event_choice_confirmed = false
 		_road_action_pending = ""
 		Lobby.clear_draft()
 		_notice = str(legality.get("reason", tr("Hành động không hợp lệ.")))
@@ -1872,10 +1927,46 @@ func _draft_road_event(action_id: String) -> void:
 		_refresh()
 		return
 	_road_event_choice = action_id
+	_road_event_choice_confirmed = false
 	_road_action_pending = ""
 	_close_event()
 	Lobby.set_draft(intent)
 	_refresh()
+
+
+## Dựng quyết định biến cố. Riêng lựa chọn Gọi cấp cứu gắn đúng cùng ORDER_SOS
+## mà app Cấp cứu trong điện thoại sử dụng, nên kiểm tra và thực thi phía Game
+## không có một lối dịch chuyển đặc biệt thứ hai.
+func _road_event_intent(action_id: String) -> TurnIntent:
+	var intent := _with_orders(TurnIntent.interact(Game.road_events.encode_action(action_id)))
+	if Game.road_events.action_calls_sos(_viewer, action_id):
+		var already_queued := false
+		for entry: Dictionary in intent.orders:
+			if entry.get("kind", "") == Game.ORDER_SOS:
+				already_queued = true
+				break
+		if not already_queued:
+			intent.orders.append({"kind": Game.ORDER_SOS, "id": ""})
+	return intent
+
+
+func _confirm_road_event_choice() -> void:
+	if _road_event_choice.is_empty():
+		return
+	var intent := _road_event_intent(_road_event_choice)
+	var legality: Dictionary = Game.check_legality(_viewer.id, intent)
+	if not legality.get("ok", false):
+		_on_intent_rejected(str(legality.get("reason", tr("Hành động không hợp lệ."))))
+		return
+	_road_event_choice_confirmed = true
+	Lobby.set_draft(intent)
+	_rebuild_actions()
+
+
+func _finish_road_event_turn() -> void:
+	if _road_event_choice.is_empty() or not _road_event_choice_confirmed:
+		return
+	_submit(_road_event_intent(_road_event_choice))
 
 
 ## Mở lại đúng cửa sổ của biến cố đang chờ, dù người chơi đã chọn một lần rồi
@@ -2086,13 +2177,26 @@ func _on_intent_rejected(reason: String) -> void:
 	_notice = reason
 	if Game.road_events.has_pending(_viewer):
 		_road_event_choice = ""
+		_road_event_choice_confirmed = false
 		_road_action_pending = ""
 		Lobby.clear_draft()
 		_reopen_road_event()
 	_refresh()
 
 
-func _on_intent_recorded(_player_id: String) -> void:
+func _on_purchase_amendment_rejected(reason: String) -> void:
+	_notice = reason
+	_refresh()
+
+
+func _on_intent_recorded(player_id: String) -> void:
+	# Phản hồi của máy chủ cho một đơn đặt sau khi chốt có thể sửa lại bản lạc
+	# quan ở máy khách. Đồng bộ danh sách lệnh để chi phí và mục Đơn đã đặt đọc
+	# đúng quyết định thật sự đang được giữ.
+	if player_id == _viewer.id and Game.has_confirmed(player_id):
+		var recorded := Game.my_intent(player_id)
+		if recorded != null:
+			_orders = recorded.orders.duplicate(true)
 	_refresh_phase()
 	_refresh_players()
 	_rebuild_actions()
@@ -2197,6 +2301,7 @@ func _on_round_started(round_number: int) -> void:
 	_pin(_viewer.coord)
 	_event_dismissed = false
 	_road_event_choice = ""
+	_road_event_choice_confirmed = false
 	# Lượt mới mở ra trước khi quân cờ kịp dừng hẳn thì lời báo vẫn còn treo ở đây.
 	# Nó nói vì sao chuyến đi vừa rồi đứt gánh, nên không được rơi mất: gộp nốt vào
 	# tin mang sang lượt này.
@@ -2537,6 +2642,11 @@ func _show_unknown() -> void:
 	var lines: PackedStringArray = []
 	lines.append("[color=#8a8d94]%s[/color]" % tr("Vùng chưa khám phá"))
 	lines.append(tr("Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì."))
+	var kind := _viewer.tile_flag(_pinned)
+	if not kind.is_empty():
+		lines.append("")
+		lines.append("[color=#e0b877]%s[/color]" % (
+			tr("Cờ ghi nhớ: %s") % _tile_flag_label(kind)))
 	_render(lines)
 
 
@@ -2589,6 +2699,15 @@ func _rebuild_actions() -> void:
 		gone.text = tr("Bạn đã hết điểm mạng. Ván này không còn nước đi nào cho bạn — bấm nút rời ván ở góc dưới để quay lại màn hình chính.")
 		_actions.add_child(gone)
 		return
+
+	# Bộ chọn cờ là ghi chú cá nhân, không phải quyết định của lượt. Vì vậy nó
+	# vẫn dùng được sau khi đã chốt lượt hoặc trong lúc hệ thống đang thực thi.
+	# Nếu ô vừa được hé lộ trong hoạt ảnh thì đóng ngay, không cho cờ che nội dung.
+	if Game.board.in_bounds(_flag_picker_at):
+		if not _board_view.is_revealed(_flag_picker_at):
+			_add_tile_flag_picker()
+			return
+		_flag_picker_at = Vector2i(-1, -1)
 
 	if Game.phase != Game.Phase.PLANNING:
 		return
@@ -2646,6 +2765,76 @@ func _rebuild_actions() -> void:
 	_add_event_buttons()
 
 
+## Ba lựa chọn cờ cho ô kín đang ghim. Nút dùng đúng tranh FLAG1/2/3; chọn xong
+## bộ chọn tự đóng, còn bấm lại chính ô trên bàn thì đóng mà không thay đổi gì.
+func _add_tile_flag_picker() -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	_actions.add_child(column)
+
+	var head := Label.new()
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_theme_color_override("font_color", Color("#e0b877"))
+	head.text = tr("Gắn cờ ghi nhớ cho ô %s") % Board.coord_label(_flag_picker_at)
+	column.add_child(head)
+
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color("#8a8d94"))
+	hint.add_theme_font_size_override("font_size", 11)
+	hint.text = tr("Chọn một loại cờ, hoặc bấm lại ô này để đóng.")
+	column.add_child(hint)
+
+	for option: Dictionary in TILE_FLAG_OPTIONS:
+		var kind: String = option["kind"]
+		var button := Button.new()
+		button.text = tr(option["label"])
+		button.icon = Sticker.texture(option["art"])
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 38)
+		button.add_theme_constant_override("h_separation", 10)
+		button.custom_minimum_size = Vector2(0.0, 48.0)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.focus_mode = Control.FOCUS_ALL
+		if _viewer.tile_flag(_flag_picker_at) == kind:
+			button.text = "✓ %s" % button.text
+		button.pressed.connect(func() -> void: _set_tile_flag(kind))
+		column.add_child(button)
+
+	if not _viewer.tile_flag(_flag_picker_at).is_empty():
+		var clear := Button.new()
+		clear.text = tr("Gỡ cờ khỏi ô này")
+		clear.add_theme_color_override("font_color", Color("#d99a9a"))
+		clear.pressed.connect(_clear_tile_flag)
+		column.add_child(clear)
+
+
+func _set_tile_flag(kind: String) -> void:
+	var at := _flag_picker_at
+	if Game.board.in_bounds(at) and _viewer.set_tile_flag(at, kind):
+		_flag_picker_at = Vector2i(-1, -1)
+		_board_view.refresh()
+		_refresh_info()
+		_rebuild_actions()
+
+
+func _clear_tile_flag() -> void:
+	var at := _flag_picker_at
+	if Game.board.in_bounds(at):
+		_viewer.clear_tile_flag(at)
+	_flag_picker_at = Vector2i(-1, -1)
+	_board_view.refresh()
+	_refresh_info()
+	_rebuild_actions()
+
+
+func _tile_flag_label(kind: String) -> String:
+	for option: Dictionary in TILE_FLAG_OPTIONS:
+		if option["kind"] == kind:
+			return tr(option["label"])
+	return ""
+
+
 ## Hàng nút của lượt khi còn một biến cố trên đường chưa xử lý xong. Đường đi,
 ## gọi xe hay việc bấm trong điện thoại đều nhường chỗ cho nó — biến cố phải
 ## được trả lời trước khi làm bất cứ việc gì khác trong lượt.
@@ -2658,18 +2847,23 @@ func _add_road_event_row() -> void:
 	var head := Label.new()
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_theme_color_override("font_color", Color("#f0c674"))
-	head.text = tr("Đã chọn: %s") % choice_label if not choice_label.is_empty() \
+	head.text = (tr("Đã xác nhận: %s") if _road_event_choice_confirmed \
+		else tr("Đã chọn: %s")) % choice_label if not choice_label.is_empty() \
 		else tr("Có một biến cố trên đường đang chờ bạn xử lý.")
 	column.add_child(head)
 
 	if not choice_label.is_empty():
-		var confirm := ActionButton.make("flag", "Xác nhận", "Chốt lựa chọn này cho biến cố "
-			+ "và kết thúc lượt.", ActionButton.CONFIRM)
-		confirm.pressed.connect(func() -> void:
-			_submit(_with_orders(TurnIntent.interact(
-				Game.road_events.encode_action(_road_event_choice))))
-		)
-		column.add_child(confirm)
+		if _road_event_choice_confirmed:
+			var finish := ActionButton.make("flag", "Kết thúc lượt",
+				"Chốt lựa chọn đã xác nhận và kết thúc lượt.", ActionButton.CONFIRM)
+			finish.pressed.connect(_finish_road_event_turn)
+			column.add_child(finish)
+		else:
+			var confirm := ActionButton.make("flag", "Xác nhận",
+				"Xác nhận lựa chọn này. Bạn vẫn cần bấm Kết thúc lượt sau đó.",
+				ActionButton.CONFIRM)
+			confirm.pressed.connect(_confirm_road_event_choice)
+			column.add_child(confirm)
 
 	var reopen := ActionButton.make("alert",
 		"Chọn lại" if not choice_label.is_empty() else "Xử lý biến cố",

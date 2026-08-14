@@ -3,21 +3,11 @@ extends RefCounted
 
 ## Hộp thư INBOX của ứng dụng FLOW: nội dung các bức thư và luật xử lý đi kèm.
 ##
-## Thư nhờ việc là cái phong bì, không phải bản thân công việc: mỗi lá thư như
-## vậy đặt một nhiệm vụ lên bảng nhiệm vụ của người nhận, rồi giao hết phần tiến
-## độ, thời hạn, thưởng và phạt cho `Missions`. Lớp này chỉ còn giữ chuyện của
-## một bức thư — ai gửi, gửi gì, người nhận trả lời ra sao — nên trong ván chỉ
-## có đúng một chỗ biết một nhiệm vụ đang đi tới đâu.
-##
 ## Hộp thư là chỗ nhận thư gửi riêng cho người chơi, khác hẳn mục BUBBLE — nơi
-## cả bàn cùng đăng và cùng đọc. Có ba loại thư:
+## cả bàn cùng đăng và cùng đọc. FLOW chỉ còn hai loại thư:
 ##
 ##   Thông báo hệ thống — do trò chơi gửi: bản cập nhật, sự kiện đang diễn ra,
 ##                        quà tặng, lịch bảo trì.
-##   Thư giao nhiệm vụ  — nhiệm vụ bốc ngẫu nhiên, nhưng không bao giờ hiện ra
-##                        dưới dạng "hệ thống giao việc": mỗi nhiệm vụ là một bức
-##                        thư của một cá nhân hoặc một tổ chức đang thuê người
-##                        chơi làm giúp một việc.
 ##   Thư cốt truyện     — mở ra ở những mốc nhất định, dẫn người chơi tới các thế
 ##                        lực trong thành phố.
 ##
@@ -118,9 +108,10 @@ static func data() -> Dictionary:
 ##
 ## Trả về thư đã dựng xong nhưng chưa đóng dấu ngày giờ — bên gọi giữ đồng hồ
 ## của thành phố nên đóng dấu là việc của bên gọi.
-static func deliver(actor: Player, round_number: int, rng: RandomNumberGenerator,
-		board: Board) -> Array[Dictionary]:
+static func deliver(actor: Player, round_number: int, _rng: RandomNumberGenerator,
+		_board: Board) -> Array[Dictionary]:
 	var arrived: Array[Dictionary] = []
+	remove_quest_content(actor)
 
 	for entry: Dictionary in data().get("system", []):
 		if int(entry.get("round", 0)) != round_number:
@@ -141,14 +132,22 @@ static func deliver(actor: Player, round_number: int, rng: RandomNumberGenerator
 			continue
 		arrived.append(_open(actor, entry, KIND_STORY, round_number))
 
-	# Lượt nào đã có thông báo hay thư cốt truyện thì thôi thuê việc: mỗi lượt
-	# nhiều nhất một bức thư. Hai bức rơi cùng một lúc là cả hai cùng bị đọc lướt.
-	if arrived.is_empty():
-		var quest := _draw_quest(actor, round_number, rng, board)
-		if not quest.is_empty():
-			arrived.append(_open(actor, quest, KIND_QUEST, round_number))
-
 	return arrived
+
+
+## FLOW không còn là nguồn giao nhiệm vụ. Dọn cả dữ liệu cũ đang nằm trong một
+## ván đã mở trước thay đổi này: thư nhiệm vụ biến mất khỏi FLOW và thẻ NPC do
+## chính FLOW tạo cũng biến mất khỏi Bảng nhiệm vụ. Các nguồn nhiệm vụ khác giữ
+## nguyên vì không dùng `Mission.SRC_NPC`.
+static func remove_quest_content(actor: Player) -> void:
+	if actor == null:
+		return
+	for i in range(actor.mail.size() - 1, -1, -1):
+		if actor.mail[i].get("kind", "") == KIND_QUEST:
+			actor.mail.remove_at(i)
+	for i in range(actor.missions.size() - 1, -1, -1):
+		if actor.missions[i].source == Mission.SRC_NPC:
+			actor.missions.remove_at(i)
 
 
 ## Bốc một lá thư thuê việc cho lượt này, rỗng nếu lượt này không ai tìm tới.
@@ -207,13 +206,13 @@ static func _quest_fits(entry: Dictionary, actor: Player, board: Board,
 	return true
 
 
-## Dựng một bức thư từ mẫu trong tệp dữ liệu và ghi nhớ là đã gửi.
-##
-## Thư nhờ việc đặt luôn một nhiệm vụ lên bảng, ở trạng thái chưa nhận. Bức thư
-## chỉ giữ lại mã của nhiệm vụ ấy: từ đây trở đi tiến độ và thời hạn nằm ở bảng
-## nhiệm vụ, không nằm trong phong bì.
+## Dựng một thư hệ thống hoặc thư cốt truyện từ mẫu và ghi nhớ là đã gửi.
 static func _open(actor: Player, entry: Dictionary, kind: String,
 		round_number: int) -> Dictionary:
+	# Giữ chốt chặn ngay tại nơi dựng thư: kể cả một lời gọi cũ còn sót lại cũng
+	# không thể biến mẫu quest thành thư FLOW hay thẻ trên Bảng nhiệm vụ.
+	if kind == KIND_QUEST:
+		return {}
 	actor.mark_seen(SEEN_LETTERS, entry.get("id", ""))
 	var letter := {
 		"id": entry.get("id", ""),
@@ -244,33 +243,7 @@ static func _open(actor: Player, entry: Dictionary, kind: String,
 		"link_checked": false,
 		"link_hostile": false,
 	}
-	if kind == KIND_QUEST:
-		var mission := _post_mission(actor, entry, round_number)
-		if mission != null:
-			letter["mission"] = mission.id
 	return letter
-
-
-## Đặt việc mà một lá thư nhờ tới lên bảng nhiệm vụ, ở trạng thái chưa nhận.
-##
-## Người gửi là một người hay một tổ chức trong thành phố chứ không phải trò
-## chơi, nên nguồn của nhiệm vụ là NPC và mã nguồn chính là mã bức thư — sau này
-## lọc bảng theo nguồn thì mấy việc nhận qua hộp thư nằm chung một nhóm.
-static func _post_mission(actor: Player, entry: Dictionary,
-		round_number: int) -> Mission:
-	var goal: Dictionary = entry.get("goal", {})
-	var spec := Missions.from_goal(goal)
-	spec["title"] = entry.get("subject", "")
-	spec["description"] = entry.get("body", "")
-	spec["source"] = Mission.SRC_NPC
-	spec["source_id"] = entry.get("id", "")
-	spec["duration"] = int(entry.get("deadline", 0))
-	spec["reward"] = entry.get("reward", {})
-	spec["penalty"] = entry.get("penalty", {})
-	spec["mandatory"] = bool(entry.get("mandatory", false))
-	return Missions.create(actor, spec, round_number)
-
-
 ## Nhiệm vụ mà một bức thư đã đặt lên bảng, null nếu thư không nhờ việc gì hoặc
 ## việc ấy đã bị gỡ khỏi bảng.
 static func mission_of(actor: Player, letter: Dictionary) -> Mission:

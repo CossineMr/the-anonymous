@@ -948,10 +948,15 @@ func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictio
 ## chép từ nhật ký thì phải có chữ.
 func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
 	var mission_id: String = entry.get("mission_id", "")
+	var checked_entry := entry
 	if not mission_id.is_empty():
 		var mission := Missions.find(actor, mission_id)
 		if mission == null or mission.bubble_shared:
 			return {"ok": false, "reason": "Nhiệm vụ này đã được chia sẻ lên BUBBLE."}
+		# Nội dung nhiệm vụ do trạng thái thật của máy chủ dựng, không tin bản tóm
+		# tắt cũ hoặc thiếu trường do máy khách gửi lên.
+		checked_entry = entry.duplicate(true)
+		checked_entry["text"] = Missions.share_text(mission, round_number)
 
 	var receipt_id: String = entry.get("receipt_id", "")
 	if not receipt_id.is_empty():
@@ -968,7 +973,7 @@ func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
 		if order.is_empty() or not Cos.order_has_error(order) or order.get("bubble_shared", false):
 			return {"ok": false, "reason":
 				"Chỉ thẻ đơn có thông tin bị sai và chưa chia sẻ mới có thể đăng lên BUBBLE."}
-	return BubbleRules.check_post(actor, entry, board)
+	return BubbleRules.check_post(actor, checked_entry, board)
 
 
 func _shareable_receipt(actor: Player, receipt_id: String) -> Dictionary:
@@ -1129,7 +1134,14 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 	if not actor.pending_road_event.is_empty():
 		if intent.kind != TurnIntent.Kind.ACTION or not road_events.is_road_action(intent.action_id):
 			return {"ok": false, "reason": "Bạn cần xử lý biến cố đang diễn ra trước."}
-		return road_events.check_action(actor, intent.action_id)
+		var action_check := road_events.check_action(actor, intent.action_id)
+		if not action_check.get("ok", false):
+			return action_check
+		var action_calls_sos := road_events.action_calls_sos(actor, intent.action_id)
+		if action_calls_sos != _called_sos(intent):
+			return {"ok": false, "reason":
+				"Lựa chọn Gọi cấp cứu phải đi kèm đúng lệnh Cấp cứu trong điện thoại."}
+		return {"ok": true, "reason": ""}
 
 	match intent.kind:
 		TurnIntent.Kind.WAIT:
@@ -1227,6 +1239,52 @@ func record_intent(player_id: String, intent: TurnIntent) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
+## Sau khi đã chốt hành động chính, người chơi vẫn được nối thêm đơn mua trong
+## lúc pha Lập kế hoạch còn chờ người khác. Phần đầu danh sách lệnh phải giữ
+## nguyên hoàn toàn; phần nối thêm chỉ được là ORDER_BUY, nên đường đi, hành
+## động, bài đăng và mọi quyết định khác vẫn bị khóa như trước.
+func check_confirmed_purchase_amendment(player_id: String, wanted_orders: Array) -> Dictionary:
+	if phase != Phase.PLANNING:
+		return {"ok": false, "reason": "Lượt đã sang giai đoạn thực thi."}
+	if not has_confirmed(player_id):
+		return {"ok": false, "reason": "Bạn chưa chốt quyết định của lượt này."}
+	if everyone_confirmed():
+		return {"ok": false, "reason": "Không còn người chơi nào đang được chờ chốt lượt."}
+	var current: TurnIntent = intents.get(player_id, null)
+	if current == null:
+		return {"ok": false, "reason": "Không tìm thấy quyết định đã chốt của bạn."}
+	if wanted_orders.size() < current.orders.size():
+		return {"ok": false, "reason": "Không được bỏ lệnh đã chốt khỏi lượt."}
+	for i in current.orders.size():
+		if wanted_orders[i] != current.orders[i]:
+			return {"ok": false, "reason": "Không được sửa lệnh đã chốt trước đó."}
+	for i in range(current.orders.size(), wanted_orders.size()):
+		if not wanted_orders[i] is Dictionary:
+			return {"ok": false, "reason": "Dữ liệu đơn hàng không hợp lệ."}
+		var entry: Dictionary = wanted_orders[i]
+		if entry.get("kind", "") != ORDER_BUY:
+			return {"ok": false, "reason":
+				"Sau khi chốt lượt, bạn chỉ có thể đặt thêm hàng trong NgonGo."}
+	var amended := TurnIntent.from_dict(current.to_dict())
+	amended.orders.clear()
+	for entry: Dictionary in wanted_orders:
+		amended.orders.append(entry.duplicate(true))
+	return check_legality(player_id, amended)
+
+
+func amend_confirmed_purchases(player_id: String, wanted_orders: Array) -> Dictionary:
+	var checked := check_confirmed_purchase_amendment(player_id, wanted_orders)
+	if not checked.get("ok", false):
+		return checked
+	var amended := TurnIntent.from_dict((intents[player_id] as TurnIntent).to_dict())
+	amended.orders.clear()
+	for entry: Dictionary in wanted_orders:
+		amended.orders.append(entry.duplicate(true))
+	intents[player_id] = amended
+	intent_recorded.emit(player_id)
+	return {"ok": true, "reason": ""}
+
+
 ## Ghi lại lựa chọn đang dở. Chưa khoá lượt, nhưng nếu hết giờ mà người chơi
 ## chưa kịp bấm xác nhận thì đây là thứ được đem đi thực thi.
 func record_draft(player_id: String, intent: TurnIntent) -> void:
@@ -1293,6 +1351,8 @@ func collect_intents() -> Dictionary:
 			var fallback := road_events.fallback_action(players[id])
 			if not fallback.is_empty():
 				intent = TurnIntent.interact(fallback)
+				if road_events.action_calls_sos(players[id], fallback):
+					intent.orders.append({"kind": ORDER_SOS, "id": ""})
 		full[id] = intent.to_dict() if intent != null else TurnIntent.wait_turn().to_dict()
 	return full
 
@@ -1361,7 +1421,8 @@ func execute_round(all_intents: Dictionary) -> Array:
 		if players[id].is_busy():
 			results.append(_apply_busy_turn(id, intent))
 		elif intent.kind == TurnIntent.Kind.ACTION:
-			var done := _apply_action(id, intent.action_id, intent.choice, intent.picks)
+			var done := _apply_action(id, intent.action_id, intent.choice, intent.picks,
+				intent.orders)
 			results.append(done)
 			# Hoạt ảnh quy trình tuyển dụng phải chạy hết trong Giai đoạn Thực
 			# thi, nên giai đoạn này không được kết thúc trước nó.
@@ -1479,9 +1540,12 @@ func execute_round(all_intents: Dictionary) -> Array:
 func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 	var actor: Player = players[player_id]
 	var mission_id: String = entry.get("mission_id", "")
+	var published_entry := entry
 	if not mission_id.is_empty():
 		var mission := Missions.find(actor, mission_id)
 		if mission != null:
+			published_entry = entry.duplicate(true)
+			published_entry["text"] = Missions.share_text(mission, round_number)
 			mission.bubble_shared = true
 	var receipt_id: String = entry.get("receipt_id", "")
 	if not receipt_id.is_empty():
@@ -1495,7 +1559,7 @@ func _publish(player_id: String, entry: Dictionary, index: int) -> Dictionary:
 		if not staff_order.is_empty():
 			staff_order["bubble_shared"] = true
 	_feed_serial += 1
-	return BubbleRules.publish(player_id, entry, index, actor, board, world, feed,
+	return BubbleRules.publish(player_id, published_entry, index, actor, board, world, feed,
 		_feed_serial, shared_stamp("bai:%d:%s" % [index, player_id], player_order))
 
 
@@ -1748,6 +1812,13 @@ func _apply_sos(player_id: String) -> Dictionary:
 		"kind": LOG_MOVE,
 		"text": "Gọi xe cấp cứu, tỉnh dậy ở bệnh viện",
 	})
+	# Cấp cứu không chỉ thả người bệnh trước cửa. Đây là đường nhập viện khẩn:
+	# sau khi xe đưa tới nơi, bệnh viện lập tức nhận điều trị theo đúng thời gian
+	# của trạng thái nặng nhất; phí vẫn chỉ thu lúc xuất viện như nhập viện thường.
+	var admission := HospitalEvent.resolve_admit(actor)
+	var arrived_text := HospitalEvent.say("sos_arrived")
+	if admission.get("ok", false):
+		arrived_text += "\n\n" + String(admission.get("text", ""))
 	return {
 		"player": player_id,
 		"kind": "sos",
@@ -1755,7 +1826,10 @@ func _apply_sos(player_id: String) -> Dictionary:
 		"order": ORDER_SOS,
 		"from": from,
 		"to": to,
-		"text": HospitalEvent.say("sos_arrived"),
+		"text": arrived_text,
+		"admitted": admission.get("ok", false),
+		"treatment_turns": admission.get("turns", 0),
+		"fee": HospitalEvent.treat_fee(actor),
 	}
 
 
@@ -2398,9 +2472,14 @@ func _apply_busy_turn(player_id: String, intent: TurnIntent) -> Dictionary:
 ## Kiểm tra lại điều kiện ngay lúc thực thi: trạng thái có thể đã đổi kể từ
 ## lúc người chơi chốt quyết định.
 func _apply_action(player_id: String, action_id: String, choice: int = -1,
-		picks: Array = []) -> Dictionary:
+		picks: Array = [], orders: Array = []) -> Dictionary:
 	var actor: Player = players[player_id]
-	var recheck := check_legality(player_id, TurnIntent.interact(action_id, choice))
+	var recheck_intent := TurnIntent.interact(action_id, choice)
+	for pick: int in picks:
+		recheck_intent.picks.append(pick)
+	for order: Dictionary in orders:
+		recheck_intent.orders.append(order.duplicate(true))
+	var recheck := check_legality(player_id, recheck_intent)
 	if not recheck["ok"]:
 		return {
 			"player": player_id,

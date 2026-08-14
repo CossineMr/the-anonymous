@@ -98,6 +98,20 @@ const SPARKLE_MIN_CELL := 10.0
 const FLASH_SECONDS := 3.0
 const FLASH_LINE := Color("#8fd0ff")
 
+## Ba tấm cờ do giao diện cung cấp. Chúng được vẽ như một mẩu ghi chú nhỏ ở
+## góc ô, để lớp tối của ô chưa khám phá vẫn còn nhìn thấy rõ ở phía dưới.
+const TILE_FLAG_ART := {
+	Player.TILE_FLAG_BUILDING: "res://art/UTILITIES/FLAG1.png",
+	Player.TILE_FLAG_NEUTRAL_EVENT: "res://art/UTILITIES/FLAG2.png",
+	Player.TILE_FLAG_HAZARD_EVENT: "res://art/UTILITIES/FLAG3.png",
+}
+## Cờ gần phủ trọn ô nhưng vẫn chừa lề đều bốn phía để không che đường lưới.
+## SCALE + 2 * MARGIN = 1.0 nên khung cờ luôn vừa chính xác trong kích thước ô,
+## bất kể bàn lớn hay nhỏ.
+const TILE_FLAG_SCALE := 0.90
+const TILE_FLAG_MARGIN := 0.05
+const TILE_FLAG_ALPHA := 0.96
+
 const PATH_GLOW := Color("#f0c674")
 const PATH_GLOW_FILL := Color(0.94, 0.78, 0.45, 0.16)
 
@@ -690,6 +704,10 @@ func _draw() -> void:
 
 	_draw_route()
 
+	# Cờ nằm trên lớp túi đen và đường đi, nhưng chỉ chiếm một góc để không ai
+	# nhầm dấu ghi nhớ với việc ô đã được mở.
+	_draw_tile_flags()
+
 	# Vùng nhìn từ cửa sổ nằm DƯỚI quân cờ: nó là một khoảng sáng trên nền bản đồ,
 	# không phải một thứ đè lên người.
 	_draw_watch_area()
@@ -834,6 +852,29 @@ func _draw_tile_icon(icon: Texture2D, rect: Rect2, dim: float) -> void:
 		return
 	draw_texture_rect(icon, rect.grow(-_cell * ICON_INSET), false,
 		Color(dim, dim, dim, ICON_ALPHA))
+
+
+## Vẽ cờ của đúng người đang xem. Ô đã hé lộ không mang cờ nữa; điều này cũng
+## ngăn một cờ vô tình che biểu tượng nội dung thật sau khi người chơi tới nơi.
+func _draw_tile_flags() -> void:
+	if viewer == null or _cell < ICON_MIN_CELL:
+		return
+	var side := _cell * TILE_FLAG_SCALE
+	var margin := _cell * TILE_FLAG_MARGIN
+	for key: Variant in viewer.tile_flags:
+		if not key is Vector2i:
+			continue
+		var coord := key as Vector2i
+		if not board.in_bounds(coord) or is_revealed(coord):
+			continue
+		var kind := viewer.tile_flag(coord)
+		var art: String = TILE_FLAG_ART.get(kind, "")
+		if art.is_empty():
+			continue
+		var cell_rect := _rect_of(coord)
+		var box := Rect2(cell_rect.end - Vector2(side + margin, side + margin),
+			Vector2(side, side))
+		Sticker.draw_on(self, art, box, Color(1.0, 1.0, 1.0, TILE_FLAG_ALPHA))
 
 
 ## Những đốm sáng li ti của một ô trống.

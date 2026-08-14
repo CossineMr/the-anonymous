@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cb2e3fuwxuv8l"
-path="res://.godot/imported/RENT_HOUSE_ICON.png-177d2f6dc8626100768e577d4e689911.ctex"
+path="res://.godot/imported/RENT_HOUSE_icon.png-0534e7237443699123289942dff7f80a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/CONSTRUCTION/RENT_HOUSE_ICON.png"
-dest_files=["res://.godot/imported/RENT_HOUSE_ICON.png-177d2f6dc8626100768e577d4e689911.ctex"]
+source_file="res://art/CONSTRUCTION/RENT_HOUSE_icon.png"
+dest_files=["res://.godot/imported/RENT_HOUSE_icon.png-0534e7237443699123289942dff7f80a.ctex"]
 
 [params]
 
