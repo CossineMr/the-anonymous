@@ -307,6 +307,11 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 	var chase_preview := engine._action_preview(preview_actor, chase)
 	_assert(chase_preview.contains("45%") and chase_preview.contains("55%"),
 		"mô tả hành động may rủi phải hiển thị xác suất từng kết quả")
+	var robbery_witness := engine._case_by_id(engine.event_definition("robbery"), "witness")
+	var witness_chase: Dictionary = (robbery_witness.get("actions", []) as Array)[0]
+	var caught_outcome: Dictionary = (witness_chase.get("outcomes", []) as Array)[0]
+	_assert(String(caught_outcome.get("text", "")).contains("Uy tín công dân +10"),
+		"bắt được cướp phải thông báo rõ người chơi nhận +10 uy tín công dân")
 	var lost_elder: Dictionary = engine._case_by_id(
 		engine.event_definition("stranger_help"), "lost_elder")
 	var escort: Dictionary = (lost_elder.get("actions", []) as Array)[0]

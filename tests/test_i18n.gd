@@ -25,6 +25,8 @@ func _ready() -> void:
 	assert(I18n.text("Tương đương với việc nhấn nút Cấp cứu trong điện thoại: xe cấp cứu sẽ đưa bạn tới Bệnh viện.")
 		== "This is the same as pressing Emergency on the phone: an ambulance will take you to the Hospital.")
 	assert(I18n.text("Đã xác nhận: Tự xử lí") == "Confirmed: Treat it yourself")
+	assert(I18n.text("Bạn chặn được tên cướp. Uy tín công dân +10.")
+		== "You stopped the robber. Citizen reputation +10.")
 	assert(I18n.text("Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE.")
 		== "Only an unshared order containing the wrong item can be posted to BUBBLE.")
 	assert(I18n.text("Nhiệm vụ này đã được chia sẻ lên BUBBLE.")

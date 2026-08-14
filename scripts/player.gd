@@ -199,17 +199,16 @@ var pending_here: Array[Dictionary] = []
 
 var phone: Phone
 
-## Hộp thư INBOX của ứng dụng FLOW, mới nhất nằm đầu. Mỗi bức thư do
-## `Inbox._open()` dựng ra; nhiệm vụ của người chơi cũng nằm ở đây chứ không có
-## danh sách riêng — nhận việc trong trò chơi này là đọc thư rồi trả lời.
+## Hộp thư INBOX của ứng dụng FLOW, mới nhất nằm đầu. FLOW chỉ giữ thư hệ thống
+## và thư cốt truyện; nó không còn là một nguồn giao nhiệm vụ.
 ##
 ## Thư bốc ở Giai đoạn Thực thi từ hạt giống ván nên máy nào cũng dựng ra đúng
 ## bấy nhiêu bức, không phải gửi gì qua mạng.
 var mail: Array[Dictionary] = []
 
 ## Bảng nhiệm vụ của riêng người này: mọi việc đang được giao, đã xong hay đã
-## hỏng, xếp theo thứ tự được giao. Nghề nghiệp, biến cố, công trình và hộp thư
-## đều đưa việc vào đây, và `Missions` là lối duy nhất được ghi vào nó.
+## hỏng, xếp theo thứ tự được giao. Nghề nghiệp, biến cố và công trình đưa việc
+## vào đây, và `Missions` là lối duy nhất được ghi vào nó.
 ##
 ## Nhiệm vụ dựng ở Giai đoạn Thực thi từ những lời gọi giống nhau trên mọi máy
 ## nên bảng của một người trông y hệt nhau ở mọi chỗ, không phải gửi qua mạng.

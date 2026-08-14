@@ -293,12 +293,19 @@ func _ready() -> void:
 	Game.round_executed.connect(_on_round_executed)
 	Game.shift_resolved.connect(_on_shift_resolved)
 	Lobby.intent_rejected.connect(_on_intent_rejected)
+	Lobby.purchase_amendment_rejected.connect(_on_purchase_amendment_rejected)
 	Lobby.disconnected.connect(_leave_match)
 	Lobby.roster_changed.connect(_on_roster_changed)
 	Lobby.departed_changed.connect(_on_roster_changed)
 	Lobby.player_report_resolved.connect(_on_player_report_resolved)
 	Lobby.self_scan_registered.connect(_on_self_scan_registered)
 	I18n.language_changed.connect(_on_language_changed)
+	# Khi dựng lại giao diện giữa một lượt đã chốt (chẳng hạn vừa nối lại phòng),
+	# lấy luôn các lệnh máy chủ đang giữ để NgonGo biết số tiền và đơn đã đặt.
+	if Game.has_confirmed(_viewer.id):
+		var recorded := Game.my_intent(_viewer.id)
+		if recorded != null:
+			_orders = recorded.orders.duplicate(true)
 
 	_build_player_avatars()
 	_bind_board_button()
@@ -319,6 +326,7 @@ func _exit_tree() -> void:
 	Game.round_executed.disconnect(_on_round_executed)
 	Game.shift_resolved.disconnect(_on_shift_resolved)
 	Lobby.intent_rejected.disconnect(_on_intent_rejected)
+	Lobby.purchase_amendment_rejected.disconnect(_on_purchase_amendment_rejected)
 	Lobby.disconnected.disconnect(_leave_match)
 	Lobby.roster_changed.disconnect(_on_roster_changed)
 	Lobby.departed_changed.disconnect(_on_roster_changed)
@@ -507,18 +515,32 @@ func _travel_intent() -> TurnIntent:
 func _on_ordered(lines: Array) -> void:
 	var total := 0
 	var count := 0
+	var purchase_orders: Array[Dictionary] = []
 	for line: Dictionary in lines:
 		var goods := PhoneData.goods(line.get("id", ""))
 		if goods.is_empty():
 			continue
 		var qty := maxi(int(line.get("qty", 1)), 1)
-		if not _queue_order(Game.ORDER_BUY, line.get("id", ""), qty):
-			_refresh()
-			return
+		purchase_orders.append({"kind": Game.ORDER_BUY,
+			"id": line.get("id", ""), "qty": qty})
 		total += int(goods["price"]) * qty
 		count += qty
 	if count == 0:
 		return
+	if Game.has_confirmed(_viewer.id):
+		var wanted := _orders.duplicate(true)
+		wanted.append_array(purchase_orders)
+		var amended := Lobby.amend_confirmed_purchases(wanted)
+		if not amended.get("ok", false):
+			_notice = amended.get("reason", "")
+			_refresh()
+			return
+		_orders = wanted
+	else:
+		for order: Dictionary in purchase_orders:
+			if not _queue_order_entry(order):
+				_refresh()
+				return
 	_phone.clear_cart()
 	_notice = "Đã đặt %d món, hết %d $. Hàng về túi sau hai lượt nữa." % [count, total]
 	_refresh()
@@ -1016,8 +1038,7 @@ func _on_mission_shared(mission_id: String) -> void:
 		_refresh()
 		return
 	_share_mission_id = mission_id
-	_share_mission_text = "Việc \"%s\" — %s · %s." % [
-		mission.title, Missions.source_text(mission), Missions.status_text(mission)]
+	_share_mission_text = Missions.share_text(mission, Game.round_number)
 	_event_page = PAGE_POST_MISSION
 	_event.show_page({
 		"title": "Chia sẻ lên BUBBLE",
@@ -2162,7 +2183,19 @@ func _on_intent_rejected(reason: String) -> void:
 	_refresh()
 
 
-func _on_intent_recorded(_player_id: String) -> void:
+func _on_purchase_amendment_rejected(reason: String) -> void:
+	_notice = reason
+	_refresh()
+
+
+func _on_intent_recorded(player_id: String) -> void:
+	# Phản hồi của máy chủ cho một đơn đặt sau khi chốt có thể sửa lại bản lạc
+	# quan ở máy khách. Đồng bộ danh sách lệnh để chi phí và mục Đơn đã đặt đọc
+	# đúng quyết định thật sự đang được giữ.
+	if player_id == _viewer.id and Game.has_confirmed(player_id):
+		var recorded := Game.my_intent(player_id)
+		if recorded != null:
+			_orders = recorded.orders.duplicate(true)
 	_refresh_phase()
 	_refresh_players()
 	_rebuild_actions()

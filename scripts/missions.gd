@@ -666,6 +666,35 @@ static func status_text(mission: Mission) -> String:
 	return ""
 
 
+## Nội dung công khai khi người chơi chia sẻ một nhiệm vụ lên BUBBLE. Bài đăng
+## phải đủ để người khác hiểu việc gì đang được làm mà không cần nhìn Bảng nhiệm
+## vụ riêng của người đăng.
+static func share_text(mission: Mission, round_number: int) -> String:
+	if mission == null:
+		return ""
+	var lines := PackedStringArray([
+		"Việc \"%s\" — %s · %s." % [
+			mission.title, source_text(mission), status_text(mission)],
+	])
+	if not mission.description.strip_edges().is_empty():
+		lines.append("")
+		lines.append("Mô tả: %s" % mission.description.strip_edges())
+	var goal := goal_text(mission)
+	if not goal.is_empty():
+		lines.append("Mục tiêu: %s" % goal)
+	var progress := progress_text(mission)
+	if not progress.is_empty():
+		lines.append("Tiến độ: %s" % progress)
+	lines.append("Thời hạn: %s" % deadline_text(mission, round_number))
+	var reward := reward_text(mission)
+	if not reward.is_empty():
+		lines.append("Phần thưởng: %s" % reward)
+	var penalty := penalty_text(mission)
+	if not penalty.is_empty():
+		lines.append("Nếu thất bại: %s" % penalty)
+	return "\n".join(lines)
+
+
 ## Nguồn giao việc, viết ra thành lời.
 static func source_text(mission: Mission) -> String:
 	if mission == null:

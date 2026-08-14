@@ -29,7 +29,7 @@
           "initial_effects": [],
           "actions": [
             {"id": "chase", "name": "Đuổi theo", "outcomes": [
-              {"weight": 45, "text": "Bạn chặn được tên cướp.", "effects": [{"type": "modify_reputation", "amount": 10}]},
+              {"weight": 45, "text": "Bạn chặn được tên cướp. Uy tín công dân +10.", "effects": [{"type": "modify_reputation", "amount": 10}]},
               {"weight": 55, "text": "Tên cướp chạy thoát. Bạn bị choáng một lượt.", "effects": [{"type": "modify_reputation", "amount": -10}, {"type": "temporary_effect", "effect": "stun", "duration": 1}]}
             ]},
             {"id": "police", "name": "Báo công an", "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Tôi vừa trình báo một vụ cướp giật tại địa điểm này."}]},

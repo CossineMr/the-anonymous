@@ -360,6 +360,8 @@ const EN := {
 		"Reopen the incident window to review or change your choice.",
 	"Lựa chọn Gọi cấp cứu phải đi kèm đúng lệnh Cấp cứu trong điện thoại.":
 		"The Call emergency choice must include the phone's Emergency command.",
+	"Bạn chặn được tên cướp. Uy tín công dân +10.":
+		"You stopped the robber. Citizen reputation +10.",
 	"Bấm vào một ô đã đi qua để xem lại ảnh và lời dẫn của nơi đó.":
 		"Click a tile you have visited to see its picture and description again.",
 	"Giữ chuột trái từ ô mình đang đứng rồi kéo lần lượt qua các ô để vẽ đường đi.":
