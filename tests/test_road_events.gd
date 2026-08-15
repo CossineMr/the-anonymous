@@ -200,6 +200,8 @@ func _test_event_tasks_and_penalties(engine: RoadEventEngine, board: Board) -> v
 	var escort: Mission = actor.missions[0]
 	_assert(escort.event == Missions.EV_VISIT and not escort.tag.is_empty()
 		and escort.duration == 4, "nhiệm vụ dẫn đường phải có đích cụ thể và hạn 4 lượt")
+	_assert(not escort.description.contains("tại ô") and not escort.description.contains("ô này"),
+		"thông tin nhiệm vụ không được chứa tọa độ của địa điểm cần đến")
 
 	var helper := Player.create("aid-test", "Aid Test", Player.NO_JOB, Vector2i.ZERO)
 	var mission := Missions.create(helper, {

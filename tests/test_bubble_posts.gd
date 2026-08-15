@@ -32,7 +32,7 @@ func _ready() -> void:
 
 	var mission := Missions.create(actor, {
 		"title": "Đưa người lạ đến nơi",
-		"description": "Đưa người đó tới Bệnh viện tại ô H4.",
+		"description": "Đưa người đó tới Bệnh viện trong vòng 4 lượt; chỉ cần đi đến hoặc đi qua nơi này.",
 		"kind": Mission.KIND_ACTION,
 		"event": Missions.EV_WALK,
 		"target": 3,
