@@ -9,47 +9,5 @@
     }
   ],
 
-  "story": [
-    {
-      "id": "s_watching",
-      "round": 6,
-      "from": "Người quan sát",
-      "subject": "Chúng tôi đã nhìn bạn khá lâu rồi",
-      "body": "Bạn không biết chúng tôi, nhưng chúng tôi biết bạn đi những đâu, dừng lại ở đâu và viết gì trên BUBBLE.\n\nĐừng vội sợ. Trong thành phố này ai cũng bị nhìn, chỉ khác là phần lớn không được báo trước như bạn.\n\nChúng tôi chưa nhờ bạn việc gì. Thư này chỉ để hỏi một câu: bạn có muốn biết chúng tôi là ai không?",
-      "flag": "cos_contacted",
-      "accept_label": "Tôi muốn biết",
-      "decline_label": "Đừng liên lạc nữa",
-      "accept_text": "Đã ghi nhận. Từ giờ bạn sẽ nhận được thư của chúng tôi thường xuyên hơn — và sẽ dần hiểu vì sao chúng tôi phải viết theo kiểu này.",
-      "decline_text": "Cũng được. Chúng tôi tôn trọng điều đó, và sẽ không viết thêm gì nữa.\n\nDù vậy, bạn nên biết rằng thôi đọc thư không có nghĩa là thôi bị đọc.",
-      "reward": {"reputation": 2}
-    },
-    {
-      "id": "s_invite",
-      "round": 15,
-      "needs": "cos_contacted",
-      "from": "Một tổ chức không tên",
-      "subject": "Lời mời",
-      "body": "Chúng tôi đã theo dõi cách bạn xoay xở trong thành phố này đủ lâu để kết luận: bạn thuộc số ít người còn tự kiểm tra trước khi tin.\n\nChúng tôi không bán gì, không đứng tên ở đâu và không nhận trách nhiệm cho bất cứ chuyện gì xảy ra trên mạng. Nhưng chúng tôi cần những người như bạn.\n\nNhận lời, và bạn sẽ được biết những việc mà tin tức chính thức chưa bao giờ đăng.",
-      "flag": "cos_ally",
-      "accept_label": "Nhận lời",
-      "decline_label": "Từ chối",
-      "accept_text": "Vậy là xong phần khó nhất. Từ nay thư của chúng tôi sẽ không còn giấu giếm như trước, và những việc chúng tôi nhờ bạn cũng vậy.",
-      "decline_text": "Chúng tôi đã lường trước câu trả lời này và không trách bạn.\n\nCửa vẫn để ngỏ. Người ta thường đổi ý sau khi thấy đủ nhiều.",
-      "reward": {"money": 250, "reputation": 3}
-    },
-    {
-      "id": "s_quiet",
-      "round": 25,
-      "needs": "cos_ally",
-      "from": "Một tổ chức không tên",
-      "subject": "Im lặng cũng là một dạng trả lời",
-      "body": "Trong vài ngày tới, bạn sẽ đọc được những chuyện về chúng tôi trên BUBBLE. Phần lớn sai, một phần đúng, và chúng tôi sẽ không đính chính bất cứ điều gì.\n\nViệc của bạn lúc này chỉ là đừng nói gì cả. Người biết giữ im lặng đúng lúc thì đáng tin hơn người nói đúng mọi lúc.",
-      "flag": "cos_silent",
-      "accept_label": "Tôi sẽ im lặng",
-      "decline_label": "Tôi sẽ nói ra",
-      "accept_text": "Tốt. Khoản này để bạn không phải lo chuyện tiền nong trong lúc chờ mọi thứ lắng xuống.",
-      "decline_text": "Bạn có quyền của bạn. Chúng tôi sẽ không ngăn, cũng sẽ không đỡ cho bạn khi người ta hỏi bạn lấy tin ở đâu.",
-      "reward": {"money": 200}
-    }
-  ]
+  "story": []
 }

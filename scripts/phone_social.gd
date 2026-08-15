@@ -29,6 +29,9 @@ signal liked(post_id: String)
 ## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
 signal show_place(at: Vector2i)
 
+## Bảng tin BUBBLE vừa được mở và đọc. PhoneUI nghe để xoá chấm báo.
+signal feed_read()
+
 const INBOX := "inbox"
 const BUBBLE := "bubble"
 const BUBBLE_ALL := "all"
@@ -47,6 +50,7 @@ const LIKES := Color("#9aa0aa")
 const UNREAD := Color("#f0c674")
 const READY := Color("#9fd39f")
 const DEADLINE := Color("#d99a9a")
+const ACCENT := Color("#f0c674")
 
 ## Lời phán của kĩ năng Người thạo tin.
 const REAL := Color("#9fd39f")
@@ -95,6 +99,11 @@ func _build() -> void:
 		_build_bubble_detail()
 		return
 
+	# Đã mở BUBBLE xem danh sách: ghi nhận đã xem các bài hiện tại và báo cho PhoneUI.
+	if tab == BUBBLE and player != null and Game != null:
+		player.mark_bubble_feed_seen(Game.feed)
+		feed_read.emit()
+
 	var parts := PhoneData.scroll_column()
 	add_child(parts[0])
 	var column: VBoxContainer = parts[1]
@@ -106,20 +115,47 @@ func _build() -> void:
 	column.add_child(_bubble_filters())
 	var feed: Array = _filtered_bubble_feed()
 	if feed.is_empty():
-		var empty_text := tr("Không có bài đăng ẩn danh nào.") \
-			if bubble_filter == BUBBLE_ANONYMOUS else tr("Chưa ai đăng gì lên BUBBLE. "
-			+ "Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký "
-			+ "hoạt động rồi đăng lại một chuyện mình đã trải qua.")
+		var empty_text := ""
+		if bubble_filter == BUBBLE_ANONYMOUS:
+			empty_text = tr("Không có bài đăng ẩn danh nào.")
+		elif bubble_filter != BUBBLE_ALL:
+			var target_player: Player = Game.players.get(bubble_filter, null) if Game != null else null
+			var target_name: String = target_player.display_name if target_player != null else "Người chơi này"
+			empty_text = tr("%s chưa đăng bài nào lên BUBBLE.") % target_name
+		else:
+			empty_text = tr("Chưa ai đăng gì lên BUBBLE. "
+				+ "Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký "
+				+ "hoạt động rồi đăng lại một chuyện mình đã trải qua.")
 		column.add_child(PhoneData.line(empty_text, MUTED, 11, true))
 		return
 	for post: Dictionary in feed:
 		column.add_child(_bubble_card(post))
-func _bubble_filters() -> HBoxContainer:
+
+
+func _bubble_filters() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0.0, 28.0)
+
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(_bubble_filter_button(BUBBLE_ALL, tr("Tất cả")))
 	row.add_child(_bubble_filter_button(BUBBLE_ANONYMOUS, tr("Ẩn danh")))
-	return row
+
+	if Game != null and not Game.player_order.is_empty():
+		for pid: String in Game.player_order:
+			var p: Player = Game.players.get(pid, null)
+			if p != null:
+				row.add_child(_bubble_player_filter_button(p))
+	elif Game != null and not Game.players.is_empty():
+		for pid: String in Game.players:
+			var p: Player = Game.players[pid]
+			if p != null:
+				row.add_child(_bubble_player_filter_button(p))
+
+	scroll.add_child(row)
+	return scroll
 
 
 func _bubble_filter_button(id: String, label: String) -> Button:
@@ -136,12 +172,54 @@ func _bubble_filter_button(id: String, label: String) -> Button:
 	return button
 
 
+func _bubble_player_filter_button(target_player: Player) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(26.0, 26.0)
+	button.flat = true
+	var is_self := player != null and target_player.id == player.id
+	button.tooltip_text = I18n.text("%s (bạn)" % target_player.display_name) if is_self else target_player.display_name
+	var is_active := bubble_filter == target_player.id
+	button.draw.connect(func() -> void:
+		var center := button.size * 0.5
+		var radius := minf(button.size.x, button.size.y) * 0.5 - 2.0
+		var lit := button.is_hovered() or is_active
+
+		var fill := target_player.color.lightened(0.15) if lit else target_player.color
+		button.draw_circle(center, radius, fill)
+
+		var font := button.get_theme_default_font()
+		var initial_size := int(radius * 1.2)
+		var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+		var baseline := box.position.y + (box.size.y + font.get_height(initial_size)) * 0.5 - font.get_descent(initial_size)
+		button.draw_string(font, Vector2(box.position.x, baseline), target_player.initial(),
+			HORIZONTAL_ALIGNMENT_CENTER, box.size.x, initial_size, Color("#0e0f12"))
+
+		if is_active:
+			button.draw_arc(center, radius + 1.5, 0.0, TAU, 32, ACCENT, 2.0, true)
+		elif button.is_hovered():
+			button.draw_arc(center, radius + 1.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.6), 1.5, true)
+	)
+	button.mouse_entered.connect(button.queue_redraw)
+	button.mouse_exited.connect(button.queue_redraw)
+	button.pressed.connect(func() -> void:
+		bubble_filter = target_player.id
+		call_deferred("_build")
+	)
+	return button
+
+
 func _filtered_bubble_feed() -> Array:
 	if bubble_filter == BUBBLE_ALL:
 		return Game.feed
+	if bubble_filter == BUBBLE_ANONYMOUS:
+		var filtered: Array = []
+		for post: Dictionary in Game.feed:
+			if post.get("anonymous", false):
+				filtered.append(post)
+		return filtered
 	var filtered: Array = []
 	for post: Dictionary in Game.feed:
-		if post.get("anonymous", false):
+		if not post.get("anonymous", false) and post.get("author_id", "") == bubble_filter:
 			filtered.append(post)
 	return filtered
 

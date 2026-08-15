@@ -171,9 +171,9 @@ var _clearance: float = DEFAULT_CLEARANCE
 ## — nhất là ván Ăn Chấm đang chơi.
 var _pages: Dictionary = {}
 
-## Biểu tượng FLOW trên màn hình chính. Giữ lại để gắn chấm báo thư lên nó — thư
-## nằm im trong máy, không có gì nhắc thì người chơi chẳng bao giờ mở ra.
+## Biểu tượng FLOW và BUBBLE trên màn hình chính để gắn chấm báo.
 var _social_icon: PhoneAppIcon
+var _bubble_icon: PhoneAppIcon
 
 
 func setup(player_: Player) -> void:
@@ -235,18 +235,29 @@ func show_scan_registration(result: Dictionary) -> void:
 		(page as PhoneReport).show_scan_registration(result)
 
 
-## Số việc đang chờ trong máy: thư chưa đọc, chưa trả lời, hoặc việc đã xong mà
-## chưa đi lấy thưởng.
-func waiting_count() -> int:
+## Số việc đang chờ trong FLOW (inbox): thư chưa đọc, chưa trả lời, hoặc việc đã
+## xong mà chưa đi lấy thưởng.
+func inbox_waiting_count() -> int:
 	return Inbox.attention_count(player) if player != null else 0
 
 
-## Gắn chấm báo lên biểu tượng FLOW ở màn hình chính. Chấm nằm ngay trên biểu
-## tượng chứ không viết thêm vào tên ứng dụng: tên là tên, còn cái đang chờ mình
-## thì phải là một dấu hiệu nhìn phát thấy ngay.
+## Số bài đăng mới trên BUBBLE mà người chơi chưa đọc.
+func bubble_waiting_count() -> int:
+	return player.unread_bubble_count(Game.feed) if player != null and Game != null else 0
+
+
+## Tổng số việc đang chờ trong máy (FLOW + BUBBLE). PocketBar đọc con số này để
+## hiện chấm báo ngoài vỏ máy.
+func waiting_count() -> int:
+	return inbox_waiting_count() + bubble_waiting_count()
+
+
+## Gắn chấm báo lên các biểu tượng ở màn hình chính.
 func _refresh_badge() -> void:
 	if is_instance_valid(_social_icon):
-		_social_icon.waiting = waiting_count()
+		_social_icon.waiting = inbox_waiting_count()
+	if is_instance_valid(_bubble_icon):
+		_bubble_icon.waiting = bubble_waiting_count()
 
 
 ## Máy còn nằm trên tay hay đã gập lại. Hỏi cái cờ riêng chứ không hỏi khung
@@ -683,6 +694,9 @@ func _show_page(page_id: String) -> void:
 		page.call("refresh")
 
 	_back.visible = page_id != HOME
+	if page_id == APP_BUBBLE and player != null and Game != null:
+		player.mark_bubble_feed_seen(Game.feed)
+		_refresh_badge()
 	if page_id == HOME:
 		_header_label.text = player.display_name if player != null else ""
 		_header_label.add_theme_color_override("font_color", MUTED)
@@ -702,6 +716,7 @@ func _page_node(page_id: String) -> Control:
 		APP_SOCIAL, APP_BUBBLE:
 			var social := PhoneSocial.new()
 			social.tab = PhoneSocial.BUBBLE if page_id == APP_BUBBLE else PhoneSocial.INBOX
+			social.feed_read.connect(func() -> void: _refresh_badge())
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
 			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))
@@ -789,6 +804,8 @@ func _build_home_page() -> Control:
 		slot.add_child(icon)
 		if id == APP_SOCIAL:
 			_social_icon = icon
+		elif id == APP_BUBBLE:
+			_bubble_icon = icon
 
 		var label := Label.new()
 		label.text = I18n.text(app["label"])

@@ -174,6 +174,7 @@ static func publish(player_id: String, entry: Dictionary, index: int, actor: Pla
 				post["place"] = board.tile_at(at).display_name
 
 	actor.authored[post["id"]] = true
+	actor.mark_bubble_post_seen(post["id"])
 	feed.push_front(post)
 	if feed.size() > FEED_LIMIT:
 		feed.resize(FEED_LIMIT)

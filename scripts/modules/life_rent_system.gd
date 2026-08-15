@@ -69,14 +69,36 @@ static func spread_cos(living_ids: Array, players: Dictionary, round_number: int
 		event_rng_fn: Callable) -> void:
 	if not Cos.seeding_on:
 		return
+
+	# Kiểm tra xem ván đã có ai bị nhiễm (Xám hoặc Đen) chưa
+	for id: String in players:
+		var actor: Player = players[id]
+		if Cos.infected(actor) or actor.flags.has(Cos.FLAG_COLLABORATOR):
+			return # Đã có người Xám/Đen, ngừng gieo lây nhiễm tự động
+
+	# Bước 1: Chọn một lượt từ 5 đến 15 (sử dụng seed toàn cục của ván)
+	var rng_round: RandomNumberGenerator = event_rng_fn.call("cos:seed_round", "global") \
+		if event_rng_fn.is_valid() else RandomNumberGenerator.new()
+	var target_round := rng_round.randi_range(5, 15)
+
+	if round_number != target_round:
+		return
+
+	# Bước 2: Tại đúng lượt đã chọn, chọn ngẫu nhiên 1 người còn sống để lây
+	var clean_ids := []
 	for id: String in living_ids:
 		var actor: Player = players.get(id, null)
-		if actor == null or Cos.infected(actor):
-			continue
-		var rng: RandomNumberGenerator = event_rng_fn.call("cos:gieo", id) \
-			if event_rng_fn.is_valid() else RandomNumberGenerator.new()
-		if rng.randf() < Cos.SEED_CHANCE:
-			Cos.infect(actor, round_number)
+		if actor != null and not Cos.infected(actor):
+			clean_ids.append(id)
+
+	if clean_ids.is_empty():
+		return
+
+	var rng_target: RandomNumberGenerator = event_rng_fn.call("cos:seed_target", "global") \
+		if event_rng_fn.is_valid() else RandomNumberGenerator.new()
+	var chosen_id: String = clean_ids[rng_target.randi() % clean_ids.size()]
+	var chosen_actor: Player = players[chosen_id]
+	Cos.infect(chosen_actor, round_number)
 
 
 static func settle_rent(living_ids: Array, players: Dictionary, board: Board,

@@ -66,5 +66,59 @@ func _ready() -> void:
 	assert(Game.find_post(shared_post.get("id", "")) == shared_post,
 		"bài nhiệm vụ đầy đủ phải nằm trong feed chung để người chơi khác đọc được")
 
+	# Kiểm tra tính năng đếm bài chưa đọc (Badge)
+	var reader: Player = Game.players["bubble-reader"]
+	assert(reader.unread_bubble_count(Game.feed) == 1,
+		"người đọc phải có đúng 1 bài chưa đọc trong BUBBLE")
+	assert(actor.unread_bubble_count(Game.feed) == 0,
+		"tác giả không bị tính bài do chính mình đăng là chưa đọc")
+
+	# Đăng thêm bài ẩn danh từ actor
+	var anon_post_order := {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"text": "Bài viết ẩn danh đặc biệt",
+		"anon": true,
+	}
+	Game._publish(actor.id, anon_post_order, 1)
+	assert(reader.unread_bubble_count(Game.feed) == 2,
+		"người đọc phải có 2 bài chưa đọc sau khi có thêm bài mới")
+
+	# Kiểm tra bộ lọc PhoneSocial
+	var social := PhoneSocial.new()
+	social.tab = PhoneSocial.BUBBLE
+	social.setup(reader)
+
+	# 1. Lọc Tất cả
+	social.bubble_filter = PhoneSocial.BUBBLE_ALL
+	var all_feed := social._filtered_bubble_feed()
+	assert(all_feed.size() == 2, "Bộ lọc Tất cả phải trả về cả 2 bài")
+
+	# 2. Lọc Ẩn danh
+	social.bubble_filter = PhoneSocial.BUBBLE_ANONYMOUS
+	var anon_feed := social._filtered_bubble_feed()
+	assert(anon_feed.size() == 1 and anon_feed[0].get("anonymous", false),
+		"Bộ lọc Ẩn danh chỉ giữ lại bài ẩn danh")
+
+	# 3. Lọc theo người chơi actor (bubble-test): chỉ lấy bài công khai của actor
+	social.bubble_filter = "bubble-test"
+	var actor_feed := social._filtered_bubble_feed()
+	assert(actor_feed.size() == 1 and not actor_feed[0].get("anonymous", false)
+		and actor_feed[0].get("author_id", "") == "bubble-test",
+		"Bộ lọc theo người chơi chỉ giữ lại bài công khai của người chơi đó")
+
+	# 4. Lọc theo reader (bubble-reader): chưa đăng gì nên feed rỗng
+	social.bubble_filter = "bubble-reader"
+	var reader_feed := social._filtered_bubble_feed()
+	assert(reader_feed.is_empty(),
+		"Người chơi chưa đăng bài thì feed lọc theo người đó phải rỗng")
+
+	# Kiểm tra đánh dấu đã đọc sau khi mở BUBBLE
+	assert(reader.unread_bubble_count(Game.feed) == 0,
+		"sau khi PhoneSocial setup/build ở tab BUBBLE, người đọc phải có 0 bài chưa đọc")
+
+	social.free()
+
 	print("BUBBLE_POST_TESTS_OK")
 	get_tree().quit()
