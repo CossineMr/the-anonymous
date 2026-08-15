@@ -141,7 +141,7 @@
     "idle_shift": "Bạn đứng yên suốt lượt, không pha ly nào cả.",
     "served_note": "Giao đúng %d ly cho khách.",
     "wrong_note": "Có %d ly bạn đưa nhầm bàn.",
-    "missed_note": "Còn %d khách chưa có đồ uống, họ đứng dậy đi. Mất %d điểm uy tín nghề.",
+    "missed_note": "Còn %d đơn chưa hoàn thành. Hệ thống tự pha gửi cho khách, bạn bị trừ %d điểm uy tín nghề.",
     "bar_note": "Canh chỉnh: %d điểm qua %d lần. %s",
     "overtime_note": "Hết giờ suy nghĩ mà quầy còn đơn. Bạn được làm bù %d giây.",
 
