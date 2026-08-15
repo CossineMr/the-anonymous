@@ -169,6 +169,10 @@ var player_order: Array[String] = []    ## thứ tự tham gia, dùng để duy�
 var round_number: int = 1
 var phase: Phase = Phase.PLANNING
 
+var cos_invite_queue: Array[String] = []
+var cos_invite_target: String = ""
+var cos_invite_round_sent: int = 0
+
 ## Quyết định đã chốt của lượt này: player_id -> TurnIntent. Bên chủ ván giữ
 ## bản đầy đủ; máy khách chỉ giữ quyết định của chính mình.
 var intents: Dictionary = {}
@@ -346,6 +350,15 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	if road_events == null:
 		road_events = RoadEventEngine.load_default()
 	road_events.configure_board(board, match_seed)
+
+	cos_invite_queue = player_order.duplicate()
+	for i in range(cos_invite_queue.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: String = cos_invite_queue[i]
+		cos_invite_queue[i] = cos_invite_queue[j]
+		cos_invite_queue[j] = tmp
+	cos_invite_target = ""
+	cos_invite_round_sent = 0
 
 	# Quán ăn treo menu ngay từ lượt đầu, chưa cần ai vào làm.
 	_rotate_shop_menu()
@@ -1822,6 +1835,31 @@ func _reply_mail(player_id: String, entry: Dictionary) -> Dictionary:
 			"ok": false,
 			"text": check["reason"],
 		}
+
+	if letter_id == "cos_invite":
+		var text := ""
+		if act == Inbox.ACT_DECLINE:
+			text = "Bạn đã từ chối lời mời từ tổ chức ẩn danh."
+		elif act == Inbox.ACT_ACCEPT:
+			if Cos.state_of(actor) == Cos.STATE_GRAY:
+				actor.add_flag(Cos.FLAG_COLLABORATOR)
+				text = "Bạn đã gia nhập COS. Kể từ lúc này, bạn là một thành viên phe Đen và sẽ nhận trợ cấp 120$/lượt."
+			else:
+				actor.add_flag("FLAG_COS_RECRUITING")
+				text = "Lời mời đã được chấp nhận. Vui lòng chờ hệ thống liên lạc lại để thực hiện quy trình tuyển dụng."
+		var letter := Inbox.find(actor, letter_id)
+		if not letter.is_empty():
+			letter["read"] = true
+			letter["state"] = Inbox.STATE_DECLINED if act == Inbox.ACT_DECLINE else Inbox.STATE_ACCEPTED
+			letter["reply"] = text
+		return {
+			"player": player_id,
+			"kind": "mail",
+			"ok": true,
+			"order": ORDER_MAIL,
+			"text": text,
+		}
+
 	var text := Inbox.answer(actor, letter_id, act, round_number)
 	return {
 		"player": player_id,
@@ -2142,6 +2180,7 @@ func begin_next_round() -> void:
 	# đã nhờ nó mới biết đường mà báo là người gửi đã thôi chờ.
 	_advance_mission_turn()
 	_deliver_mail()
+	_process_cos_invitation()
 	# Hàng đặt hai lượt trước giờ mới tới tay, rồi máy đặt món của quán nạp hàng
 	# đơn cho lượt mới.
 	_arrive_deliveries()
@@ -2596,6 +2635,65 @@ func _resolve_self_scans() -> void:
 		phone.cos_self_scan_result_round = 0
 		round_notices[id] = {"title": "Kết quả tự kiểm tra COS",
 			"text": message, "label": "Đã hiểu"}
+func _process_cos_invitation() -> void:
+	if round_number < 3:
+		return
+
+	# Kiểm tra người đang giữ thư mời hiện tại
+	if cos_invite_target != "":
+		var target: Player = players.get(cos_invite_target, null)
+		var answered := false
+		if target != null:
+			for letter: Dictionary in target.mail:
+				if letter.get("id", "") == "cos_invite":
+					if letter.get("state", "") != Inbox.STATE_NEW:
+						answered = true
+					break
+		if answered:
+			cos_invite_target = ""
+		elif round_number - cos_invite_round_sent >= 6:
+			cos_invite_target = ""
+
+	# Nếu đã xử lý xong người trước hoặc chưa có ai giữ, gửi cho người tiếp theo
+	if cos_invite_target == "" and not cos_invite_queue.is_empty():
+		cos_invite_target = cos_invite_queue.pop_front()
+		var next_actor: Player = players.get(cos_invite_target, null)
+		if next_actor != null and next_actor.is_playing():
+			var template: Dictionary = Inbox.data().get("cos_invite", {})
+			if not template.is_empty():
+				var cloned := {
+					"id": template.get("id", "cos_invite"),
+					"kind": Inbox.KIND_STORY,
+					"from": template.get("from", "Tổ chức ẩn danh"),
+					"subject": template.get("subject", "Thư mời"),
+					"body": template.get("body", ""),
+					"state": Inbox.STATE_NEW,
+					"round": round_number,
+					"date": world.date_text(),
+					"time": personal_stamp(cos_invite_target, "%s:cos_invite" % MAIL_PURPOSE),
+					"read": false,
+					"mission": "",
+					"reward": {},
+					"flag": "",
+					"accept_label": template.get("accept_label", "Chấp nhận lời mời"),
+					"decline_label": template.get("decline_label", "Từ chối lời mời"),
+					"accept_text": "",
+					"decline_text": "",
+					"reply": "",
+					"link": "",
+					"link_opened": false,
+					"link_checked": false,
+					"link_hostile": false,
+				}
+				next_actor.receive_letter(cloned)
+				mail_arrivals[cos_invite_target] = int(mail_arrivals.get(cos_invite_target, 0)) + 1
+				cos_invite_round_sent = round_number
+		else:
+			# Gọi đệ quy nếu người này đã chết
+			cos_invite_target = ""
+			_process_cos_invitation()
+
+
 
 
 func _rent_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:

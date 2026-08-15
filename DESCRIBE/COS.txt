@@ -84,7 +84,7 @@ Cuối cùng, việc một Xám bị tố cáo và bị loại **không đồng 
 
 Cơ chế thư mời hợp tác với COS
 
-Trong game, COS không công khai danh tính khi gửi lời mời. Từ lượt 3 trở đi, hệ thống sẽ chọn ngẫu nhiên 1 người chơi để nhận được một bức thư mời từ một tổ chức ẩn danh trong mục Inbox, và nếu người chơi đó đã nhận lời mời (chưa tính đến việc có hoàn thành quy trình tuyển dụng hay chưa) hoặc từ chối Lời mời hoặc sau mỗi 3 lượt (tức là bắt đầu từ lượt 6, 9, 12..., nếu người được gửi thư ở lần trước đó chưa phản hồi lại) thì hệ thống lại tiếp tục chọn ngẫu nhiên 1 người chơi khác trong số những người còn lại chưa được nhận thư, cứ như thế cho đến hết danh sách tất cả người chơi.
+Trong game, COS không công khai danh tính khi gửi lời mời. Từ lượt 3 trở đi, hệ thống sẽ chọn ngẫu nhiên 1 người chơi để nhận được một bức thư mời từ một tổ chức ẩn danh trong mục Inbox, và nếu người chơi đó đã nhận lời mời (chưa tính đến việc có hoàn thành quy trình tuyển dụng hay chưa) hoặc từ chối Lời mời hoặc sau mỗi 6 lượt (tức là bắt đầu từ lượt 9, 15, 21..., nếu người được gửi thư ở lần trước đó chưa phản hồi lại) thì hệ thống lại tiếp tục chọn ngẫu nhiên 1 người chơi khác trong số những người còn lại chưa được nhận thư, cứ như thế cho đến hết danh sách tất cả người chơi.
 
 Bức thư này không nói trực tiếp rằng tổ chức là COS. Nội dung thư mang tính bí mật và có thể được viết theo hướng:
 

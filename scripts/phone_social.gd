@@ -32,6 +32,9 @@ signal show_place(at: Vector2i)
 ## Bảng tin BUBBLE vừa được mở và đọc. PhoneUI nghe để xoá chấm báo.
 signal feed_read()
 
+## Hộp thư FLOW vừa được đọc hoặc có thư bị xóa. PhoneUI nghe để giảm/cập nhật chấm báo.
+signal mail_read()
+
 const INBOX := "inbox"
 const BUBBLE := "bubble"
 const BUBBLE_ALL := "all"
@@ -67,7 +70,7 @@ var open_id: String = ""
 
 ## Tag đang lọc trong BUBBLE. Bộ lọc chỉ thay đổi danh sách cục bộ, không đụng
 ## vào bảng tin chung hay trạng thái đã đọc của bài.
-var bubble_filter: String = BUBBLE_ALL
+var bubble_filters: Array[String] = [BUBBLE_ALL]
 
 ## Những bức thư đã trả lời trong lượt này nhưng chưa tới Giai đoạn Thực thi:
 ## letter_id -> cách trả lời. Câu trả lời chỉ thành sự thật ở cuối lượt, nên
@@ -115,17 +118,13 @@ func _build() -> void:
 	column.add_child(_bubble_filters())
 	var feed: Array = _filtered_bubble_feed()
 	if feed.is_empty():
-		var empty_text := ""
-		if bubble_filter == BUBBLE_ANONYMOUS:
-			empty_text = tr("Không có bài đăng ẩn danh nào.")
-		elif bubble_filter != BUBBLE_ALL:
-			var target_player: Player = Game.players.get(bubble_filter, null) if Game != null else null
-			var target_name: String = target_player.display_name if target_player != null else "Người chơi này"
-			empty_text = tr("%s chưa đăng bài nào lên BUBBLE.") % target_name
-		else:
+		var empty_text := tr("Không có bài đăng nào phù hợp với bộ lọc đã chọn.")
+		if bubble_filters.has(BUBBLE_ALL):
 			empty_text = tr("Chưa ai đăng gì lên BUBBLE. "
 				+ "Bấm chuột phải vào một ô trên bàn ô để kể về nơi đó, hoặc mở nhật ký "
 				+ "hoạt động rồi đăng lại một chuyện mình đã trải qua.")
+		elif bubble_filters == [BUBBLE_ANONYMOUS]:
+			empty_text = tr("Không có bài đăng ẩn danh nào.")
 		column.add_child(PhoneData.line(empty_text, MUTED, 11, true))
 		return
 	for post: Dictionary in feed:
@@ -158,68 +157,123 @@ func _bubble_filters() -> Control:
 	return scroll
 
 
+func _toggle_bubble_filter(id: String) -> void:
+	if id == BUBBLE_ALL:
+		bubble_filters = [BUBBLE_ALL]
+	else:
+		if bubble_filters.has(BUBBLE_ALL):
+			bubble_filters.erase(BUBBLE_ALL)
+		if bubble_filters.has(id):
+			bubble_filters.erase(id)
+			if bubble_filters.is_empty():
+				bubble_filters = [BUBBLE_ALL]
+		else:
+			bubble_filters.append(id)
+	call_deferred("_build")
+
+
 func _bubble_filter_button(id: String, label: String) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.toggle_mode = true
-	button.button_pressed = bubble_filter == id
-	button.disabled = bubble_filter == id
+	button.focus_mode = Control.FOCUS_NONE
+	var is_active: bool = bubble_filters.has(id)
 	button.add_theme_font_size_override("font_size", 11)
+
+	var style := StyleBoxFlat.new()
+	style.corner_radius_top_left = 12
+	style.corner_radius_top_right = 12
+	style.corner_radius_bottom_left = 12
+	style.corner_radius_bottom_right = 12
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+
+	if is_active:
+		style.bg_color = ACCENT
+		button.add_theme_color_override("font_color", Color("#101216"))
+		button.add_theme_color_override("font_hover_color", Color("#101216"))
+		button.add_theme_color_override("font_pressed_color", Color("#101216"))
+	else:
+		style.bg_color = Color("#181c24")
+		style.border_color = Color("#2d3340")
+		style.border_width_left = 1
+		style.border_width_right = 1
+		style.border_width_top = 1
+		style.border_width_bottom = 1
+		button.add_theme_color_override("font_color", Color("#8a909d"))
+		button.add_theme_color_override("font_hover_color", TEXT)
+
+	var hover_style := style.duplicate() as StyleBoxFlat
+	if not is_active:
+		hover_style.bg_color = Color("#232834")
+		hover_style.border_color = Color("#454d5e")
+
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("hover", hover_style)
+	button.add_theme_stylebox_override("pressed", style)
+	button.add_theme_stylebox_override("focus", style)
+
 	button.pressed.connect(func() -> void:
-		bubble_filter = id
-		call_deferred("_build")
+		_toggle_bubble_filter(id)
 	)
 	return button
 
 
 func _bubble_player_filter_button(target_player: Player) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(26.0, 26.0)
+	button.custom_minimum_size = Vector2(28.0, 28.0)
 	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
 	var is_self := player != null and target_player.id == player.id
 	button.tooltip_text = I18n.text("%s (bạn)" % target_player.display_name) if is_self else target_player.display_name
-	var is_active := bubble_filter == target_player.id
+	var is_active: bool = bubble_filters.has(target_player.id)
+
 	button.draw.connect(func() -> void:
 		var center := button.size * 0.5
-		var radius := minf(button.size.x, button.size.y) * 0.5 - 2.0
-		var lit := button.is_hovered() or is_active
-
-		var fill := target_player.color.lightened(0.15) if lit else target_player.color
-		button.draw_circle(center, radius, fill)
-
-		var font := button.get_theme_default_font()
-		var initial_size := int(radius * 1.2)
-		var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-		var baseline := box.position.y + (box.size.y + font.get_height(initial_size)) * 0.5 - font.get_descent(initial_size)
-		button.draw_string(font, Vector2(box.position.x, baseline), target_player.initial(),
-			HORIZONTAL_ALIGNMENT_CENTER, box.size.x, initial_size, Color("#0e0f12"))
+		var radius := minf(button.size.x, button.size.y) * 0.5 - 3.0
 
 		if is_active:
-			button.draw_arc(center, radius + 1.5, 0.0, TAU, 32, ACCENT, 2.0, true)
-		elif button.is_hovered():
-			button.draw_arc(center, radius + 1.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.6), 1.5, true)
+			button.draw_arc(center, radius + 2.5, 0.0, TAU, 32, ACCENT, 2.5, true)
+			button.draw_circle(center, radius, target_player.color)
+			var font := button.get_theme_default_font()
+			var initial_size := int(radius * 1.25)
+			var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+			var baseline := box.position.y + (box.size.y + font.get_height(initial_size)) * 0.5 - font.get_descent(initial_size)
+			button.draw_string(font, Vector2(box.position.x, baseline), target_player.initial(),
+				HORIZONTAL_ALIGNMENT_CENTER, box.size.x, initial_size, Color("#0e0f12"))
+		else:
+			var dim_color := Color(target_player.color.r, target_player.color.g, target_player.color.b, 0.4)
+			if button.is_hovered():
+				dim_color.a = 0.8
+				button.draw_arc(center, radius + 1.5, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.5), 1.5, true)
+			button.draw_circle(center, radius, dim_color)
+
+			var font := button.get_theme_default_font()
+			var initial_size := int(radius * 1.2)
+			var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+			var baseline := box.position.y + (box.size.y + font.get_height(initial_size)) * 0.5 - font.get_descent(initial_size)
+			var text_color := Color(0.9, 0.9, 0.9, 0.6 if not button.is_hovered() else 0.9)
+			button.draw_string(font, Vector2(box.position.x, baseline), target_player.initial(),
+				HORIZONTAL_ALIGNMENT_CENTER, box.size.x, initial_size, text_color)
 	)
 	button.mouse_entered.connect(button.queue_redraw)
 	button.mouse_exited.connect(button.queue_redraw)
 	button.pressed.connect(func() -> void:
-		bubble_filter = target_player.id
-		call_deferred("_build")
+		_toggle_bubble_filter(target_player.id)
 	)
 	return button
 
 
 func _filtered_bubble_feed() -> Array:
-	if bubble_filter == BUBBLE_ALL:
+	if bubble_filters.has(BUBBLE_ALL):
 		return Game.feed
-	if bubble_filter == BUBBLE_ANONYMOUS:
-		var filtered: Array = []
-		for post: Dictionary in Game.feed:
-			if post.get("anonymous", false):
-				filtered.append(post)
-		return filtered
 	var filtered: Array = []
 	for post: Dictionary in Game.feed:
-		if not post.get("anonymous", false) and post.get("author_id", "") == bubble_filter:
+		var is_anon: bool = post.get("anonymous", false)
+		if is_anon and bubble_filters.has(BUBBLE_ANONYMOUS):
+			filtered.append(post)
+		elif not is_anon and bubble_filters.has(post.get("author_id", "")):
 			filtered.append(post)
 	return filtered
 
@@ -283,6 +337,17 @@ func _mail_card(letter: Dictionary) -> PanelContainer:
 		call_deferred("_build")
 	)
 	foot.add_child(open)
+
+	var del := Button.new()
+	del.text = tr("Xóa")
+	del.add_theme_font_size_override("font_size", 11)
+	del.add_theme_color_override("font_color", FAKE)
+	del.pressed.connect(func() -> void:
+		Inbox.delete_letter(player, id)
+		mail_read.emit()
+		call_deferred("_build")
+	)
+	foot.add_child(del)
 	column.add_child(foot)
 	return card
 
@@ -317,7 +382,14 @@ func _build_letter() -> void:
 		return
 	# Mở ra là coi như đã đọc. Đây là chuyện của riêng máy này nên không phải chờ
 	# tới Giai đoạn Thực thi: nó không đổi luật gì của ván.
+	var was_unread: bool = not letter.get("read", false)
 	letter["read"] = true
+	if was_unread:
+		mail_read.emit()
+
+	var top_bar := HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 6)
+	add_child(top_bar)
 
 	var back := Button.new()
 	back.text = tr("‹ Hộp thư")
@@ -325,11 +397,25 @@ func _build_letter() -> void:
 	back.flat = true
 	back.add_theme_font_size_override("font_size", 12)
 	back.add_theme_color_override("font_color", MUTED)
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.pressed.connect(func() -> void:
 		open_id = ""
 		call_deferred("_build")
 	)
-	add_child(back)
+	top_bar.add_child(back)
+
+	var del := Button.new()
+	del.text = tr("Xóa thư")
+	del.flat = true
+	del.add_theme_font_size_override("font_size", 12)
+	del.add_theme_color_override("font_color", FAKE)
+	del.pressed.connect(func() -> void:
+		Inbox.delete_letter(player, open_id)
+		mail_read.emit()
+		open_id = ""
+		call_deferred("_build")
+	)
+	top_bar.add_child(del)
 
 	var parts := PhoneData.scroll_column(6)
 	add_child(parts[0])

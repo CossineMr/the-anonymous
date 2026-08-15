@@ -19,8 +19,11 @@ static func pay_subsidy(living_ids: Array, players: Dictionary) -> void:
 static func pay_wages(living_ids: Array, players: Dictionary) -> void:
 	for id: String in living_ids:
 		var actor: Player = players.get(id, null)
-		if actor != null and actor.has_job():
-			actor.earn(EconomyRules.wage_of(actor))
+		if actor != null:
+			if actor.has_job():
+				actor.earn(EconomyRules.wage_of(actor))
+			if actor.has_flag(Cos.FLAG_COLLABORATOR):
+				actor.earn(120)
 
 
 static func settle_life(player_order: Array, players: Dictionary,

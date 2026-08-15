@@ -9,5 +9,15 @@
     }
   ],
 
-  "story": []
+  "story": [],
+
+  "cos_invite": {
+    "id": "cos_invite",
+    "kind": "story",
+    "from": "Tổ chức ẩn danh",
+    "subject": "Thư mời",
+    "body": "Chúng tôi đã quan sát bạn trong một thời gian dài. Bạn là một trong những người mà chúng tôi đặc biệt chú ý. Nếu bạn cảm thấy hứng thú với chúng tôi, bạn có thể liên lạc với chúng tôi.",
+    "accept_label": "Chấp nhận lời mời",
+    "decline_label": "Từ chối lời mời"
+  }
 }

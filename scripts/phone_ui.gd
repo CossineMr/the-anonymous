@@ -696,7 +696,6 @@ func _show_page(page_id: String) -> void:
 	_back.visible = page_id != HOME
 	if page_id == APP_BUBBLE and player != null and Game != null:
 		player.mark_bubble_feed_seen(Game.feed)
-		_refresh_badge()
 	if page_id == HOME:
 		_header_label.text = player.display_name if player != null else ""
 		_header_label.add_theme_color_override("font_color", MUTED)
@@ -705,6 +704,7 @@ func _show_page(page_id: String) -> void:
 			if app["id"] == page_id:
 				_header_label.text = I18n.text(app["label"])
 		_header_label.add_theme_color_override("font_color", TEXT)
+	_refresh_badge()
 
 
 func _page_node(page_id: String) -> Control:
@@ -717,6 +717,7 @@ func _page_node(page_id: String) -> Control:
 			var social := PhoneSocial.new()
 			social.tab = PhoneSocial.BUBBLE if page_id == APP_BUBBLE else PhoneSocial.INBOX
 			social.feed_read.connect(func() -> void: _refresh_badge())
+			social.mail_read.connect(func() -> void: _refresh_badge())
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
 			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))

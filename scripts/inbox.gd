@@ -407,6 +407,17 @@ static func find(actor: Player, letter_id: String) -> Dictionary:
 	return {}
 
 
+## Xóa một bức thư khỏi hộp thư của người chơi.
+static func delete_letter(actor: Player, letter_id: String) -> bool:
+	if actor == null:
+		return false
+	for i in range(actor.mail.size()):
+		if actor.mail[i].get("id", "") == letter_id:
+			actor.mail.remove_at(i)
+			return true
+	return false
+
+
 ## Nhiệm vụ đang nhận hoặc đã xong mà chưa lấy thưởng.
 static func active_quests(actor: Player) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
