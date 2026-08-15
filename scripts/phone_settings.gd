@@ -71,7 +71,7 @@ func _build() -> void:
 	# --- Ngôn ngữ ---
 	_language = _card()
 	_language.add_child(PhoneData.line(tr("Ngôn ngữ"), MUTED, 10))
-	for locale: String in I18n.LOCALES:
+	for locale: String in I18n.locales:
 		var button := Button.new()
 		button.text = I18n.locale_name(locale)
 		button.add_theme_font_size_override("font_size", 12)
@@ -97,7 +97,7 @@ func _mark_language() -> void:
 		if not child is Button:
 			continue
 		var button := child as Button
-		var locale: String = I18n.LOCALES[index]
+		var locale: String = I18n.locales[index]
 		var current := locale == I18n.current_locale()
 		button.disabled = current
 		button.text = ("· %s" if current else "%s") % I18n.locale_name(locale)

@@ -101,19 +101,19 @@ func _close() -> void:
 func _build_language_option() -> void:
 	var option: OptionButton = %LanguageOption
 	option.clear()
-	for locale: String in I18n.LOCALES:
+	for locale: String in I18n.locales:
 		option.add_item(I18n.locale_name(locale))
-	option.select(I18n.LOCALES.find(I18n.current_locale()))
+	option.select(I18n.locales.find(I18n.current_locale()))
 
 
 func _on_language_selected(index: int) -> void:
-	I18n.set_locale(I18n.LOCALES[index])
+	I18n.set_locale(I18n.locales[index])
 
 
 func _on_language_changed(locale: String) -> void:
 	# Ô chọn thường đã đúng sẵn vì chính nó gây ra thay đổi, trừ khi ngôn ngữ
 	# được đổi từ nơi khác.
-	%LanguageOption.select(I18n.LOCALES.find(locale))
+	%LanguageOption.select(I18n.locales.find(locale))
 	_refresh_translated_text()
 
 
