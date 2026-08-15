@@ -255,5 +255,11 @@
 	"Mã phòng không hợp lệ.": "That room code is not valid.",
 	"Không kết nối được tới %s.": "Could not connect to %s.",
 	"Không tìm thấy phòng với mã này.": "No room found with that code.",
-	"Bạn đã chốt lượt rồi, không đổi được nữa.": "You have already locked in this turn, it cannot be changed."
+	"Bạn đã chốt lượt rồi, không đổi được nữa.": "You have already locked in this turn, it cannot be changed.",
+	"Xóa": "Delete",
+	"Xóa thư": "Delete letter",
+	"Tổ chức ẩn danh": "The Anonymous Organization",
+	"Thư mời": "Invitation",
+	"Chấp nhận lời mời": "Accept invitation",
+	"Từ chối lời mời": "Decline invitation"
 }

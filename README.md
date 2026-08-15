@@ -46,10 +46,10 @@
 
 | Họ và Tên | Vai trò chính | Nhiệm vụ đảm nhiệm | Liên hệ / Hồ sơ |
 | :--- | :--- | :--- | :--- |
-| **Trưởng nhóm / Core Dev** | Lead Game Designer & Systems Architect | Thiết kế hệ thống luật chơi, kiến trúc mô hình dữ liệu, cơ chế mạng xã hội Bubble & giải thuật lây nhiễm COS. | Team Lead |
-| **Gameplay Engineer** | Engine & Logic Developer | Lập trình tương tác bàn cờ, minigame công trình, hệ thống sự kiện đường phố và cơ chế chuyển lượt trên Godot Engine. | Core Member |
-| **UI/UX & Narrative Designer** | UI/UX & Creative Writer | Thiết kế giao diện smartphone (Phone UI), xây dựng lời thoại, hệ thống tin tức báo chí, kịch bản biến cố xã hội. | Core Member |
-| **Research & Educational Lead** | Digital Literacy & Impact Analyst | Nghiên cứu tâm lý hành vi tin giả, đối sánh khung năng lực số của UNESCO và đánh giá tác động giáo dục của trò chơi. | Core Member |
+| **Trưởng nhóm / Core Dev** | Lead Game Designer & Systems Architect | Thiết kế hệ thống luật chơi, kiến trúc mô hình dữ liệu, cơ chế mạng xã hội Bubble & giải thuật lây nhiễm COS. | Hellosine |
+| **Gameplay Engineer** | Engine & Logic Developer | Lập trình tương tác bàn cờ, minigame công trình, hệ thống sự kiện đường phố và cơ chế chuyển lượt trên Godot Engine. | Hellosine |
+| **UI/UX & Narrative Designer** | UI/UX & Creative Writer | Thiết kế giao diện smartphone (Phone UI), xây dựng lời thoại, hệ thống tin tức báo chí, kịch bản biến cố xã hội. | Hellosine |
+| **Research & Educational Lead** | Digital Literacy & Impact Analyst | Nghiên cứu tâm lý hành vi tin giả, đối sánh khung năng lực số của UNESCO và đánh giá tác động giáo dục của trò chơi. | Hellosine |
 
 ---
 
@@ -74,7 +74,7 @@ Dự án **The Anonymous** được xây dựng với các mục tiêu cụ th�
 3. **Giải mã Cơ chế Lôi kéo & Phá hoại Ngầm**: Giúp người học nhận diện cách thức các thế lực thao túng (trong game đại diện bởi thực thể ngầm **COS**) gieo rắc nghi ngờ, mua chuộc người dùng bằng đặc quyền tài chính và thúc đẩy họ thực hiện hành vi phá hoại xã hội.
 4. **Phát triển Tinh thần Trách nhiệm Công dân Số (Digital Civic Responsibility)**: Khắc sâu ý thức về "Uy tín công dân" thông qua cơ chế thưởng - phạt nghiêm ngặt: việc tố cáo vô căn cứ, lan truyền tin đồn thất thiệt sẽ dẫn đến sự sụp đổ uy tín cá nhân.
 
-```
+<!-- ```
 <!-- ========================================================================= -->
 <!-- [ẢNH CHỤP SCENE 2: TOÀN CẢNH BÀN CỜ ĐÔ THỊ (MATCH BOARD VIEW)]           -->
 <!-- Vị trí chụp: res://scenes/match.tscn                                      -->
@@ -82,10 +82,8 @@ Dự án **The Anonymous** được xây dựng với các mục tiêu cụ th�
 <!-- người chơi đang đứng ở các vị trí khác nhau, các biểu tượng công trình   -->
 <!-- (Bệnh viện, Tòa soạn, Trường học...) và hiệu ứng trạng thái (Cháy, Ngập)  -->
 <!-- ========================================================================= -->
-```
-```markdown
-*Placeholder: [Ảnh chụp Toàn cảnh Bàn cờ Đô thị & Sự kiện Di chuyển]*
-```
+<!-- ``` -->
+
 
 ---
 
@@ -104,6 +102,7 @@ Trò chơi diễn ra tại một đô thị giả tưởng hiện đại. Mỗi 
 
 Tuy nhiên, ẩn sâu trong lòng thành phố là sự hiện diện của **COS** — một tổ chức/thực thể công nghệ ngầm có khả năng ký sinh vào tài khoản và thiết bị cá nhân của người chơi nhằm bóp méo luồng thông tin họ nhìn thấy.
 
+<img src="art/document/scenes.png" alt="Vietnam Scenery" width="100%" />
 ---
 
 ### 5.2. Vòng lặp Gameplay Cốt lõi (Core Gameplay Loop)

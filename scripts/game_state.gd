@@ -737,12 +737,11 @@ func quests_available_at(player_id: String) -> Array:
 	return result
 
 
-## Những hành động của công trình mà người chơi này được mở. Ô thường luôn trả
-## về mảng rỗng: ở đó chỉ có thể đi qua hoặc chờ.
+## Những hành động đặc biệt tại ô mà người chơi này được mở (như Phát tán thông tin của COS).
+## Các tương tác công trình thông thường được quản lý qua giao diện sự kiện công trình.
 func available_actions(player_id: String) -> Array:
 	var actor := player(player_id)
-	# Người đã bị loại đứng ngoài mọi công trình, kể cả công trình họ đang đứng
-	# trên đó lúc mất trái tim cuối cùng.
+	# Người đã bị loại không còn hành động nào.
 	if actor == null or actor.is_dead():
 		return []
 	var result: Array = []
@@ -754,12 +753,6 @@ func available_actions(player_id: String) -> Array:
 			"cost": 0,
 			"desc": "Đưa tài liệu mật của COS vào ô này để gieo rắc tin đồn.",
 		})
-	var tile := board.tile_at(actor.coord)
-	if tile == null or not tile.is_building():
-		return result
-	for action: Dictionary in catalog.building_actions(tile.building_id()):
-		if _is_action_open(action, actor):
-			result.append(action)
 	return result
 
 

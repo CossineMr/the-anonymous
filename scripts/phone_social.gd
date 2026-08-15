@@ -442,7 +442,7 @@ func _build_letter() -> void:
 		answer.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
 		var replied := VBoxContainer.new()
 		replied.add_theme_constant_override("separation", 3)
-		replied.add_child(PhoneData.line(tr("Trả lời của %s") % letter.get("from", ""),
+		replied.add_child(PhoneData.line(tr("Trả lời của %s") % I18n.text(letter.get("from", "")),
 			MUTED, 10))
 		replied.add_child(PhoneData.line(reply, TEXT, 12, true))
 		answer.add_child(replied)
@@ -563,7 +563,7 @@ func _pending_text(act: String) -> String:
 
 func _answer_button(label: String, letter_id: String, act: String) -> Button:
 	var button := Button.new()
-	button.text = label
+	button.text = I18n.text(label)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Trả lời xong là cả trang dựng lại, nên tín hiệu bắn ở khung hình sau, không
 	# thì cái nút tự xoá mình giữa lúc đang bấm.
