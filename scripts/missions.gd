@@ -144,7 +144,9 @@ static func accept(actor: Player, mission_id: String, round_number: int) -> Dict
 
 
 static func _start(mission: Mission, round_number: int) -> void:
-	mission.status = Mission.Status.ACTIVE
+	if mission.status != Mission.Status.ACTIVE:
+		mission.status = Mission.Status.ACTIVE
+		mission.seen = false
 	mission.accepted_turn = round_number
 	# Nhận ở lượt 10 với hạn 5 lượt thì lượt 14 là lượt cuối còn làm được.
 	mission.deadline_turn = round_number + mission.duration - 1 if mission.duration > 0 else 0
@@ -181,6 +183,9 @@ static func record(actor: Player, event: String, amount: int = 1, tag: String = 
 		if not mission.tag.is_empty() and mission.tag != tag:
 			continue
 		mission.progress = mini(mission.progress + amount, mission.target)
+		if mission.is_fulfilled() and mission.status != Mission.Status.COMPLETED:
+			mission.status = Mission.Status.COMPLETED
+			mission.seen = false
 
 
 ## Đặt thẳng tiến độ của một nhiệm vụ, cho những việc mà bên giao tự giữ sổ.
@@ -191,6 +196,9 @@ static func set_progress(actor: Player, mission_id: String, value: int) -> Dicti
 	if mission.status != Mission.Status.ACTIVE:
 		return _no("Nhiệm vụ này không còn đang làm nên tiến độ đứng yên.")
 	mission.progress = clampi(value, 0, mission.target)
+	if mission.is_fulfilled() and mission.status != Mission.Status.COMPLETED:
+		mission.status = Mission.Status.COMPLETED
+		mission.seen = false
 	return _yes()
 
 
@@ -217,7 +225,9 @@ static func settle(actor: Player) -> Array[Mission]:
 						and (wanted.is_empty() or actor.job == wanted) else 0
 		if not mission.is_fulfilled():
 			continue
-		mission.status = Mission.Status.COMPLETED
+		if mission.status != Mission.Status.COMPLETED:
+			mission.status = Mission.Status.COMPLETED
+			mission.seen = false
 		finished.append(mission)
 	return finished
 
@@ -242,6 +252,7 @@ static func claim(actor: Player, mission_id: String) -> Dictionary:
 			return _no("Nhiệm vụ chưa xong nên chưa có gì để nhận.")
 
 	mission.status = Mission.Status.CLAIMED
+	mission.seen = true
 	var paid := ""
 	if not mission.rewarded:
 		mission.rewarded = true
@@ -265,6 +276,7 @@ static func fail(actor: Player, mission_id: String) -> Dictionary:
 	if mission.status == Mission.Status.FAILED:
 		return _no("Nhiệm vụ này đã thất bại từ trước.")
 	mission.status = Mission.Status.FAILED
+	mission.seen = false
 	var fined := ""
 	if not mission.penalized:
 		mission.penalized = true
@@ -495,32 +507,19 @@ static func has_open(actor: Player, source: String, source_id: String = "") -> b
 	return false
 
 
-## Số việc trên bảng đang gọi người chơi: hoặc chờ họ động tay (chưa nhận, hoặc
-## xong mà chưa lấy thưởng), hoặc vừa được giao mà họ còn chưa mở bảng ra nhìn.
-## Đây là con số hiện trên chấm báo ở bàn đấu.
-##
-## Phải đếm cả hai vế: có nguồn giao việc nhận lời sẵn cho người chơi — biến cố
-## dọc đường chẳng hạn — nên việc mới lên bảng đã là "đang làm" chứ không chờ
-## bấm nhận. Chỉ đếm vế thứ nhất thì đúng lúc có việc mới lại không có chấm nào.
+## Số việc trên bảng người chơi chưa mở xem chi tiết.
+## Đây là con số hiện trên chấm báo biểu tượng Bảng nhiệm vụ.
 static func attention_count(actor: Player) -> int:
-	var count := 0
-	if actor == null:
-		return count
-	for mission: Mission in actor.missions:
-		if mission.needs_attention() or (mission.is_open() and not mission.seen):
-			count += 1
-	return count
+	return unread_count(actor)
 
 
-## Số nhiệm vụ người chơi chưa mở trang chi tiết để đọc. Con số này tách khỏi
-## `attention_count()`: một việc đã đọc vẫn có thể còn chờ nhận hoặc chờ lấy
-## thưởng, nhưng không còn là nhiệm vụ mới nữa.
+## Số nhiệm vụ người chơi chưa mở trang chi tiết để đọc.
 static func unread_count(actor: Player) -> int:
 	var count := 0
 	if actor == null:
 		return count
 	for mission: Mission in actor.missions:
-		if not mission.seen:
+		if mission.is_open() and not mission.seen:
 			count += 1
 	return count
 

@@ -21,6 +21,9 @@ signal answered(mission_id: String, act: String)
 ## Người chơi bấm chia sẻ một việc lên BUBBLE.
 signal shared(mission_id: String)
 
+## Người chơi vừa mở xem chi tiết một nhiệm vụ (đã đọc).
+signal seen_changed()
+
 ## Bảng vừa đóng lại, dù đóng bằng nút, bằng Esc hay bằng cách bấm lại biểu
 ## tượng đã mở nó.
 signal closed()
@@ -138,7 +141,13 @@ func refresh() -> void:
 	# khi người chơi mở đúng trang chi tiết của nó; nhờ vậy số cạnh tab Tất cả và
 	# dấu trên từng ô còn đủ lâu để họ biết mình cần đọc việc nào.
 	if not open_id.is_empty():
+		var was_seen := false
+		var m := Missions.find(player, open_id)
+		if m != null:
+			was_seen = m.seen
 		Missions.mark_seen(player, open_id)
+		if not was_seen:
+			seen_changed.emit()
 	# Tấm bảng này dựng lúc bàn đấu còn chưa được cấp kích thước, mà Control đang
 	# ẩn thì không được chia lại khổ, nên phải tự xin đúng khổ màn hình.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -454,7 +463,8 @@ func _buttons(mission: Mission) -> Array[Button]:
 		var waiting := _paper_button(_pending_text(pending[mission.id]), Callable(), true)
 		waiting.disabled = true
 		buttons.append(waiting)
-		buttons.append(_share_button(mission))
+		if not _is_secret_cos_mission(mission):
+			buttons.append(_share_button(mission))
 		return buttons
 
 	match mission.status:
@@ -469,8 +479,14 @@ func _buttons(mission: Mission) -> Array[Button]:
 			buttons.append(_answer_button(
 				tr("Nhận thưởng") if reward.is_empty() else tr("Nhận thưởng · %s") % reward,
 				mission.id, Game.MISSION_CLAIM))
-	buttons.append(_share_button(mission))
+	if not _is_secret_cos_mission(mission):
+		buttons.append(_share_button(mission))
 	return buttons
+
+
+## Kiểm tra nhiệm vụ thuộc quy trình bí mật của COS: không được chia sẻ lên BUBBLE.
+func _is_secret_cos_mission(mission: Mission) -> bool:
+	return mission != null and (mission.source == "cos_propaganda" or mission.source.begins_with("cos_") or mission.id.begins_with("cos_"))
 
 
 ## Nút chia sẻ luôn có mặt, nhưng mờ đi và không nhận thêm cú bấm sau khi việc đã

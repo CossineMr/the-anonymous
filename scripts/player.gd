@@ -310,6 +310,8 @@ func initial() -> String:
 ## Đặt chân lên một ô. Ô nào từng chỉ nhìn nhờ qua cửa sổ nhà trọ thì tới đây
 ## thành của mình hẳn: đã tự đi tới rồi thì hết hợp đồng cũng không mất nữa.
 func discover(at: Vector2i) -> void:
+	if CosRecruitment.is_in_recruitment(self):
+		return
 	discovered[at] = true
 	glimpsed.erase(at)
 	# Đã tự đặt chân tới thì dự đoán cũ hoàn thành vai trò của nó. Nội dung thật

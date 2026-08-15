@@ -144,6 +144,8 @@ func building_actions(id: String) -> Array:
 
 ## Nhãn hiển thị của một hành động, tra trong mọi công trình.
 func action_label(action_id: String) -> String:
+	if action_id == "cos_spread":
+		return "Phát tán thông tin"
 	for building_id: String in building_order:
 		for action: Dictionary in building_actions(building_id):
 			if action.get("id", "") == action_id:

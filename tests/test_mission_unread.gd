@@ -36,21 +36,54 @@ func _ready() -> void:
 	_assert(not first.seen and not second.seen,
 		"chỉ mở danh sách không được đánh dấu nhiệm vụ là đã đọc")
 
+	# 1. Đọc chi tiết nhiệm vụ thứ nhất -> số chưa đọc giảm về 1
 	board.open_id = first.id
 	board.refresh()
 	await get_tree().process_frame
 	_assert(first.seen and not second.seen and Missions.unread_count(actor) == 1,
 		"mở chi tiết chỉ được đánh dấu đúng nhiệm vụ đang đọc")
 
+	# 2. Đọc chi tiết nhiệm vụ thứ hai -> số chưa đọc giảm về 0
+	board.open_id = second.id
+	board.refresh()
+	await get_tree().process_frame
+	_assert(first.seen and second.seen and Missions.unread_count(actor) == 0,
+		"đọc cả hai nhiệm vụ thì số chưa đọc phải về 0")
+
+	# 3. Nhận nhiệm vụ (AVAILABLE -> ACTIVE) -> trạng thái đổi, thông báo tăng lại
+	Missions.accept(actor, first.id, 1)
+	_assert(first.status == Mission.Status.ACTIVE and not first.seen,
+		"khi nhận nhiệm vụ trạng thái chuyển ACTIVE và seen = false")
+	_assert(Missions.unread_count(actor) == 1,
+		"trạng thái chuyển ACTIVE phải tăng số thông báo")
+
+	# Xem chi tiết lại -> giảm về 0
+	board.open_id = first.id
+	board.refresh()
+	await get_tree().process_frame
+	_assert(first.seen and Missions.unread_count(actor) == 0,
+		"đọc chi tiết xong số thông báo về 0")
+
+	# 4. Khi làm xong nhiệm vụ (ACTIVE -> COMPLETED) -> thông báo tăng lại
+	Missions.record(actor, Missions.EV_ACTION, 1)
+	_assert(first.status == Mission.Status.COMPLETED and not first.seen,
+		"nhiệm vụ chuyển sang hoàn thành phải reset trạng thái seen = false")
+	_assert(Missions.unread_count(actor) == 1,
+		"trạng thái nhiệm vụ thay đổi thì số thông báo phải tăng tương ứng")
+
+	# 5. Nhấn xem chi tiết lại nhiệm vụ vừa hoàn thành -> số thông báo giảm về 0
+	board.open_id = first.id
+	board.refresh()
+	await get_tree().process_frame
+	_assert(first.seen and Missions.unread_count(actor) == 0,
+		"xem chi tiết nhiệm vụ vừa hoàn thành thì số thông báo giảm lại về 0")
+
 	board.open_id = ""
 	board.refresh()
 	await get_tree().process_frame
 	markers = board.find_children("UnreadMissionMarker", "Label", true, false)
-	_assert(markers.size() == 1,
-		"quay lại danh sách chỉ nhiệm vụ chưa đọc mới còn dấu chỉ báo")
-	var count_label := board.find_child("UnreadMissionCount", true, false) as Label
-	_assert(count_label != null and count_label.text == "1",
-		"badge cạnh tab Tất cả phải giảm theo số nhiệm vụ còn chưa đọc")
+	_assert(markers.is_empty(),
+		"đã đọc hết thì không còn marker nào")
 
 	if _failed:
 		get_tree().quit(1)

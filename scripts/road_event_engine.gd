@@ -166,6 +166,13 @@ func pending_page(actor: Player) -> Dictionary:
 	var pending: Dictionary = actor.pending_road_event
 	if pending.is_empty():
 		return {}
+	if pending.get("event_id", "") == "cos_rumor":
+		return {
+			"title": pending.get("title", "TIN ĐỒN"),
+			"body": pending.get("body", ""),
+			"typing": true,
+			"choices": pending.get("choices", []),
+		}
 	var definition := event_definition(pending.get("event_id", ""))
 	var selected_case := _case_by_id(definition, pending.get("case_id", ""))
 	if selected_case.is_empty():
@@ -211,6 +218,47 @@ func pending_page(actor: Player) -> Dictionary:
 	return page
 
 
+func _trigger_cos_rumor(actor: Player, tile: Tile, rumor: Dictionary, rng: RandomNumberGenerator, round_number: int) -> Dictionary:
+	var event_card: Dictionary = rumor.get("event_card", {})
+	var title: String = event_card.get("title", "TIN ĐỒN")
+	var body: String = event_card.get("body", "")
+	var raw_choices: Array = event_card.get("choices", [])
+
+	var indices: Array[int] = []
+	for i in raw_choices.size():
+		indices.append(i)
+	_shuffle_array(indices, rng)
+
+	var choices: Array[Dictionary] = []
+	for idx: int in indices:
+		var c: Dictionary = raw_choices[idx]
+		choices.append({
+			"id": "cos_choice_%d" % idx,
+			"label": c.get("text", ""),
+			"desc": "",
+			"reputation": int(c.get("reputation", 0)),
+		})
+
+	actor.pending_road_event = {
+		"event_id": "cos_rumor",
+		"case_id": rumor.get("campaign_id", ""),
+		"tile": tile.coord,
+		"title": title,
+		"body": body,
+		"choices": choices,
+		"planter_id": rumor.get("planter_id", ""),
+		"place_name": rumor.get("place_name", tile.display_name),
+		"triggered_turn": round_number,
+	}
+	return {
+		"ok": true,
+		"event_id": "cos_rumor",
+		"tile": tile.coord,
+		"text": title,
+		"stop_travel": false,
+	}
+
+
 ## Roll theo thứ tự các ô thật sự đã đi vào. Một nước đi chỉ mở tối đa một biến
 ## cố để không chồng nhiều modal. Tình huống có `stop_travel` được mở ngay và
 ## cắt đường. Tình huống thường chỉ mở nếu nó nằm ở ô cuối; đi ngang qua thì lưu
@@ -219,11 +267,19 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 		round_number: int, match_seed: int, by_car: bool = false) -> Dictionary:
 	if actor == null or not actor.pending_road_event.is_empty():
 		return {}
+	if CosRecruitment.is_in_recruitment(actor):
+		return {}
 	var first_non_stopping: Dictionary = {}
 	for at: Vector2i in entered:
 		var tile := board.tile_at(at)
 		if tile == null:
 			continue
+		for ev: Dictionary in tile.events:
+			if ev.get("kind", "") == "cos_rumor" and ev.get("planter_id", "") != actor.id:
+				if at == entered[-1] or bool(ev.get("stop_travel", false)):
+					var rng := RandomNumberGenerator.new()
+					rng.seed = hash("%d:cos-rumor:%d:%s:%d:%d" % [match_seed, round_number, actor.id, at.x, at.y])
+					return _trigger_cos_rumor(actor, tile, ev, rng, round_number)
 		if at == entered[-1] and actor.marked_road_events.has(at):
 			first_non_stopping = _marked_candidate(actor.marked_road_events[at], at)
 			if first_non_stopping.is_empty():
@@ -382,6 +438,11 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 	if actor == null or actor.pending_road_event.is_empty():
 		return {"ok": false, "reason": "Không có biến cố nào đang chờ xử lý."}
 	var action_id := decode_action(encoded_action)
+	if actor.pending_road_event.get("event_id", "") == "cos_rumor":
+		for choice: Dictionary in actor.pending_road_event.get("choices", []):
+			if choice.get("id", "") == action_id:
+				return {"ok": true, "reason": ""}
+		return {"ok": false, "reason": "Lựa chọn không hợp lệ."}
 	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
 	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
 	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
@@ -404,6 +465,9 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 func fallback_action(actor: Player) -> String:
 	if actor == null or actor.pending_road_event.is_empty():
 		return ""
+	if actor.pending_road_event.get("event_id", "") == "cos_rumor":
+		var choices: Array = actor.pending_road_event.get("choices", [])
+		return choices[0].get("id", "") if not choices.is_empty() else ""
 	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
 	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
 	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
@@ -482,8 +546,39 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 			"ok": false, "text": checked.get("reason", "")}
 	var pending := actor.pending_road_event
 	var event_id: String = pending.get("event_id", "")
-	var case_id: String = pending.get("case_id", "")
 	var action_id := decode_action(encoded_action)
+
+	if event_id == "cos_rumor":
+		var planter_id: String = pending.get("planter_id", "")
+		var place_name: String = pending.get("place_name", "Khu vực")
+		var chosen_choice: Dictionary = {}
+		for c: Dictionary in pending.get("choices", []):
+			if c.get("id", "") == action_id:
+				chosen_choice = c
+				break
+		var rep_change: int = int(chosen_choice.get("reputation", 0))
+		if rep_change != 0:
+			actor.change_reputation(rep_change)
+
+		actor.pending_road_event = {}
+		var text := "Bạn đã tiếp nhận tin đồn: %s." % chosen_choice.get("label", "")
+		if rep_change > 0:
+			text += " (+%d Uy tín công dân)" % rep_change
+		elif rep_change < 0:
+			text += " (%d Uy tín công dân)" % rep_change
+		return {
+			"player": actor.id,
+			"kind": "road_event_action",
+			"ok": true,
+			"event_id": event_id,
+			"action": action_id,
+			"text": text,
+			"resolved": true,
+			"planter_id": planter_id,
+			"place_name": place_name,
+		}
+
+	var case_id: String = pending.get("case_id", "")
 	var definition := event_definition(event_id)
 	var selected_case := _case_by_id(definition, case_id)
 	var selected_action: Dictionary = {}
