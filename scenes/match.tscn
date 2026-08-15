@@ -131,6 +131,7 @@ horizontal_alignment = 2
 
 [node name="Self" type="Label" parent="Margin/Split/SidePanel/Scroll/SideMargin/Side"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 autowrap_mode = 2
@@ -157,6 +158,7 @@ script = ExtResource("9_skills")
 
 [node name="Phase" type="Label" parent="Margin/Split/SidePanel/Scroll/SideMargin/Side"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94, 0.78, 0.45, 1)
 autowrap_mode = 2

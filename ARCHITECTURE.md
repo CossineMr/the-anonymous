@@ -27,12 +27,24 @@ năng đó, thay vì cùng chạm vào `game_state.gd` hoặc `match_ui.gd`.
 | `EconomyRules` | Lương, uy tín nghề và giá/giới hạn chuyến xe |
 | `BubbleRules` | Kiểm tra, đăng, tán thành và phản đối bài BUBBLE |
 | `BuildingActionRules` | Điều kiện mở và lý do khóa hành động công trình |
+| `BuildingActionDispatcher` | Điều phối thực thi và đóng gói kết quả hành động của 9 công trình |
+| `CommerceSystem` | Quản lý menu, đơn hàng, giao hàng, settle đơn và COS can thiệp |
+| `ShiftSystem` | Quản lý ca làm việc, chấm công, gia hạn và khép ca quá giờ |
+| `LifeRentSystem` | Quản lý đói/khát, trừ tiền trọ, phát trợ cấp/lương và lây nhiễm COS |
 | `RoadRoutePolicy` | Hiệu ứng di chuyển, cắt lộ trình bởi hiểm họa |
 | `RoadEventPresenter` | Chuyển effect/action biến cố thành nội dung UI |
 | `MatchDraftQueries` | Đọc bản nháp đơn hàng, bài đăng, thư và nhiệm vụ |
 
-`Game` và `RoadEventEngine` hiện giữ các hàm wrapper mỏng để code cũ không phải
-đổi API cùng lúc. Wrapper chỉ được chuyển tiếp tham số; luật thật nằm trong module.
+## Sub-Controllers & UI Helpers
+
+| Controller / Helper | Trách nhiệm |
+| --- | --- |
+| `BuildingDialogController` | Điều phối hội thoại, lời dẫn và trang sự kiện của các công trình |
+| `SocialDraftController` | Quản lý soạn thảo bài đăng, chia sẻ biên nhận/đơn hàng/nhiệm vụ lên Bubble |
+| `RoadEventUIController` | Soạn thảo quyết định biến cố trên đường và đóng gói intent |
+| `WorkTheme` | Bảng màu, font chữ và quy chuẩn giao diện dùng chung cho các minigame làm việc |
+
+`Game` và `MatchUI` giữ vai trò Facade/Orchestrator tinh gọn: kết nối tín hiệu, điều phối vòng đời ván chơi và chuyển tiếp yêu cầu đến các module nghiệp vụ chuyên trách.
 
 ## Quy tắc khi thêm tính năng
 
@@ -47,20 +59,8 @@ năng đó, thay vì cùng chạm vào `game_state.gd` hoặc `match_ui.gd`.
 ## Cách chia nhánh để giảm xung đột
 
 - Nhánh nội dung: chỉ sửa `data/` và tài nguyên tương ứng.
-- Nhánh luật: sửa module feature và test của module đó.
-- Nhánh UI: sửa `*_ui.gd`, `*_work.gd` hoặc scene của feature.
+- Nhánh luật: sửa module feature (`scripts/modules/`) và test của module đó.
+- Nhánh UI: sửa `*_ui.gd`, `scripts/controllers/`, `*_work.gd` hoặc scene của feature.
 - Chỉ nhánh tích hợp mới nên sửa facade/orchestrator; nếu phải sửa, giữ thay đổi
   thành một wrapper/đăng ký ngắn và đặt implementation ở file riêng.
-- Khi hợp nhất, ưu tiên thứ tự: dữ liệu → module luật → UI → wrapper tích hợp.
-
-## Hướng tách tiếp
-
-Hai file trung tâm vẫn lớn vì còn giữ orchestration lịch sử. Các lần phát triển
-tiếp theo nên tách dần theo lát dọc, không di chuyển hàng loạt trong một commit:
-
-1. Tách xử lý giao hàng/quầy ăn khỏi `game_state.gd` thành module commerce.
-2. Tách controller BUBBLE/INBOX khỏi `match_ui.gd`; giữ UI chính chỉ nối signal.
-3. Tạo controller riêng cho từng công trình để bỏ chuỗi dispatch dài trong UI.
-4. Tách phần vẽ khỏi `board_view.gd`, giữ hit-test/path input ở controller bản đồ.
-
-Mỗi bước phải giữ facade tương thích và chạy toàn bộ test trước khi xóa wrapper.
+- Khi hợp nhất, ưu tiên thứ tự: dữ liệu → module luật → UI/Controllers → wrapper tích hợp.

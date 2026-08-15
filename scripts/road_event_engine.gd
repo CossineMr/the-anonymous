@@ -578,8 +578,8 @@ func _prepare_task_target(task: Dictionary, actor: Player, board: Board,
 	task["event"] = Missions.EV_VISIT
 	task["tag"] = target_id
 	task["target"] = 1
-	task["description"] = "Đưa người đó tới %s tại ô %s trong vòng 4 lượt; chỉ cần đi đến hoặc đi qua ô này." % [
-		target_tile.display_name, Board.coord_label(target_tile.coord)]
+	task["description"] = "Đưa người đó tới %s trong vòng 4 lượt; chỉ cần đi đến hoặc đi qua nơi này." % [
+		target_tile.display_name]
 	task.erase("random_building")
 
 

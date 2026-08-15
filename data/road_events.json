@@ -4,7 +4,11 @@
       "id": "robbery",
       "name": "Cướp trên đường",
       "description": "Một tình huống nguy hiểm bất ngờ xảy ra trên đường.",
-      "conditions": [{"type": "player_can_interact"}],
+      "conditions": [
+        {
+          "type": "player_can_interact"
+        }
+      ],
       "cases": [
         {
           "id": "mugged",
@@ -12,14 +16,64 @@
           "video": "res://art/events/robbery_mugged.ogv",
           "weight": 1,
           "description": "Một tên cướp chặn đường, đe dọa và lấy tiền của bạn.",
-          "initial_effects": [{"type": "modify_money_percent", "percent": -80}],
+          "initial_effects": [
+            {
+              "type": "modify_money_percent",
+              "percent": -80
+            }
+          ],
           "actions": [
-            {"id": "chase", "name": "Đuổi theo tên cướp", "outcomes": [
-              {"weight": 45, "text": "Bạn đuổi kịp và lấy lại được 100 $.", "effects": [{"type": "modify_money", "amount": 100}]},
-              {"weight": 55, "text": "Tên cướp chạy thoát. Bạn bị choáng một lượt.", "effects": [{"type": "modify_reputation", "amount": -10}, {"type": "temporary_effect", "effect": "stun", "duration": 1}]}
-            ]},
-            {"id": "police", "name": "Báo công an", "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Hệ thống an ninh", "content": "Một vụ cướp vừa được trình báo tại địa điểm này. Người dân hãy thận trọng."}]},
-            {"id": "ignore", "name": "Bỏ qua và tiếp tục", "effects": []}
+            {
+              "id": "chase",
+              "name": "Đuổi theo tên cướp",
+              "outcomes": [
+                {
+                  "weight": 45,
+                  "text": "Bạn đuổi kịp và lấy lại được 100 $.",
+                  "effects": [
+                    {
+                      "type": "modify_money",
+                      "amount": 100
+                    }
+                  ]
+                },
+                {
+                  "weight": 55,
+                  "text": "Tên cướp chạy thoát. Bạn bị choáng một lượt.",
+                  "effects": [
+                    {
+                      "type": "modify_reputation",
+                      "amount": -10
+                    },
+                    {
+                      "type": "temporary_effect",
+                      "effect": "stun",
+                      "duration": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "police",
+              "name": "Báo công an",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Hệ thống an ninh",
+                  "content": "Một vụ cướp vừa được trình báo tại địa điểm này. Người dân hãy thận trọng."
+                }
+              ]
+            },
+            {
+              "id": "ignore",
+              "name": "Bỏ qua và tiếp tục",
+              "effects": []
+            }
           ]
         },
         {
@@ -30,13 +84,82 @@
           "description": "Bạn thấy một tên cướp giật túi của người đi đường rồi bỏ chạy.",
           "initial_effects": [],
           "actions": [
-            {"id": "chase", "name": "Đuổi theo", "outcomes": [
-              {"weight": 45, "text": "Bạn chặn được tên cướp. Uy tín công dân +10.", "effects": [{"type": "modify_reputation", "amount": 10}]},
-              {"weight": 55, "text": "Tên cướp chạy thoát. Bạn bị choáng một lượt.", "effects": [{"type": "modify_reputation", "amount": -10}, {"type": "temporary_effect", "effect": "stun", "duration": 1}]}
-            ]},
-            {"id": "police", "name": "Báo công an", "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Tôi vừa trình báo một vụ cướp giật tại địa điểm này."}]},
-            {"id": "help", "name": "Giúp đỡ nạn nhân", "effects": [{"type": "modify_reputation", "amount": 1}, {"type": "create_task", "task": {"title": "Hỗ trợ nạn nhân vụ cướp", "description": "Đăng thông tin để tìm người chứng kiến.", "kind": "action", "event": "post", "target": 1, "duration": 3, "reward": {"reputation": 2}, "penalty": {}}}]},
-            {"id": "ignore", "name": "Bỏ qua và tiếp tục", "effects": []}
+            {
+              "id": "chase",
+              "name": "Đuổi theo",
+              "outcomes": [
+                {
+                  "weight": 45,
+                  "text": "Bạn chặn được tên cướp. Uy tín công dân +10.",
+                  "effects": [
+                    {
+                      "type": "modify_reputation",
+                      "amount": 10
+                    }
+                  ]
+                },
+                {
+                  "weight": 55,
+                  "text": "Tên cướp chạy thoát. Bạn bị choáng một lượt.",
+                  "effects": [
+                    {
+                      "type": "modify_reputation",
+                      "amount": -10
+                    },
+                    {
+                      "type": "temporary_effect",
+                      "effect": "stun",
+                      "duration": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "police",
+              "name": "Báo công an",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Tôi vừa trình báo một vụ cướp giật tại địa điểm này."
+                }
+              ]
+            },
+            {
+              "id": "help",
+              "name": "Giúp đỡ nạn nhân",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 1
+                },
+                {
+                  "type": "create_task",
+                  "task": {
+                    "title": "Hỗ trợ nạn nhân vụ cướp",
+                    "description": "Đăng thông tin để tìm người chứng kiến.",
+                    "kind": "action",
+                    "event": "post",
+                    "target": 1,
+                    "duration": 3,
+                    "reward": {
+                      "reputation": 2
+                    },
+                    "penalty": {}
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ignore",
+              "name": "Bỏ qua và tiếp tục",
+              "effects": []
+            }
           ]
         }
       ]
@@ -45,116 +168,740 @@
       "id": "traffic_accident",
       "name": "Tai nạn giao thông",
       "description": "Một vụ va chạm làm tuyến đường hỗn loạn.",
-      "conditions": [{"type": "player_can_move"}],
+      "conditions": [
+        {
+          "type": "player_can_move"
+        }
+      ],
       "cases": [
-        {"id": "involved", "name": "Gặp tai nạn", "video": "res://art/events/trafficaccident_involved.ogv", "weight": 1, "stop_travel": true, "description": "Bạn gặp tai nạn trong lúc di chuyển và bị dính một trạng thái bất lợi. Hãy chọn cách xử lý.", "initial_effects": [{"type": "modify_vitals_with_overflow", "amount": 30}, {"type": "temporary_effect", "effect": "stun", "duration": 1}, {"type": "random_status", "category": "tai_nan"}], "actions": [
-          {"id": "call_sos", "name": "Gọi cấp cứu", "calls_sos": true, "description": "Tương đương với việc nhấn nút Cấp cứu trong điện thoại: xe cấp cứu sẽ đưa bạn tới Bệnh viện.", "result_text": "Bạn đã gọi cấp cứu và chờ xe tới.", "effects": []},
-          {"id": "handle", "name": "Tự xử lí", "description": "Tăng thêm 1 lượt trì hoãn trước khi trạng thái bất lợi do tai nạn này kích hoạt trừ mạng.", "result_text": "Bạn đã tự xử lí vết thương trước mắt; thời điểm trạng thái bất lợi trừ mạng được lùi thêm 1 lượt.", "effects": [{"type": "delay_event_statuses", "amount": 1}]}
-        ]},
-        {"id": "witness", "name": "Chứng kiến tai nạn", "video": "res://art/events/trafficaccident_witness.ogv", "weight": 1, "description": "Bạn chứng kiến một vụ va chạm phía trước.", "initial_effects": [], "actions": [
-          {"id": "first_aid", "name": "Giúp người bị thương", "effects": [{"type": "create_task", "task": {"title": "Hỗ trợ người bị thương", "description": "Di chuyển đến hoặc đi qua ô Bệnh viện để hoàn tất việc hỗ trợ. Mỗi lượt chậm trễ bị trừ 10 uy tín.", "kind": "reach", "event": "visit", "tag": "hospital", "reward": {"reputation": 2}, "penalty": {}, "recurring_penalty": {"reputation": 10}}}]},
-          {"id": "ambulance", "name": "Đăng tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 1}, {"type": "bubble_post", "author": "Bạn", "content": "Có một vụ tai nạn tại địa điểm này; người bị thương đang cần hỗ trợ."}]},
-          {"id": "ignore", "name": "Không quan tâm", "effects": [{"type": "modify_reputation", "amount": -10}]},
-          {"id": "wait", "name": "Chờ giao thông thông thoáng", "effects": [{"type": "temporary_effect", "effect": "stun", "duration": 1}]}
-        ]}
+        {
+          "id": "involved",
+          "name": "Gặp tai nạn",
+          "video": "res://art/events/trafficaccident_involved.ogv",
+          "weight": 1,
+          "stop_travel": true,
+          "description": "Bạn gặp tai nạn trong lúc di chuyển và bị dính một trạng thái bất lợi. Hãy chọn cách xử lý.",
+          "initial_effects": [
+            {
+              "type": "modify_vitals_with_overflow",
+              "amount": 30
+            },
+            {
+              "type": "temporary_effect",
+              "effect": "stun",
+              "duration": 1
+            },
+            {
+              "type": "random_status",
+              "category": "tai_nan"
+            }
+          ],
+          "actions": [
+            {
+              "id": "call_sos",
+              "name": "Gọi cấp cứu",
+              "calls_sos": true,
+              "description": "Tương đương với việc nhấn nút Cấp cứu trong điện thoại: xe cấp cứu sẽ đưa bạn tới Bệnh viện.",
+              "result_text": "Bạn đã gọi cấp cứu và chờ xe tới.",
+              "effects": []
+            },
+            {
+              "id": "handle",
+              "name": "Tự xử lí",
+              "description": "Tăng thêm 1 lượt trì hoãn trước khi trạng thái bất lợi do tai nạn này kích hoạt trừ mạng.",
+              "result_text": "Bạn đã tự xử lí vết thương trước mắt; thời điểm trạng thái bất lợi trừ mạng được lùi thêm 1 lượt.",
+              "effects": [
+                {
+                  "type": "delay_event_statuses",
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "witness",
+          "name": "Chứng kiến tai nạn",
+          "video": "res://art/events/trafficaccident_witness.ogv",
+          "weight": 1,
+          "description": "Bạn chứng kiến một vụ va chạm phía trước.",
+          "initial_effects": [],
+          "actions": [
+            {
+              "id": "first_aid",
+              "name": "Giúp người bị thương",
+              "effects": [
+                {
+                  "type": "create_task",
+                  "task": {
+                    "title": "Hỗ trợ người bị thương",
+                    "description": "Di chuyển đến hoặc đi qua ô Bệnh viện để hoàn tất việc hỗ trợ. Mỗi lượt chậm trễ bị trừ 10 uy tín.",
+                    "kind": "reach",
+                    "event": "visit",
+                    "tag": "hospital",
+                    "reward": {
+                      "reputation": 2
+                    },
+                    "penalty": {},
+                    "recurring_penalty": {
+                      "reputation": 10
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ambulance",
+              "name": "Đăng tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 1
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Có một vụ tai nạn tại địa điểm này; người bị thương đang cần hỗ trợ."
+                }
+              ]
+            },
+            {
+              "id": "ignore",
+              "name": "Không quan tâm",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": -10
+                }
+              ]
+            },
+            {
+              "id": "wait",
+              "name": "Chờ giao thông thông thoáng",
+              "effects": [
+                {
+                  "type": "temporary_effect",
+                  "effect": "stun",
+                  "duration": 1
+                }
+              ]
+            }
+          ]
+        }
       ]
     },
     {
       "id": "flood",
       "name": "Ngập lụt",
       "description": "Nước ngập sâu và dòng chảy làm một số lối ra trở nên nguy hiểm.",
-      "conditions": [{"type": "tile_state", "value": "FLOODED"}],
-      "cases": [{"id": "flooded_road", "name": "Đường ngập", "video": "res://art/events/flood.ogv", "stop_travel": true, "description": "Bạn đi vào đoạn đường đang ngập. Không thể biết lối nào bị chặn cho tới khi thử đi.", "initial_effects": [{"type": "modify_hunger", "amount": 1}, {"type": "modify_thirst", "amount": 1}], "actions": [
-        {"id": "wait", "name": "Chờ nước rút", "effects": [{"type": "temporary_effect", "effect": "stun", "duration": 2}]},
-        {"id": "another_way", "name": "Tìm đường khác", "effects": []},
-        {"id": "warn", "name": "Đăng tin cảnh báo lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Cảnh báo: tuyến đường này đang ngập sâu."}]}
-      ]}]
+      "conditions": [
+        {
+          "type": "tile_state",
+          "value": "FLOODED"
+        }
+      ],
+      "cases": [
+        {
+          "id": "flooded_road",
+          "name": "Đường ngập",
+          "video": "res://art/events/flood.ogv",
+          "stop_travel": true,
+          "description": "Bạn đi vào đoạn đường đang ngập. Không thể biết lối nào bị chặn cho tới khi thử đi.",
+          "initial_effects": [
+            {
+              "type": "modify_hunger",
+              "amount": 1
+            },
+            {
+              "type": "modify_thirst",
+              "amount": 1
+            }
+          ],
+          "actions": [
+            {
+              "id": "wait",
+              "name": "Chờ nước rút",
+              "effects": [
+                {
+                  "type": "temporary_effect",
+                  "effect": "stun",
+                  "duration": 2
+                }
+              ]
+            },
+            {
+              "id": "another_way",
+              "name": "Tìm đường khác",
+              "effects": []
+            },
+            {
+              "id": "warn",
+              "name": "Đăng tin cảnh báo lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Cảnh báo: tuyến đường này đang ngập sâu."
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "building_fire",
       "name": "Cháy nhà",
       "description": "Khói lửa bốc lên từ một tòa nhà gần đường.",
-      "conditions": [{"type": "tile_state", "value": "FIRE"}],
-      "cases": [{"id": "fire", "name": "Hỏa hoạn", "video": "res://art/events/building_fire.ogv", "description": "Người dân đang vội vã sơ tán khỏi khu vực cháy.", "initial_effects": [{"type": "modify_hunger", "amount": 20}, {"type": "modify_thirst", "amount": 20}, {"type": "temporary_effect", "effect": "stun", "duration": 1}], "actions": [
-        {"id": "evacuate", "name": "Hỗ trợ sơ tán", "effects": [{"type": "modify_hunger", "amount": 2}, {"type": "modify_thirst", "amount": 2}, {"type": "modify_money", "amount": -20}, {"type": "create_task", "task": {"title": "Hỗ trợ sơ tán người dân", "description": "Giúp đủ hai lượt hỗ trợ cộng đồng.", "kind": "event", "event": "event", "tag": "building_fire", "target": 2, "duration": 4, "reward": {"money": 100, "reputation": 3}, "penalty": {"reputation": 1}}}]},
-        {"id": "post", "name": "Đăng tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Đang có hỏa hoạn tại địa điểm này; mọi người hãy tránh xa khu vực."}]},
-        {"id": "leave", "name": "Rời đi", "effects": []}
-      ]}]
+      "conditions": [
+        {
+          "type": "tile_state",
+          "value": "FIRE"
+        }
+      ],
+      "cases": [
+        {
+          "id": "fire",
+          "name": "Hỏa hoạn",
+          "video": "res://art/events/building_fire.ogv",
+          "description": "Người dân đang vội vã sơ tán khỏi khu vực cháy.",
+          "initial_effects": [
+            {
+              "type": "modify_hunger",
+              "amount": 20
+            },
+            {
+              "type": "modify_thirst",
+              "amount": 20
+            },
+            {
+              "type": "temporary_effect",
+              "effect": "stun",
+              "duration": 1
+            }
+          ],
+          "actions": [
+            {
+              "id": "evacuate",
+              "name": "Hỗ trợ sơ tán",
+              "effects": [
+                {
+                  "type": "modify_hunger",
+                  "amount": 2
+                },
+                {
+                  "type": "modify_thirst",
+                  "amount": 2
+                },
+                {
+                  "type": "modify_money",
+                  "amount": -20
+                },
+                {
+                  "type": "create_task",
+                  "task": {
+                    "title": "Hỗ trợ sơ tán người dân",
+                    "description": "Giúp đủ hai lượt hỗ trợ cộng đồng.",
+                    "kind": "event",
+                    "event": "event",
+                    "tag": "building_fire",
+                    "target": 2,
+                    "duration": 4,
+                    "reward": {
+                      "money": 100,
+                      "reputation": 3
+                    },
+                    "penalty": {
+                      "reputation": 1
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "post",
+              "name": "Đăng tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Đang có hỏa hoạn tại địa điểm này; mọi người hãy tránh xa khu vực."
+                }
+              ]
+            },
+            {
+              "id": "leave",
+              "name": "Rời đi",
+              "effects": []
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "traffic_jam",
       "name": "Ùn tắc giao thông",
       "description": "Dòng xe nối dài và gần như không nhúc nhích.",
-      "conditions": [{"type": "tile_state", "value": "TRAFFIC_JAM"}],
+      "conditions": [
+        {
+          "type": "tile_state",
+          "value": "TRAFFIC_JAM"
+        }
+      ],
       "cases": [
-        {"id": "jam_car", "name": "Kẹt xe khi đi ViVu", "video": "res://art/events/traffic_jam.ogv", "conditions": [{"type": "travel_mode", "value": "car"}], "description": "Chuyến ViVu của bạn đi qua một đoạn đường ùn tắc.", "initial_effects": [{"type": "modify_hunger", "amount": 10}, {"type": "modify_thirst", "amount": 10}], "actions": [
-          {"id": "wait", "name": "Chờ hết ùn tắc", "effects": [{"type": "temporary_effect", "effect": "stun", "duration": 1}]},
-          {"id": "walk", "name": "Xuống xe đi bộ", "effects": [{"type": "modify_hunger", "amount": 15}, {"type": "modify_thirst", "amount": 15}]},
-          {"id": "post", "name": "Đăng tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Tuyến đường này đang ùn tắc nghiêm trọng."}]}
-        ]},
-        {"id": "jam_walk", "name": "Gặp ùn tắc khi đi bộ", "video": "res://art/events/traffic_jam.ogv", "conditions": [{"type": "travel_mode", "value": "walk"}], "description": "Bạn đi tới một đoạn đường đang ùn tắc.", "initial_effects": [{"type": "modify_hunger", "amount": 10}, {"type": "modify_thirst", "amount": 10}], "actions": [
-          {"id": "post", "name": "Đăng tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Tuyến đường này đang ùn tắc nghiêm trọng."}]},
-          {"id": "continue", "name": "Tiếp tục di chuyển", "effects": []}
-        ]}
+        {
+          "id": "jam_car",
+          "name": "Kẹt xe khi đi ViVu",
+          "video": "res://art/events/traffic_jam.ogv",
+          "conditions": [
+            {
+              "type": "travel_mode",
+              "value": "car"
+            }
+          ],
+          "description": "Chuyến ViVu của bạn đi qua một đoạn đường ùn tắc.",
+          "initial_effects": [
+            {
+              "type": "modify_hunger",
+              "amount": 10
+            },
+            {
+              "type": "modify_thirst",
+              "amount": 10
+            }
+          ],
+          "actions": [
+            {
+              "id": "wait",
+              "name": "Chờ hết ùn tắc",
+              "effects": [
+                {
+                  "type": "temporary_effect",
+                  "effect": "stun",
+                  "duration": 1
+                }
+              ]
+            },
+            {
+              "id": "walk",
+              "name": "Xuống xe đi bộ",
+              "effects": [
+                {
+                  "type": "modify_hunger",
+                  "amount": 15
+                },
+                {
+                  "type": "modify_thirst",
+                  "amount": 15
+                }
+              ]
+            },
+            {
+              "id": "post",
+              "name": "Đăng tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Tuyến đường này đang ùn tắc nghiêm trọng."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "jam_walk",
+          "name": "Gặp ùn tắc khi đi bộ",
+          "video": "res://art/events/traffic_jam.ogv",
+          "conditions": [
+            {
+              "type": "travel_mode",
+              "value": "walk"
+            }
+          ],
+          "description": "Bạn đi tới một đoạn đường đang ùn tắc.",
+          "initial_effects": [
+            {
+              "type": "modify_hunger",
+              "amount": 10
+            },
+            {
+              "type": "modify_thirst",
+              "amount": 10
+            }
+          ],
+          "actions": [
+            {
+              "id": "post",
+              "name": "Đăng tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Tuyến đường này đang ùn tắc nghiêm trọng."
+                }
+              ]
+            },
+            {
+              "id": "continue",
+              "name": "Tiếp tục di chuyển",
+              "effects": []
+            }
+          ]
+        }
       ]
     },
     {
       "id": "missing_person",
       "name": "Phát hiện người mất tích",
       "description": "Bạn nhận ra một người giống nhân vật trong tin tìm kiếm trên Bubble.",
-      "story_trigger": {"start_round": 3, "base_probability": 0.06},
-      "conditions": [{"type": "bubble_post_before", "related_event_id": "missing_person"}, {"type": "event_not_completed", "event_id": "missing_person"}],
-      "cases": [{"id": "sighting", "name": "Một manh mối", "description": "Người này có nhiều đặc điểm trùng khớp với bài đăng tìm người mất tích.", "initial_effects": [], "actions": [
-        {"id": "ask", "name": "Hỏi thăm người dân", "effects": [{"type": "temporary_effect", "effect": "stun", "duration": 1}, {"type": "add_flag", "value": "missing_person_clue"}, {"type": "create_task", "task": {"title": "Tìm người mất tích", "description": "Đăng một bài Bubble để lan truyền manh mối.", "kind": "action", "event": "post", "target": 1, "duration": 5, "reward": {"money": 100, "reputation": 3}, "penalty": {"reputation": 1}}}]},
-        {"id": "authority", "name": "Báo cơ quan chức năng", "effects": [{"type": "modify_reputation", "amount": 2}, {"type": "bubble_post", "author": "Cơ quan chức năng", "content": "Đã tiếp nhận một manh mối mới về người mất tích."}]},
-        {"id": "post", "name": "Đăng thông tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 1}, {"type": "bubble_post", "author": "Bạn", "content": "Tôi vừa thấy một người có đặc điểm giống người đang được tìm kiếm."}]},
-        {"id": "ignore", "name": "Bỏ qua", "effects": []}
-      ]}]
+      "story_trigger": {
+        "start_round": 3,
+        "base_probability": 0.06
+      },
+      "conditions": [
+        {
+          "type": "bubble_post_before",
+          "related_event_id": "missing_person"
+        },
+        {
+          "type": "event_not_completed",
+          "event_id": "missing_person"
+        }
+      ],
+      "cases": [
+        {
+          "id": "sighting",
+          "name": "Một manh mối",
+          "description": "Người này có nhiều đặc điểm trùng khớp với bài đăng tìm người mất tích.",
+          "initial_effects": [],
+          "actions": [
+            {
+              "id": "ask",
+              "name": "Hỏi thăm người dân",
+              "effects": [
+                {
+                  "type": "temporary_effect",
+                  "effect": "stun",
+                  "duration": 1
+                },
+                {
+                  "type": "add_flag",
+                  "value": "missing_person_clue"
+                },
+                {
+                  "type": "create_task",
+                  "task": {
+                    "title": "Tìm người mất tích",
+                    "description": "Đăng một bài Bubble để lan truyền manh mối.",
+                    "kind": "action",
+                    "event": "post",
+                    "target": 1,
+                    "duration": 5,
+                    "reward": {
+                      "money": 100,
+                      "reputation": 3
+                    },
+                    "penalty": {
+                      "reputation": 1
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "authority",
+              "name": "Báo cơ quan chức năng",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 2
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Cơ quan chức năng",
+                  "content": "Đã tiếp nhận một manh mối mới về người mất tích."
+                }
+              ]
+            },
+            {
+              "id": "post",
+              "name": "Đăng thông tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 1
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Tôi vừa thấy một người có đặc điểm giống người đang được tìm kiếm."
+                }
+              ]
+            },
+            {
+              "id": "ignore",
+              "name": "Bỏ qua",
+              "effects": []
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "stranger_help",
       "name": "Người lạ nhờ giúp đỡ",
       "description": "Một người lớn tuổi đang bối rối và nhờ bạn đưa họ tới nơi cần đến.",
-      "conditions": [{"type": "player_can_interact"}],
-      "cases": [{"id": "lost_elder", "name": "Người lạ lạc đường", "video": "res://art/events/stranger_help.ogv", "description": "Họ không thể tự tìm được đường và mong bạn đi cùng.", "initial_effects": [], "actions": [
-        {"id": "escort", "name": "Dẫn người đó đến nơi", "effects": [{"type": "modify_hunger", "amount": 1}, {"type": "modify_thirst", "amount": 1}, {"type": "create_task", "task": {"title": "Đưa người lạ đến nơi", "description": "Đưa người đó tới địa điểm được yêu cầu trong vòng 4 lượt.", "random_building": true, "duration": 4, "reward": {"reputation": 2}, "penalty": {"reputation": 1}}}]},
-        {"id": "refuse", "name": "Từ chối", "effects": [{"type": "modify_reputation", "amount": -20}]}
-      ]}]
+      "conditions": [
+        {
+          "type": "player_can_interact"
+        }
+      ],
+      "cases": [
+        {
+          "id": "lost_elder",
+          "name": "Người lạ lạc đường",
+          "video": "res://art/events/stranger_help.ogv",
+          "description": "Họ không thể tự tìm được đường và mong bạn đi cùng.",
+          "initial_effects": [],
+          "actions": [
+            {
+              "id": "escort",
+              "name": "Dẫn người đó đến nơi",
+              "effects": [
+                {
+                  "type": "modify_hunger",
+                  "amount": 1
+                },
+                {
+                  "type": "modify_thirst",
+                  "amount": 1
+                },
+                {
+                  "type": "create_task",
+                  "task": {
+                    "title": "Đưa người lạ đến nơi",
+                    "description": "Đưa người đó tới địa điểm được yêu cầu trong vòng 4 lượt.",
+                    "random_building": true,
+                    "duration": 4,
+                    "reward": {
+                      "reputation": 2
+                    },
+                    "penalty": {
+                      "reputation": 1
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "refuse",
+              "name": "Từ chối",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": -20
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "power_outage",
       "name": "Mất điện",
       "description": "Cả khu vực bất ngờ mất điện.",
-      "conditions": [{"type": "tile_state", "value": "POWER_OUTAGE"}],
-      "cases": [{"id": "blackout", "name": "Khu vực mất điện", "video": "res://art/events/power_outage.ogv", "description": "Đèn tắt, một số công trình tạm thời không thể hoạt động.", "initial_effects": [{"type": "modify_hunger", "amount": 1}, {"type": "modify_thirst", "amount": 1}, {"type": "temporary_effect", "effect": "building_interaction_restriction", "duration": 2}], "actions": [
-        {"id": "ignore", "name": "Bỏ qua và tiếp tục di chuyển", "effects": []},
-        {"id": "post", "name": "Đăng tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Khu vực này hiện đang mất điện."}]},
-        {"id": "help", "name": "Giúp người dân", "effects": [{"type": "modify_reputation", "amount": 10}, {"type": "temporary_effect", "effect": "stun", "duration": 1}]}
-      ]}]
+      "conditions": [
+        {
+          "type": "tile_state",
+          "value": "POWER_OUTAGE"
+        }
+      ],
+      "cases": [
+        {
+          "id": "blackout",
+          "name": "Khu vực mất điện",
+          "video": "res://art/events/power_outage.ogv",
+          "description": "Đèn tắt, một số công trình tạm thời không thể hoạt động.",
+          "initial_effects": [
+            {
+              "type": "modify_hunger",
+              "amount": 1
+            },
+            {
+              "type": "modify_thirst",
+              "amount": 1
+            },
+            {
+              "type": "temporary_effect",
+              "effect": "building_interaction_restriction",
+              "duration": 2
+            }
+          ],
+          "actions": [
+            {
+              "id": "ignore",
+              "name": "Bỏ qua và tiếp tục di chuyển",
+              "effects": []
+            },
+            {
+              "id": "post",
+              "name": "Đăng tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Khu vực này hiện đang mất điện."
+                }
+              ]
+            },
+            {
+              "id": "help",
+              "name": "Giúp người dân",
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 10
+                },
+                {
+                  "type": "temporary_effect",
+                  "effect": "stun",
+                  "duration": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "ghost_encounter",
       "name": "Gặp ma",
       "video": "res://art/events/ghost_encounter.ogv",
       "description": "Một cuộc chạm trán kỳ quái trên con đường tối.",
-      "conditions": [{"type": "player_can_move"}],
-      "cases": [{"id": "ghost", "name": "Bóng người trong đêm", "description": "Sao cái đường này tối vậy? Mấy cái đèn đường có cũng như không? Mà khoan đã, có cái gì ở phía trước thì phải...Hình như có ai đó đang vẫy tay...về phía mình?...Sao lại đứng đó vào giờ này vậy? Họ đang chạy lại phía mình thì phải, có chuyện gì vậy không biết? Ê từ từ, hình không phải chạy mà là lướt đi thì phải...!@?* Là maaaaa... Nam mô a ddii..đàa...pphh...<Ngã xuống rồi ngất đi>...(Thấy ánh sáng chiếu vào, mở mắt ra) Trời sáng rồi à, chuyện tối hôm qua là gì vậy?", "initial_effects": [{"type": "modify_hunger", "amount": 10}, {"type": "modify_thirst", "amount": 10}, {"type": "temporary_effect", "effect": "stun", "duration": 1}, {"type": "temporary_effect", "effect": "board_darkness", "duration": 1}], "actions": [
-        {"id": "post", "name": "Đăng tin lên Bubble", "continue_event": true, "effects": [{"type": "modify_reputation", "amount": 5}, {"type": "bubble_post", "author": "Bạn", "content": "Tôi vừa gặp một bóng người kỳ lạ trên con đường này. Mọi người hãy cẩn thận."}]},
-        {"id": "ignore", "name": "Không quan tâm", "effects": []}
-      ]}]
+      "conditions": [
+        {
+          "type": "player_can_move"
+        }
+      ],
+      "cases": [
+        {
+          "id": "ghost",
+          "name": "Bóng người trong đêm",
+          "description": "Sao cái đường này tối vậy? Mấy cái đèn đường có cũng như không? Mà khoan đã, có cái gì ở phía trước thì phải...Hình như có ai đó đang vẫy tay...về phía mình?...Sao lại đứng đó vào giờ này vậy? Họ đang chạy lại phía mình thì phải, có chuyện gì vậy không biết? Ê từ từ, hình không phải chạy mà là lướt đi thì phải...!@?* Là maaaaa... Nam mô a ddii..đàa...pphh...<Ngã xuống rồi ngất đi>...(Thấy ánh sáng chiếu vào, mở mắt ra) Trời sáng rồi à, chuyện tối hôm qua là gì vậy?",
+          "initial_effects": [
+            {
+              "type": "modify_hunger",
+              "amount": 10
+            },
+            {
+              "type": "modify_thirst",
+              "amount": 10
+            },
+            {
+              "type": "temporary_effect",
+              "effect": "stun",
+              "duration": 1
+            },
+            {
+              "type": "temporary_effect",
+              "effect": "board_darkness",
+              "duration": 1
+            }
+          ],
+          "actions": [
+            {
+              "id": "post",
+              "name": "Đăng tin lên Bubble",
+              "continue_event": true,
+              "effects": [
+                {
+                  "type": "modify_reputation",
+                  "amount": 5
+                },
+                {
+                  "type": "bubble_post",
+                  "author": "Bạn",
+                  "content": "Tôi vừa gặp một bóng người kỳ lạ trên con đường này. Mọi người hãy cẩn thận."
+                }
+              ]
+            },
+            {
+              "id": "ignore",
+              "name": "Không quan tâm",
+              "effects": []
+            }
+          ]
+        }
+      ]
     }
   ],
   "tile_event_pool": [
-    {"event_id": "robbery", "probability": 0.12},
-    {"event_id": "traffic_accident", "probability": 0.10},
-    {"event_id": "stranger_help", "probability": 0.16},
-    {"event_id": "missing_person", "probability": 0.14},
-    {"event_id": "ghost_encounter", "probability": 0.05}
+    {
+      "event_id": "robbery",
+      "probability": 0.8
+    },
+    {
+      "event_id": "traffic_accident",
+      "probability": 0.8
+    },
+    {
+      "event_id": "stranger_help",
+      "probability": 0.8
+    },
+    {
+      "event_id": "missing_person",
+      "probability": 0.8
+    },
+    {
+      "event_id": "ghost_encounter",
+      "probability": 0.8
+    }
   ],
   "state_events": {
-    "FLOODED": {"event_id": "flood", "probability": 1.0},
-    "FIRE": {"event_id": "building_fire", "probability": 1.0},
-    "TRAFFIC_JAM": {"event_id": "traffic_jam", "probability": 1.0},
-    "POWER_OUTAGE": {"event_id": "power_outage", "probability": 1.0}
+    "FLOODED": {
+      "event_id": "flood",
+      "probability": 1.0
+    },
+    "FIRE": {
+      "event_id": "building_fire",
+      "probability": 1.0
+    },
+    "TRAFFIC_JAM": {
+      "event_id": "traffic_jam",
+      "probability": 1.0
+    },
+    "POWER_OUTAGE": {
+      "event_id": "power_outage",
+      "probability": 1.0
+    }
   }
 }

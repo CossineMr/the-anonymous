@@ -189,10 +189,6 @@ var execution_seconds: float = 0.0
 ## Lobby dùng mốc này để bỏ phần chờ thừa ngay khi ca làm bù cuối cùng hoàn tất.
 var execution_base_seconds: float = 0.0
 
-## Những thay đổi COS đã tạo ra khi dựng đơn cho lượt hiện tại. Chúng được dựng ở
-## cuối lượt thực thi trước và chỉ khung quản lý của chủ phòng được phép hiển thị.
-var cos_last_order_changes: Array[Dictionary] = []
-
 ## Mục BUBBLE của ứng dụng FLOW: những bài do chính người chơi đăng lên, mới
 ## nhất nằm đầu. Mỗi bài:
 ## { "author": String, "anonymous": bool, "date": String, "time": String,
@@ -229,71 +225,64 @@ var mail_arrivals: Dictionary = {}
 ## lời nhắc của hộp thư rồi. Dọn sạch mỗi khi mở lượt.
 var mission_arrivals: Dictionary = {}
 
-## Ca làm ở quán ăn của lượt này đã được chấm cho ai: player_id -> true.
-##
-## Ca làm là thứ duy nhất trong ván không dựng lại được từ hạt giống — kết quả
-## của nó nằm ở tay người chơi trên thanh gia tốc, không phải ở một con số bốc
-## ra. Vì vậy máy của chính người làm tính ra bản báo cáo rồi phát cho cả bàn
-## (`Lobby.send_shift`), và mọi máy chạy `apply_shift()` với đúng bản đó. Bảng
-## này là chỗ chặn để một ca không bị chấm hai lần.
-var shifts_done: Dictionary = {}
+var commerce: CommerceSystem = CommerceSystem.new()
+var shifts: ShiftSystem = ShiftSystem.new()
 
-## Ai đang được làm nốt ca trong Giai đoạn Thực thi: player_id -> true. Đặt ra ở
-## `execute_round()`, dọn khi mở lượt mới.
-var shift_overtime: Dictionary = {}
+var shifts_done: Dictionary:
+	get: return shifts.shifts_done
+	set(v): shifts.shifts_done = v
 
-## Đơn đang nằm trên máy đặt món của quán trong lượt này. Đây là thứ nhân viên
-## quán nhìn thấy ở khu 4 màn hình làm việc.
-##
-## Đơn tới từ hai nguồn: người chơi khác bấm đặt trong Ngon Go ở lượt trước, hoặc
-## — nếu lượt trước chẳng ai đặt gì — máy tự dựng khách cho quán khỏi ế. Cả hai
-## đều dựng lại được y hệt trên mọi máy: đơn của người chơi nằm trong bộ quyết
-## định đã phát đi, còn khách của máy bốc theo hạt giống ván.
-var restaurant_orders: Array[Dictionary] = []
+var shift_overtime: Dictionary:
+	get: return shifts.shift_overtime
+	set(v): shifts.shift_overtime = v
 
-## Hàng đơn đang chờ trên màn hình của nhân viên Fast Food.
-##
-## Khác Quán ăn ở đúng một chỗ: KHÔNG có trần. Lượt trước bao nhiêu người bấm đặt
-## thì lượt này bấy nhiêu đơn nằm chờ, và tất cả đều là trách nhiệm của nhân viên.
-var fastfood_orders: Array[Dictionary] = []
+var restaurant_orders: Array[Dictionary]:
+	get: return commerce.restaurant_orders
+	set(v): commerce.restaurant_orders = v
 
-## Đơn đang chờ trên quầy pha chế của quán nước.
-##
-## Khác hẳn hai chỗ kia: khách ở đây là khách vãng lai của quán chứ không phải
-## người chơi khác — quán nước chưa nối vào Ngon Go — nên hàng đơn bốc thẳng từ
-## hạt giống ván, máy nào cũng dựng ra đúng bấy nhiêu đơn.
-var tea_stall_orders: Array[Dictionary] = []
+var fastfood_orders: Array[Dictionary]:
+	get: return commerce.fastfood_orders
+	set(v): commerce.fastfood_orders = v
 
-## Đơn đang chờ trên quầy pha chế của quán cà phê. Cũng là khách vãng lai như bên
-## quán nước, bốc thẳng từ hạt giống ván.
-var cafe_orders: Array[Dictionary] = []
+var tea_stall_orders: Array[Dictionary]:
+	get: return commerce.tea_stall_orders
+	set(v): commerce.tea_stall_orders = v
 
-## Hàng đang trên đường về túi người mua. Đặt món ở lượt n thì lượt n+2 mới cầm
-## được: một lượt để quán làm, một lượt để shipper chạy.
-var deliveries: Array[Dictionary] = []
+var cafe_orders: Array[Dictionary]:
+	get: return commerce.cafe_orders
+	set(v): commerce.cafe_orders = v
 
-## Đơn Ngon Go vừa bấm trong Giai đoạn Thực thi này, chờ `_build_restaurant_orders()`
-## đẩy lên máy đặt món của quán ở lượt sau.
-var _fresh_shop_orders: Array[Dictionary] = []
+var deliveries: Array[Dictionary]:
+	get: return commerce.deliveries
+	set(v): commerce.deliveries = v
 
-## Đơn Fast Food vừa bấm trong Giai đoạn Thực thi này, chờ đẩy lên màn hình của
-## nhân viên Fast Food ở lượt sau.
-var _fresh_fast_orders: Array[Dictionary] = []
+var _fresh_shop_orders: Array[Dictionary]:
+	get: return commerce._fresh_shop_orders
+	set(v): commerce._fresh_shop_orders = v
 
-## Đếm để đánh mã đơn, cho mỗi đơn một cái tên riêng trong suốt ván.
-var _order_serial: int = 0
+var _fresh_fast_orders: Array[Dictionary]:
+	get: return commerce._fresh_fast_orders
+	set(v): commerce._fresh_fast_orders = v
 
-## Menu quán ăn đang treo trên Ngon Go, và giá đang niêm yết cho từng món.
-##
-## Đây là tài sản của QUÁN chứ không phải của người làm thuê: quán vẫn mở cửa,
-## vẫn đổi menu, vẫn nhận đủ ba đơn mỗi lượt kể cả khi chưa ai vào làm. Người
-## ngồi đặt món không có cách nào biết hôm nay trong bếp có người hay không —
-## chỉ khác đúng một điều, quán không người thì COS chẳng có màn hình nào để bẻ.
-var shop_dishes: Array = []
-var shop_prices: Dictionary = {}
+var _order_serial: int:
+	get: return commerce._order_serial
+	set(v): commerce._order_serial = v
 
-## Lượt gần nhất quán đổi menu, để giữ nhịp hai lượt một lần khi không có ai làm.
-var _shop_menu_round: int = 0
+var shop_dishes: Array:
+	get: return commerce.shop_dishes
+	set(v): commerce.shop_dishes = v
+
+var shop_prices: Dictionary:
+	get: return commerce.shop_prices
+	set(v): commerce.shop_prices = v
+
+var _shop_menu_round: int:
+	get: return commerce._shop_menu_round
+	set(v): commerce._shop_menu_round = v
+
+var cos_last_order_changes: Array[Dictionary]:
+	get: return commerce.cos_last_order_changes
+	set(v): commerce.cos_last_order_changes = v
 
 
 func _ready() -> void:
@@ -329,20 +318,11 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	drafts.clear()
 	confirmed.clear()
 	feed.clear()
-	shifts_done.clear()
-	shift_overtime.clear()
-	restaurant_orders.clear()
-	fastfood_orders.clear()
-	tea_stall_orders.clear()
-	cafe_orders.clear()
-	deliveries.clear()
-	_fresh_shop_orders.clear()
-	_fresh_fast_orders.clear()
-	_order_serial = 0
+	shifts.reset()
+	commerce.reset()
 	_feed_serial = 0
 	execution_seconds = 0.0
 	execution_base_seconds = 0.0
-	cos_last_order_changes.clear()
 	round_number = 1
 	phase = Phase.PLANNING
 
@@ -384,15 +364,13 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 
 ## Lượt này có phải kỳ phát trợ cấp không: lượt 1, 6, 11...
 func is_subsidy_round(which_round: int) -> bool:
-	return (which_round - 1) % Player.SUBSIDY_EVERY == 0
+	return LifeRentSystem.is_subsidy_round(which_round)
 
 
 ## Phát trợ cấp nhà nước. Chỉ người chưa có việc mới được nhận: đã đi làm thì
 ## sống bằng lương của mình.
 func pay_subsidy() -> void:
-	for id: String in living():
-		if not players[id].has_job():
-			players[id].earn(Player.SUBSIDY)
+	LifeRentSystem.pay_subsidy(living(), players)
 
 
 ## Lương thực nhận một lượt của một người, sau khi đã tính luật cắt lương của
@@ -412,10 +390,7 @@ static func career_warning_of(actor: Player) -> int:
 
 ## Trả lương của lượt cho những ai đang có việc.
 func pay_wages() -> void:
-	for id: String in living():
-		var actor: Player = players[id]
-		if actor.has_job():
-			actor.earn(wage_of(actor))
+	LifeRentSystem.pay_wages(living(), players)
 
 
 func player(player_id: String) -> Player:
@@ -2222,44 +2197,7 @@ func reached_hospital(actor: Player) -> bool:
 ## Nhờ vậy không ai chọn được đường "chịu mất một trái tim cho rẻ hơn tiền viện
 ## phí": lượt sau nó lại đòi, và đòi mãi cho tới khi có người chữa.
 func _settle_life() -> void:
-	for id: String in player_order:
-		var actor: Player = players[id]
-		if actor.is_dead():
-			_eliminate(id)
-			continue
-		var told: PackedStringArray = []
-		var lost := 0
-
-		# Tới được Bệnh viện thì cả lượt ấy không ai đếm nữa: không trừ, cũng không
-		# nhích đồng hồ xuống.
-		if not reached_hospital(actor):
-			for hit: Dictionary in actor.tick_statuses():
-				lost += actor.lose_life(int(hit["damage"]))
-				told.append("%s không được chữa kịp, bạn mất %d♥."
-					% [Statuses.name_of(hit["id"]), int(hit["hearts"])])
-
-			# Mỗi trạng thái đang mang cũng ăn dần vào đói và khát từng lượt, không
-			# đợi tới hạn mới hành hạ người chơi.
-			var vital_hit := 0
-			for status: String in actor.statuses:
-				vital_hit += Statuses.tick_of(status)
-			if vital_hit > 0:
-				actor.spend_vitals(vital_hit)
-
-		if actor.is_exhausted():
-			lost += actor.lose_life(Player.STARVATION_DAMAGE)
-			# Mất tim xong thì hai thanh về 0: trả giá một lần rồi làm lại từ đầu,
-			# chứ không nằm mãi ở đỉnh mà mất tim đều đặn từng lượt.
-			actor.recover_from_exhaustion()
-			told.append("Đói và khát cùng chạm đỉnh, bạn mất trọn 1♥. Hai thanh về lại 0.")
-
-		if lost <= 0:
-			continue
-		if actor.is_dead():
-			_eliminate(id)
-		else:
-			told.append("Còn %d♥. Điểm mạng đã mất thì không hồi lại được." % actor.hearts_left())
-			life_notices[id] = " ".join(told)
+	LifeRentSystem.settle_life(player_order, players, reached_hospital, _eliminate, life_notices)
 
 
 ## Mất trái tim cuối cùng: người này rời ván ngay tại đây.
@@ -2290,14 +2228,7 @@ func _eliminate(player_id: String) -> void:
 ## dấu trên thanh trạng thái. Họ chỉ mở điện thoại ra và đọc phải một con số mà
 ## người bên cạnh đọc ra khác.
 func _spread_cos() -> void:
-	if not Cos.seeding_on:
-		return
-	for id: String in living():
-		var actor: Player = players[id]
-		if Cos.infected(actor):
-			continue
-		if event_rng("cos:gieo", id).randf() < Cos.SEED_CHANCE:
-			Cos.infect(actor, round_number)
+	LifeRentSystem.spread_cos(living(), players, round_number, event_rng)
 
 
 ## Khép lại chuyện thuê trọ của lượt: mỗi hợp đồng nhích một lượt, ai hết hạn
@@ -2310,47 +2241,14 @@ func _spread_cos() -> void:
 ##   * quân cờ được đặt lại lên bàn ô, vì từ giờ ai đi ngang cũng thấy họ;
 ##   * vùng nhìn nhờ qua cửa sổ tối trở lại, trừ những ô họ đã tự đi tới.
 func _settle_rent() -> void:
-	for id: String in living():
-		var actor: Player = players[id]
-		if not RentHouseEvent.has_contract(actor):
-			continue
-		# Hỏi trước khi vặn đồng hồ: hợp đồng cạn lượt là `is_sheltered()` trả lời
-		# false ngay, nên hỏi sau thì người vừa hết hạn nào cũng hoá ra "đang ở
-		# ngoài" và quân cờ của họ không bao giờ được đặt lại lên bàn ô.
-		var was_inside := RentHouseEvent.is_sheltered(actor)
-		if RentHouseEvent.tick(actor) > 0:
-			continue
-		var forgotten := RentHouseEvent.expire(actor)
-		if was_inside:
-			board.tile_at(actor.coord).add_occupant(id)
-		var told: String = RentHouseEvent.say("expired")
-		if forgotten > 0:
-			told = "%s%s" % [told, String(RentHouseEvent.say("expired_dark")) % forgotten]
-		round_notices[id] = {
-			"title": RentHouseEvent.say("expired_title"),
-			"text": told,
-			"label": "Ra khỏi phòng",
-		}
+	LifeRentSystem.settle_rent(living(), players, board, round_notices)
 
 
 ## Khép lại chuyện nghề nghiệp của lượt: ai cạn uy tín nghề thì nhận quyết định
 ## thôi việc, ai đi hết nhiệm kỳ thì tự rời đi. Lời báo để dành cho họ đọc ở đầu
 ## lượt mới.
 func _settle_careers() -> void:
-	for id: String in player_order:
-		var actor: Player = players[id]
-		if SchoolEvent.should_fire(actor):
-			round_notices[id] = {
-				"title": "Thông báo từ nơi làm việc",
-				"text": SchoolEvent.fire(actor),
-				"label": "Đóng",
-			}
-		elif SchoolEvent.should_retire(actor):
-			round_notices[id] = {
-				"title": "Ngày cuối ở trường",
-				"text": SchoolEvent.retire(actor),
-				"label": "Rời đi",
-			}
+	LifeRentSystem.settle_careers(player_order, players, round_notices)
 
 
 ## Đi hết đường đã chọn, khám phá từng ô đi qua.
@@ -2514,24 +2412,11 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 		"date": world.date_text(),
 		"time": personal_stamp(player_id, "viec:%s" % action_id),
 	})
-	if tile.building_id() == SchoolEvent.BUILDING_ID:
-		return _apply_school_action(player_id, action_id, choice)
-	if tile.building_id() == NewsroomEvent.BUILDING_ID:
-		return _apply_newsroom_action(player_id, action_id)
-	if tile.building_id() == SportsEvent.BUILDING_ID:
-		return _apply_sports_action(player_id, action_id)
-	if tile.building_id() == RestaurantEvent.BUILDING_ID:
-		return _apply_restaurant_action(player_id, action_id, picks)
-	if tile.building_id() == FastfoodEvent.BUILDING_ID:
-		return _apply_fastfood_action(player_id, action_id)
-	if tile.building_id() == TeaStallEvent.BUILDING_ID:
-		return _apply_tea_stall_action(player_id, action_id)
-	if tile.building_id() == CafeEvent.BUILDING_ID:
-		return _apply_cafe_action(player_id, action_id)
-	if tile.building_id() == HospitalEvent.BUILDING_ID:
-		return _apply_hospital_action(player_id, action_id)
-	if tile.building_id() == RentHouseEvent.BUILDING_ID:
-		return _apply_rent_house_action(player_id, action_id, choice)
+	var dispatched := BuildingActionDispatcher.apply_building_action(
+		tile.building_id(), player_id, action_id, choice, picks, actor, board, event_rng
+	)
+	if not dispatched.is_empty():
+		return dispatched
 	return {
 		"player": player_id,
 		"kind": "action",
@@ -2544,88 +2429,12 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 	}
 
 
-## Xử lý một lựa chọn trong cửa sổ sự kiện của trường học.
-func _apply_school_action(player_id: String, action_id: String, choice: int) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(SCHOOL_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		SchoolEvent.ACT_LEAVE:
-			outcome = SchoolEvent.resolve_leave(actor, rng)
-		SchoolEvent.ACT_APPLY:
-			outcome = SchoolEvent.resolve_apply(actor, rng)
-		SchoolEvent.ACT_ENROLL:
-			outcome = SchoolEvent.resolve_enroll(actor, rng)
-		SchoolEvent.ACT_TEACH:
-			outcome = SchoolEvent.resolve_teaching_turn(actor, rng, choice)
-		SchoolEvent.ACT_PROMOTE:
-			outcome = SchoolEvent.resolve_promotion(actor, rng)
-	return _school_result(player_id, action_id, outcome)
+# --- Ca làm ở quán ăn & minigame công trình ---------------------------------
 
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của tòa soạn.
-##
-## Ô này có ba lối kết thúc lượt, và người chơi chỉ gặp hai trong số đó cùng lúc:
-## người chưa có nghề thì rời đi hoặc nộp hồ sơ, còn người đang làm nhà truyền
-## thông thì rời đi hoặc xin nghỉ việc. Trúng tuyển thì người chơi đi khỏi đây với
-## một cái nghề chứ không bị giữ lại lượt nào — việc của nhà truyền thông nằm trên
-## BUBBLE, nên tòa soạn cũng là chỗ duy nhất trả lại được cái nghề ấy.
-func _apply_newsroom_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(NEWSROOM_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		NewsroomEvent.ACT_LEAVE:
-			outcome = NewsroomEvent.resolve_leave(actor, rng)
-		NewsroomEvent.ACT_APPLY:
-			outcome = NewsroomEvent.resolve_apply(actor, rng)
-		NewsroomEvent.ACT_QUIT:
-			outcome = NewsroomEvent.resolve_quit(actor)
-	# Dùng chung dạng kết quả với trường học: giao diện đã biết vẽ quy trình
-	# tuyển dụng nhiều bước từ dạng này rồi.
-	var packed := _school_result(player_id, action_id, outcome)
-	packed["title"] = outcome.get("title", "")
-	return packed
-
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của trung tâm thể thao.
-func _apply_sports_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(SPORTS_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		SportsEvent.ACT_LEAVE:
-			outcome = SportsEvent.resolve_leave(actor, rng)
-		SportsEvent.ACT_JOIN_COURSE:
-			outcome = SportsEvent.resolve_join(actor, SportsEvent.COURSE, rng)
-		SportsEvent.ACT_JOIN_FESTIVAL:
-			outcome = SportsEvent.resolve_join(actor, SportsEvent.FESTIVAL, rng)
-	return _sports_result(player_id, action_id, outcome)
-
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của quán ăn — phần trước cửa thôi.
-## Ca làm thì đi lối riêng, xem `apply_shift()`.
-func _apply_restaurant_action(player_id: String, action_id: String,
-		_picks: Array) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(RESTAURANT_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		RestaurantEvent.ACT_LEAVE:
-			outcome = RestaurantEvent.resolve_leave(actor, rng)
-		RestaurantEvent.ACT_APPLY:
-			outcome = RestaurantEvent.resolve_apply(actor, rng)
-	return _restaurant_result(player_id, action_id, outcome)
-
-
-# --- Ca làm ở quán ăn -------------------------------------------------------
-
-## Hàng đơn đang chờ trên máy đặt món của quán, để màn hình làm việc vẽ ra khu 4.
 func restaurant_order_queue(player_id: String) -> Array:
-	return restaurant_orders if RestaurantEvent.is_staff(player(player_id)) else []
+	return commerce.restaurant_order_queue(player(player_id))
 
 
-## Năm món quán yêu cầu cho menu mới, rỗng nếu lượt này không phải lượt đổi menu.
 func restaurant_menu_task(player_id: String) -> Array:
 	var actor := player(player_id)
 	if not RestaurantEvent.is_staff(actor) or not RestaurantEvent.menu_due(actor):
@@ -2634,720 +2443,119 @@ func restaurant_menu_task(player_id: String) -> Array:
 		event_rng("%s:menu" % RESTAURANT_PURPOSE, player_id))
 
 
-## Người này có đang giữ một cái nghề chạy bằng màn hình làm việc riêng không.
 func has_work_screen(actor: Player) -> bool:
-	return RestaurantEvent.is_staff(actor) or FastfoodEvent.is_staff(actor) \
-		or TeaStallEvent.is_staff(actor) or CafeEvent.is_staff(actor)
+	return shifts.has_work_screen(actor)
 
 
-## Ca của người này còn đang dở dang không.
 func shift_pending(player_id: String) -> bool:
-	return has_work_screen(player(player_id)) and not shifts_done.has(player_id)
+	return shifts.shift_pending(player_id, players)
 
 
-## Chấm một ca làm từ bản báo cáo mà máy của người làm gửi tới.
-##
-## Chạy trên MỌI máy với cùng một bản báo cáo nên ai cũng ghi ra đúng một trạng
-## thái. Bảng `shifts_done` chặn không cho một ca bị chấm hai lần, phòng khi bản
-## báo cáo về đúng lúc lượt đang khép lại.
 func apply_shift(player_id: String, report: Dictionary) -> void:
-	var actor := player(player_id)
-	if actor == null or not has_work_screen(actor) or shifts_done.has(player_id):
-		return
-	shifts_done[player_id] = true
-	shift_overtime.erase(player_id)
-	# Ca cuối có thể khép luôn cái nghề, nên phải nhớ mình đang làm ở đâu TRƯỚC
-	# khi chấm — chấm xong thì nghề đã bị xoá rồi.
-	var at_fastfood := FastfoodEvent.is_staff(actor)
-	var at_tea := TeaStallEvent.is_staff(actor)
-	var at_cafe := CafeEvent.is_staff(actor)
-	var outcome: Dictionary
-	var where := RestaurantEvent.BUILDING_ID
-	if at_cafe:
-		outcome = CafeEvent.resolve_shift(actor, cafe_orders, report)
-		where = CafeEvent.BUILDING_ID
-	elif at_tea:
-		outcome = TeaStallEvent.resolve_shift(actor, tea_stall_orders, report)
-		where = TeaStallEvent.BUILDING_ID
-	elif at_fastfood:
-		outcome = FastfoodEvent.resolve_shift(actor, fastfood_orders, report)
-		where = FastfoodEvent.BUILDING_ID
-	else:
-		outcome = RestaurantEvent.resolve_shift(actor, restaurant_orders, report)
-	# Gửi xong một đơn là một việc của nghề, và nghề nào cũng giao việc được: cứ
-	# báo lên bảng nhiệm vụ, ai đang cần thì tiến độ của người ấy nhích. Việc có
-	# xong hay không thì để cuối lượt chốt, như mọi nhiệm vụ khác.
-	Missions.record(actor, Missions.EV_ORDER, int(outcome.get("served", 0)))
-	actor.note_here({
-		"text": "Một ca làm tại %s" % Catalog.shared().building_name(where),
-		"kind": LOG_PLACE,
-		"date": world.date_text(),
-		"time": personal_stamp(player_id, "ca:%d" % round_number),
-	})
-	# Giao diện phải biết ca này của nghề nào: ba nghề dùng chung một tín hiệu, mà
-	# tới lúc này thì nghề có thể đã bị xoá vì hết hợp đồng.
-	if at_cafe:
-		outcome["job"] = CafeEvent.JOB
-	elif at_tea:
-		outcome["job"] = TeaStallEvent.JOB
-	else:
-		outcome["job"] = FastfoodEvent.JOB if at_fastfood else RestaurantEvent.JOB
-	shift_resolved.emit(player_id, outcome)
+	shifts.apply_shift(player_id, report, players, commerce, world, round_number, personal_stamp, shift_resolved.emit)
 
 
-## Trả lời lời mời ở lại quán thêm một chặng. Phát cho cả bàn như bản báo cáo ca,
-## vì nó cũng đổi trạng thái nhân vật.
 func apply_extend(player_id: String, accept: bool) -> void:
-	var actor := player(player_id)
-	if TeaStallEvent.offer_open(actor):
-		var word := TeaStallEvent.resolve_extend(actor, accept)
-		word["job"] = TeaStallEvent.JOB
-		shift_resolved.emit(player_id, word)
-		return
-	if CafeEvent.offer_open(actor):
-		var reply := CafeEvent.resolve_extend(actor, accept)
-		reply["job"] = CafeEvent.JOB
-		shift_resolved.emit(player_id, reply)
-		return
-	if FastfoodEvent.offer_open(actor):
-		var told := FastfoodEvent.resolve_extend(actor, accept)
-		told["job"] = FastfoodEvent.JOB
-		shift_resolved.emit(player_id, told)
-		return
-	if not RestaurantEvent.offer_open(actor):
-		return
-	var answer := RestaurantEvent.resolve_extend(actor, accept)
-	answer["job"] = RestaurantEvent.JOB
-	shift_resolved.emit(player_id, answer)
+	shifts.apply_extend(player_id, accept, players, shift_resolved.emit)
 
 
-## Ca chưa được chấm thì tới đây là hết giờ: hệ thống tự gửi món và người chơi
-## chịu phạt. Lời mời ở lại chưa trả lời cũng coi như từ chối. Gọi lúc mở lượt
-## mới, trên mọi máy.
 func _close_open_shifts() -> void:
-	# Chỉ khép những ca thật sự đã mở ra trong lượt vừa rồi. Người mới ghi tên vào
-	# quán ngay ở lượt này thì chưa có ca nào để khép — ca đầu của họ là lượt sau.
-	for id: String in shift_overtime.keys():
-		if shift_pending(id):
-			# Một bản báo cáo trống mang đủ khoá của cả hai nghề: nghề nào đọc phần
-			# của nghề nấy.
-			var waiting := fastfood_orders.size()
-			if TeaStallEvent.is_staff(players[id]):
-				waiting = tea_stall_orders.size()
-			elif CafeEvent.is_staff(players[id]):
-				waiting = cafe_orders.size()
-			apply_shift(id, {
-				"takes": {},
-				"served": {},
-				"cook_scores": [],
-				"pack_scores": [],
-				"bar_scores": [],
-				"overtime": true,
-				"left": waiting,
-				"revenue": 0,
-				"menu": [],
-			})
-	for id: String in player_order:
-		if RestaurantEvent.offer_open(players[id]) or FastfoodEvent.offer_open(players[id]) \
-				or TeaStallEvent.offer_open(players[id]) \
-				or CafeEvent.offer_open(players[id]):
-			apply_extend(id, false)
+	shifts.close_open_shifts(player_order, players, commerce, apply_shift, apply_extend)
 
 
-## Menu quán ăn đang công khai trên Ngon Go, để cả bàn cùng đọc.
 func shop_menu() -> Array:
-	return shop_dishes
+	return commerce.shop_menu()
 
 
-## Giá quán đang niêm yết cho một món. Đây là giá CHÍNH THỨC — con số mà COS bẻ
-## cong chỉ là thứ hiện trên màn hình của một phía, không phải con số này.
 func shop_price(dish_id: String) -> int:
-	return int(shop_prices.get(dish_id, RestaurantEvent.dish_price(dish_id)))
+	return commerce.shop_price(dish_id)
 
 
-## Thay bảng menu của quán.
-func set_shop_menu(board: Array) -> void:
-	shop_dishes = board.duplicate()
-	shop_prices = {}
-	for id: String in shop_dishes:
-		shop_prices[id] = RestaurantEvent.dish_price(id)
-	_shop_menu_round = round_number
+func set_shop_menu(board_dishes: Array) -> void:
+	commerce.set_shop_menu(board_dishes, round_number)
 
 
-## Quán tự bốc menu mới. Dùng lúc mở ván và những lượt quán không có ai làm —
-## nhìn từ phía khách thì hai đằng giống hệt nhau.
 func _rotate_shop_menu() -> void:
-	set_shop_menu(RestaurantEvent.pick_dishes([], RestaurantEvent.menu_size(),
-		event_rng("%s:board" % RESTAURANT_PURPOSE, "")))
+	commerce.rotate_shop_menu(event_rng("%s:board" % RESTAURANT_PURPOSE, ""), round_number)
 
 
-## Người đang làm nhân viên quán ăn, null nếu quán đang không có ai.
 func restaurant_staff() -> Player:
-	for id: String in player_order:
-		if RestaurantEvent.is_staff(players[id]):
-			return players[id]
-	return null
+	return commerce.restaurant_staff(player_order, players)
 
 
-# --- Đơn Ngon Go: từ lúc bấm đặt tới lúc cầm được món --------------------------
-
-## Ghi một đơn vừa đặt vào sổ giao hàng.
-##
-## Món của quán ăn đi đường vòng: lượt sau nó lên máy đặt món của quán để nhân
-## viên làm, rồi lượt sau nữa mới tới tay người mua. Món của mấy hàng cố định thì
-## không qua bếp nào cả nhưng vẫn mất đúng ngần ấy thời gian chạy đường — để hai
-## nơi mua cùng một luật, không ai lợi hơn ai vì chọn chỗ mua.
-## `unit_paid` là số tiền người mua THẬT SỰ trả cho một suất — bằng giá niêm yết
-## khi máy họ sạch, và lệch đi khi COS đã bẻ con số họ đọc được. Đơn mang theo con
-## số ấy để người đứng quầy đối chiếu với giá của quán; hai bên lệch nhau chính là
-## chỗ tranh chấp nổ ra.
 func _queue_delivery(player_id: String, goods: Dictionary, count: int,
 		goods_id: String, unit_paid: int) -> void:
-	var dish_id := PhoneData.dish_of(goods_id)
-	var fast_id := PhoneData.fast_dish_of(goods_id)
-	var delivery := {
-		"player": player_id,
-		"goods": goods.duplicate(),
-		"count": count,
-		"arrive": round_number + 2,
-		# Món quán thì còn phải chờ bếp gửi đúng thứ; hàng thường thì shipper giao
-		# nguyên xi.
-		#
-		# Chỗ này KHÔNG hỏi quán có ai làm hay không: đơn của khách phải đi cùng
-		# một đường trong cả hai trường hợp, nếu không thì người ngồi đặt món nhìn
-		# đường đi của đơn là đoán ra hôm nay bếp có người hay không.
-		"ordered": dish_id,
-		"sent": "" if dish_id.is_empty() else dish_id,
-		"through_shop": not dish_id.is_empty(),
-		"order_id": "",
-		"paid": unit_paid * count,
-	}
-	if delivery["through_shop"]:
-		delivery["sent"] = ""
-		_order_serial += 1
-		delivery["order_id"] = "od%d" % _order_serial
-		_fresh_shop_orders.append({
-			"id": delivery["order_id"],
-			"dish": dish_id,
-			"qty": count,
-			"buyer": player_id,
-			"paid": unit_paid * count,
-		})
-	elif not fast_id.is_empty():
-		# Món Fast Food cũng qua tay một người chơi, nhưng đơn ở đó gộp tối đa hai
-		# món của cùng một khách. Nên mỗi SUẤT tách thành một dòng giao riêng: có
-		# vậy lúc khép sổ mới ghép được đúng suất nào nhận hộp nào, kể cả khi nhân
-		# viên bỏ nhầm món vào một suất trong đơn.
-		for i in count:
-			_order_serial += 1
-			var line := delivery.duplicate(true)
-			line["count"] = 1
-			line["paid"] = unit_paid
-			line["ordered"] = fast_id
-			line["sent"] = ""
-			line["order_id"] = "fl%d" % _order_serial
-			deliveries.append(line)
-			_fresh_fast_orders.append({
-				"line": line["order_id"],
-				"dish": fast_id,
-				"buyer": player_id,
-				"paid": unit_paid,
-			})
-		return
-	deliveries.append(delivery)
+	commerce.queue_delivery(player_id, goods, count, goods_id, unit_paid, round_number)
 
 
-## Quán chỉ ôm được chừng này đơn mỗi lượt. Ai bấm đặt mà quán đã kín chỗ thì
-## đơn không vào bếp — tiền hoàn lại ngay, coi như chưa đặt.
 func shop_order_cap() -> int:
-	return int(RestaurantEvent.work().get("orders_max", 3))
+	return commerce.shop_order_cap()
 
 
-## Quán còn nhận thêm được mấy đơn trong lượt này.
 func shop_slots_left() -> int:
-	return maxi(shop_order_cap() - _fresh_shop_orders.size(), 0)
+	return commerce.shop_slots_left()
 
 
-## Những đơn của một người còn đang trên đường, kèm số lượt nữa mới tới nơi.
 func deliveries_for(player_id: String) -> Array:
-	var out: Array = []
-	for delivery: Dictionary in deliveries:
-		if delivery.get("player", "") != player_id:
-			continue
-		var copy := delivery.duplicate()
-		copy["turns_left"] = maxi(int(delivery.get("arrive", 0)) - round_number, 0)
-		out.append(copy)
-	return out
+	return commerce.deliveries_for(player_id, round_number)
 
 
-## Dựng hàng đơn cho lượt mới trên máy đặt món của quán.
-##
-## Lượt trước có người chơi đặt món của quán thì đơn của họ lên máy. Không ai đặt
-## thì quán vẫn phải sống, nên máy tự dựng vài người khách — bốc theo hạt giống
-## ván nên mọi máy dựng ra đúng bấy nhiêu đơn.
 func _build_restaurant_orders() -> void:
-	restaurant_orders.clear()
-	var actor := restaurant_staff()
-	var rng := event_rng("%s:don" % RESTAURANT_PURPOSE, "")
-	for entry: Dictionary in _fresh_shop_orders:
-		restaurant_orders.append(RestaurantEvent.dress_order(actor, entry, rng))
-	_fresh_shop_orders.clear()
-
-	if restaurant_orders.is_empty():
-		for entry: Dictionary in RestaurantEvent.npc_orders(actor, rng):
-			_order_serial += 1
-			entry["id"] = "od%d" % _order_serial
-			restaurant_orders.append(RestaurantEvent.dress_order(actor, entry, rng))
+	commerce.build_restaurant_orders(restaurant_staff(), event_rng("%s:don" % RESTAURANT_PURPOSE, ""))
 
 
-## Người đang phụ quán nước, null nếu quán đang không có ai.
 func tea_stall_staff() -> Player:
-	for id: String in player_order:
-		if TeaStallEvent.is_staff(players[id]):
-			return players[id]
-	return null
+	return commerce.tea_stall_staff(player_order, players)
 
 
-## Hàng đơn đang chờ trên quầy pha chế.
 func tea_stall_order_queue(player_id: String) -> Array:
-	return tea_stall_orders if TeaStallEvent.is_staff(player(player_id)) else []
+	return commerce.tea_stall_order_queue(player(player_id))
 
 
-## Dựng hàng đơn của quán nước cho lượt mới.
-##
-## Không gom đơn của người chơi như hai chỗ kia: khách quán nước là khách vãng
-## lai, bốc thẳng từ hạt giống ván nên máy nào cũng ra đúng bấy nhiêu đơn.
 func _build_tea_stall_orders() -> void:
-	tea_stall_orders.clear()
-	var actor := tea_stall_staff()
-	if actor == null:
-		return
-	tea_stall_orders.assign(TeaStallEvent.npc_orders(actor,
-		event_rng("%s:don" % TEA_STALL_PURPOSE, "")))
+	commerce.build_tea_stall_orders(tea_stall_staff(), event_rng("%s:don" % TEA_STALL_PURPOSE, ""))
 
 
-## Người đang đứng quầy quán cà phê, null nếu quán đang không có ai.
 func cafe_staff() -> Player:
-	for id: String in player_order:
-		if CafeEvent.is_staff(players[id]):
-			return players[id]
-	return null
+	return commerce.cafe_staff(player_order, players)
 
 
-## Hàng đơn đang chờ trên quầy pha chế của quán cà phê.
 func cafe_order_queue(player_id: String) -> Array:
-	return cafe_orders if CafeEvent.is_staff(player(player_id)) else []
+	return commerce.cafe_order_queue(player(player_id))
 
 
 func _build_cafe_orders() -> void:
-	cafe_orders.clear()
-	var actor := cafe_staff()
-	if actor == null:
-		return
-	cafe_orders.assign(CafeEvent.npc_orders(actor, event_rng("%s:don" % CAFE_PURPOSE, "")))
+	commerce.build_cafe_orders(cafe_staff(), event_rng("%s:don" % CAFE_PURPOSE, ""))
 
 
-## Người đang làm nhân viên Fast Food, null nếu cửa hàng đang không có ai.
 func fastfood_staff() -> Player:
-	for id: String in player_order:
-		if FastfoodEvent.is_staff(players[id]):
-			return players[id]
-	return null
+	return commerce.fastfood_staff(player_order, players)
 
 
-## Hàng đơn đang chờ trên màn hình nhân viên Fast Food.
 func fastfood_order_queue(player_id: String) -> Array:
-	return fastfood_orders if FastfoodEvent.is_staff(player(player_id)) else []
+	return commerce.fastfood_order_queue(player(player_id))
 
 
-## Dựng hàng đơn Fast Food cho lượt mới.
-##
-## Đơn của người chơi được gom theo người mua: một người bấm mấy món trong cùng
-## một lượt thì đó là MỘT đơn, tối đa hai món — đúng luật của cửa hàng. Không ai
-## đặt thì máy tự dựng khách, và đơn ảo trông y hệt đơn thật.
 func _build_fastfood_orders() -> void:
-	fastfood_orders.clear()
-	var actor := fastfood_staff()
-	var rng := event_rng("fastfood:don", "")
-	# Màu khung đơn gán ở cuối hàm này, sau khi cả hàng đợi đã dựng xong.
-
-	var by_buyer: Dictionary = {}
-	var order_of_buyer: Array[String] = []
-	for entry: Dictionary in _fresh_fast_orders:
-		var buyer: String = entry.get("buyer", "")
-		if not by_buyer.has(buyer):
-			by_buyer[buyer] = []
-			order_of_buyer.append(buyer)
-		(by_buyer[buyer] as Array).append(entry)
-	for buyer: String in order_of_buyer:
-		var lines: Array = by_buyer[buyer]
-		# Quá hai món thì tách thành nhiều đơn, vẫn của cùng người ấy.
-		while not lines.is_empty():
-			var slice: Array = lines.slice(0, FastfoodEvent.items_max())
-			lines = lines.slice(FastfoodEvent.items_max())
-			var items: Array = []
-			var line_ids: Array = []
-			# Cộng số tiền khách THẬT SỰ đã trả cho từng suất. Máy khách sạch thì
-			# nó bằng giá niêm yết; máy nhiễm COS thì lệch, và chỗ lệch ấy hiện lên
-			# thẻ đơn của người đứng quầy.
-			var handed := 0
-			for entry: Dictionary in slice:
-				items.append(entry.get("dish", ""))
-				line_ids.append(entry.get("line", ""))
-				handed += int(entry.get("paid",
-					FastfoodEvent.dish_price(entry.get("dish", ""))))
-			_order_serial += 1
-			var order := FastfoodEvent.dress_order(actor, {
-				"id": "fd%d" % _order_serial,
-				"items": items,
-				"buyer": buyer,
-				"paid": handed,
-			}, rng)
-			# Mỗi món trong đơn ứng với đúng một dòng giao hàng, cùng thứ tự — nhờ
-			# vậy khép sổ mới biết suất nào nhận hộp nào.
-			order["lines"] = line_ids
-			fastfood_orders.append(order)
-	_fresh_fast_orders.clear()
-
-	if fastfood_orders.is_empty():
-		for raw: Dictionary in FastfoodEvent.npc_orders(rng):
-			_order_serial += 1
-			raw["id"] = "fd%d" % _order_serial
-			fastfood_orders.append(FastfoodEvent.dress_order(actor, raw, rng))
-
-	# Mỗi đơn một màu riêng, gán theo chỗ đứng trong hàng đợi. Màu đi cùng đơn ra
-	# tới màn hình: thẻ đơn mang màu ấy, và món của đơn ấy trên kệ mang một chấm
-	# tròn cùng màu.
-	for i in fastfood_orders.size():
-		fastfood_orders[i]["color"] = FastfoodEvent.index_color(i)
+	commerce.build_fastfood_orders(fastfood_staff(), event_rng("fastfood:don", ""))
 
 
-## Chụp lại đúng những sai lệch COS vừa nướng vào hàng đơn. Danh sách này thuộc
-## lượt thực thi vừa khép và được giữ nguyên suốt lượt ra quyết định kế tiếp.
 func _collect_cos_order_changes() -> void:
-	cos_last_order_changes.clear()
-	_collect_cos_queue(restaurant_orders, RestaurantEvent.BUILDING_ID, restaurant_staff(), "dish")
-	_collect_cos_queue(fastfood_orders, FastfoodEvent.BUILDING_ID, fastfood_staff(), "items")
-	_collect_cos_queue(tea_stall_orders, TeaStallEvent.BUILDING_ID, tea_stall_staff(), "drink")
-	_collect_cos_queue(cafe_orders, CafeEvent.BUILDING_ID, cafe_staff(), "drink")
+	commerce.collect_cos_order_changes(player_order, players, catalog)
 
 
-func _collect_cos_queue(queue: Array, building_id: String, staff: Player,
-		item_key: String) -> void:
-	# Không có người đứng quầy thì không có thiết bị nhận đơn để COS can thiệp,
-	# đồng thời khung quản lý cũng không ghi một thay đổi giả nào.
-	if staff == null:
-		return
-	for order: Dictionary in queue:
-		var sender := String(order.get("customer", "Khách"))
-		var buyer_id: String = order.get("buyer", "")
-		if not buyer_id.is_empty() and players.has(buyer_id):
-			sender = players[buyer_id].display_name
-		var common := {
-			"order_id": String(order.get("id", "")),
-			"from": sender,
-			"to": staff.display_name,
-			"building": catalog.building_name(building_id),
-		}
-
-		if item_key == "items":
-			var before_items: Array = order.get("_cos_original_items", [])
-			var after_items: Array = order.get("items", [])
-			if before_items != after_items:
-				var change := common.duplicate()
-				change["field"] = "item"
-				change["before"] = _fastfood_item_names(before_items)
-				change["after"] = _fastfood_item_names(after_items)
-				cos_last_order_changes.append(change)
-		else:
-			var before_item: String = order.get("_cos_original_item", "")
-			var after_item: String = order.get(item_key, "")
-			if before_item != after_item:
-				var change := common.duplicate()
-				change["field"] = "item"
-				change["before"] = _order_item_name(building_id, before_item)
-				change["after"] = _order_item_name(building_id, after_item)
-				cos_last_order_changes.append(change)
-
-		var before_paid := int(order.get("_cos_original_paid", order.get("paid", 0)))
-		var after_paid := int(order.get("paid", before_paid))
-		if before_paid != after_paid:
-			var change := common.duplicate()
-			change["field"] = "price"
-			change["before"] = before_paid
-			change["after"] = after_paid
-			cos_last_order_changes.append(change)
-
-
-func _order_item_name(building_id: String, item_id: String) -> String:
-	if building_id == RestaurantEvent.BUILDING_ID:
-		return RestaurantEvent.dish_name(item_id)
-	if building_id == TeaStallEvent.BUILDING_ID:
-		return TeaStallEvent.drink_name(item_id)
-	return CafeEvent.drink_name(item_id)
-
-
-func _fastfood_item_names(ids: Array) -> String:
-	var names: PackedStringArray = []
-	for id: String in ids:
-		names.append(FastfoodEvent.dish_name(id))
-	return ", ".join(names)
-
-
-## Khép lại hàng đơn Fast Food của lượt vừa qua.
-##
-## Đơn nào nhân viên đã giao thì khách nhận đúng thứ trong túi ấy — kể cả khi họ
-## thả nhầm thẻ. Đơn nào còn nằm đó thì hệ thống gửi hộ đúng món khách đặt.
 func _settle_fastfood_orders() -> void:
-	var staff := fastfood_staff()
-	for order: Dictionary in fastfood_orders:
-		if order.get("cancelled", false):
-			_cancel_fast_order(order)
-			continue
-		var sent: Array = order.get("served", [])
-		if sent.is_empty():
-			sent = order.get("items", [])
-		# Suất thứ mấy trong đơn thì nhận hộp thứ mấy trong túi. Nhân viên bỏ nhầm
-		# món vào một suất thì đúng suất ấy lệch, không kéo cả đơn lệch theo.
-		var line_ids: Array = order.get("lines", [])
-		for i in line_ids.size():
-			for delivery: Dictionary in deliveries:
-				if delivery.get("order_id", "") != line_ids[i]:
-					continue
-				delivery["sent"] = String(sent[i]) if i < sent.size() \
-					else String(delivery.get("ordered", ""))
-				delivery["sender"] = staff.id if staff != null else ""
-	fastfood_orders.clear()
+	commerce.settle_fastfood_orders(fastfood_staff(), players, round_number, round_notices)
 
 
-## Nhân viên Fast Food báo lỗi thanh toán: đơn bị huỷ, khách được hoàn tiền.
-func _cancel_fast_order(order: Dictionary) -> void:
-	var order_id: String = order.get("id", "")
-	var line_ids: Array = order.get("lines", [])
-	var refund := 0
-	var kept: Array[Dictionary] = []
-	for delivery: Dictionary in deliveries:
-		if line_ids.has(delivery.get("order_id", "")):
-			refund += int(delivery.get("paid", 0))
-		else:
-			kept.append(delivery)
-	deliveries = kept
-
-	var buyer_id: String = order.get("buyer", "")
-	if buyer_id.is_empty() or not players.has(buyer_id):
-		return
-	var buyer: Player = players[buyer_id]
-	buyer.earn(refund)
-	var names: PackedStringArray = []
-	for dish_id: String in order.get("items", []):
-		names.append(FastfoodEvent.dish_name(dish_id))
-	buyer.receipts.push_front({
-		"order_id": order_id,
-		"ordered": "",
-		"sent": "",
-		"cancelled": true,
-		"name": ", ".join(names),
-		"count": 1,
-		"paid": refund,
-		"sender": "",
-		"round": round_number,
-		"reported": true,
-	})
-	round_notices[buyer_id] = {
-		"title": "Ngon Go: đơn Fast Food của bạn bị huỷ",
-		"text": "Cửa hàng thức ăn nhanh vừa huỷ đơn [b]%s[/b] của bạn vì số tiền ghi nhận "
-			% ", ".join(names)
-			+ "không khớp với giá gói hàng.\n\nĐơn không được đóng gói, và %d $ đã hoàn về ví của bạn."
-			% refund,
-		"label": "Đóng",
-	}
-
-
-## Khép lại hàng đơn của lượt vừa qua.
-##
-## Đơn nào nhân viên đã gửi thì gửi đúng thứ họ bỏ vào hộp — kể cả khi họ bỏ nhầm
-## món. Đơn nào còn nằm đó tới hết giờ thì hệ thống gửi hộ đúng món khách đặt:
-## khách không phải chịu thiệt vì quán làm không kịp.
 func _settle_restaurant_orders() -> void:
-	var staff := restaurant_staff()
-	for order: Dictionary in restaurant_orders:
-		if order.get("cancelled", false):
-			_cancel_order(order)
-			continue
-		var sent: String = order.get("served", "")
-		if sent.is_empty():
-			sent = order.get("dish", "")
-			order["auto"] = true
-		for delivery: Dictionary in deliveries:
-			if delivery.get("order_id", "") == order.get("id", ""):
-				delivery["sent"] = sent
-				delivery["sender"] = staff.id if staff != null else ""
-	restaurant_orders.clear()
+	commerce.settle_restaurant_orders(restaurant_staff(), players, round_number, round_notices)
 
 
-## Quán huỷ một đơn vì tiền khách trả không khớp giá niêm yết.
-##
-## Khách được hoàn nguyên số tiền đã trả, món không bao giờ được nấu, và lời báo
-## tới cả hai chỗ khách hay nhìn: hộp đơn trong Ngon Go, và bảng thông tin ở đầu
-## lượt sau.
-func _cancel_order(order: Dictionary) -> void:
-	var order_id: String = order.get("id", "")
-	var kept: Array[Dictionary] = []
-	for delivery: Dictionary in deliveries:
-		if delivery.get("order_id", "") != order_id:
-			kept.append(delivery)
-	deliveries = kept
-
-	var buyer_id: String = order.get("buyer", "")
-	if buyer_id.is_empty() or not players.has(buyer_id):
-		return
-	var buyer: Player = players[buyer_id]
-	var refund := int(order.get("paid", 0))
-	buyer.earn(refund)
-	buyer.receipts.push_front({
-		"order_id": order_id,
-		"ordered": order.get("dish", ""),
-		"sent": "",
-		"cancelled": true,
-		"name": RestaurantEvent.dish_name(order.get("dish", "")),
-		"count": int(order.get("qty", 1)),
-		"paid": refund,
-		"sender": "",
-		"round": round_number,
-		"reported": true,
-	})
-	round_notices[buyer_id] = {
-		"title": RestaurantEvent.say("cancel_title"),
-		"text": RestaurantEvent.say("cancel_text") % [
-			RestaurantEvent.dish_name(order.get("dish", "")),
-			int(order.get("official", 0)) * int(order.get("qty", 1)),
-			refund, refund],
-		"label": "Đóng",
-	}
-
-
-## Hàng đã tới nơi thì bỏ vào túi người mua.
-##
-## Nhân viên quán gửi nhầm món thì thứ nằm trong túi là thứ họ gửi, không phải
-## thứ mình đặt — và người mua mở Ngon Go ra là thấy ngay, có nút báo lỗi ở đó.
 func _arrive_deliveries() -> void:
-	var still: Array[Dictionary] = []
-	for delivery: Dictionary in deliveries:
-		if int(delivery.get("arrive", 0)) > round_number:
-			still.append(delivery)
-			continue
-		var actor: Player = players.get(delivery.get("player", ""), null)
-		if actor == null:
-			continue
-		var goods: Dictionary = delivery["goods"]
-		var sent: String = delivery.get("sent", "")
-		if not sent.is_empty() and sent != delivery.get("ordered", ""):
-			# Nhân viên quán bỏ nhầm hộp: cái vào túi là món họ đã gửi.
-			var swapped := RestaurantEvent.dish(sent)
-			goods = {
-				"id": PhoneData.shop_goods_id(sent),
-				"name": swapped.get("name", sent),
-				"shop": PhoneData.shop_name(),
-				"price": int(swapped.get("price", 0)),
-				"hunger": int(swapped.get("hunger", 0)),
-				"thirst": int(swapped.get("thirst", 0)),
-			}
-		var count := int(delivery.get("count", 1))
-		for i in count:
-			actor.store_goods(goods)
-		# Hàng đã nằm trong túi là một món đã thu thập được.
-		Missions.record(actor, Missions.EV_ITEM, count)
-		actor.receipts.push_front({
-			"order_id": delivery.get("order_id", ""),
-			"ordered": delivery.get("ordered", ""),
-			"sent": sent,
-			"name": goods.get("name", ""),
-			"count": int(delivery.get("count", 1)),
-			"paid": int(delivery.get("paid", 0)),
-			"sender": delivery.get("sender", ""),
-			"round": round_number,
-			"reported": false,
-		})
-	deliveries = still
+	commerce.arrive_deliveries(players, round_number)
 
 
-## Xử lý một lựa chọn trong cửa sổ sự kiện của cửa hàng thức ăn nhanh. Ca làm thì
-## đi lối riêng như bên Quán ăn, xem `apply_shift()`.
-func _apply_fastfood_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(FASTFOOD_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		FastfoodEvent.ACT_LEAVE:
-			outcome = FastfoodEvent.resolve_leave(actor, rng)
-		FastfoodEvent.ACT_APPLY:
-			outcome = FastfoodEvent.resolve_apply(actor, rng)
-	return _restaurant_result(player_id, action_id, outcome)
-
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của quán nước vỉa hè.
-func _apply_tea_stall_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(TEA_STALL_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		TeaStallEvent.ACT_LEAVE:
-			outcome = TeaStallEvent.resolve_leave(actor, rng)
-		TeaStallEvent.ACT_APPLY:
-			outcome = TeaStallEvent.resolve_apply(actor, rng)
-	return _restaurant_result(player_id, action_id, outcome)
-
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của quán cà phê.
-func _apply_cafe_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(CAFE_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		CafeEvent.ACT_LEAVE:
-			outcome = CafeEvent.resolve_leave(actor, rng)
-		CafeEvent.ACT_APPLY:
-			outcome = CafeEvent.resolve_apply(actor, rng)
-	return _restaurant_result(player_id, action_id, outcome)
-
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của bệnh viện.
-func _apply_hospital_action(player_id: String, action_id: String) -> Dictionary:
-	var actor: Player = players[player_id]
-	var outcome := {}
-	match action_id:
-		HospitalEvent.ACT_LEAVE:
-			outcome = HospitalEvent.resolve_leave(actor)
-		HospitalEvent.ACT_TREAT:
-			outcome = HospitalEvent.resolve_admit(actor)
-	return _hospital_result(player_id, action_id, outcome)
-
-
-## Xử lý một lựa chọn trong cửa sổ sự kiện của nhà trọ.
-##
-## `choice` chỉ có nghĩa với việc thuê phòng: đó là số lượt người chơi đã chọn
-## trên bảng giá. Số ấy được soát lại trong `resolve_rent()` chứ không tin sẵn.
-func _apply_rent_house_action(player_id: String, action_id: String,
-		choice: int) -> Dictionary:
-	var actor: Player = players[player_id]
-	var rng := event_rng(RENT_PURPOSE, player_id)
-	var outcome := {}
-	match action_id:
-		RentHouseEvent.ACT_LEAVE:
-			outcome = RentHouseEvent.resolve_leave(actor, rng)
-		RentHouseEvent.ACT_RENT:
-			outcome = RentHouseEvent.resolve_rent(actor, choice, rng)
-		RentHouseEvent.ACT_STAY:
-			outcome = RentHouseEvent.resolve_stay(actor)
-	# Vào được phòng rồi thì quân cờ được nhấc khỏi bàn ô: từ lúc này không ai
-	# ngoài kia thấy người này đứng đâu nữa, kể cả người đang đứng ngay tại sân.
-	if outcome.get("entered", false):
-		board.tile_at(actor.coord).remove_occupant(player_id)
-	return _rent_result(player_id, action_id, outcome)
-
-
-## Đăng ký tự kiểm tra ở lượt hiện tại. Dịch vụ miễn phí, không tiêu tốn quyết
-## định của lượt và chỉ cho đăng ký lại sau ba lượt tính từ lần gần nhất.
 func request_self_scan(player_id: String) -> Dictionary:
 	var actor := player(player_id)
 	if actor == null or not actor.is_playing():
@@ -3369,7 +2577,6 @@ func request_self_scan(player_id: String) -> Dictionary:
 			% SELF_SCAN_COST, "money": actor.money}
 
 
-## Trả kết quả yêu cầu lượt n ở đầu lượt n+1 và lưu lại trong ReportCOS.
 func _resolve_self_scans() -> void:
 	for id: String in player_order:
 		var actor: Player = players[id]
@@ -3393,91 +2600,24 @@ func _resolve_self_scans() -> void:
 			"text": message, "label": "Đã hiểu"}
 
 
-## Gói kết quả của một sự kiện nhà trọ về đúng một dạng cho giao diện đọc.
-func _rent_result(player_id: String, action_id: String,
-		outcome: Dictionary) -> Dictionary:
-	return {
-		"player": player_id,
-		"kind": "rent",
-		"ok": true,
-		"action": action_id,
-		"success": outcome.get("ok", true),
-		"entered": outcome.get("entered", false),
-		"title": outcome.get("title", ""),
-		"text": outcome.get("text", ""),
-		"turns": outcome.get("turns", 0),
-		"paid": outcome.get("paid", 0),
-	}
+func _rent_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
+	return BuildingActionDispatcher.rent_result(player_id, action_id, outcome)
 
 
-## Gói kết quả của một sự kiện bệnh viện về đúng một dạng cho giao diện đọc.
-func _hospital_result(player_id: String, action_id: String,
-		outcome: Dictionary) -> Dictionary:
-	return {
-		"player": player_id,
-		"kind": "hospital",
-		"ok": true,
-		"action": action_id,
-		"success": outcome.get("ok", true),
-		"done": outcome.get("done", false),
-		"title": outcome.get("title", ""),
-		"text": outcome.get("text", ""),
-		"fee": outcome.get("fee", 0),
-	}
+func _hospital_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
+	return BuildingActionDispatcher.hospital_result(player_id, action_id, outcome)
 
 
-## Gói kết quả của một sự kiện quán ăn về đúng một dạng cho giao diện đọc.
-func _restaurant_result(player_id: String, action_id: String,
-		outcome: Dictionary) -> Dictionary:
-	return {
-		"player": player_id,
-		"kind": "eatery",
-		"ok": true,
-		"action": action_id,
-		"success": outcome.get("ok", true),
-		"title": outcome.get("title", ""),
-		"text": outcome.get("text", ""),
-		"done": outcome.get("done", false),
-		"fired": outcome.get("fired", false),
-		"training_done": outcome.get("training_done", false),
-		"career": outcome.get("career", players[player_id].career),
-	}
+func _restaurant_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
+	return BuildingActionDispatcher.restaurant_result(player_id, action_id, outcome, players[player_id].career)
 
 
-## Gói kết quả của một sự kiện thể thao về đúng một dạng cho giao diện đọc.
 func _sports_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
-	return {
-		"player": player_id,
-		"kind": "sports",
-		"ok": true,
-		"action": action_id,
-		"success": outcome.get("ok", true),
-		"done": outcome.get("done", false),
-		"title": outcome.get("title", ""),
-		"text": outcome.get("text", ""),
-	}
+	return BuildingActionDispatcher.sports_result(player_id, action_id, outcome)
 
 
-## Gói kết quả của một sự kiện trường học về đúng một dạng cho giao diện đọc.
-##
-## `ok` ở đây nói rằng hành động đã được thực hiện, còn `success` mới là kết
-## quả của nó — trượt vòng tuyển dụng vẫn là một lượt đã diễn ra bình thường.
 func _school_result(player_id: String, action_id: String, outcome: Dictionary) -> Dictionary:
-	return {
-		"player": player_id,
-		"kind": "school",
-		"ok": true,
-		"action": action_id,
-		"success": outcome.get("ok", true),
-		"text": outcome.get("text", ""),
-		"steps": outcome.get("steps", []),
-		"reached": outcome.get("reached", -1),
-		"reason": outcome.get("reason", ""),
-		"last": outcome.get("last", false),
-		"grade": outcome.get("grade", ""),
-		"career": outcome.get("career", players[player_id].career),
-		"reputation": outcome.get("reputation", 0),
-	}
+	return BuildingActionDispatcher.school_result(player_id, action_id, outcome, players[player_id].career)
 
 
 func _is_action_open(action: Dictionary, actor: Player) -> bool:

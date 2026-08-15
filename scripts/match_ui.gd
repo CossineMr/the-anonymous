@@ -909,15 +909,7 @@ func _submit_share(pick: String) -> void:
 
 
 func _receipt_for_share(receipt_id: String) -> Dictionary:
-	for receipt: Dictionary in _viewer.receipts:
-		if receipt.get("order_id", "") != receipt_id:
-			continue
-		var ordered_id: String = receipt.get("ordered", "")
-		var sent_id: String = receipt.get("sent", "")
-		if not ordered_id.is_empty() and sent_id != ordered_id \
-				and not receipt.get("shared", false):
-			return receipt
-	return {}
+	return SocialDraftController.receipt_for_share(receipt_id, _viewer)
 
 
 ## Người đứng quầy bấm chia sẻ thông tin một thẻ đơn đang nằm trên bàn của
@@ -953,53 +945,7 @@ func _on_order_shared(scope: String, order_id: String) -> void:
 ## quầy ĐỌC ĐƯỢC — nếu COS đã nướng lệch giá hay tên món vào đơn thì câu này
 ## kể đúng cái lệch ấy, không phải sự thật đằng sau nó.
 func _order_share_text(scope: String, order_id: String) -> String:
-	match scope:
-		Readout.SCOPE_RESTAURANT:
-			for order: Dictionary in Game.restaurant_order_queue(_viewer.id):
-				if order.get("id", "") != order_id:
-					continue
-				var qty := maxi(int(order.get("qty", 1)), 1)
-				if not Cos.order_has_error(order):
-					return ""
-				return "Tại %s: đơn của một khách ẩn danh — %s ×%d — giá niêm yết %d $, khách đã trả %d $." % [
-					PhoneData.shop_name(),
-					RestaurantEvent.dish_name(order.get("dish", "")), qty,
-					int(order.get("official", 0)) * qty, int(order.get("paid", 0))]
-		Readout.SCOPE_FASTFOOD:
-			for order: Dictionary in Game.fastfood_order_queue(_viewer.id):
-				if order.get("id", "") != order_id:
-					continue
-				var names: PackedStringArray = []
-				for dish_id: String in order.get("items", []):
-					names.append(FastfoodEvent.dish_name(dish_id))
-				if not Cos.order_has_error(order):
-					return ""
-				return "Tại %s: đơn của một khách ẩn danh — %s — giá niêm yết %d $, khách đã trả %d $." % [
-					PhoneData.fast_shop_name(),
-					", ".join(names), int(order.get("total", 0)), int(order.get("paid", 0))]
-		Readout.SCOPE_TEA_STALL:
-			for order: Dictionary in Game.tea_stall_order_queue(_viewer.id):
-				if order.get("id", "") != order_id:
-					continue
-				var official := int(order.get("price", 0))
-				if not Cos.order_has_error(order):
-					return ""
-				return "Tại %s: đơn của một khách ẩn danh — %s — giá niêm yết %d $, khách đã trả %d $." % [
-					Game.catalog.building_name(TeaStallEvent.BUILDING_ID),
-					TeaStallEvent.drink_name(order.get("drink", "")),
-					official, int(order.get("paid", official))]
-		Readout.SCOPE_CAFE:
-			for order: Dictionary in Game.cafe_order_queue(_viewer.id):
-				if order.get("id", "") != order_id:
-					continue
-				var official := int(order.get("price", 0))
-				if not Cos.order_has_error(order):
-					return ""
-				return "Tại %s: đơn của một khách ẩn danh — %s — giá niêm yết %d $, khách đã trả %d $." % [
-					Game.catalog.building_name(CafeEvent.BUILDING_ID),
-					CafeEvent.drink_name(order.get("drink", "")),
-					official, int(order.get("paid", official))]
-	return ""
+	return SocialDraftController.order_share_text(scope, order_id, _viewer)
 
 
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một thẻ đơn.
@@ -1219,20 +1165,17 @@ func _newsroom_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô trường học không.
 func _at_school() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == SchoolEvent.BUILDING_ID
+	return BuildingDialogController.at_school(_viewer)
 
 
 ## Người chơi có đang đứng trên ô tòa soạn không.
 func _at_newsroom() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == NewsroomEvent.BUILDING_ID
+	return BuildingDialogController.at_newsroom(_viewer)
 
 
 ## Người chơi có đang đứng trên ô trung tâm thể thao không.
 func _at_sports() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == SportsEvent.BUILDING_ID
+	return BuildingDialogController.at_sports(_viewer)
 
 
 func _sports_rng() -> RandomNumberGenerator:
@@ -1241,8 +1184,7 @@ func _sports_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô quán ăn không.
 func _at_restaurant() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == RestaurantEvent.BUILDING_ID
+	return BuildingDialogController.at_restaurant(_viewer)
 
 
 func _restaurant_rng() -> RandomNumberGenerator:
@@ -1251,8 +1193,7 @@ func _restaurant_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô nhà hàng thức ăn nhanh không.
 func _at_fastfood() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == FastfoodEvent.BUILDING_ID
+	return BuildingDialogController.at_fastfood(_viewer)
 
 
 func _fastfood_rng() -> RandomNumberGenerator:
@@ -1261,8 +1202,7 @@ func _fastfood_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô quán nước vỉa hè không.
 func _at_tea_stall() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == TeaStallEvent.BUILDING_ID
+	return BuildingDialogController.at_tea_stall(_viewer)
 
 
 func _tea_stall_rng() -> RandomNumberGenerator:
@@ -1271,8 +1211,7 @@ func _tea_stall_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô quán cà phê không.
 func _at_cafe() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == CafeEvent.BUILDING_ID
+	return BuildingDialogController.at_cafe(_viewer)
 
 
 func _cafe_rng() -> RandomNumberGenerator:
@@ -1281,8 +1220,7 @@ func _cafe_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô bệnh viện không.
 func _at_hospital() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == HospitalEvent.BUILDING_ID
+	return BuildingDialogController.at_hospital(_viewer)
 
 
 func _hospital_rng() -> RandomNumberGenerator:
@@ -1291,8 +1229,7 @@ func _hospital_rng() -> RandomNumberGenerator:
 
 ## Người chơi có đang đứng trên ô nhà trọ không.
 func _at_rent_house() -> bool:
-	var tile := Game.board.tile_at(_viewer.coord)
-	return tile != null and tile.building_id() == RentHouseEvent.BUILDING_ID
+	return BuildingDialogController.at_rent_house(_viewer)
 
 
 func _rent_rng() -> RandomNumberGenerator:
@@ -1300,66 +1237,29 @@ func _rent_rng() -> RandomNumberGenerator:
 
 
 ## Lượt này có lời mời nào của công trình dưới chân để hiện ra hàng nút không.
-##
-## Lời mời chỉ hiện khi bảng thông tin đang tả đúng ô mình đứng: bấm sang ô khác
-## để xem là mất, bấm lại thì có lại.
 func _building_offer() -> bool:
-	if _event_dismissed or _viewer.is_busy():
-		return false
-	return (_at_school() or _at_newsroom() or _at_sports() or _at_restaurant()
-			or _at_fastfood() or _at_tea_stall() or _at_cafe() or _at_hospital()
-			or _at_rent_house()) \
-		and _pinned == _viewer.coord
+	return BuildingDialogController.building_offer(_viewer, _pinned, _event_dismissed)
 
 
 ## Lời dẫn của công trình dưới chân, hiện ở cuối bảng thông tin.
 func _building_intro() -> String:
-	if _at_newsroom():
-		return NewsroomEvent.data().get("intro", "")
-	if _at_sports():
-		return SportsEvent.data().get("intro", "")
-	if _at_restaurant():
-		return RestaurantEvent.data().get("intro", "")
-	if _at_fastfood():
-		return FastfoodEvent.data().get("intro", "")
-	if _at_tea_stall():
-		return TeaStallEvent.data().get("intro", "")
-	if _at_cafe():
-		return CafeEvent.data().get("intro", "")
-	if _at_hospital():
-		return HospitalEvent.data().get("intro", "")
-	if _at_rent_house():
-		return RentHouseEvent.data().get("intro", "")
-	return SchoolEvent.data().get("intro", "")
+	return BuildingDialogController.building_intro(_viewer)
 
 
 func _open_event(page_id: String) -> void:
 	_event_page = page_id
-	if page_id.begins_with("news_"):
-		_event.show_page(NewsroomEvent.page(page_id, _viewer, _newsroom_rng()))
-		return
-	if page_id.begins_with("sports_"):
-		_event.show_page(SportsEvent.page(page_id, _viewer, _sports_rng()))
-		return
-	if page_id.begins_with("eatery_"):
-		_event.show_page(RestaurantEvent.page(page_id, _viewer, _restaurant_rng()))
-		return
-	if page_id.begins_with("fast_"):
-		_event.show_page(FastfoodEvent.page(page_id, _viewer, _fastfood_rng()))
-		return
-	if page_id.begins_with("tea_"):
-		_event.show_page(TeaStallEvent.page(page_id, _viewer, _tea_stall_rng()))
-		return
-	if page_id.begins_with("cafe_"):
-		_event.show_page(CafeEvent.page(page_id, _viewer, _cafe_rng()))
-		return
-	if page_id.begins_with("hosp_"):
-		_event.show_page(HospitalEvent.page(page_id, _viewer, _hospital_rng()))
-		return
-	if page_id.begins_with("rent_"):
-		_event.show_page(RentHouseEvent.page(page_id, _viewer, _rent_rng(), _rent_turns))
-		return
-	_event.show_page(SchoolEvent.page(page_id, _viewer, _school_rng()))
+	var rngs := {
+		"newsroom": _newsroom_rng,
+		"sports": _sports_rng,
+		"restaurant": _restaurant_rng,
+		"fastfood": _fastfood_rng,
+		"tea_stall": _tea_stall_rng,
+		"cafe": _cafe_rng,
+		"hospital": _hospital_rng,
+		"rent": _rent_rng,
+		"school": _school_rng,
+	}
+	BuildingDialogController.open_building_event(page_id, _viewer, _event, _rent_turns, rngs)
 
 
 func _close_event() -> void:

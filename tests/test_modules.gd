@@ -8,6 +8,11 @@ func _ready() -> void:
 	_test_draft_queries()
 	_test_building_rules()
 	_test_road_modules()
+	_test_commerce_system()
+	_test_shift_system()
+	_test_building_action_dispatcher()
+	_test_life_rent_system()
+	_test_work_theme()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -67,6 +72,39 @@ func _test_road_modules() -> void:
 	_assert(RoadEventPresenter.effect_summary([
 		{"type": "modify_reputation", "amount": 5},
 	]).contains("+5"), "module trình bày phải mô tả đúng thay đổi uy tín")
+
+
+func _test_commerce_system() -> void:
+	var commerce := CommerceSystem.new()
+	commerce.set_shop_menu(["dish1", "dish2"], 1)
+	_assert(commerce.shop_menu().size() == 2, "CommerceSystem phải lưu menu quán ăn")
+	_assert(commerce.shop_slots_left() == commerce.shop_order_cap(),
+		"CommerceSystem mới khởi tạo phải còn nguyên slot đơn")
+
+
+func _test_shift_system() -> void:
+	var shifts := ShiftSystem.new()
+	var actor := Player.create("shift-test", "Shift Test", Player.NO_JOB, Vector2i.ZERO)
+	_assert(not shifts.has_work_screen(actor), "Người thất nghiệp không có màn hình làm việc")
+	actor.job = RestaurantEvent.JOB
+	_assert(shifts.has_work_screen(actor), "Nhân viên quán ăn phải có màn hình làm việc")
+
+
+func _test_building_action_dispatcher() -> void:
+	var res := BuildingActionDispatcher.sports_result("p1", "sports_leave", {"ok": true, "text": "Rời đi"})
+	_assert(res.get("kind", "") == "sports", "BuildingActionDispatcher phải format đúng kết quả thể thao")
+	_assert(res.get("ok", false), "BuildingActionDispatcher phải đánh dấu kết quả ok")
+
+
+func _test_life_rent_system() -> void:
+	_assert(LifeRentSystem.is_subsidy_round(1), "Lượt 1 phải là kỳ phát trợ cấp")
+	_assert(not LifeRentSystem.is_subsidy_round(2), "Lượt 2 không phải là kỳ phát trợ cấp")
+	_assert(LifeRentSystem.is_subsidy_round(6), "Lượt 6 phải là kỳ phát trợ cấp")
+
+
+func _test_work_theme() -> void:
+	_assert(WorkTheme.FONT_TITLE == 15, "WorkTheme phải giữ đúng cỡ chữ tiêu đề")
+	_assert(WorkTheme.FONT_BIG == 19, "WorkTheme phải giữ đúng cỡ chữ lớn")
 
 
 func _assert(condition: bool, message: String) -> void:
