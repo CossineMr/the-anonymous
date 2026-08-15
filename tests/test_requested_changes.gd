@@ -17,6 +17,8 @@ func _ready() -> void:
 	_test_flow_removes_missions_and_keeps_other_mail()
 	_test_overlay_click_closes_windows()
 	_test_event_video_layout()
+	_test_stat_blinking()
+	_test_cart_badge()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -447,6 +449,122 @@ func _test_player_reporting() -> void:
 	var targets := Game.report_targets("1")
 	_assert(targets.size() == 1 and targets[0].get("id", "") == "3",
 		"danh sách chỉ được có người khác vẫn còn trong ván")
+
+
+func _test_stat_blinking() -> void:
+	Game.start_game([
+		{"id": "p1", "name": "Người chơi kiểm thử"},
+	], 86420, 7)
+	var player: Player = Game.players["p1"]
+
+	# 1. Đói > 75
+	player.hunger = 50
+	player.thirst = 0
+	player.life = Player.LIFE_MAX
+	var vitals := VitalBars.new()
+	add_child(vitals)
+	vitals.setup(player)
+	_assert(not vitals.is_processing(), "đói <= 75 không được bật process")
+	_assert(not vitals._should_process(), "đói <= 75 không kích hoạt _should_process")
+
+	player.hunger = 76
+	vitals.refresh()
+	_assert(vitals.is_processing(), "đói > 75 phải kích hoạt process để nháy viền")
+	_assert(vitals._should_process(), "đói > 75 phải thỏa mãn _should_process")
+
+	vitals._process(VitalBars.EASE_SECONDS + 0.1)
+	_assert(vitals.is_processing(), "đói vẫn > 75 sau khi trôi xong vẫn phải tiếp tục nháy")
+
+	player.hunger = 70
+	vitals.refresh()
+	vitals._process(VitalBars.EASE_SECONDS + 0.1)
+	_assert(not vitals.is_processing(), "đói <= 75 và trôi xong phải tắt process")
+	_assert(not vitals._should_process(), "đói <= 75 không còn thỏa mãn _should_process")
+
+	# 2. Khát > 75
+	player.thirst = 80
+	vitals.refresh()
+	_assert(vitals.is_processing(), "khát > 75 phải kích hoạt process để nháy viền")
+	_assert(vitals._should_process(), "khát > 75 phải thỏa mãn _should_process")
+
+	player.thirst = 75
+	vitals.refresh()
+	vitals._process(VitalBars.EASE_SECONDS + 0.1)
+	_assert(not vitals.is_processing(), "khát <= 75 và trôi xong phải tắt process")
+
+	# 3. Mất tim trong 3s
+	player.life = 200
+	vitals.refresh()
+	_assert(vitals._heart_blink_timer == VitalBars.HEART_BLINK_DURATION,
+		"mất tim phải kích hoạt timer đúng 3 giây")
+	_assert(vitals.is_processing(), "mất tim phải bật process")
+
+	vitals._process(1.5)
+	_assert(is_equal_approx(vitals._heart_blink_timer, 1.5), "sau 1.5s timer phải còn đúng 1.5s")
+	_assert(vitals.is_processing(), "trong 3s mất tim process vẫn phải chạy")
+
+	vitals._process(1.6)
+	_assert(vitals._heart_blink_timer == 0.0, "hết 3s timer phải về 0")
+	_assert(not vitals.is_processing(), "hết 3s nháy tim process phải tắt")
+	vitals.free()
+
+	# 4. Uy tín < 25
+	player.reputation = 50
+	var wallet := WalletRow.new()
+	add_child(wallet)
+	wallet.setup(player)
+	_assert(not wallet.is_processing(), "uy tín >= 25 không được bật process")
+
+	player.reputation = 20
+	wallet.refresh()
+	_assert(wallet.is_processing(), "uy tín < 25 phải bật process để nháy viền")
+	_assert(wallet._should_process(), "uy tín < 25 phải thỏa mãn _should_process")
+
+	player.reputation = 30
+	wallet.refresh()
+	wallet._process(0.016)
+	_assert(not wallet.is_processing(), "uy tín >= 25 phải tắt nháy và tắt process")
+	_assert(not wallet._should_process(), "uy tín >= 25 không còn thỏa mãn _should_process")
+	wallet.free()
+
+
+func _test_cart_badge() -> void:
+	var food := PhoneFood.new()
+	add_child(food)
+	food.cart = {}
+
+	# 1. Giỏ hàng trống
+	var tabs_empty: HBoxContainer = food._tabs()
+	var cart_btn_empty := tabs_empty.get_child(1) as Button
+	_assert(cart_btn_empty != null and cart_btn_empty.text == "Giỏ hàng",
+		"giỏ hàng trống phải hiện chữ 'Giỏ hàng'")
+	_assert(cart_btn_empty.find_child("CartCountBadge", true, false) == null,
+		"giỏ hàng trống không được có badge")
+	tabs_empty.free()
+
+	# 2. Giỏ có 1 món
+	food.cart = {"dish_1": 1}
+	var tabs_one: HBoxContainer = food._tabs()
+	var cart_btn_one := tabs_one.get_child(1) as Button
+	_assert(cart_btn_one != null and cart_btn_one.text == "",
+		"khi có badge button.text phải để rỗng")
+	var badge_one := cart_btn_one.find_child("CartCountBadge", true, false) as Label
+	_assert(badge_one != null and badge_one.text == "1",
+		"giỏ có 1 món phải có badge hiển thị 1")
+	var style_one := badge_one.get_theme_stylebox("normal") as StyleBoxFlat
+	_assert(style_one != null and style_one.bg_color == Color("#e0574f"),
+		"badge giỏ hàng phải có nền đỏ #e0574f")
+	tabs_one.free()
+
+	# 3. Giỏ có nhiều món
+	food.cart = {"dish_1": 2, "dish_2": 3}
+	var tabs_multi: HBoxContainer = food._tabs()
+	var cart_btn_multi := tabs_multi.get_child(1) as Button
+	var badge_multi := cart_btn_multi.find_child("CartCountBadge", true, false) as Label
+	_assert(badge_multi != null and badge_multi.text == "5",
+		"badge phải hiển thị tổng số lượng 5")
+	tabs_multi.free()
+	food.free()
 
 
 func _assert(condition: bool, message: String) -> void:

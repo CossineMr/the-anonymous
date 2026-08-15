@@ -131,16 +131,51 @@ func _tabs() -> HBoxContainer:
 	row.add_theme_constant_override("separation", 4)
 	for entry: Array in [
 			[TAB_MENU, tr("Thực đơn")],
-			[TAB_CART, tr("Giỏ hàng (%d)") % _cart_count()],
+			[TAB_CART, tr("Giỏ hàng")],
 			[TAB_ORDERS, tr("Đơn đã đặt")]]:
+		var id: String = entry[0]
 		var button := Button.new()
-		button.text = I18n.text(entry[1])
 		button.toggle_mode = true
-		button.button_pressed = _tab == entry[0]
+		button.button_pressed = _tab == id
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 11)
-		var id: String = entry[0]
 		button.pressed.connect(func() -> void: _switch.call_deferred(id))
+
+		if id == TAB_CART and _cart_count() > 0:
+			button.text = ""
+			var hbox := HBoxContainer.new()
+			hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+			hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			hbox.add_theme_constant_override("separation", 4)
+
+			var title_label := Label.new()
+			title_label.text = I18n.text(entry[1])
+			title_label.add_theme_font_size_override("font_size", 11)
+			hbox.add_child(title_label)
+
+			var count_badge := Label.new()
+			count_badge.name = "CartCountBadge"
+			count_badge.text = str(_cart_count())
+			count_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			count_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			count_badge.add_theme_font_size_override("font_size", 10)
+			count_badge.add_theme_color_override("font_color", Color("#ffffff"))
+
+			var badge_style := StyleBoxFlat.new()
+			badge_style.bg_color = Color("#e0574f")
+			badge_style.set_corner_radius_all(6)
+			badge_style.content_margin_left = 5
+			badge_style.content_margin_right = 5
+			badge_style.content_margin_top = 1
+			badge_style.content_margin_bottom = 1
+			count_badge.add_theme_stylebox_override("normal", badge_style)
+
+			hbox.add_child(count_badge)
+			button.add_child(hbox)
+		else:
+			button.text = I18n.text(entry[1])
+
 		row.add_child(button)
 	return row
 

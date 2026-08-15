@@ -13,11 +13,13 @@ func _ready() -> void:
 	_test_building_action_dispatcher()
 	_test_life_rent_system()
 	_test_work_theme()
+	await _test_game_loader()
 	if _failed:
 		get_tree().quit(1)
 	else:
 		print("MODULE_TESTS_OK")
 		get_tree().quit(0)
+
 
 
 func _test_protocol_and_economy() -> void:
@@ -107,8 +109,19 @@ func _test_work_theme() -> void:
 	_assert(WorkTheme.FONT_BIG == 19, "WorkTheme phải giữ đúng cỡ chữ lớn")
 
 
+func _test_game_loader() -> void:
+	var loader := GameLoader.new()
+	_assert(loader.progress == 0.0, "GameLoader ban đầu phải có tiến độ 0.0")
+	var completed := false
+	loader.load_completed.connect(func() -> void: completed = true)
+	await loader.load_all_async(get_tree(), [{"id": "1", "name": "Test"}], 12345)
+	_assert(completed, "GameLoader phải hoàn thành nạp tài nguyên")
+	_assert(loader.progress == 1.0, "GameLoader sau khi xong phải đạt 1.0")
+
+
 func _assert(condition: bool, message: String) -> void:
 	if condition:
 		return
 	_failed = true
 	push_error("MODULE TEST FAILED: %s" % message)
+

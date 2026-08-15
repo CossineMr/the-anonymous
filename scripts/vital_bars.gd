@@ -36,6 +36,15 @@ const FLOOR_COLOR := Color("#6b542c")
 const LABEL_COLOR := Color("#9aa0aa")
 const CRITICAL_COLOR := Color("#e0574f")
 
+## Ngưỡng cảnh báo bắt đầu nháy đỏ nhạt cho thanh đói và thanh khát (> 75 điểm).
+const VITAL_ALERT_THRESHOLD := 75
+
+## Thời gian nháy đỏ nhạt viền khi mất tim (3 giây).
+const HEART_BLINK_DURATION := 3.0
+
+## Tốc độ nhịp nháy viền đỏ nhạt.
+const BLINK_SPEED := 0.008
+
 const ICON_SIZE := 15.0
 const ICON_GAP := 6.0
 ## Đủ chỗ cho nhãn dài nhất của cả hai ngôn ngữ ("Hunger") và cho "100/100".
@@ -78,19 +87,38 @@ var _from_thirst: float = 0.0
 var _from_life: float = 0.0
 var _elapsed: float = 0.0
 
+## Điểm mạng ở lần làm mới trước để phát hiện mỗi khi bị mất tim / trừ mạng.
+var _last_life: int = Player.LIFE_MAX
+
+## Thời gian còn lại của hiệu ứng nháy đỏ nhạt viền sau khi mất tim (tính bằng giây).
+var _heart_blink_timer: float = 0.0
+
 
 func setup(player_: Player) -> void:
 	player = player_
 	custom_minimum_size = Vector2(0.0, ROW_HEIGHT * 3.0 + ROW_GAP * 2.0)
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	# Vào ván là ba hàng đã đúng mức của nhân vật, không trôi từ đâu tới. Phải tắt
-	# hẳn `_process`: Godot bật sẵn nó cho mọi nút có `_process()`, nên không tắt
-	# thì khung hình đầu tiên đã kéo cả ba hàng từ số 0 bò lên.
-	set_process(false)
 	_shown_hunger = float(player_.hunger) if player_ != null else 0.0
 	_shown_thirst = float(player_.thirst) if player_ != null else 0.0
 	_shown_life = float(player_.life) if player_ != null else float(Player.LIFE_MAX)
+	_from_hunger = _shown_hunger
+	_from_thirst = _shown_thirst
+	_from_life = _shown_life
+	_last_life = player_.life if player_ != null else Player.LIFE_MAX
+	_heart_blink_timer = 0.0
+	_elapsed = EASE_SECONDS
+	set_process(_should_process())
 	refresh()
+
+
+func _should_process() -> bool:
+	if player == null:
+		return false
+	var easing := _elapsed < EASE_SECONDS
+	var hunger_alert := player.hunger > VITAL_ALERT_THRESHOLD or _shown_hunger > float(VITAL_ALERT_THRESHOLD)
+	var thirst_alert := player.thirst > VITAL_ALERT_THRESHOLD or _shown_thirst > float(VITAL_ALERT_THRESHOLD)
+	var heart_alert := _heart_blink_timer > 0.0
+	return easing or hunger_alert or thirst_alert or heart_alert
 
 
 ## Đọc lại số liệu từ nhân vật. Gọi sau mỗi lần thế giới đổi.
@@ -99,29 +127,41 @@ func setup(player_: Player) -> void:
 ## mức giữa chừng một nhịp cũ cũng không làm thanh giật về đâu cả.
 func refresh() -> void:
 	_refresh_tooltip()
-	if player != null and (not is_equal_approx(_shown_hunger, float(player.hunger))
-			or not is_equal_approx(_shown_thirst, float(player.thirst))
-			or not is_equal_approx(_shown_life, float(player.life))):
-		_from_hunger = _shown_hunger
-		_from_thirst = _shown_thirst
-		_from_life = _shown_life
-		_elapsed = 0.0
+	if player != null:
+		if player.life < _last_life:
+			_heart_blink_timer = HEART_BLINK_DURATION
+		_last_life = player.life
+		if (not is_equal_approx(_shown_hunger, float(player.hunger))
+				or not is_equal_approx(_shown_thirst, float(player.thirst))
+				or not is_equal_approx(_shown_life, float(player.life))):
+			_from_hunger = _shown_hunger
+			_from_thirst = _shown_thirst
+			_from_life = _shown_life
+			_elapsed = 0.0
+	if _should_process():
 		set_process(true)
 	queue_redraw()
 
 
-## Kéo mức đang vẽ về phía mức thật, xong đúng sau EASE_SECONDS giây rồi thôi.
+## Kéo mức đang vẽ về phía mức thật và cập nhật nhịp nháy cảnh báo.
 func _process(delta: float) -> void:
 	if player == null:
 		set_process(false)
 		return
-	_elapsed += delta
-	var t := clampf(_elapsed / EASE_SECONDS, 0.0, 1.0)
-	var eased := 1.0 - pow(1.0 - t, EASE_CURVE)
-	_shown_hunger = lerpf(_from_hunger, float(player.hunger), eased)
-	_shown_thirst = lerpf(_from_thirst, float(player.thirst), eased)
-	_shown_life = lerpf(_from_life, float(player.life), eased)
-	if t >= 1.0:
+	if _elapsed < EASE_SECONDS:
+		_elapsed += delta
+		var t := clampf(_elapsed / EASE_SECONDS, 0.0, 1.0)
+		var eased := 1.0 - pow(1.0 - t, EASE_CURVE)
+		_shown_hunger = lerpf(_from_hunger, float(player.hunger), eased)
+		_shown_thirst = lerpf(_from_thirst, float(player.thirst), eased)
+		_shown_life = lerpf(_from_life, float(player.life), eased)
+		if t >= 1.0:
+			_shown_hunger = float(player.hunger)
+			_shown_thirst = float(player.thirst)
+			_shown_life = float(player.life)
+	if _heart_blink_timer > 0.0:
+		_heart_blink_timer = maxf(_heart_blink_timer - delta, 0.0)
+	if not _should_process():
 		set_process(false)
 	queue_redraw()
 
@@ -171,6 +211,12 @@ func _draw_hearts(y: float) -> void:
 
 	var heart_x := label_x + LABEL_WIDTH
 	var heart_top := y + (ROW_HEIGHT - HEART_SIZE) * 0.5
+	var heart_total_width := float(Player.HEARTS) * (HEART_SIZE + HEART_GAP) - HEART_GAP
+	if _heart_blink_timer > 0.0:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * BLINK_SPEED)
+		var blink_rect := Rect2(heart_x - 3.0, heart_top - 2.0, heart_total_width + 6.0, HEART_SIZE + 4.0)
+		_draw_blink_box(blink_rect, pulse, 3)
+
 	for i in Player.HEARTS:
 		var box := Rect2(heart_x + float(i) * (HEART_SIZE + HEART_GAP), heart_top,
 			HEART_SIZE, HEART_SIZE)
@@ -226,6 +272,12 @@ func _draw_row(y: float, icon: String, label: String, value: float, floor_value:
 	var bar_x := label_x + LABEL_WIDTH
 	var bar_width := maxf(size.x - VALUE_WIDTH - bar_x, 20.0)
 	var bar_top := y + (ROW_HEIGHT - BAR_HEIGHT) * 0.5
+
+	if shown > VITAL_ALERT_THRESHOLD:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * BLINK_SPEED)
+		var blink_rect := Rect2(bar_x - 3.0, bar_top - 2.0, bar_width + 5.0, BAR_HEIGHT + 4.0)
+		_draw_blink_box(blink_rect, pulse, 3)
+
 	var step := (bar_width + SEGMENT_GAP) / float(SEGMENTS)
 	var per_cell := float(player.vital_limit) / float(SEGMENTS)
 	for i in SEGMENTS:
@@ -239,6 +291,16 @@ func _draw_row(y: float, icon: String, label: String, value: float, floor_value:
 	draw_string(font, Vector2(size.x - VALUE_WIDTH, baseline),
 		"%d/%d" % [shown, player.vital_limit],
 		HORIZONTAL_ALIGNMENT_RIGHT, VALUE_WIDTH, FONT_SIZE, label_color)
+
+
+## Vẽ viền nháy đỏ nhạt bo góc và ánh nền nhẹ cảnh báo
+func _draw_blink_box(rect: Rect2, pulse: float, radius: int = 3) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.95, 0.25, 0.25, 0.04 + 0.08 * pulse)
+	box.border_color = Color(0.95, 0.35, 0.35, 0.30 + 0.60 * pulse)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(radius)
+	box.draw(get_canvas_item(), rect)
 
 
 ## Tô khoảng điểm `from`..`to` vào một ô vuông đại diện cho khoảng

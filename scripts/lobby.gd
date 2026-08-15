@@ -13,6 +13,8 @@ signal roster_changed(roster: Array)
 signal departed_changed(departed: Array)
 signal connection_failed(reason: String)
 signal disconnected()
+signal match_preparing(seed_value: int, roster: Array)
+signal ready_peers_changed(ready_peers: Array)
 signal match_started()
 
 ## Quyết định bị từ chối, kèm lời giải thích để đưa lại cho người chơi.
@@ -47,6 +49,10 @@ var is_host: bool = false
 
 ## Hạt giống bản đồ của ván đang chơi, do chủ phòng phát ra.
 var match_seed: int = 0
+
+## Danh sách peer id của các người chơi đã tải xong tài nguyên trước trận đấu.
+var ready_peers: Array = []
+var is_loading: bool = false
 
 var in_match: bool = false
 var planning_left: float = 0.0
@@ -196,6 +202,8 @@ func leave() -> void:
 	_online = false
 	roster.clear()
 	departed.clear()
+	ready_peers.clear()
+	is_loading = false
 	room_code = ""
 	is_host = false
 	match_seed = 0
@@ -216,14 +224,46 @@ func leave_match() -> void:
 	leave()
 
 
-## Chủ phòng bấm bắt đầu: chốt hạt giống rồi phát cho mọi máy.
+## Chủ phòng bấm bắt đầu: chốt hạt giống rồi phát lệnh chuẩn bị/tải tài nguyên cho mọi máy.
 func start_match() -> void:
 	if not is_authority():
 		return
+	ready_peers.clear()
 	var seed_value := int(Time.get_unix_time_from_system() * 1000.0) & 0x7FFFFFFF
 	if is_online():
-		_begin_match.rpc(seed_value, roster)
-	_begin_match(seed_value, roster)
+		_prepare_match.rpc(seed_value, roster)
+	_prepare_match(seed_value, roster)
+
+
+## Máy cục bộ báo cáo đã tải xong toàn bộ thành phần.
+func report_local_ready() -> void:
+	var id := local_player_id()
+	if is_authority():
+		_add_ready_peer(id)
+	elif is_online():
+		_report_ready.rpc_id(1, id)
+
+
+func _add_ready_peer(peer_id: String) -> void:
+	if not ready_peers.has(peer_id):
+		ready_peers.append(peer_id)
+	if is_online():
+		_sync_ready_peers.rpc(ready_peers)
+	_sync_ready_peers(ready_peers)
+	_check_all_ready()
+
+
+func _check_all_ready() -> void:
+	if not is_authority() or not is_loading:
+		return
+	for entry: Dictionary in roster:
+		var id: String = entry.get("id", "")
+		if not ready_peers.has(id) and not departed.has(id):
+			return
+	is_loading = false
+	if is_online():
+		_all_peers_ready.rpc()
+	_all_peers_ready()
 
 
 # --- Vòng lặp lượt --------------------------------------------------------
@@ -470,10 +510,15 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		if roster[i]["id"] == str(peer_id):
 			roster.remove_at(i)
 			break
+	ready_peers.erase(str(peer_id))
 	_sync_roster.rpc(roster)
 	roster_changed.emit(roster)
-	# Người rời đi không còn phải chờ nữa.
-	if in_match:
+	if is_loading:
+		if is_online():
+			_sync_ready_peers.rpc(ready_peers)
+		_sync_ready_peers(ready_peers)
+		_check_all_ready()
+	elif in_match:
 		_check_round_end()
 
 
@@ -530,12 +575,36 @@ func _sync_departed(new_departed: Array) -> void:
 	departed_changed.emit(departed)
 
 
-## Máy chủ phát lệnh bắt đầu ván kèm hạt giống dùng chung.
+## Máy chủ phát lệnh chuẩn bị và tải tài nguyên trước trận đấu.
 @rpc("authority", "call_remote", "reliable")
-func _begin_match(seed_value: int, final_roster: Array) -> void:
+func _prepare_match(seed_value: int, final_roster: Array) -> void:
 	roster = final_roster
 	match_seed = seed_value
-	Game.start_game(roster, seed_value)
+	ready_peers.clear()
+	is_loading = true
+	in_match = false
+	match_preparing.emit(seed_value, roster)
+
+
+## Client báo cáo cho chủ phòng rằng mình đã tải xong tài nguyên.
+@rpc("any_peer", "call_remote", "reliable")
+func _report_ready(peer_id: String) -> void:
+	if not is_host:
+		return
+	_add_ready_peer(peer_id)
+
+
+## Máy chủ phát danh sách người chơi đã tải xong.
+@rpc("authority", "call_remote", "reliable")
+func _sync_ready_peers(new_ready: Array) -> void:
+	ready_peers = new_ready
+	ready_peers_changed.emit(ready_peers)
+
+
+## Tất cả người chơi đã tải xong, chuyển vào ván chơi chính.
+@rpc("authority", "call_remote", "reliable")
+func _all_peers_ready() -> void:
+	is_loading = false
 	in_match = true
 	planning_left = PLANNING_SECONDS
 	match_started.emit()

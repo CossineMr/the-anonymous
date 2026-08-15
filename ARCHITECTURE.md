@@ -34,6 +34,7 @@ năng đó, thay vì cùng chạm vào `game_state.gd` hoặc `match_ui.gd`.
 | `RoadRoutePolicy` | Hiệu ứng di chuyển, cắt lộ trình bởi hiểm họa |
 | `RoadEventPresenter` | Chuyển effect/action biến cố thành nội dung UI |
 | `MatchDraftQueries` | Đọc bản nháp đơn hàng, bài đăng, thư và nhiệm vụ |
+| `GameLoader` | Tải trước toàn bộ tài nguyên, sinh thế giới và đồng bộ tiến độ nạp game |
 
 ## Sub-Controllers & UI Helpers
 

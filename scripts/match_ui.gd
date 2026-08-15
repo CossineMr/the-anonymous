@@ -103,6 +103,11 @@ var _leave_confirm: ConfirmWindow
 @onready var _event: EventWindow = %EventWindow
 @onready var _phone: PhoneUI = %Phone
 @onready var _pocket: PocketBar = %Pocket
+@onready var _countdown_overlay: Control = %CountdownOverlay
+@onready var _countdown_dim: ColorRect = %CountdownDim
+@onready var _countdown_label: Label = %CountdownLabel
+@onready var _countdown_subtitle: Label = %CountdownSubtitle
+
 
 ## Bảng nhiệm vụ, dựng bằng mã và đặt lên trên cùng: nó là một cửa sổ bật ra,
 ## không phải một mảng của bàn đấu, nên nó phải nằm trên cả điện thoại lẫn hàng
@@ -206,7 +211,6 @@ var _countdown_round: int = -1
 
 
 func _ready() -> void:
-	Music.play_match()
 	# Chạy thẳng scene này (F6) mà chưa qua sảnh chờ thì dựng tạm một ván bốn
 	# người trên bản đồ 15x15 để xem thử. Hạt giống bốc theo đồng hồ giống hệt
 	# lúc chủ phòng mở ván thật, nếu không thì chạy thử lần nào cũng ra đúng một
@@ -318,6 +322,60 @@ func _ready() -> void:
 	# Gắn sau cùng để không sót nút nào dựng ngay trong _ready(); nút dựng
 	# thêm sau đó (hàng nút hành động của lượt...) vẫn được Sfx tự theo dõi.
 	Sfx.attach_presses(self)
+
+	_start_game_countdown()
+
+
+func _start_game_countdown() -> void:
+	if _countdown_overlay == null:
+		Music.play_match()
+		return
+
+	# Tạm dừng đồng hồ suy nghĩ và giữ nguyên planning_left ở 60s
+	Lobby.in_match = false
+	Lobby.planning_left = Lobby.PLANNING_SECONDS
+
+	_countdown_overlay.show()
+	_countdown_overlay.modulate.a = 1.0
+	_countdown_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_countdown_dim.color = Color(0.04, 0.04, 0.05, 0.82)
+	_countdown_subtitle.text = tr("TRÒ CHƠI SẮP BẮT ĐẦU")
+	_countdown_subtitle.show()
+
+	# Đếm 3 -> 2 -> 1
+	for count in [3, 2, 1]:
+		_countdown_label.text = str(count)
+		_countdown_label.add_theme_color_override("font_color", Color("#f0c773"))
+		_countdown_label.pivot_offset = _countdown_label.size / 2.0
+		_countdown_label.scale = Vector2(1.35, 1.35)
+		var tween := create_tween()
+		tween.tween_property(_countdown_label, "scale", Vector2(1.0, 1.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Sfx.play_press()
+		await get_tree().create_timer(1.0).timeout
+
+	# BẮT ĐẦU!
+	_countdown_label.text = tr("BẮT ĐẦU!")
+	_countdown_label.add_theme_color_override("font_color", Color("#a6e3a1"))
+	_countdown_subtitle.hide()
+	_countdown_label.pivot_offset = _countdown_label.size / 2.0
+	_countdown_label.scale = Vector2(1.45, 1.45)
+	var tween_start := create_tween()
+	tween_start.tween_property(_countdown_label, "scale", Vector2(1.0, 1.0), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sfx.play_notify()
+	await get_tree().create_timer(0.6).timeout
+
+	# Mờ dần lớp phủ
+	var fade_tween := create_tween()
+	fade_tween.tween_property(_countdown_overlay, "modulate:a", 0.0, 0.4)
+	await fade_tween.finished
+
+	_countdown_overlay.hide()
+	_countdown_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Mở lượt và phát nhạc
+	Lobby.in_match = true
+	Lobby.planning_left = Lobby.PLANNING_SECONDS
+	Music.play_match()
 
 
 func _exit_tree() -> void:
