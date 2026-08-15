@@ -278,6 +278,7 @@ func _ready() -> void:
 	_missions.answered.connect(_on_mission_answered)
 	_missions.shared.connect(_on_mission_shared)
 	_missions.closed.connect(_refresh)
+	_missions.seen_changed.connect(_refresh_board_button)
 	add_child(_missions)
 
 	_work.shift_reported.connect(_on_shift_reported)
@@ -2706,9 +2707,25 @@ func _rebuild_actions() -> void:
 		clear.pressed.connect(func() -> void: _set_path([]))
 		column.add_child(clear)
 
-	# Hàng nút tương tác của công trình tạm thời chưa dựng: phần hành động tại
-	# công trình còn đang chờ thiết kế. Dữ liệu và khâu kiểm tra hợp lệ vẫn giữ
-	# nguyên trong Game.observe()/validate(), chỉ chưa có nút để bấm.
+	# Nút hành động khả dụng tại ô (như Phát tán thông tin của COS)
+	if _pinned == _viewer.coord and _path.is_empty():
+		var avail_actions: Array = Game.available_actions(_viewer.id)
+		for act: Dictionary in avail_actions:
+			var act_id: String = act.get("id", "")
+			var act_name: String = act.get("label", act.get("name", "Hành động"))
+			var act_desc: String = act.get("desc", "")
+			var act_btn := ActionButton.make(
+				"shield" if act_id == "cos_spread" else "action",
+				act_name,
+				act_desc,
+				Color("#d59a55") if act_id == "cos_spread" else ActionButton.CONFIRM
+			)
+			act_btn.pressed.connect(func() -> void:
+				_board_view.show_path([])
+				_path.clear()
+				_submit(_with_orders(TurnIntent.interact(act_id)))
+			)
+			column.add_child(act_btn)
 
 	var end_button := ActionButton.make("hourglass", "Kết thúc lượt",
 		"Kết thúc lượt và đứng yên tại chỗ." if _path.is_empty()
@@ -3102,6 +3119,7 @@ func _refresh_board_button() -> void:
 	# Có việc sắp hết hạn thì cả cái nút chuyển sang màu cảnh báo.
 	_board_button.modulate = Color("#e0b877") \
 		if not Missions.urgent(_viewer, Game.round_number).is_empty() else Color.WHITE
+	_board_button.queue_redraw()
 
 
 ## Bật tắt tạm dừng rồi vẽ lại: dòng trạng thái phải nói rõ ván đang đứng.

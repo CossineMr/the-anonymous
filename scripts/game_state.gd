@@ -745,10 +745,18 @@ func available_actions(player_id: String) -> Array:
 	# trên đó lúc mất trái tim cuối cùng.
 	if actor == null or actor.is_dead():
 		return []
+	var result: Array = []
+	if CosRecruitment.has_propaganda_at(actor, actor.coord):
+		result.append({
+			"id": "cos_spread",
+			"name": "Phát tán thông tin",
+			"label": "Phát tán thông tin",
+			"cost": 0,
+			"desc": "Đưa tài liệu mật của COS vào ô này để gieo rắc tin đồn.",
+		})
 	var tile := board.tile_at(actor.coord)
 	if tile == null or not tile.is_building():
-		return []
-	var result: Array = []
+		return result
 	for action: Dictionary in catalog.building_actions(tile.building_id()):
 		if _is_action_open(action, actor):
 			result.append(action)
@@ -940,6 +948,8 @@ func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
 		var mission := Missions.find(actor, mission_id)
 		if mission == null or mission.bubble_shared:
 			return {"ok": false, "reason": "Nhiệm vụ này đã được chia sẻ lên BUBBLE."}
+		if mission.source == "cos_propaganda" or mission.source.begins_with("cos_") or mission.id.begins_with("cos_"):
+			return {"ok": false, "reason": "Nhiệm vụ bí mật của COS không thể chia sẻ lên BUBBLE."}
 		# Nội dung nhiệm vụ do trạng thái thật của máy chủ dựng, không tin bản tóm
 		# tắt cũ hoặc thiếu trường do máy khách gửi lên.
 		checked_entry = entry.duplicate(true)
@@ -1119,7 +1129,7 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 	if not phone_check["ok"]:
 		return phone_check
 	if not actor.pending_road_event.is_empty():
-		if intent.kind != TurnIntent.Kind.ACTION or not road_events.is_road_action(intent.action_id):
+		if intent.kind != TurnIntent.Kind.ACTION or (not road_events.is_road_action(intent.action_id) and not intent.action_id.begins_with("cos_choice_")):
 			return {"ok": false, "reason": "Bạn cần xử lý biến cố đang diễn ra trước."}
 		var action_check := road_events.check_action(actor, intent.action_id)
 		if not action_check.get("ok", false):
@@ -1177,8 +1187,12 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			return {"ok": true, "reason": ""}
 
 		TurnIntent.Kind.ACTION:
-			if road_events.is_road_action(intent.action_id):
+			if road_events.is_road_action(intent.action_id) or intent.action_id.begins_with("cos_choice_"):
 				return road_events.check_action(actor, intent.action_id)
+			if intent.action_id == "cos_spread":
+				if not CosRecruitment.has_propaganda_at(actor, actor.coord):
+					return {"ok": false, "reason": "Bạn không có nhiệm vụ tuyên truyền nào tại ô này."}
+				return {"ok": true, "reason": ""}
 			# Đang bận thì chỉ còn giải quyết được đúng việc mình đang làm.
 			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH \
 					and intent.action_id != RestaurantEvent.ACT_SHIFT \
@@ -1846,7 +1860,13 @@ func _reply_mail(player_id: String, entry: Dictionary) -> Dictionary:
 				text = "Bạn đã gia nhập COS. Kể từ lúc này, bạn là một thành viên phe Đen và sẽ nhận trợ cấp 120$/lượt."
 			else:
 				actor.add_flag("FLAG_COS_RECRUITING")
-				text = "Lời mời đã được chấp nhận. Vui lòng chờ hệ thống liên lạc lại để thực hiện quy trình tuyển dụng."
+				CosRecruitment.start_propaganda_mission(
+					actor, board, round_number,
+					event_rng("cos:recruitment", actor.id),
+					world.date_text(),
+					personal_stamp(actor.id, "mail:cos_doc")
+				)
+				text = "Lời mời đã được chấp nhận. COS đã gửi tài liệu mật giao nhiệm vụ đầu tiên vào hộp thư của bạn."
 		var letter := Inbox.find(actor, letter_id)
 		if not letter.is_empty():
 			letter["read"] = true
@@ -2422,16 +2442,26 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 			"ok": false,
 			"text": "%s không thực hiện được: %s" % [actor.display_name, recheck["reason"]],
 		}
-	if road_events.is_road_action(action_id):
+	if road_events.is_road_action(action_id) or action_id.begins_with("cos_choice_"):
 		var road_result := road_events.resolve_action(actor, action_id, board, feed,
 			round_number, match_seed)
 		if road_result.get("task_created", false):
 			mission_arrivals[player_id] = int(mission_arrivals.get(player_id, 0)) + 1
+		var planter_id: String = road_result.get("planter_id", "")
+		if not planter_id.is_empty() and planter_id != player_id:
+			var place_name: String = road_result.get("place_name", "Khu vực")
+			round_notices[planter_id] = {
+				"title": "Chiến dịch Tuyên truyền",
+				"text": "Có người vừa tiếp nhận tin đồn bạn đã phát tán tại %s!" % place_name,
+				"label": "Đã hiểu",
+			}
 		# Lựa chọn giữa các hành động đề xuất của biến cố cũng là một chuyện đã
 		# trải qua, nên phải vào nhật ký để người chơi kể lại được lên BUBBLE.
 		if road_result.get("ok", false):
 			var event_name: String = road_events.event_definition(
 				road_result.get("event_id", "")).get("name", "Biến cố")
+			if road_result.get("event_id", "") == "cos_rumor":
+				event_name = "Tin đồn"
 			actor.remember({
 				"date": world.date_text(),
 				"time": personal_stamp(player_id, "biencco:%s" % action_id),
@@ -2441,6 +2471,23 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 			})
 		return road_result
 	var tile := board.tile_at(actor.coord)
+	if action_id == "cos_spread":
+		var spread_res := CosRecruitment.execute_spread(actor, tile, round_number)
+		if spread_res.get("ok", false):
+			actor.remember({
+				"date": world.date_text(),
+				"time": personal_stamp(player_id, "viec:cos_spread"),
+				"coord": actor.coord,
+				"kind": LOG_EVENT,
+				"text": spread_res.get("text", ""),
+			})
+		return {
+			"player": player_id,
+			"kind": "action",
+			"ok": spread_res.get("ok", false),
+			"action": action_id,
+			"text": spread_res.get("text", spread_res.get("reason", "")),
+		}
 	# Việc đã làm ở đây thành một mẩu ký ức của ô này, chờ lúc rời đi mới chép
 	# vào nhật ký cùng với toạ độ.
 	actor.note_here({

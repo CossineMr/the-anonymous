@@ -112,15 +112,18 @@ static func mark_collaborator(actor: Player) -> void:
 	if actor == null:
 		return
 	# Đen là đã hợp tác với COS, do đó đương nhiên cũng đang mang COS.
-	infect(actor, Game.round_number)
 	if not actor.flags.has(FLAG_COLLABORATOR):
 		actor.flags.append(FLAG_COLLABORATOR)
+	if actor.phone != null and actor.phone.cos_since <= 0:
+		actor.phone.cos_since = maxi(Game.round_number, 1)
 
 
 ## Gieo COS vào máy của người này. Đã nhiễm rồi thì không ghi đè, để cái mốc lượt
-## nhiễm vẫn là lần đầu tiên.
+## nhiễm vẫn là lần đầu tiên. Người đang trong quy trình tuyển dụng không bị nhiễm.
 static func infect(actor: Player, round_number: int) -> void:
 	if actor == null or actor.phone == null or actor.phone.cos_since > 0:
+		return
+	if CosRecruitment.is_in_recruitment(actor):
 		return
 	actor.phone.cos_since = maxi(round_number, 1)
 

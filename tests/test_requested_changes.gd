@@ -213,7 +213,7 @@ func _test_anonymous_filter() -> void:
 		{"id": "anon", "anonymous": true},
 	])
 	var social := PhoneSocial.new()
-	social.bubble_filter = PhoneSocial.BUBBLE_ANONYMOUS
+	social.bubble_filters = [PhoneSocial.BUBBLE_ANONYMOUS]
 	var filtered := social._filtered_bubble_feed()
 	_assert(filtered.size() == 1 and filtered[0].get("id", "") == "anon",
 		"tag Anonymous phải chỉ giữ bài đăng ẩn danh")
@@ -251,7 +251,7 @@ func _test_bubble_badge_and_player_filter() -> void:
 		"người viết tự động tính là đã đọc bài của mình")
 
 	var phone := PhoneUI.new()
-	phone.setup(reader)
+	phone.player = reader
 	_assert(phone.bubble_waiting_count() == 2,
 		"PhoneUI phải tính đúng số badge cho BUBBLE")
 
@@ -260,20 +260,20 @@ func _test_bubble_badge_and_player_filter() -> void:
 	social.setup(reader)
 
 	# Kiểm tra các bộ lọc
-	social.bubble_filter = PhoneSocial.BUBBLE_ALL
+	social.bubble_filters = [PhoneSocial.BUBBLE_ALL]
 	_assert(social._filtered_bubble_feed().size() == 2,
 		"bộ lọc Tất cả phải trả về 2 bài")
 
-	social.bubble_filter = PhoneSocial.BUBBLE_ANONYMOUS
+	social.bubble_filters = [PhoneSocial.BUBBLE_ANONYMOUS]
 	_assert(social._filtered_bubble_feed().size() == 1,
 		"bộ lọc Ẩn danh phải trả về đúng 1 bài")
 
-	social.bubble_filter = "p-author"
+	social.bubble_filters = ["p-author"]
 	var author_posts := social._filtered_bubble_feed()
 	_assert(author_posts.size() == 1 and not author_posts[0].get("anonymous", false),
 		"bộ lọc theo Người Viết chỉ trả về bài công khai")
 
-	social.bubble_filter = "p-reader"
+	social.bubble_filters = ["p-reader"]
 	_assert(social._filtered_bubble_feed().is_empty(),
 		"bộ lọc theo Người Đọc phải rỗng vì chưa đăng bài nào")
 

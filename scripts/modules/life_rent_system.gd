@@ -91,7 +91,7 @@ static func spread_cos(living_ids: Array, players: Dictionary, round_number: int
 	var clean_ids := []
 	for id: String in living_ids:
 		var actor: Player = players.get(id, null)
-		if actor != null and not Cos.infected(actor):
+		if actor != null and not Cos.infected(actor) and not actor.flags.has(Cos.FLAG_COLLABORATOR) and not CosRecruitment.is_in_recruitment(actor):
 			clean_ids.append(id)
 
 	if clean_ids.is_empty():
