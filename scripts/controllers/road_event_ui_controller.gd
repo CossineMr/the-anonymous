@@ -4,15 +4,11 @@ extends RefCounted
 ## Quản lý giao diện, lựa chọn và soạn thảo quyết định biến cố trên đường (Road Events).
 
 
-static func format_road_event_page(viewer: Player, board: Board, road_events: RoadEventEngine,
+static func format_road_event_page(viewer: Player, road_events: RoadEventEngine,
 		pick_road_later: String) -> Dictionary:
-	if viewer == null or board == null or road_events == null:
+	if viewer == null or road_events == null:
 		return {}
-	var tile := board.tile_at(viewer.coord)
-	if tile == null:
-		return {}
-	var state := road_events.active_state_for_tile(tile, viewer)
-	var raw_page := road_events.card_for_state(state, viewer, tile)
+	var raw_page: Dictionary = road_events.pending_page(viewer)
 	return RoadEventPresenter.with_decide_later(raw_page, pick_road_later)
 
 

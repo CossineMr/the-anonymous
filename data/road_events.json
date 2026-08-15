@@ -867,23 +867,23 @@
   "tile_event_pool": [
     {
       "event_id": "robbery",
-      "probability": 0.8
+      "probability": 0.75
     },
     {
       "event_id": "traffic_accident",
-      "probability": 0.8
+      "probability": 0.75
     },
     {
       "event_id": "stranger_help",
-      "probability": 0.8
+      "probability": 0.75
     },
     {
       "event_id": "missing_person",
-      "probability": 0.8
+      "probability": 0.75
     },
     {
       "event_id": "ghost_encounter",
-      "probability": 0.8
+      "probability": 0.5
     }
   ],
   "state_events": {

@@ -716,16 +716,16 @@ func add_item(item_id: String, name_: String, count: int = 1) -> void:
 ## Bỏ vào túi một món vừa mua. Món mang theo luôn cả tác dụng của nó, để lúc
 ## đem ra dùng không phải dò lại bảng giá — đồ đã nằm trong túi thì cái bụng
 ## của người chơi mới là chỗ quyết định, không phải thực đơn ngoài hàng.
-func store_goods(goods: Dictionary) -> void:
+func store_goods(goods: Dictionary, count: int = 1) -> void:
 	# Hàng vừa về thì đếm thêm một món chưa xem. Chấm báo trên túi đọc con số này,
 	# y như chấm báo thư mới trên vỏ điện thoại.
-	fresh_goods += 1
+	fresh_goods += count
 	for item: Dictionary in inventory:
 		if item["id"] == goods.get("id", ""):
-			item["count"] += 1
+			item["count"] += count
 			return
 	var entry := goods.duplicate()
-	entry["count"] = 1
+	entry["count"] = count
 	inventory.append(entry)
 
 

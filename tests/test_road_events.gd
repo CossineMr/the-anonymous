@@ -13,16 +13,43 @@ func _ready() -> void:
 	var board := Board.custom(11, 4242, Catalog.shared())
 	engine.configure_board(board, 4242)
 	var flooded: Tile = null
+	var total_events := 0
+	var total_state_events := 0
+	var total_pool_events := 0
+	var state_counts := {}
+	var pool_counts := {}
+
 	for y in board.size:
 		for x in board.size:
 			var tile := board.tile_at(Vector2i(x, y))
-			_assert(tile.road_event_configs.size() <= 2, "mỗi ô chỉ có tối đa hai biến cố")
+			_assert(tile.road_event_configs.size() <= 1, "mỗi ô chỉ có tối đa một biến cố")
+			if not tile.road_event_configs.is_empty():
+				total_events += 1
+				var event_id: String = tile.road_event_configs[0].get("event_id", "")
+				if not tile.states.is_empty():
+					total_state_events += 1
+					var s: String = tile.states[0]
+					state_counts[s] = state_counts.get(s, 0) + 1
+				else:
+					total_pool_events += 1
+					pool_counts[event_id] = pool_counts.get(event_id, 0) + 1
+
 			for config: Dictionary in tile.road_event_configs:
 				if config.get("event_id", "") == "robbery":
-					_assert(is_equal_approx(float(config.get("probability", -1.0)), 0.12),
-						"mọi ô robbery phải dùng xác suất 12%")
+					_assert(is_equal_approx(float(config.get("probability", -1.0)), 0.75),
+						"mọi ô robbery phải dùng xác suất 75%")
 			if tile.states.has("FLOODED"):
 				flooded = tile
+
+	_assert(total_events == 20, "bản đồ phải có đúng 20 biến cố")
+	_assert(total_state_events == 8, "phải có đúng 8 biến cố ô trạng thái")
+	_assert(total_pool_events == 12, "phải có đúng 12 biến cố pool")
+	_assert(state_counts.size() == 4, "cả 4 loại trạng thái đều phải xuất hiện ít nhất một lần")
+	for s: String in ["FLOODED", "FIRE", "TRAFFIC_JAM", "POWER_OUTAGE"]:
+		_assert(state_counts.get(s, 0) >= 1, "trạng thái %s phải xuất hiện ít nhất một lần" % s)
+	for p: Dictionary in engine.pool:
+		var eid: String = p.get("event_id", "")
+		_assert(pool_counts.get(eid, 0) >= 1, "biến cố pool %s phải xuất hiện ít nhất một lần" % eid)
 
 	if flooded != null:
 		_assert(flooded.blocked_outgoing_neighbors.size() == 2,
