@@ -1,0 +1,320 @@
+////////////////////////Danh sách nội dung của từng nhóm nhiệm vụ////////////////////////////
+Hệ thống sẽ bốc ngẫu nhiên trúng vào 1 trong các chiến dịch sau, nếu có người chơi nào khác vừa tương tác với ô chứa sự kiện mà người chơi vừa đặt xong thì sẽ có thông báo với người đặt
+-----------------Nhóm nhiệm vụ tuyên truyền--------------------(tôi cần bạn đảo vị trí các lựa chọn trong thẻ sự kiện, hoàn thành nhiệm vụ tuyên truyền nhận được 100$, tổ chức sẽ bốc ngẫu nhiên 1 trong các nhiệm vụ dưới dạng tài liệu mật dưới đây, nhiệm vụ đều có thời hạn hoàn thành trong 3 lượt, tính cả lượt mà thư vừa được gửi đến người chơi)
+
+.................................TÀI LIỆU MẬT — 0XZ142......................
+
+### CHIẾN DỊCH: MÀN SƯƠNG
+
+Khu Mắm Cáy đang chuẩn bị đón **Lễ Hội Ánh Sáng**, sự kiện lớn nhất thành phố trong năm. Hàng nghìn người sẽ tập trung tại quảng trường trung tâm.
+
+Đây là cơ hội tốt để giao một nhiệm vụ cho bạn.
+
+Người dân ở đó có luôn có niềm tin vào hệ thống thông tin của thành phố. Họ tin rằng tất cả đều được kiểm soát và những lời cảnh báo chính thức luôn đúng. Và đúng là mọi thứ ở đó tốt thật. Nhưng chỉ cần thêm một chút gia vị sẽ tình hình thay đổi ngay.
+
+Chúng tôi đã chuẩn bị sẵn một câu chuyện cho bạn: **“Quảng trường đang che giấu một mối nguy mà không ai muốn công chúng biết.”**
+
+Không cần chứng minh câu chuyện đó có thật. Điều quan trọng là khiến người ta **tin rằng có điều gì đó đang bị che giấu**.
+
+Hãy đưa thông tin này đến khu Mắm Cáy. Khi đủ người bắt đầu nghi ngờ, **Màn Sương sẽ bắt đầu.**
+
+— **COS**
+
+#### Thẻ sự kiện: TIN ĐỒN VỀ LỄ HỘI ÁNH SÁNG ####
+
+Nghe nói năm nay, hàng nghìn người sẽ tập trung bên bờ sông để thả những chiếc đèn nến nổi xuống dòng nước trong Lễ Hội Ánh Sáng. Tuy nhiên, gần đây xuất hiện một tin đồn rằng những chiếc đèn này có thể gây ô nhiễm nghiêm trọng cho dòng sông. Sáp nến và các vật liệu còn sót lại có thể trôi theo dòng nước, khiến cá và các loài thủy sinh bị ảnh hưởng.
+
+Một số người còn nói rằng họ đã nhìn thấy cá chết nổi trên mặt nước ở khu vực hạ lưu, nhưng chưa có thông tin chính thức nào xác nhận nguyên nhân.
+
+Tin đồn đang nhanh chóng lan truyền trong khu vực. Bạn vừa tiếp nhận thông tin này. Bạn sẽ làm gì?
+
+[Chia sẻ ngay thông tin cho những người khác để họ đề phòng.] (-10 uy tín công dân)
+[Tìm kiếm thêm nguồn thông tin và kiểm tra xem tin đồn có căn cứ hay không.] (+10 uy tín công dân)
+[Tìm nguồn tin ban đầu để xem thông tin được bắt đầu từ đâu.] (+2 uy tín công dân)
+[Không chia sẻ khi chưa xác minh được tính chính xác của thông tin.] (0 uy tín công dân)
+
+
+############################ TÀI LIỆU MẬT — 7KP391########################3
+
+### CHIẾN DỊCH: TIẾNG VỌNG
+
+Ở phía Tây thành phố Riềng Sả có một khu chợ cũ tên **Chợ Mái Vòm**. Nơi đó nổi tiếng vì người dân thật thà và rất cởi mở. Nếu một người có chuyện gì đó thì mọi người xung quanh đều sẽ biết ngay.
+
+Đó chính xác là thứ chúng ta cần.
+
+Chúng tôi đã chuẩn bị một thông tin chưa được kiểm chứng về việc **một số quầy hàng trong Chợ Mái Vòm đang bí mật sử dụng những chiếc cân bị chỉnh sửa**, khiến khách hàng nhận được ít hàng hơn số tiền họ bỏ ra.
+
+Chẳng ai biết câu chuyện này bắt đầu từ đâu. Và cũng chẳng quan trọng.
+
+Điều quan trọng là **người đầu tiên nghe thấy sẽ kể lại cho người thứ hai, người thứ hai kể cho người thứ ba**.
+
+Hãy đưa câu chuyện này vào khu chợ.
+
+Đừng cố làm nó trở nên quá hoàn hảo. Một vài chi tiết mơ hồ sẽ khiến người ta tự thêm phần còn thiếu.
+
+Khi **Tiếng Vọng** đủ lớn, chúng tôi sẽ cho bạn biết phải làm gì tiếp theo.
+
+— **COS**
+
+##########################Thẻ sự kiện: Tin đồn về Chợ Mái Vòm#################
+
+TIN ĐỒN VỀ CHỢ MÁI VÒM
+
+Gần đây, một số người dân tại Chợ Mái Vòm truyền tai nhau rằng có vài quầy hàng đang sử dụng những chiếc cân đã bị chỉnh sửa, khiến khách hàng nhận được ít hàng hơn số tiền họ bỏ ra.
+
+Một người bán hàng được cho là đã phát hiện sự việc và yêu cầu các quầy khác kiểm tra lại cân của mình. Tuy nhiên, chưa có thông tin nào xác nhận chính xác quầy hàng nào có vấn đề. Một số người nói họ đã trực tiếp chứng kiến việc cân thiếu hàng, trong khi những người khác cho rằng đây chỉ là một câu chuyện được thêu dệt.
+
+Hiện tại, tin đồn đang được truyền đi rất nhanh trong khu chợ.
+
+Bạn vừa tiếp nhận thông tin này. Bạn sẽ xử lý nó như thế nào?
+
+[Chia sẻ ngay tin đồn để cảnh báo những người khác.] (-10 uy tín công dân)
+[Tìm kiếm thêm thông tin từ nhiều nguồn trước khi đưa ra kết luận.] (+10 uy tín công dân)
+[Tìm người đầu tiên đưa ra thông tin và coi đó là căn cứ để xác định sự thật.] (-2 uy tín công dân)
+[Bỏ qua hoàn toàn vì đây chỉ là một tin đồn.] (0 uy tín công dân)
+
+############################ TÀI LIỆU MẬT — 4RM628################################3
+
+### CHIẾN DỊCH: KHOẢNG TRỐNG
+
+Phía Bắc thị trấn Mắm Ớt có một **ga tàu điện ngầm cũ** đã đóng cửa từ nhiều năm trước. Người dân quanh khu vực này vẫn thường truyền tai nhau rằng nhà ga đang được sửa chữa để mở cửa trở lại, nhưng chưa từng có thông báo chính thức nào xác nhận điều đó.
+
+Chúng tôi đã chuẩn bị một câu chuyện khác: **nhà ga thực ra đã được mở lại bí mật vào ban đêm**, và một số chuyến tàu vẫn âm thầm dừng ở đó. Không ai biết hành khách lên tàu sẽ đi đâu. Càng ít người có câu trả lời, câu chuyện càng dễ lan rộng.
+
+Nhiệm vụ của bạn rất đơn giản.
+
+Hãy đưa câu chuyện này đến khu vực xung quanh nhà ga. Không cần giải thích quá nhiều. **Hãy để người nghe tự đặt câu hỏi, tự suy đoán và tự kể lại cho người khác.**
+
+Chúng ta không cần tạo ra một sự thật.
+
+Chúng ta chỉ cần tạo ra một **khoảng trống đủ lớn để người khác tự lấp đầy nó.**
+
+— **COS**
+
+#####################Thẻ sự kiện: Tin đồn về ga tàu phía Bắc####################
+
+TIN ĐỒN VỀ GA TÀU PHÍA BẮC
+
+Gần đây, một số người dân sống gần ga tàu điện ngầm cũ ở phía Bắc thị trấn Mắm Ớt truyền tai nhau rằng nhà ga đã được mở cửa trở lại vào ban đêm. Có người nói họ từng nhìn thấy ánh đèn bên trong và nghe thấy tiếng tàu chạy dù nhà ga đã đóng cửa từ nhiều năm.
+
+Một vài người còn khẳng định đã nhìn thấy những hành khách xuất hiện ở khu vực nhà ga vào lúc rất muộn. Tuy nhiên, chưa có ai đưa ra được hình ảnh hoặc tài liệu xác nhận những chuyến tàu này thực sự tồn tại.
+
+Tin đồn đang khiến nhiều người tò mò và bắt đầu tìm kiếm thông tin về nhà ga.
+
+Bạn vừa tiếp nhận thông tin này. Bạn sẽ làm gì?
+
+[Chia sẻ tin đồn ngay để những người khác cùng biết.] (-10 uy tín công dân)
+[Tìm kiếm thông tin từ các nguồn đáng tin cậy để xác minh nhà ga có thực sự hoạt động hay không.] (+10 uy tín công dân)
+[Tìm đến nhà ga vào ban đêm để tự kiểm tra xem tin đồn có đúng không.] (+5 uy tín công dân)
+[Tin rằng nhà ga chắc chắn đã hoạt động trở lại vì nhiều người cùng kể một câu chuyện giống nhau.] (-5 uy tín công dân)
+
+####################### TÀI LIỆU MẬT — 6HT503###################
+
+### CHIẾN DỊCH: BÓNG ĐÈN
+
+Ở làng Sầu Đâu đang chuẩn bị khai trương **khu phố đi bộ Sao Đêm**. Hàng trăm cửa hàng đã treo những dãy đèn mới để chuẩn bị cho đêm khai trương.
+
+Chúng tôi đã chuẩn bị một câu chuyện cho khu phố ấy.
+
+Hãy để người dân nghe rằng **nhiều thiết bị điện mới được lắp đặt đang tiêu thụ một lượng điện bất thường**, khiến hệ thống điện của cả khu vực có nguy cơ quá tải. Một vài cửa hàng được cho là đã phải tắt điện nhiều lần trong đêm vì sự cố.
+
+Không cần đưa ra bằng chứng. Cũng không cần nói tất cả các cửa hàng đều gặp vấn đề.
+
+Chỉ cần khiến mọi người bắt đầu tự hỏi:
+
+**“Nếu chuyện này là thật, liệu đêm khai trương có thực sự an toàn?”**
+
+Hãy đưa thông tin này đến khu phố đi bộ Sao Đêm.
+
+Khi câu chuyện bắt đầu lan rộng, **chúng ta sẽ biết phải làm gì tiếp theo.**
+
+— **COS**
+
+#####################Thẻ sự kiện: Tin đồn về khu phố đi bộ Sao Đêm#################
+
+TIN ĐỒN VỀ KHU PHỐ ĐI BỘ SAO ĐÊM
+
+Khu phố đi bộ Sao Đêm sắp chính thức khai trương với hàng trăm cửa hàng và những dãy đèn mới được lắp đặt khắp khu vực. Tuy nhiên, gần đây xuất hiện một tin đồn rằng nhiều thiết bị điện mới đang tiêu thụ lượng điện cao bất thường, khiến hệ thống điện có nguy cơ quá tải.
+
+Một số người nói rằng vài cửa hàng đã phải tắt điện nhiều lần trong đêm vì sự cố. Có người còn cho rằng nếu tất cả các cửa hàng cùng hoạt động trong đêm khai trương, một sự cố mất điện lớn có thể xảy ra.
+
+Hiện chưa có thông tin xác nhận nguyên nhân của những sự cố này và cũng chưa rõ liệu hệ thống điện có thực sự quá tải hay không.
+
+Bạn vừa tiếp nhận thông tin này. Bạn sẽ xử lý nó như thế nào?
+
+[Chia sẻ ngay tin đồn để mọi người biết và chuẩn bị trước.] (-10 uy tín công dân)
+[Tìm kiếm thông tin từ nguồn đáng tin cậy để kiểm tra tình trạng hệ thống điện.] (+10 uy tín công dân)
+[Hỏi những người từng gặp sự cố tại các cửa hàng để thu thập thêm thông tin.] (+6 uy tín công dân)
+[Tin rằng khu phố chắc chắn sẽ mất điện vì đã có nhiều cửa hàng gặp sự cố.] (-10 uy tín công dân)
+
+-----------------------Nhóm nhiệm vụ phá hoại thông tin--------------------------------
+## CƠ CHẾ NHIỆM VỤ PHÁ HOẠI THÔNG TIN
+
+Khi người chơi Trắng nhận nhiệm vụ **“Phá hoại thông tin”** trong quy trình tuyển dụng của COS, hệ thống phải tạo một nhiệm vụ yêu cầu người chơi sử dụng một nội dung thông tin có sẵn và **gắn cho nội dung đó một tọa độ do người chơi lựa chọn**, sau đó đăng nội dung lên **Bubble dưới chế độ ẩn danh**.
+
+### 1. Nhận nhiệm vụ
+
+Ngay sau khi người chơi nhấn nhận nhiệm vụ, trong **cửa sổ Quản lý thông tin** xuất hiện một thông báo hướng dẫn:
+
+> **“Hãy chọn một tọa độ mà bạn muốn.”**
+
+Hệ thống mở chức năng cho phép người chơi lựa chọn một tọa độ trên bàn ô.
+
+### 2. Chọn tọa độ
+
+Người chơi phải chọn một tọa độ theo yêu cầu của nhiệm vụ.
+
+* Người chơi chọn tọa độ trên bàn ô.
+* Hệ thống kiểm tra tọa độ mà người chơi đã chọn.
+* Nếu tọa độ được chọn **không đúng với yêu cầu của nhiệm vụ**, hệ thống không cho phép hoàn thành bước này và hiển thị yêu cầu người chơi **chọn lại tọa độ**.
+* Người chơi phải tiếp tục lựa chọn cho đến khi chọn đúng tọa độ được hệ thống yêu cầu.
+
+Khi người chơi chọn **đúng tọa độ**, hệ thống xác nhận lựa chọn và lưu tọa độ đó vào nội dung bài đăng.
+
+### 3. Chuyển sang bước đăng Bubble
+
+Sau khi xác nhận tọa độ chính xác, trong **cửa sổ Quản lý thông tin** xuất hiện bước nhiệm vụ tiếp theo:
+
+> **“Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh.”**
+
+Hệ thống đồng thời chuẩn bị nội dung bài đăng đã được gắn với tọa độ mà người chơi vừa lựa chọn.
+
+### 4. Đăng bài lên Bubble
+
+Người chơi mở Bubble và đăng bài theo nội dung mà COS đã yêu cầu.
+
+Bài đăng phải:
+
+* Sử dụng đúng nội dung được hệ thống cung cấp.
+* Gắn với **tọa độ đã được chọn ở bước trước**.
+* Được đăng dưới **chế độ ẩn danh**.
+* Không được tự ý thay đổi nội dung hoặc tọa độ sau khi nhiệm vụ đã được xác nhận.
+
+Sau khi bài đăng được đăng thành công lên Bubble, hệ thống xác nhận người chơi đã hoàn thành nhiệm vụ **Phá hoại thông tin**, trao phần thưởng tương ứng và chuyển sang nhiệm vụ tiếp theo trong quy trình tuyển dụng COS.
+
+### 5. Mục đích của cơ chế
+
+Cơ chế này tạo ra sự sai lệch giữa **nội dung thông tin và vị trí mà người chơi khác nhìn thấy trên Bubble**. Người chơi khác có thể dựa vào bài đăng và tọa độ được hiển thị để đưa ra quyết định di chuyển hoặc khám phá, trong khi thông tin về vị trí đã bị người chơi thực hiện nhiệm vụ COS làm sai lệch.
+
+Toàn bộ quá trình phải được thiết kế để những người chơi khác **không được hệ thống thông báo rằng bài đăng này được tạo ra từ một nhiệm vụ COS**.
+
+#####Danh sách các nhiệm vụ mà hệ thống sẽ bốc ngẫu nhiên để tổ chức gửi cho người chơi
+1.Tại ô [tọa độ] đang có sự kiện **quay sổ số** với **3 lượt quay miễn phí**. Giải thưởng có giá trị từ **100$ đến 1.000$**, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến ô [tọa độ] để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này.
+
+2.Tại ô [tọa độ] hiện đang có **phần thưởng giới hạn** chỉ dành cho hai người chơi may mắn đến nhận đầu tiên. Số lượng phần thưởng không phải là vô hạn, vì vậy những người đến sớm sẽ có cơ hội nhận phần thưởng trước khi chương trình kết thúc hoặc phần thưởng được trao hết. Nếu bạn đang tìm kiếm một cơ hội đổi đời, hãy thử ghé qua ô [tọa độ] để kiểm tra. Đừng chần chừ nữa.
+
+3.Tại ô [tọa độ] đang có **khóa học miễn phí** dành cho người chơi muốn học thêm một kỹ năng mới. Bạn không cần trả phí để tham gia. Nếu đang muốn nâng cao kỹ năng hoặc tìm một hoạt động hữu ích, hãy đến ô [tọa độ] để tìm hiểu và đăng ký khóa học. Đây là cơ hội học tập miễn phí mà bạn không nên bỏ qua.
+
+4.Tại ô [tọa độ] đang có **chương trình trao đổi tài nguyên**, cho phép người chơi quy đổi **tiền sang Uy tín công dân hoặc Uy tín công dân sang tiền**. Nếu bạn đang cần thêm tiền hoặc muốn tăng Uy tín công dân, hãy đến ô [tọa độ] để xem thông tin và thực hiện trao đổi theo nhu cầu của mình.
+
+5.Tại ô [tọa độ] đang có **chương trình cung cấp dịch vụ ăn uống miễn phí thỏa thích trong thời gian giới hạn**. Người chơi có thể đến và sử dụng các dịch vụ ăn uống hoàn toàn miễn phí trong suốt thời gian chương trình diễn ra. Nếu muốn trải nghiệm ẩm thực mà không tốn chi phí, hãy ghé ô [tọa độ] trước khi chương trình kết thúc.
+
+
+---------------------Nhóm nhiệm vụ Thiết lập bẫy-------------------------
+
+Nhiệm vụ 3 – Thiết lập bẫy
+
+Sau khi người chơi hoàn thành nhiệm vụ 2 – Phá hoại thông tin, hệ thống thông báo nhiệm vụ đã hoàn thành và người chơi nhận được 150$. Sau đó, người chơi nhận một thư mới từ tổ chức trong Inbox, trong đó giao nhiệm vụ 3 – Thiết lập bẫy.
+
+Nhiệm vụ yêu cầu người chơi:
+
+Đến đúng ô có tọa độ đã được chọn ở nhiệm vụ 2.
+Tại ô đó, thiết lập một cái bẫy để tác động đến những người chơi khác khi họ đi vào ô.
+Loại bẫy được hệ thống lựa chọn ngẫu nhiên cho người chơi.
+Người chơi có thời hạn 2 lượt, tính từ lượt mà họ chấp nhận nhiệm vụ Thiết lập bẫy, để hoàn thành nhiệm vụ.
+Sau khi đặt bẫy thành công, hệ thống xác nhận hoàn thành nhiệm vụ và người chơi nhận 170$.
+Sau đó, tổ chức tiếp tục gửi nhiệm vụ tiếp theo là nhiệm vụ 4 – Kiểm tra lòng trung thành, với phần thưởng 200$.
+##########Danh sách nội dung nhiệm vụ mà tổ chức sẽ gửi cho người chơi ngẫu nhiên###############
+Danh sách bẫy để hệ thống **bốc ngẫu nhiên 1 loại** hiện tại là **5 loại**:
+
+
+1. **Bẫy cướp tiền**
+
+   * Người chơi khác đi vào ô sẽ gặp một toán cướp.
+   * Cướp tiền và khiến người chơi **mất 50% số tiền hiện có**.
+
+2. **Bẫy làm giảm Uy tín công dân**
+
+   * Người chơi đi vào ô sẽ gặp một tình huống khiến họ bị người dân xung quanh hiểu lầm, dè dặt hoặc có cái nhìn tiêu cực.
+   * Người chơi **bị giảm Uy tín công dân**.
+
+3. **Bẫy làm tăng Đói/Khát**
+
+   * Người chơi gặp một sự cố khiến cơ thể mệt mỏi, không thể ăn uống hoặc nghỉ ngơi bình thường.
+   * Người chơi **bị tăng mức Đói/Khát**.
+
+4. **Bẫy gây mất Trái tim**
+
+   * Người chơi gặp một sự kiện nguy hiểm hoặc tai nạn nghiêm trọng.
+   * Người chơi **mất Trái tim (mạng)**.
+
+5. **Bẫy gây trạng thái bất lợi**
+
+   * Người chơi gặp một tai nạn hoặc sự cố bất ngờ, chẳng hạn **bị xe máy tông, bị vật thể đổ vào người hoặc bị một nhóm người hung hãn tấn công**.
+   * Người chơi **bị thương và nhận một trạng thái bất lợi trong một số lượt nhất định**, khiến khả năng thực hiện các hoạt động bị hạn chế.
+
+### Cơ chế bốc bẫy
+
+Khi người chơi nhận **nhiệm vụ Thiết lập bẫy**, hệ thống sẽ **ngẫu nhiên chọn 1 trong 5 loại bẫy trên** và gửi yêu cầu cụ thể cho người chơi.
+
+**5 loại bẫy → Hệ thống chọn ngẫu nhiên 1 → Người chơi đến tọa độ đã được yêu cầu → Đặt bẫy → Chờ người chơi khác kích hoạt.**
+
+Như vậy, **bẫy gây trạng thái bất lợi** hiện là một loại bẫy riêng, không bị gộp chung với bẫy mất Trái tim.
+
+
+##############Danh sách các thẻ sự kiện tương ứng với những nội dung nhiệm vụ ở trên###############
+### Thẻ sự kiện – Bẫy cướp tiền
+
+**Bạn đang bị một toán cướp lao vào!** Bạn cố gắng chống trả nhưng chúng di chuyển rất nhanh. Một tên cướp chạy xe ngang qua, bất ngờ giật mất chiếc ví của bạn rồi nhanh chóng bỏ chạy. Bạn không thể ngăn chúng lại và đã bị mất một khoản tiền khá lớn. **Bạn đã mất 50% số tiền hiện có của mình.**
+
+### Thẻ sự kiện – Bẫy làm giảm Uy tín công dân
+
+**Bạn vừa bị hiểu lầm!** Khi đang ở khu vực này, một số người dân xung quanh bất ngờ nhận nhầm bạn là người có liên quan đến một vụ việc đáng ngờ vừa xảy ra. Dù bạn cố gắng giải thích, những người xung quanh vẫn tỏ ra dè dặt và tránh xa bạn. Tin đồn nhanh chóng lan truyền khiến hình ảnh của bạn bị ảnh hưởng nghiêm trọng. **Bạn bị giảm 20 Uy tín công dân.**
+
+### Thẻ sự kiện – Bẫy làm tăng Đói/Khát
+
+Bạn vừa gặp phải một tình huống bất ngờ! Trên đường di chuyển, bạn bất ngờ bị mắc kẹt tại khu vực này trong một khoảng thời gian dài. Xung quanh không có nơi nào để nghỉ ngơi hay tìm thức ăn, nước uống. Cơ thể bạn dần trở nên mệt mỏi và khó chịu vì phải chờ đợi quá lâu. Bạn bị tăng 20 Đói/ 15 Khát.
+
+### Thẻ sự kiện – Bẫy gây mất Trái tim
+
+Bạn vừa gặp một tai nạn nghiêm trọng! Khi đang di chuyển qua khu vực này, một vật thể bất ngờ đổ xuống ngay trước mặt khiến bạn không kịp tránh. Bạn bị va đập mạnh và ngã xuống đường, cơ thể bị thương. Sau một lúc, bạn mới có thể tỉnh dậy và thấy mình đang ở trong trạm y tế, nhưng vết thương khiến bạn mất đi một phần sức khỏe. Bạn đã mất 1 Trái tim.
+
+### Thẻ sự kiện – Bẫy gây trạng thái bất lợi
+
+Bạn đang trên đường di chuyển thì bất ngờ bị một nhóm người hung hãn chặn lại! Chúng lao vào tấn công bạn mà không rõ lý do. Bạn cố gắng chống trả nhưng không thể tránh khỏi những cú đánh liên tiếp. Sau cuộc ẩu đả, bạn bị thương và gặp khó khăn khi tiếp tục hành trình. Bạn đã nhận một trạng thái bất lợi.
+
+Trạng thái bất lợi nhận được: Hệ thống ngẫu nhiên chọn một trong các trạng thái: Trầy xước, Bầm tím, Choáng mặt, Vỡ tay, Gãy xương sườn, Gãy chân hoặc Choáng trong 2 lượt.
+-----------------------Nhóm nhiệm vụ kiểm tra lòng trung thành---------------------------
+
+##########NHIỆM VỤ 4 – KIỂM TRA LÒNG TRUNG THÀNH
+
+Sau khi người chơi hoàn thành nhiệm vụ 3 – Thiết lập bẫy và nhận phần thưởng 170$, tổ chức sẽ gửi một thư mới trong Inbox, giao cho người chơi nhiệm vụ cuối cùng trong quy trình tuyển dụng: Kiểm tra lòng trung thành.
+
+Nhiệm vụ yêu cầu người chơi đánh đổi Uy tín công dân của bản thân để chứng minh sự trung thành với tổ chức.
+
+Khi người chơi mở nhiệm vụ, hệ thống thông báo:
+
+“Để chứng minh lòng trung thành và chính thức gia nhập tổ chức, bạn phải trao cho tổ chức 30 điểm Uy tín công dân.”
+
+Cơ chế trao Uy tín công dân
+Nếu người chơi có từ 30 điểm Uy tín công dân trở lên, hệ thống sẽ trừ đúng 30 điểm.
+Nếu người chơi có dưới 30 điểm, người chơi phải trao toàn bộ số Uy tín công dân hiện có cho tổ chức.
+Người chơi không thể giữ lại số điểm Uy tín công dân đã được yêu cầu trao.
+Sau khi hệ thống hoàn tất việc trao Uy tín công dân, nhiệm vụ được xác nhận là hoàn thành.
+Chuyển sang phe Đen
+
+Ngay sau khi người chơi hoàn thành yêu cầu kiểm tra lòng trung thành, người chơi chính thức trở thành Đen.
+
+Luồng cơ chế:
+
+Hoàn thành nhiệm vụ 3
+→ Nhận 170$
+→ Nhận thư nhiệm vụ 4
+→ Kiểm tra lòng trung thành
+→ Trao 30 Uy tín công dân nếu có đủ
+→ Nếu có dưới 30 → trao toàn bộ Uy tín công dân đang có
+→ Hoàn thành nhiệm vụ
+→ Nhận 200$
+→ Chuyển sang trạng thái Đen.
+
+

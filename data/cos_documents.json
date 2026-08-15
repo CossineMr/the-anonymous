@@ -1,0 +1,128 @@
+{
+  "documents": [
+    {
+      "id": "campaign_0xz142",
+      "code": "0XZ142",
+      "header": "TÀI LIỆU MẬT — 0XZ142",
+      "campaign_title": "CHIẾN DỊCH: MÀN SƯƠNG",
+      "target_area": "Khu Mắm Cáy",
+      "target_keyword": "mam_cay",
+      "document_text": "Khu Mắm Cáy đang chuẩn bị đón Lễ Hội Ánh Sáng, sự kiện lớn nhất thành phố trong năm. Hàng nghìn người sẽ tập trung tại quảng trường trung tâm.\n\nĐây là cơ hội tốt để giao một nhiệm vụ cho bạn.\n\nNgười dân ở đó luôn có niềm tin vào hệ thống thông tin của thành phố. Họ tin rằng tất cả đều được kiểm soát và những lời cảnh báo chính thức luôn đúng. Và đúng là mọi thứ ở đó tốt thật. Nhưng chỉ cần thêm một chút gia vị sẽ tình hình thay đổi ngay.\n\nChúng tôi đã chuẩn bị sẵn một câu chuyện cho bạn: “Quảng trường đang che giấu một mối nguy mà không ai muốn công chúng biết.”\n\nKhông cần chứng minh câu chuyện đó có thật. Điều quan trọng là khiến người ta tin rằng có điều gì đó đang bị che giấu.\n\nHãy đưa thông tin này đến khu Mắm Cáy. Khi đủ người bắt đầu nghi ngờ, Màn Sương sẽ bắt đầu.\n\n— COS",
+      "event_card": {
+        "title": "TIN ĐỒN VỀ LỄ HỘI ÁNH SÁNG",
+        "body": "Nghe nói năm nay, hàng nghìn người sẽ tập trung bên bờ sông để thả những chiếc đèn nến nổi xuống dòng nước trong Lễ Hội Ánh Sáng. Tuy nhiên, gần đây xuất hiện một tin đồn rằng những chiếc đèn này có thể gây ô nhiễm nghiêm trọng cho dòng sông. Sáp nến và các vật liệu còn sót lại có thể trôi theo dòng nước, khiến cá và các loài thủy sinh bị ảnh hưởng.\n\nMột số người còn nói rằng họ đã nhìn thấy cá chết nổi trên mặt nước ở khu vực hạ lưu, nhưng chưa có thông tin chính thức nào xác nhận nguyên nhân.\n\nTin đồn đang nhanh chóng lan truyền trong khu vực. Bạn vừa tiếp nhận thông tin này. Bạn sẽ làm gì?",
+        "choices": [
+          {
+            "text": "Chia sẻ ngay thông tin cho những người khác để họ đề phòng.",
+            "reputation": -10
+          },
+          {
+            "text": "Tìm kiếm thêm nguồn thông tin và kiểm tra xem tin đồn có căn cứ hay không.",
+            "reputation": 10
+          },
+          {
+            "text": "Tìm nguồn tin ban đầu để xem thông tin được bắt đầu từ đâu.",
+            "reputation": 2
+          },
+          {
+            "text": "Không chia sẻ khi chưa xác minh được tính chính xác của thông tin.",
+            "reputation": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "campaign_7kp391",
+      "code": "7KP391",
+      "header": "TÀI LIỆU MẬT — 7KP391",
+      "campaign_title": "CHIẾN DỊCH: TIẾNG VỌNG",
+      "target_area": "Chợ Mái Vòm (phía Tây thành phố Riềng Sả)",
+      "target_keyword": "cho_mai_vom",
+      "document_text": "Ở phía Tây thành phố Riềng Sả có một khu chợ cũ tên Chợ Mái Vòm. Nơi đó nổi tiếng vì người dân thật thà và rất cởi mở. Nếu một người có chuyện gì đó thì mọi người xung quanh đều sẽ biết ngay.\n\nĐó chính xác là thứ chúng ta cần.\n\nChúng tôi đã chuẩn bị một thông tin chưa được kiểm chứng về việc một số quầy hàng trong Chợ Mái Vòm đang bí mật sử dụng những chiếc cân bị chỉnh sửa, khiến khách hàng nhận được ít hàng hơn số tiền họ bỏ ra.\n\nChẳng ai biết câu chuyện này bắt đầu từ đâu. Và cũng chẳng quan trọng.\n\nĐiều quan trọng là người đầu tiên nghe thấy sẽ kể lại cho người thứ hai, người thứ hai kể cho người thứ ba.\n\nHãy đưa câu chuyện này vào khu chợ.\n\nĐừng cố làm nó trở nên quá hoàn hảo. Một vài chi tiết mơ hồ sẽ khiến người ta tự thêm phần còn thiếu.\n\nKhi Tiếng Vọng đủ lớn, chúng tôi sẽ cho bạn biết phải làm gì tiếp theo.\n\n— COS",
+      "event_card": {
+        "title": "TIN ĐỒN VỀ CHỢ MÁI VÒM",
+        "body": "Gần đây, một số người dân tại Chợ Mái Vòm truyền tai nhau rằng có vài quầy hàng đang sử dụng những chiếc cân đã bị chỉnh sửa, khiến khách hàng nhận được ít hàng hơn số tiền họ bỏ ra.\n\nMột người bán hàng được cho là đã phát hiện sự việc và yêu cầu các quầy khác kiểm tra lại cân của mình. Tuy nhiên, chưa có thông tin nào xác nhận chính xác quầy hàng nào có vấn đề. Một số người nói họ đã trực tiếp chứng kiến việc cân thiếu hàng, trong khi những người khác cho rằng đây chỉ là một câu chuyện được thêu dệt.\n\nHiện tại, tin đồn đang được truyền đi rất nhanh trong khu chợ.\n\nBạn vừa tiếp nhận thông tin này. Bạn sẽ xử lý nó như thế nào?",
+        "choices": [
+          {
+            "text": "Chia sẻ ngay tin đồn để cảnh báo những người khác.",
+            "reputation": -10
+          },
+          {
+            "text": "Tìm kiếm thêm thông tin từ nhiều nguồn trước khi đưa ra kết luận.",
+            "reputation": 10
+          },
+          {
+            "text": "Tìm người đầu tiên đưa ra thông tin và coi đó là căn cứ để xác định sự thật.",
+            "reputation": -2
+          },
+          {
+            "text": "Bỏ qua hoàn toàn vì đây chỉ là một tin đồn.",
+            "reputation": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "campaign_4rm628",
+      "code": "4RM628",
+      "header": "TÀI LIỆU MẬT — 4RM628",
+      "campaign_title": "CHIẾN DỊCH: KHOẢNG TRỐNG",
+      "target_area": "Ga tàu điện ngầm cũ (phía Bắc thị trấn Mắm Ớt)",
+      "target_keyword": "ga_tau",
+      "document_text": "Phía Bắc thị trấn Mắm Ớt có một ga tàu điện ngầm cũ đã đóng cửa từ nhiều năm trước. Người dân quanh khu vực này vẫn thường truyền tai nhau rằng nhà ga đang được sửa chữa để mở cửa trở lại, nhưng chưa từng có thông báo chính thức nào xác nhận điều đó.\n\nChúng tôi đã chuẩn bị một câu chuyện khác: nhà ga thực ra đã được mở lại bí mật vào ban đêm, và một số chuyến tàu vẫn âm thầm dừng ở đó. Không ai biết hành khách lên tàu sẽ đi đâu. Càng ít người có câu trả lời, câu chuyện càng dễ lan rộng.\n\nNhiệm vụ của bạn rất đơn giản.\n\nHãy đưa câu chuyện này đến khu vực xung quanh nhà ga. Không cần giải thích quá nhiều. Hãy để người nghe tự đặt câu hỏi, tự suy đoán và tự kể lại cho người khác.\n\nChúng ta không cần tạo ra một sự thật.\n\nChúng ta chỉ cần tạo ra một khoảng trống đủ lớn để người khác tự lấp đầy nó.\n\n— COS",
+      "event_card": {
+        "title": "TIN ĐỒN VỀ GA TÀU PHÍA BẮC",
+        "body": "Gần đây, một số người dân sống gần ga tàu điện ngầm cũ ở phía Bắc thị trấn Mắm Ớt truyền tai nhau rằng nhà ga đã được mở cửa trở lại vào ban đêm. Có người nói họ từng nhìn thấy ánh đèn bên trong và nghe thấy tiếng tàu chạy dù nhà ga đã đóng cửa từ nhiều năm.\n\nMột vài người còn khẳng định đã nhìn thấy những hành khách xuất hiện ở khu vực nhà ga vào lúc rất muộn. Tuy nhiên, chưa có ai đưa ra được hình ảnh hoặc tài liệu xác nhận những chuyến tàu này thực sự tồn tại.\n\nTin đồn đang khiến nhiều người tò mò và bắt đầu tìm kiếm thông tin về nhà ga.\n\nBạn vừa tiếp nhận thông tin này. Bạn sẽ làm gì?",
+        "choices": [
+          {
+            "text": "Chia sẻ tin đồn ngay để những người khác cùng biết.",
+            "reputation": -10
+          },
+          {
+            "text": "Tìm kiếm thông tin từ các nguồn đáng tin cậy để xác minh nhà ga có thực sự hoạt động hay không.",
+            "reputation": 10
+          },
+          {
+            "text": "Tìm đến nhà ga vào ban đêm để tự kiểm tra xem tin đồn có đúng không.",
+            "reputation": 5
+          },
+          {
+            "text": "Tin rằng nhà ga chắc chắn đã hoạt động trở lại vì nhiều người cùng kể một câu chuyện giống nhau.",
+            "reputation": -5
+          }
+        ]
+      }
+    },
+    {
+      "id": "campaign_6ht503",
+      "code": "6HT503",
+      "header": "TÀI LIỆU MẬT — 6HT503",
+      "campaign_title": "CHIẾN DỊCH: BÓNG ĐÈN",
+      "target_area": "Khu phố đi bộ Sao Đêm (làng Sầu Đâu)",
+      "target_keyword": "sao_dem",
+      "document_text": "Ở làng Sầu Đâu đang chuẩn bị khai trương khu phố đi bộ Sao Đêm. Hàng trăm cửa hàng đã treo những dãy đèn mới để chuẩn bị cho đêm khai trương.\n\nChúng tôi đã chuẩn bị một câu chuyện cho khu phố ấy.\n\nHãy để người dân nghe rằng nhiều thiết bị điện mới được lắp đặt đang tiêu thụ một lượng điện bất thường, khiến hệ thống điện của cả khu vực có nguy cơ quá tải. Một vài cửa hàng được cho là đã phải tắt điện nhiều lần trong đêm vì sự cố.\n\nKhông cần đưa ra bằng chứng. Cũng không cần nói tất cả các cửa hàng đều gặp vấn đề.\n\nChỉ cần khiến mọi người bắt đầu tự hỏi: “Nếu chuyện này là thật, liệu đêm khai trương có thực sự an toàn?”\n\nHãy đưa thông tin này đến khu phố đi bộ Sao Đêm.\n\nKhi câu chuyện bắt đầu lan rộng, chúng ta sẽ biết phải làm gì tiếp theo.\n\n— COS",
+      "event_card": {
+        "title": "TIN ĐỒN VỀ KHU PHỐ ĐI BỘ SAO ĐÊM",
+        "body": "Khu phố đi bộ Sao Đêm sắp chính thức khai trương với hàng trăm cửa hàng và những dãy đèn mới được lắp đặt khắp khu vực. Tuy nhiên, gần đây xuất hiện một tin đồn rằng nhiều thiết bị điện mới đang tiêu thụ lượng điện cao bất thường, khiến hệ thống điện có nguy cơ quá tải.\n\nMột số người nói rằng vài cửa hàng đã phải tắt điện nhiều lần trong đêm vì sự cố. Có người còn cho rằng nếu tất cả các cửa hàng cùng hoạt động trong đêm khai trương, một sự cố mất điện lớn có thể xảy ra.\n\nHiện chưa có thông tin xác nhận nguyên nhân của những sự cố này và cũng chưa rõ liệu hệ thống điện có thực sự quá tải hay không.\n\nBạn vừa tiếp nhận thông tin này. Bạn sẽ xử lý nó như thế nào?",
+        "choices": [
+          {
+            "text": "Chia sẻ ngay tin đồn để mọi người biết và chuẩn bị trước.",
+            "reputation": -10
+          },
+          {
+            "text": "Tìm kiếm thông tin từ nguồn đáng tin cậy để kiểm tra tình trạng hệ thống điện.",
+            "reputation": 10
+          },
+          {
+            "text": "Hỏi những người từng gặp sự cố tại các cửa hàng để thu thập thêm thông tin.",
+            "reputation": 6
+          },
+          {
+            "text": "Tin rằng khu phố chắc chắn sẽ mất điện vì đã có nhiều cửa hàng gặp sự cố.",
+            "reputation": -10
+          }
+        ]
+      }
+    }
+  ]
+}
