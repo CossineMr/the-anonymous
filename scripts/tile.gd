@@ -34,7 +34,7 @@ var events: Array[Dictionary] = []
 ## theo `stop_travel` của tình huống đã bốc — xem `RoadEventEngine.try_trigger()`.
 var states: Array[String] = []
 
-## Tối đa hai record { event_id, probability } được RoadEventEngine gắn khi dựng bàn.
+## Tối đa một record { event_id, probability } được RoadEventEngine gắn khi dựng bàn.
 var road_event_configs: Array[Dictionary] = []
 
 ## Các ô không thể đi TỪ ô này tới khi ngập. Danh sách một chiều này không được

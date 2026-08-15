@@ -11,6 +11,10 @@ const STATUS_TRIGGERED := "TRIGGERED"
 const STATUS_WAITING := "WAITING_FOR_PLAYER_ACTION"
 const STATUS_RESOLVED := "RESOLVED"
 
+const TOTAL_STATE_EVENTS := 8
+const TOTAL_POOL_EVENTS := 12
+const TOTAL_ROAD_EVENTS := 20
+
 var definitions: Dictionary = {}
 var pool: Array = []
 var state_events: Dictionary = {}
@@ -41,43 +45,89 @@ func _load(path: String) -> void:
 	state_events = (parsed.get("state_events", {}) as Dictionary).duplicate(true)
 
 
-## Gắn tối đa hai cấu hình biến cố cho mỗi ô. Cùng seed luôn sinh cùng cấu hình,
-## còn xác suất vẫn thuộc từng record trên ô chứ không thuộc Event Definition.
+## Gieo chính xác 20 biến cố ngẫu nhiên lên bản đồ (8 biến cố trạng thái và 12 biến cố pool).
+## Trong đó mỗi loại biến cố xuất hiện ít nhất một lần.
+## Cùng seed luôn sinh cùng cấu hình trên mọi máy khách.
 func configure_board(board: Board, match_seed: int) -> void:
 	if board == null or definitions.is_empty():
 		return
+
+	var all_coords: Array[Vector2i] = []
 	for y in board.size:
 		for x in board.size:
-			var tile := board.tile_at(Vector2i(x, y))
+			var coord := Vector2i(x, y)
+			all_coords.append(coord)
+			var tile := board.tile_at(coord)
 			tile.road_event_configs.clear()
 			tile.states.clear()
 			tile.blocked_outgoing_neighbors.clear()
 
-			var marker := absi(hash("%d:road-state:%d:%d" % [match_seed, x, y]))
-			var state := ""
-			if marker % 43 == 0:
-				state = "FLOODED"
-			elif marker % 47 == 0:
-				state = "FIRE"
-			elif marker % 37 == 0:
-				state = "TRAFFIC_JAM"
-			elif marker % 53 == 0:
-				state = "POWER_OUTAGE"
-			if not state.is_empty():
-				tile.states.append(state)
-				if state_events.has(state):
-					tile.road_event_configs.append((state_events[state] as Dictionary).duplicate(true))
-			if state == "FLOODED":
-				_configure_flood_exits(board, tile, match_seed)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:road-board-config" % match_seed)
 
-			if not pool.is_empty() and tile.road_event_configs.size() < 2:
-				var first := marker % pool.size()
-				tile.road_event_configs.append(_pool_config(pool[first], marker))
-			if pool.size() > 1 and tile.road_event_configs.size() < 2:
-				var second := (int(marker / maxi(pool.size(), 1)) + 3) % pool.size()
-				if second == marker % pool.size():
-					second = (second + 1) % pool.size()
-				tile.road_event_configs.append(_pool_config(pool[second], int(marker / 7)))
+	# 1. Tạo danh sách 8 biến cố trạng thái (đảm bảo 4 loại trạng thái đều có ít nhất 1)
+	var state_keys: Array[String] = ["FLOODED", "FIRE", "TRAFFIC_JAM", "POWER_OUTAGE"]
+	var valid_state_keys: Array[String] = []
+	for k: String in state_keys:
+		if state_events.has(k):
+			valid_state_keys.append(k)
+	if valid_state_keys.is_empty():
+		for k: Variant in state_events.keys():
+			valid_state_keys.append(String(k))
+
+	var chosen_states: Array[String] = []
+	for k: String in valid_state_keys:
+		chosen_states.append(k)
+	while chosen_states.size() < TOTAL_STATE_EVENTS and not valid_state_keys.is_empty():
+		var idx := rng.randi_range(0, valid_state_keys.size() - 1)
+		chosen_states.append(valid_state_keys[idx])
+	_shuffle_array(chosen_states, rng)
+
+	# 2. Tạo danh sách 12 biến cố pool (đảm bảo mọi loại biến cố trong pool đều có ít nhất 1)
+	var chosen_pool_configs: Array[Dictionary] = []
+	if not pool.is_empty():
+		for pool_entry: Dictionary in pool:
+			chosen_pool_configs.append(_pool_config(pool_entry, rng.randi()))
+		while chosen_pool_configs.size() < TOTAL_POOL_EVENTS:
+			var idx := rng.randi_range(0, pool.size() - 1)
+			chosen_pool_configs.append(_pool_config(pool[idx], rng.randi()))
+		_shuffle_array(chosen_pool_configs, rng)
+
+	# 3. Chọn ngẫu nhiên vị trí các ô trên bản đồ
+	var shuffled_coords := all_coords.duplicate()
+	_shuffle_array(shuffled_coords, rng)
+
+	var coord_idx := 0
+
+	# 4. Gieo 8 ô biến cố trạng thái
+	for state: String in chosen_states:
+		if coord_idx >= shuffled_coords.size():
+			break
+		var coord: Vector2i = shuffled_coords[coord_idx]
+		coord_idx += 1
+		var tile := board.tile_at(coord)
+		tile.states.append(state)
+		if state_events.has(state):
+			tile.road_event_configs.append((state_events[state] as Dictionary).duplicate(true))
+		if state == "FLOODED":
+			_configure_flood_exits(board, tile, match_seed)
+
+	# 5. Gieo 12 ô biến cố từ pool
+	for config: Dictionary in chosen_pool_configs:
+		if coord_idx >= shuffled_coords.size():
+			break
+		var coord: Vector2i = shuffled_coords[coord_idx]
+		coord_idx += 1
+		var tile := board.tile_at(coord)
+		tile.road_event_configs.append(config.duplicate(true))
+
+
+func _shuffle_array(arr: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Variant = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
 
 
 func _pool_config(raw: Variant, marker: int) -> Dictionary:

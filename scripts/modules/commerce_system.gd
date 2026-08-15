@@ -465,7 +465,7 @@ func arrive_deliveries(players: Dictionary, round_number: int) -> void:
 				"hunger": int(swapped.get("hunger", 0)),
 				"thirst": int(swapped.get("thirst", 0)),
 			}
-		actor.pocket.add(goods, int(delivery.get("count", 1)))
+		actor.store_goods(goods, int(delivery.get("count", 1)))
 		actor.receipts.push_front({
 			"order_id": delivery.get("order_id", ""),
 			"ordered": delivery.get("ordered", ""),
