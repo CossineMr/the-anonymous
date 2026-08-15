@@ -346,7 +346,6 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	if road_events == null:
 		road_events = RoadEventEngine.load_default()
 	road_events.configure_board(board, match_seed)
-	road_events.ensure_story_posts(feed, round_number, world.date_text(), world.clock_text(), match_seed)
 
 	# Quán ăn treo menu ngay từ lượt đầu, chưa cần ai vào làm.
 	_rotate_shop_menu()
@@ -2103,7 +2102,6 @@ func begin_next_round() -> void:
 	# Lượt vừa khép lại kéo theo vài ngày trên lịch thành phố.
 	world.advance_after_round(round_number)
 	round_number += 1
-	road_events.ensure_story_posts(feed, round_number, world.date_text(), world.clock_text(), match_seed)
 	for id: String in player_order:
 		road_events.tick_temporary_effects(players[id], round_number)
 	round_notices.clear()

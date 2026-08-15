@@ -664,6 +664,33 @@ func mark_seen(list_key: String, id: String) -> void:
 		list.append(id)
 
 
+const SEEN_BUBBLE := "bubble"
+
+
+func has_seen_bubble_post(post_id: String) -> bool:
+	return has_seen(SEEN_BUBBLE, post_id) or authored.has(post_id)
+
+
+func mark_bubble_post_seen(post_id: String) -> void:
+	mark_seen(SEEN_BUBBLE, post_id)
+
+
+func mark_bubble_feed_seen(feed: Array) -> void:
+	for post: Dictionary in feed:
+		var pid: String = post.get("id", "")
+		if not pid.is_empty():
+			mark_seen(SEEN_BUBBLE, pid)
+
+
+func unread_bubble_count(feed: Array) -> int:
+	var count := 0
+	for post: Dictionary in feed:
+		var pid: String = post.get("id", "")
+		if not pid.is_empty() and not has_seen_bubble_post(pid):
+			count += 1
+	return count
+
+
 # --- Hộp thư ---------------------------------------------------------------
 
 ## Nhận một bức thư vào hộp. Thư mới nhất nằm đầu như mọi danh sách khác trong

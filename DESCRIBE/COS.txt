@@ -62,7 +62,7 @@ Như vậy, cơ chế này tạo ra một **rủi ro rất lớn khi tố cáo**
 
 -------------------------Cơ chế hình thành Xám và Đen trong giai đoạn đầu của ván đấu------------------------
 
-Trong mỗi trận đấu, ở giai đoạn đầu hệ thống chỉ có **một người Xám duy nhất**. Hệ thống thực hiện hai bước lựa chọn ngẫu nhiên. Trước tiên, hệ thống ngẫu nhiên chọn **một lượt từ lượt 5 đến lượt 20** để COS bắt đầu lây nhiễm. Sau đó, tại lượt đã được chọn, hệ thống tiếp tục ngẫu nhiên chọn **một người trong tổng số N người chơi** để nhiễm COS. Người được chọn chuyển từ **Trắng → Xám**. Vì lượt lây nhiễm được chọn ngẫu nhiên nên Xám không nhất thiết xuất hiện ở lượt 5 mà có thể xuất hiện ở bất kỳ lượt nào trong khoảng từ lượt 5 đến lượt 20.
+Trong mỗi trận đấu, hệ thống chỉ có **một người Xám duy nhất**. Ở giai đoạn đầu, hệ thống thực hiện hai bước lựa chọn ngẫu nhiên. Trước tiên, hệ thống ngẫu nhiên chọn **một lượt từ lượt 5 đến lượt 15** để COS bắt đầu lây nhiễm. Sau đó, tại lượt đã được chọn, hệ thống tiếp tục ngẫu nhiên chọn **một người trong tổng số N người chơi** để nhiễm COS. Người được chọn chuyển từ **Trắng → Xám**. Vì lượt lây nhiễm được chọn ngẫu nhiên nên Xám không nhất thiết xuất hiện ở lượt 5 mà có thể xuất hiện ở bất kỳ lượt nào trong khoảng từ lượt 5 đến lượt 15.
 
 Khi đang là **Xám**, người chơi có ba hướng xử lý tình trạng của mình. Thứ nhất, người chơi có thể quét và loại bỏ COS bằng app ReportCOS. Khi đó COS bị loại khỏi người chơi và người chơi trở lại trạng thái **Trắng**; tuy nhiên COS không biến mất khỏi trận đấu mà sẽ tự động chuyển sang **một người chơi Trắng ngẫu nhiên khác**. Thứ hai, người chơi có thể **chấp nhận hợp tác với COS** và chuyển sang trạng thái **Đen**. Thứ ba, người chơi có thể tiếp tục ở trạng thái Xám và đối mặt với nguy cơ bị những người chơi khác phát hiện và tố cáo.
 
@@ -84,7 +84,9 @@ Cuối cùng, việc một Xám bị tố cáo và bị loại **không đồng 
 
 Cơ chế thư mời hợp tác với COS
 
-Trong game, COS không công khai danh tính khi gửi lời mời. Ở giai đoạn đầu của trận đấu, người chơi có thể ngẫu nhiên nhận được một bức thư mời từ một tổ chức ẩn danh trong mục Inbox. Bức thư này không nói trực tiếp rằng tổ chức là COS. Nội dung thư mang tính bí mật và có thể được viết theo hướng:
+Trong game, COS không công khai danh tính khi gửi lời mời. Từ lượt 3 trở đi, hệ thống sẽ chọn ngẫu nhiên 1 người chơi để nhận được một bức thư mời từ một tổ chức ẩn danh trong mục Inbox, và nếu người chơi đó đã nhận lời mời (chưa tính đến việc có hoàn thành quy trình tuyển dụng hay chưa) hoặc từ chối Lời mời hoặc sau mỗi 3 lượt (tức là bắt đầu từ lượt 6, 9, 12..., nếu người được gửi thư ở lần trước đó chưa phản hồi lại) thì hệ thống lại tiếp tục chọn ngẫu nhiên 1 người chơi khác trong số những người còn lại chưa được nhận thư, cứ như thế cho đến hết danh sách tất cả người chơi.
+
+Bức thư này không nói trực tiếp rằng tổ chức là COS. Nội dung thư mang tính bí mật và có thể được viết theo hướng:
 
 “Chúng tôi đã quan sát bạn trong một thời gian dài. Bạn là một trong những người mà chúng tôi đặc biệt chú ý. Nếu bạn cảm thấy hứng thú với chúng tôi, bạn có thể liên lạc với chúng tôi.”
 

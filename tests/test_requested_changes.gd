@@ -12,6 +12,7 @@ func _ready() -> void:
 	_test_player_reporting()
 	_test_execution_overtime_can_end_early()
 	_test_anonymous_filter()
+	_test_bubble_badge_and_player_filter()
 	_test_flow_and_bubble_apps_are_split()
 	_test_flow_removes_missions_and_keeps_other_mail()
 	_test_overlay_click_closes_windows()
@@ -215,6 +216,71 @@ func _test_anonymous_filter() -> void:
 	_assert(filtered.size() == 1 and filtered[0].get("id", "") == "anon",
 		"tag Anonymous phải chỉ giữ bài đăng ẩn danh")
 	social.free()
+
+
+func _test_bubble_badge_and_player_filter() -> void:
+	Game.start_game([
+		{"id": "p-author", "name": "Người Viết"},
+		{"id": "p-reader", "name": "Người Đọc"},
+	], 20260819, 11)
+	var author: Player = Game.players["p-author"]
+	var reader: Player = Game.players["p-reader"]
+
+	# Đăng bài công khai
+	Game._publish(author.id, {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"text": "Bài viết công khai",
+	}, 0)
+
+	# Đăng bài ẩn danh
+	Game._publish(author.id, {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"text": "Bài viết ẩn danh",
+		"anon": true,
+	}, 1)
+
+	_assert(reader.unread_bubble_count(Game.feed) == 2,
+		"người đọc phải có 2 bài BUBBLE chưa đọc")
+	_assert(author.unread_bubble_count(Game.feed) == 0,
+		"người viết tự động tính là đã đọc bài của mình")
+
+	var phone := PhoneUI.new()
+	phone.setup(reader)
+	_assert(phone.bubble_waiting_count() == 2,
+		"PhoneUI phải tính đúng số badge cho BUBBLE")
+
+	var social := PhoneSocial.new()
+	social.tab = PhoneSocial.BUBBLE
+	social.setup(reader)
+
+	# Kiểm tra các bộ lọc
+	social.bubble_filter = PhoneSocial.BUBBLE_ALL
+	_assert(social._filtered_bubble_feed().size() == 2,
+		"bộ lọc Tất cả phải trả về 2 bài")
+
+	social.bubble_filter = PhoneSocial.BUBBLE_ANONYMOUS
+	_assert(social._filtered_bubble_feed().size() == 1,
+		"bộ lọc Ẩn danh phải trả về đúng 1 bài")
+
+	social.bubble_filter = "p-author"
+	var author_posts := social._filtered_bubble_feed()
+	_assert(author_posts.size() == 1 and not author_posts[0].get("anonymous", false),
+		"bộ lọc theo Người Viết chỉ trả về bài công khai")
+
+	social.bubble_filter = "p-reader"
+	_assert(social._filtered_bubble_feed().is_empty(),
+		"bộ lọc theo Người Đọc phải rỗng vì chưa đăng bài nào")
+
+	# Đánh dấu đã đọc khi xem
+	_assert(reader.unread_bubble_count(Game.feed) == 0,
+		"mở BUBBLE xong thì số bài chưa đọc phải về 0")
+
+	social.free()
+	phone.free()
 
 
 func _test_flow_and_bubble_apps_are_split() -> void:

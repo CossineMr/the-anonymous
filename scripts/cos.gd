@@ -39,8 +39,7 @@ extends RefCounted
 ## Giữ hằng số thay vì trả thẳng `true` để luật 100% được kiểm thử rõ ràng.
 const INTERCEPT_CHANCE := 1.0
 
-## Khả năng một máy sạch dính COS trong một lượt, không do ai ra tay cả.
-const SEED_CHANCE := 0.04
+
 
 ## COS có tự đi tìm máy mới mỗi lượt không.
 ##
