@@ -45,9 +45,18 @@ static func career_warning_of(actor: Player) -> int:
 	return SchoolEvent.career_warning()
 
 
-static func ride_fare(tiles: int) -> int:
+const CosRecruitment = preload("res://scripts/modules/cos_recruitment.gd")
+
+
+static func ride_fare(tiles: int, actor: Player = null) -> int:
+	if actor != null and CosRecruitment.is_in_recruitment(actor):
+		return 0
 	return RIDE_FARE_PER_TILE * maxi(tiles, 0)
 
 
 static func ride_limit(actor: Player) -> int:
-	return actor.money / RIDE_FARE_PER_TILE if actor != null else 0
+	if actor == null:
+		return 0
+	if CosRecruitment.is_in_recruitment(actor):
+		return 999
+	return actor.money / RIDE_FARE_PER_TILE

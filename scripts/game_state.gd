@@ -31,6 +31,7 @@ const REPORT_COST := 20
 const FALSE_REPORT_PENALTY := 30
 const SELF_SCAN_COST := 140
 const SELF_SCAN_COOLDOWN_ROUNDS := 3
+const CosRecruitment = preload("res://scripts/modules/cos_recruitment.gd")
 
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
 ## bằng thời gian hoạt ảnh cần, nên con số này quyết định lượt nhanh hay chậm.
@@ -687,7 +688,7 @@ func observe(player_id: String) -> Dictionary:
 			"job_name": catalog.job_name(actor.job) if actor.has_job() else "",
 			"job_level": actor.job_level,
 			"career": actor.career,
-			"wage": wage_of(actor) if actor.has_job() else 0,
+			"wage": EconomyRules.wage_of(actor) if actor.has_job() else 0,
 			"busy_kind": actor.busy_kind,
 			"busy_left": actor.busy_left,
 			"passives": actor.passives,
@@ -901,7 +902,7 @@ func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 			_:
 				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
 
-	var fare := ride_fare(intent.path.size()) if intent.kind == TurnIntent.Kind.RIDE else 0
+	var fare := EconomyRules.ride_fare(intent.path.size(), actor) if intent.kind == TurnIntent.Kind.RIDE else 0
 	if spend + fare > actor.money:
 		if fare > 0:
 			return {"ok": false, "reason":
@@ -1057,8 +1058,8 @@ func _apply_like(player_id: String, post_id: String) -> Array:
 
 
 ## Tiền của một chuyến xe dài `tiles` ô.
-static func ride_fare(tiles: int) -> int:
-	return EconomyRules.ride_fare(tiles)
+static func ride_fare(tiles: int, actor: Player = null) -> int:
+	return EconomyRules.ride_fare(tiles, actor)
 
 
 ## Chuyến xe dài nhất mà người này còn đủ tiền trả, tính bằng ô. Bàn ô lấy con
@@ -1172,7 +1173,7 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 			# Tiền xe phải soát lại ở đây chứ không tin vào giao diện: ví có thể
 			# đã vơi đi vì chuyện khác trong lúc người chơi còn đang vẽ lộ trình.
 			if intent.kind == TurnIntent.Kind.RIDE:
-				var fare := ride_fare(intent.path.size())
+				var fare := EconomyRules.ride_fare(intent.path.size(), actor)
 				if fare > actor.money:
 					return {"ok": false, "reason":
 						"Chuyến xe %d ô hết %d $, mà bạn chỉ còn %d $."
@@ -2081,6 +2082,12 @@ func _deliver_mail() -> void:
 			actor.receive_letter(letter)
 		if not arrived.is_empty():
 			mail_arrivals[id] = arrived.size()
+
+		# Gửi thư kết quả Quầy sổ số nếu đến hạn sau 4 lượt
+		var lottery_delivered := LotteryStall.process_deliveries(actor, round_number, world.date_text(), personal_stamp(id, "lottery:kq"))
+		if not lottery_delivered.is_empty():
+			mail_arrivals[id] = int(mail_arrivals.get(id, 0)) + lottery_delivered.size()
+
 		Inbox.trim(actor)
 
 
@@ -2314,14 +2321,15 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 	RentHouseEvent.step_out(actor)
 	board.tile_at(from).remove_occupant(player_id)
 	for step: Vector2i in path:
-		actor.discover(step)
+		if not CosRecruitment.is_in_recruitment(actor):
+			actor.discover(step)
 	actor.coord = path[-1]
 	board.tile_at(actor.coord).add_occupant(player_id)
 
 	var cost := 0
 	var fare := 0
 	if by_car:
-		fare = ride_fare(path.size())
+		fare = EconomyRules.ride_fare(path.size(), actor)
 		actor.spend(fare)
 	else:
 		# Mỗi ô đi bộ ngốn một khoản đói khát bốc riêng, cộng vào cả hai thanh.
@@ -2465,7 +2473,9 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 		return road_result
 	var tile := board.tile_at(actor.coord)
 	if action_id == "cos_spread":
-		var spread_res := CosRecruitment.execute_spread(actor, tile, round_number)
+		var spread_res := CosRecruitment.execute_spread(
+			actor, tile, round_number, board, event_rng("cos:sabotage", player_id), world.date_text(), personal_stamp(player_id, "viec:cos_spread")
+		)
 		if spread_res.get("ok", false):
 			actor.remember({
 				"date": world.date_text(),
@@ -2676,7 +2686,7 @@ func _resolve_self_scans() -> void:
 		round_notices[id] = {"title": "Kết quả tự kiểm tra COS",
 			"text": message, "label": "Đã hiểu"}
 func _process_cos_invitation() -> void:
-	if round_number < 3:
+	if round_number < 5:
 		return
 
 	# Kiểm tra người đang giữ thư mời hiện tại
@@ -2691,7 +2701,7 @@ func _process_cos_invitation() -> void:
 					break
 		if answered:
 			cos_invite_target = ""
-		elif round_number - cos_invite_round_sent >= 6:
+		elif round_number - cos_invite_round_sent >= 10:
 			cos_invite_target = ""
 
 	# Nếu đã xử lý xong người trước hoặc chưa có ai giữ, gửi cho người tiếp theo

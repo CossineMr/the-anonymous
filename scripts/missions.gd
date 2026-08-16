@@ -324,7 +324,7 @@ static func grant(actor: Player, reward: Dictionary) -> String:
 
 	for item: Dictionary in _items(reward):
 		var count := maxi(int(item.get("count", 1)), 1)
-		actor.add_item(item.get("id", ""), item.get("name", ""), count)
+		actor.store_goods(item, count)
 		parts.append("%s ×%d" % [item.get("name", ""), count])
 
 	for flag: String in _list(reward, "flag"):

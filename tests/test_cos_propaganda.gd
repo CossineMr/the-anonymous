@@ -1,5 +1,7 @@
 extends Node
 
+const GameState = preload("res://scripts/game_state.gd")
+
 var _failed := false
 
 
@@ -60,6 +62,8 @@ func _test_mission_creation_and_spread() -> void:
 	_assert(tile.events.size() == 1, "Ô phải được cấy 1 sự kiện tin đồn")
 	_assert(tile.events[0].get("kind", "") == "cos_rumor", "Loại sự kiện cấy phải là cos_rumor")
 	_assert(tile.events[0].get("planter_id", "") == actor.id, "Người cấy phải là actor")
+	_assert(actor.mail.size() == 2, "Người chơi phải nhận ngay thư nhiệm vụ 2 phá hoại thông tin trong Inbox")
+	_assert(CosRecruitment.active_sabotage_mission(actor) != null, "Nhiệm vụ 2 phá hoại thông tin phải được giao ngay lập tức")
 
 
 func _test_rumor_trigger_and_shuffle() -> void:
@@ -139,16 +143,25 @@ func _test_recruitment_immunity_and_fog_block() -> void:
 	CosRecruitment.start_propaganda_mission(actor, board, 1, rng, "15/08", "08:00")
 	_assert(CosRecruitment.is_in_recruitment(actor), "Người chơi phải đang trong quy trình tuyển dụng")
 
-	# 1. Kiểm tra không thể khám phá ô mới
-	var new_tile := Vector2i(5, 5)
-	actor.discover(new_tile)
-	_assert(not actor.has_discovered(new_tile), "Người chơi đang trong quy trình tuyển dụng không thể khám phá ô mới")
+	# 1. Kiểm tra miễn phí tiền xe ViVu và không giới hạn bước đi
+	_assert(EconomyRules.ride_fare(10, actor) == 0, "Tiền xe ViVu phải bằng 0 $ khi đang trong tuyển dụng COS")
+	_assert(EconomyRules.ride_limit(actor) == 999, "Hạn mức đi xe ViVu không bị giới hạn bởi tiền khi đang tuyển dụng COS")
 
-	# 2. Kiểm tra miễn nhiễm với biến cố trên đường
+	# 2. Kiểm tra khóa cơ chế khám phá ô khi đang trong quy trình tuyển dụng
+	var game_state := GameState.new()
+	game_state.board = board
+	game_state.world = WorldState.new()
+	game_state.players[actor.id] = actor
+	var unvisited_step := Vector2i(3, 3)
+	_assert(not actor.has_discovered(unvisited_step), "Ô (3, 3) chưa từng được khám phá")
+	game_state._apply_move(actor.id, [unvisited_step], true)
+	_assert(not actor.has_discovered(unvisited_step), "Di chuyển trong lúc đang tuyển dụng COS không được mở khám phá ô")
+
+	# 3. Kiểm tra miễn nhiễm với biến cố trên đường
 	var engine := RoadEventEngine.load_default()
 	var road_res := engine.try_trigger(actor, [Vector2i(0, 0), Vector2i(0, 1)], board, [], 1, 12345)
 	_assert(road_res.is_empty(), "Người chơi đang trong quy trình tuyển dụng không được bị dính biến cố trên đường")
 
-	# 3. Kiểm tra miễn nhiễm với việc lây nhiễm COS
+	# 4. Kiểm tra miễn nhiễm với việc lây nhiễm COS
 	Cos.infect(actor, 1)
 	_assert(not Cos.infected(actor), "Người chơi đang trong quy trình tuyển dụng không thể bị nhiễm COS")

@@ -66,7 +66,9 @@ func _build() -> void:
 	fare_left.add_theme_constant_override("separation", 2)
 	fare_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fare_left.add_child(PhoneData.line(tr("Giá cước"), MUTED, 10))
-	fare_left.add_child(PhoneData.line(tr("%d $ mỗi ô") % Game.RIDE_FARE_PER_TILE, PRICE, 15))
+	var in_cos := CosRecruitment.is_in_recruitment(player)
+	var fare_text := tr("Miễn phí (Nhiệm vụ COS)") if in_cos else (tr("%d $ mỗi ô") % Game.RIDE_FARE_PER_TILE)
+	fare_left.add_child(PhoneData.line(fare_text, Color("#7fc97f") if in_cos else PRICE, 15))
 	fare_row.add_child(fare_left)
 
 	var fare_right := VBoxContainer.new()
@@ -82,7 +84,7 @@ func _build() -> void:
 	var button := Button.new()
 	button.text = tr("Gọi xe · vẽ lộ trình")
 	button.custom_minimum_size = Vector2(0.0, 40.0)
-	button.disabled = busy or money < Game.RIDE_FARE_PER_TILE
+	button.disabled = busy or (not in_cos and money < Game.RIDE_FARE_PER_TILE)
 	# Bấm xong là cả trang này được dựng lại, nên tín hiệu phải bắn sau khi lượt
 	# xử lý phím hiện tại kết thúc — nếu không thì cái nút tự xoá mình giữa chừng.
 	button.pressed.connect(func() -> void: call_ride.emit.call_deferred())
@@ -91,6 +93,8 @@ func _build() -> void:
 	var hint := PhoneData.line("", MUTED, 11, true)
 	if busy:
 		hint.text = tr("Lượt này bạn còn đang dở việc nên chưa gọi xe được.")
+	elif in_cos:
+		hint.text = tr("Đang làm nhiệm vụ COS: Bạn được miễn phí toàn bộ tiền xe ViVu.")
 	elif button.disabled:
 		hint.text = tr("Không đủ tiền cho dù chỉ một ô.")
 	else:

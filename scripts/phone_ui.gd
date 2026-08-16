@@ -44,6 +44,7 @@ signal self_scan_requested()
 ## sáng đúng biểu tượng đang mở, kể cả khi máy gập lại bằng phím Esc.
 signal opened()
 signal closed()
+signal badge_changed()
 
 ## Tiền đã hứa cho những việc chưa tới Giai đoạn Thực thi (đơn hàng trong lượt,
 ## chuyến xe đang vẽ). Bàn đấu cập nhật, ứng dụng nào tiêu tiền thì trừ sẵn.
@@ -258,6 +259,7 @@ func _refresh_badge() -> void:
 		_social_icon.waiting = inbox_waiting_count()
 	if is_instance_valid(_bubble_icon):
 		_bubble_icon.waiting = bubble_waiting_count()
+	badge_changed.emit()
 
 
 ## Máy còn nằm trên tay hay đã gập lại. Hỏi cái cờ riêng chứ không hỏi khung
