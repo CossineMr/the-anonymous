@@ -52,6 +52,7 @@ func setup(player_: Player, phone_: PhoneUI) -> void:
 	phone.set_bottom_clearance(_stack_height)
 	phone.opened.connect(_sync)
 	phone.closed.connect(_sync)
+	phone.badge_changed.connect(refresh)
 	_sync()
 
 

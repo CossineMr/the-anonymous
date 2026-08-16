@@ -114,6 +114,9 @@ var _leave_confirm: ConfirmWindow
 ## vật dụng.
 var _missions: MissionBoard
 
+## Cửa sổ Quầy sổ số
+var _lottery_window: LotteryWindow
+
 ## Tấm bảng nhiệm vụ trong cột vật dụng ở góc dưới bên trái. Nút do PocketBar
 ## dựng và xếp chỗ, còn chấm báo với màu cảnh báo trên nó thì bàn đấu vẽ, vì chỉ
 ## bàn đấu mới biết trong ván đang có việc gì gấp.
@@ -280,6 +283,15 @@ func _ready() -> void:
 	_missions.closed.connect(_refresh)
 	_missions.seen_changed.connect(_refresh_board_button)
 	add_child(_missions)
+
+	_lottery_window = LotteryWindow.new()
+	_lottery_window.submitted.connect(func(_codes: Array, _sess: Dictionary) -> void:
+		_refresh()
+		if _phone != null:
+			_phone.refresh()
+	)
+	_lottery_window.closed.connect(_refresh)
+	add_child(_lottery_window)
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
@@ -517,8 +529,11 @@ func _update_path(coord: Vector2i) -> void:
 
 	if _board_view.is_full():
 		if _ride:
-			_notice = "Chuyến xe %d ô đã hết %d $, thêm một ô nữa là quá số tiền bạn có." % [
-				_path.size(), Game.ride_fare(_path.size())]
+			if CosRecruitment.is_in_recruitment(_viewer):
+				_notice = "Đang trong nhiệm vụ COS: bạn có thể gọi xe đi khắp bản đồ."
+			else:
+				_notice = "Chuyến xe %d ô đã hết %d $, thêm một ô nữa là quá số tiền bạn có." % [
+					_path.size(), Game.ride_fare(_path.size(), _viewer)]
 		else:
 			_notice = "Đi bộ mỗi lượt được nhiều nhất %d ô. Muốn đi xa hơn thì mở ViVu gọi xe." \
 				% _viewer.walk_limit()
@@ -543,7 +558,8 @@ func _preview_path(new_path: Array) -> void:
 		_path.append(step)
 	_board_view.show_path(_path)
 	# Tiền xe bám ngay cuối lộ trình đang vẽ, để vừa kéo đường vừa nhìn được giá.
-	_board_view.route_note = "%d $" % Game.ride_fare(_path.size()) if _ride else ""
+	var fare := Game.ride_fare(_path.size(), _viewer)
+	_board_view.route_note = ("%d $" % fare if fare > 0 else tr("Miễn phí")) if _ride else ""
 	_rebuild_actions()
 
 
@@ -1147,7 +1163,7 @@ func _goods_cost() -> int:
 
 ## Tiền đã hứa cho lượt này: đơn hàng đã đặt cộng với chuyến xe đang vẽ dở.
 func _pending_cost() -> int:
-	return _goods_cost() + (Game.ride_fare(_path.size()) if _ride else 0)
+	return _goods_cost() + (Game.ride_fare(_path.size(), _viewer) if _ride else 0)
 
 
 ## Những đơn đã bấm đặt trong lượt này. Ứng dụng đồ ăn hiện chúng ở mục Đơn đã
@@ -1204,7 +1220,10 @@ func _apply_ride_limit() -> void:
 		_board_view.max_steps = _viewer.walk_limit() \
 			+ Game.road_events.free_movement_tiles(_viewer, Game.round_number)
 		return
-	_board_view.max_steps = maxi(_viewer.money - _goods_cost(), 0) / Game.RIDE_FARE_PER_TILE
+	if CosRecruitment.is_in_recruitment(_viewer):
+		_board_view.max_steps = 999
+	else:
+		_board_view.max_steps = maxi(_viewer.money - _goods_cost(), 0) / Game.RIDE_FARE_PER_TILE
 
 
 # --- Sự kiện tại công trình ------------------------------------------------
@@ -2632,6 +2651,34 @@ func _render(lines: PackedStringArray) -> void:
 	elif _viewer.is_busy():
 		full.append("[color=#f0c674]%s[/color]" % I18n.text(Game.busy_reason(_viewer)))
 		full.append("")
+
+	# Hướng dẫn nhiệm vụ Phá hoại thông tin của COS trong cửa sổ Quản lý thông tin
+	if _viewer != null and not _viewer.is_dead():
+		var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
+		if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE:
+			var sel_coord_var: Variant = CosRecruitment.selected_sabotage_coord(_viewer)
+			if sel_coord_var == null:
+				full.append("[color=#f0c674][b]Nhiệm vụ COS:[/b] Hãy chọn một tọa độ trên bàn ô (điều kiện: ô đã khám phá và không chứa sự kiện hay công trình).[/color]")
+				full.append("")
+			else:
+				var coord: Vector2i = sel_coord_var
+				var coord_label := Board.coord_label(coord)
+				full.append("[color=#9fd39f][b]Nhiệm vụ COS (Đã gán ô %s):[/b] Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh.[/color]" % coord_label)
+				full.append("")
+
+		# Thông tin Quầy sổ số nếu đang đứng tại ô Quầy sổ số
+		if Game != null and Game.board != null and Game.board.in_bounds(_pinned) and _pinned == _viewer.coord:
+			var pin_tile := Game.board.tile_at(_pinned)
+			if pin_tile != null and LotteryStall.is_lottery_tile(pin_tile):
+				if LotteryStall.has_participated(_viewer):
+					full.append("[color=#8a8d98][b]Quầy sổ số:[/b] Bạn đã tham gia thử vận may tại đây (mỗi người chơi chỉ được tham gia 1 lần duy nhất).[/color]")
+					full.append("")
+				else:
+					var free_left := LotteryStall.free_tickets_left(_viewer)
+					var free_hint := ("Còn %d lượt miễn phí" % free_left) if free_left > 0 else "Vé mua thêm 150 $"
+					full.append("[color=#f0c674][b]Quầy sổ số:[/b] Thử vận may với 50 mã số (%s). Kết quả được gửi vào FLOW sau 4 lượt.[/color]" % free_hint)
+					full.append("")
+
 	full.append_array(lines)
 	if not _notice.is_empty():
 		full.append("")
@@ -2676,7 +2723,7 @@ func _rebuild_actions() -> void:
 		var label := Label.new()
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_color_override("font_color", Color("#9fd39f"))
-		label.text = tr("Đã chốt: %s") % (chosen.summary(Game.catalog) if chosen != null
+		label.text = tr("Đã chốt: %s") % (chosen.summary(Game.catalog, _viewer) if chosen != null
 			else tr("lượt này"))
 		_actions.add_child(label)
 		return
@@ -2727,6 +2774,60 @@ func _rebuild_actions() -> void:
 			)
 			column.add_child(act_btn)
 
+		# Nút vào Quầy sổ số nếu đang đứng tại ô Quầy sổ số và CHƯA từng tham gia
+		var cur_tile := Game.board.tile_at(_viewer.coord) if Game != null and Game.board != null else null
+		if cur_tile != null and LotteryStall.is_lottery_tile(cur_tile) and not LotteryStall.has_participated(_viewer):
+			var free_left := LotteryStall.free_tickets_left(_viewer)
+			var lot_label := "Vào Quầy sổ số (%s)" % ("Còn %d vé miễn phí" % free_left if free_left > 0 else "150 $/vé")
+			var lot_btn := ActionButton.make("action", lot_label, "Chọn mã số may mắn để có cơ hội trúng giải lên tới 999 $.", Color("#e0a34f"))
+			lot_btn.pressed.connect(func() -> void:
+				_lottery_window.open(_viewer, Game.round_number, Game.match_seed)
+			)
+			column.add_child(lot_btn)
+
+	# Nút chọn tọa độ / đăng bài cho nhiệm vụ Phá hoại thông tin COS
+	var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
+	if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE and Game != null and Game.board != null and Game.board.in_bounds(_pinned):
+		var sel_coord_var: Variant = CosRecruitment.selected_sabotage_coord(_viewer)
+		var is_this_coord: bool = (sel_coord_var is Vector2i and sel_coord_var == _pinned)
+		var coord_label := Board.coord_label(_pinned)
+		var tile := Game.board.tile_at(_pinned)
+		if tile != null and not tile.is_empty_place():
+			coord_label += " (%s)" % tile.display_name
+
+		if sel_coord_var == null or not is_this_coord:
+			var btn_label := "Gán tọa độ %s cho bài đăng COS" % Board.coord_label(_pinned)
+			var btn_desc := "Chọn tọa độ %s gán vào bài đăng phá hoại thông tin của COS." % Board.coord_label(_pinned)
+			var sab_btn := ActionButton.make("shield", btn_label, btn_desc, Color("#d59a55"))
+			sab_btn.pressed.connect(func() -> void:
+				var sel_res := CosRecruitment.select_sabotage_coord(_viewer, Game.board, _pinned)
+				if sel_res.get("ok", false):
+					_notice = sel_res.get("text", "")
+					_refresh()
+					if _phone != null:
+						_phone.refresh()
+					if _missions != null and _missions.is_open():
+						_missions.refresh()
+				else:
+					_notice = sel_res.get("reason", "Tọa độ không hợp lệ. Hãy chọn lại tọa độ khác!")
+					_refresh()
+			)
+			column.add_child(sab_btn)
+		else:
+			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s (+150 $)." % Board.coord_label(_pinned), Color("#d59a55"))
+			pub_btn.pressed.connect(func() -> void:
+				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order))
+				if pub_res.get("ok", false):
+					Game._feed_serial += 1
+					_notice = pub_res.get("text", "")
+					_refresh()
+					if _phone != null:
+						_phone.refresh()
+					if _missions != null and _missions.is_open():
+						_missions.refresh()
+			)
+			column.add_child(pub_btn)
+
 	var end_button := ActionButton.make("hourglass", "Kết thúc lượt",
 		"Kết thúc lượt và đứng yên tại chỗ." if _path.is_empty()
 		else "Kết thúc lượt và đứng yên, bỏ đường đi đang chọn.", ActionButton.WAIT)
@@ -2746,6 +2847,47 @@ func _add_tile_flag_picker() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	_actions.add_child(column)
+
+	# Nút chọn tọa độ / đăng bài cho nhiệm vụ Phá hoại thông tin COS nếu đang active
+	var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
+	if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE and Game != null and Game.board != null and Game.board.in_bounds(_flag_picker_at):
+		var sel_coord_var: Variant = CosRecruitment.selected_sabotage_coord(_viewer)
+		var is_this_coord: bool = (sel_coord_var is Vector2i and sel_coord_var == _flag_picker_at)
+
+		if sel_coord_var == null or not is_this_coord:
+			var btn_label := "Gán tọa độ %s cho bài đăng COS" % Board.coord_label(_flag_picker_at)
+			var btn_desc := "Chọn tọa độ %s gán vào bài đăng phá hoại thông tin của COS." % Board.coord_label(_flag_picker_at)
+			var sab_btn := ActionButton.make("shield", btn_label, btn_desc, Color("#d59a55"))
+			sab_btn.pressed.connect(func() -> void:
+				var sel_res := CosRecruitment.select_sabotage_coord(_viewer, Game.board, _flag_picker_at)
+				if sel_res.get("ok", false):
+					_notice = sel_res.get("text", "")
+					_flag_picker_at = Vector2i(-1, -1)
+					_refresh()
+					if _phone != null:
+						_phone.refresh()
+					if _missions != null and _missions.is_open():
+						_missions.refresh()
+				else:
+					_notice = sel_res.get("reason", "Tọa độ không hợp lệ. Hãy chọn lại tọa độ khác!")
+					_refresh()
+			)
+			column.add_child(sab_btn)
+		else:
+			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s (+150 $)." % Board.coord_label(_flag_picker_at), Color("#d59a55"))
+			pub_btn.pressed.connect(func() -> void:
+				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order))
+				if pub_res.get("ok", false):
+					Game._feed_serial += 1
+					_notice = pub_res.get("text", "")
+					_flag_picker_at = Vector2i(-1, -1)
+					_refresh()
+					if _phone != null:
+						_phone.refresh()
+					if _missions != null and _missions.is_open():
+						_missions.refresh()
+			)
+			column.add_child(pub_btn)
 
 	var head := Label.new()
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2782,6 +2924,14 @@ func _add_tile_flag_picker() -> void:
 		clear.add_theme_color_override("font_color", Color("#d99a9a"))
 		clear.pressed.connect(_clear_tile_flag)
 		column.add_child(clear)
+
+	var close_btn := Button.new()
+	close_btn.text = tr("Đóng bộ chọn cờ")
+	close_btn.pressed.connect(func() -> void:
+		_flag_picker_at = Vector2i(-1, -1)
+		_rebuild_actions()
+	)
+	column.add_child(close_btn)
 
 
 func _set_tile_flag(kind: String) -> void:
@@ -2853,11 +3003,12 @@ func _add_road_event_row() -> void:
 ## Tiền chuyến xe hiện ngay đây và đổi theo từng ô vừa vẽ, còn tiền ở cuối lộ
 ## trình trên bản đồ thì bám theo nét vẽ — nhìn chỗ nào cũng biết giá.
 func _add_ride_row() -> void:
-	var fare := Game.ride_fare(_path.size())
+	var in_cos := CosRecruitment.is_in_recruitment(_viewer)
+	var fare := Game.ride_fare(_path.size(), _viewer)
 	var head := Label.new()
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_theme_color_override("font_color", Color("#e8c96a"))
-	head.text = tr("Chuyến xe: %d ô · %d $") % [_path.size(), fare]
+	head.text = tr("Chuyến xe: %d ô · %s") % [_path.size(), tr("Miễn phí (Nhiệm vụ COS)") if in_cos else ("%d $" % fare)]
 	_actions.add_child(head)
 	var spare := _viewer.money - _pending_cost()
 
@@ -2865,7 +3016,9 @@ func _add_ride_row() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color("#8a8d94"))
 	note.add_theme_font_size_override("font_size", 12)
-	if _path.is_empty():
+	if in_cos:
+		note.text = tr("Đang làm nhiệm vụ COS: Bạn được tài trợ miễn phí toàn bộ tiền xe ViVu.")
+	elif _path.is_empty():
 		note.text = tr("Kéo chuột từ ô bạn đang đứng để vẽ lộ trình và điểm đến. Bạn tiêu được %d $.") \
 			% spare
 	elif _board_view.is_full():
@@ -2878,7 +3031,8 @@ func _add_ride_row() -> void:
 	# Hai nút xếp dọc như hàng nút của sự kiện, không gói vào hàng ngang: nút ở
 	# đây có bật tự xuống dòng nên nằm ngang cạnh nhau là bị bóp lại còn một sợi.
 	if not _path.is_empty():
-		_actions.add_child(_text_button(tr("Gọi xe · %d $") % fare,
+		var btn_label := tr("Gọi xe · Miễn phí") if in_cos else (tr("Gọi xe · %d $") % fare)
+		_actions.add_child(_text_button(btn_label,
 			func() -> void: _submit(_travel_intent())))
 	_actions.add_child(_text_button("Huỷ chuyến", _cancel_ride))
 

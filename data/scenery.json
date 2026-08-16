@@ -173,6 +173,19 @@
           "description": "Trạm dừng chân bình yên nơi miền quê yên ả, dưới bóng cây xanh và mái che cũ kỹ, vài người lặng lẽ đợi chuyến xe buýt đang chầm chậm tiến vào."
         }
       ]
+    },
+    {
+      "id": "lottery_stall",
+      "name": "Quầy sổ số",
+      "weight": 0,
+      "color": "#4a3c28",
+      "icon": "res://art/LANDSCAPE/STREET_ICON.png",
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/STREET1.png",
+          "description": "Một quầy sổ số nhỏ bên góc phố với bảng treo các dãy số may mắn, người qua lại thỉnh thoảng ghé vào thử vận may."
+        }
+      ]
     }
   ]
 }

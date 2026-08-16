@@ -124,12 +124,15 @@ static func from_dict(data: Dictionary) -> TurnIntent:
 
 
 ## Mô tả ngắn để hiển thị lại cho chính người chơi sau khi đã chốt.
-func summary(catalog: Catalog) -> String:
+func summary(catalog: Catalog, actor: Player = null) -> String:
 	match kind:
 		Kind.MOVE:
 			return I18n.text("Đi %d ô" % path.size())
 		Kind.RIDE:
-			return I18n.text("Gọi xe đi %d ô (%d $)" % [path.size(), Game.ride_fare(path.size())])
+			var fare := EconomyRules.ride_fare(path.size(), actor)
+			if fare <= 0:
+				return I18n.text("Gọi xe đi %d ô (Miễn phí)" % path.size())
+			return I18n.text("Gọi xe đi %d ô (%d $)" % [path.size(), fare])
 		Kind.ACTION:
 			return I18n.text(catalog.action_label(action_id))
 		_:

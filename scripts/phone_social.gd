@@ -116,6 +116,15 @@ func _build() -> void:
 		return
 
 	column.add_child(_bubble_filters())
+
+	# Banner bài đăng nhiệm vụ phá hoại thông tin của COS nếu đang active
+	if tab == BUBBLE and player != null:
+		var sab_mission := CosRecruitment.active_sabotage_mission(player)
+		if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE:
+			var sab_card := _build_cos_sabotage_card()
+			if sab_card != null:
+				column.add_child(sab_card)
+
 	var feed: Array = _filtered_bubble_feed()
 	if feed.is_empty():
 		var empty_text := tr("Không có bài đăng nào phù hợp với bộ lọc đã chọn.")
@@ -529,6 +538,20 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 			buttons.append(_answer_button(
 				tr("Nhận thưởng · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
 
+	if String(letter.get("id", "")).begins_with("cos_sabotage_"):
+		var sab_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
+		if sab_coord != null:
+			var btn := Button.new()
+			btn.text = tr("Mở BUBBLE để đăng bài ẩn danh (+150 $)")
+			btn.add_theme_font_size_override("font_size", 12)
+			btn.add_theme_color_override("font_color", ACCENT)
+			btn.pressed.connect(func() -> void:
+				tab = BUBBLE
+				open_id = ""
+				call_deferred("_build")
+			)
+			buttons.append(btn)
+
 	return buttons
 
 
@@ -567,7 +590,10 @@ func _answer_button(label: String, letter_id: String, act: String) -> Button:
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Trả lời xong là cả trang dựng lại, nên tín hiệu bắn ở khung hình sau, không
 	# thì cái nút tự xoá mình giữa lúc đang bấm.
-	button.pressed.connect(func() -> void: mail_answered.emit.call_deferred(letter_id, act))
+	button.pressed.connect(func() -> void:
+		mail_answered.emit.call_deferred(letter_id, act)
+		mail_read.emit.call_deferred()
+	)
 	return button
 
 
@@ -829,3 +855,61 @@ func _trust_color(score: int) -> Color:
 	if score >= 40:
 		return Color("#e0a34f")
 	return FAKE
+
+
+## Thẻ soạn thảo & đăng bài phá hoại thông tin của COS trên BUBBLE.
+func _build_cos_sabotage_card() -> Control:
+	var sel_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", PhoneData.card_style(Color("#241c2c")))
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+
+	var badge := PhoneData.line("NHIỆM VỤ COS: PHÁ HOẠI THÔNG TIN", ANON, 11, false)
+	col.add_child(badge)
+
+	if sel_coord == null:
+		col.add_child(PhoneData.line(tr("Hãy gập điện thoại lại, chọn một ô đã khám phá (không có sự kiện hay công trình) trên bàn ô và bấm 'Gán tọa độ cho bài đăng COS'."), TEXT, 11, true))
+	else:
+		var coord: Vector2i = sel_coord
+		var coord_str := Board.coord_label(coord)
+		var tile := Game.board.tile_at(coord) if Game != null and Game.board != null else null
+		if tile != null and not tile.is_empty_place():
+			coord_str += " (%s)" % tile.display_name
+		col.add_child(PhoneData.line(tr("Đã gán tọa độ %s vào bài đăng.") % coord_str, READY, 11, true))
+
+		var post_text := CosRecruitment.get_sabotage_post_text(player, Game.board if Game != null else null)
+		var preview := PanelContainer.new()
+		preview.add_theme_stylebox_override("panel", PhoneData.card_style(Color("#15171d")))
+		var preview_col := VBoxContainer.new()
+		preview_col.add_theme_constant_override("separation", 3)
+		preview_col.add_child(PhoneData.line(tr("Bản nháp bài đăng ẩn danh:"), MUTED, 10, false))
+		preview_col.add_child(PhoneData.line(post_text, TEXT, 11, true))
+		preview.add_child(preview_col)
+		col.add_child(preview)
+
+		var pub_btn := Button.new()
+		pub_btn.text = tr("Đăng bài ẩn danh lên BUBBLE (+150 $)")
+		pub_btn.add_theme_font_size_override("font_size", 12)
+		var btn_style := StyleBoxFlat.new()
+		btn_style.bg_color = Color("#8a4f22")
+		btn_style.set_corner_radius_all(4)
+		btn_style.content_margin_top = 6.0
+		btn_style.content_margin_bottom = 6.0
+		btn_style.content_margin_left = 8.0
+		btn_style.content_margin_right = 8.0
+		pub_btn.add_theme_stylebox_override("normal", btn_style)
+		pub_btn.add_theme_color_override("font_color", Color("#ffffff"))
+		pub_btn.pressed.connect(func() -> void:
+			if Game != null:
+				var res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order))
+				if res.get("ok", false):
+					Game._feed_serial += 1
+					call_deferred("_build")
+		)
+		col.add_child(pub_btn)
+
+	card.add_child(col)
+	return card
+

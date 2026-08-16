@@ -479,6 +479,20 @@ func _buttons(mission: Mission) -> Array[Button]:
 			buttons.append(_answer_button(
 				tr("Nhận thưởng") if reward.is_empty() else tr("Nhận thưởng · %s") % reward,
 				mission.id, Game.MISSION_CLAIM))
+
+	if mission.status == Mission.Status.ACTIVE and mission.source == "cos_sabotage":
+		var sel_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
+		if sel_coord != null:
+			var pub_btn := _paper_button(tr("Đăng lên BUBBLE (Ẩn danh)"), func() -> void:
+				if Game != null:
+					var pub_res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order))
+					if pub_res.get("ok", false):
+						Game._feed_serial += 1
+						seen_changed.emit()
+						refresh()
+			, true)
+			buttons.append(pub_btn)
+
 	if not _is_secret_cos_mission(mission):
 		buttons.append(_share_button(mission))
 	return buttons

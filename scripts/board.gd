@@ -250,6 +250,25 @@ func _build(board_size: int, board_seed: int) -> void:
 				)
 			_tiles[y * size + x] = tile
 
+	# Đảm bảo có DUY NHẤT một ô Quầy sổ số trên toàn bộ bàn cờ
+	var non_building_tiles: Array[Tile] = []
+	for t: Tile in _tiles:
+		if t != null and not t.is_building():
+			if t.scenery_id == LotteryStall.SCENERY_ID:
+				t.scenery_id = "sidewalk"
+				t.display_name = _catalog.scenery_name("sidewalk")
+			non_building_tiles.append(t)
+
+	if not non_building_tiles.is_empty():
+		var chosen_idx := rng.randi_range(0, non_building_tiles.size() - 1)
+		var chosen_tile := non_building_tiles[chosen_idx]
+		var variant := _catalog.pick_scenery_variant(LotteryStall.SCENERY_ID, rng)
+		chosen_tile.kind = Tile.Kind.NORMAL
+		chosen_tile.scenery_id = LotteryStall.SCENERY_ID
+		chosen_tile.display_name = _catalog.scenery_name(LotteryStall.SCENERY_ID)
+		chosen_tile.description = variant.get("description", "Quầy sổ số may mắn bên đường.")
+		chosen_tile.image_path = variant.get("image", "")
+
 
 ## Rải công trình ngẫu nhiên, mỗi ô nhiều nhất một công trình. Cố giữ khoảng
 ## cách tối thiểu để chúng không dồn vào một góc; nếu chỗ quá chật thì nới dần

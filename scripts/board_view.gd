@@ -206,6 +206,9 @@ var _origin: Vector2 = Vector2.ZERO
 var _sparkle_time: float = 0.0
 var _sparkling: bool = false
 
+# Nhịp phát sáng cho khung ô Quầy sổ số
+var _lottery_glow_time: float = 0.0
+
 # Vẽ đường đi bằng cách giữ chuột trái rồi kéo qua từng ô.
 var _dragging: bool = false
 var _drag_path: Array[Vector2i] = []
@@ -312,6 +315,8 @@ func _process(delta: float) -> void:
 	if _sparkling:
 		_sparkle_time += delta
 		queue_redraw()
+	_lottery_glow_time += delta
+	queue_redraw()
 	if not _walking:
 		return
 	_walk_t += delta / Game.MOVE_STEP_SECONDS
@@ -712,6 +717,9 @@ func _draw() -> void:
 	# không phải một thứ đè lên người.
 	_draw_watch_area()
 
+	# Khung phát sáng vàng rực rỡ và nhấp nháy cho ô Quầy sổ số
+	_draw_lottery_glows(font)
+
 	_draw_event_marks()
 
 	_draw_tokens(font, here)
@@ -925,6 +933,43 @@ func _draw_watch_area() -> void:
 		var rect := _rect_of(coord).grow(-1.0)
 		draw_rect(rect, WATCH_FILL)
 		draw_rect(rect, WATCH_LINE, false, 1.0)
+
+
+## Vẽ khung phát sáng màu vàng kim nhấp nháy nổi bật cho ô Quầy sổ số.
+func _draw_lottery_glows(font: Font) -> void:
+	if board == null:
+		return
+	var beat := 0.5 + 0.5 * sin(_lottery_glow_time * 4.0)
+	var glow_color := Color("#ffbe3b")
+	var border_color := Color("#ffe680")
+
+	for y in board.size:
+		for x in board.size:
+			var coord := Vector2i(x, y)
+			var tile := board.tile_at(coord)
+			if tile != null and LotteryStall.is_lottery_tile(tile):
+				var rect := _rect_of(coord)
+				# 1. Lớp ánh sáng tỏa (outer glow fill)
+				var fill_tint := glow_color
+				fill_tint.a = 0.09 + 0.12 * beat
+				draw_rect(rect.grow(1.0), fill_tint)
+
+				# 2. Viền phát quang bên ngoài (pulsating halo)
+				var halo_tint := glow_color
+				halo_tint.a = 0.35 + 0.45 * beat
+				var halo_grow := 1.5 + 1.5 * beat
+				draw_rect(rect.grow(halo_grow), halo_tint, false, 2.5)
+
+				# 3. Viền nét vàng kim bên trong (crisp inner frame)
+				var inner_tint := border_color
+				inner_tint.a = 0.75 + 0.25 * beat
+				draw_rect(rect, inner_tint, false, 2.0)
+
+				# 4. Biểu tượng vé số 🎟️ nhỏ ở góc trên để dễ nhận diện
+				var icon_size := int(clampf(_cell * 0.28, 9.0, 16.0))
+				if icon_size >= 9 and font != null:
+					var tag_pos := Vector2(rect.position.x + 3.0, rect.position.y + float(icon_size) + 1.0)
+					draw_string(font, tag_pos, "🎟️", HORIZONTAL_ALIGNMENT_LEFT, -1, icon_size, Color(1.0, 1.0, 1.0, 0.9))
 
 
 ## Quân cờ của những người đang đi lại trong tầm nhìn từ cửa sổ.

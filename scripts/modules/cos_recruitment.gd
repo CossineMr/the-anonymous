@@ -2,11 +2,25 @@ class_name CosRecruitment
 extends RefCounted
 
 ## Quản lý Quy trình tuyển dụng của COS cho người chơi Trắng,
-## khởi đầu bằng Nhóm nhiệm vụ Tuyên truyền.
+## gồm:
+##   1. Nhóm nhiệm vụ Tuyên truyền (Propaganda)
+##   2. Nhóm nhiệm vụ Phá hoại thông tin (Information Sabotage)
 
 const DATA_PATH := "res://data/cos_documents.json"
 const PROPAGANDA_REWARD := 100
 const PROPAGANDA_DURATION := 3
+
+const SABOTAGE_REWARD := 150
+const SABOTAGE_DURATION := 3
+
+const FLAG_RECRUITING := "FLAG_COS_RECRUITING"
+const FLAG_PROPAGANDA_ACTIVE := "FLAG_COS_PROPAGANDA_ACTIVE"
+const FLAG_PROPAGANDA_DONE := "FLAG_COS_PROPAGANDA_DONE"
+
+const FLAG_SABOTAGE_ACTIVE := "FLAG_COS_SABOTAGE_ACTIVE"
+const FLAG_SABOTAGE_DONE := "FLAG_COS_SABOTAGE_DONE"
+const FLAG_SABOTAGE_STEP_COORD := "FLAG_COS_SABOTAGE_STEP_COORD"
+const FLAG_SABOTAGE_STEP_POST := "FLAG_COS_SABOTAGE_STEP_POST"
 
 static var _data: Dictionary = {}
 
@@ -24,6 +38,10 @@ static func data() -> Dictionary:
 		_data = parsed
 	return _data
 
+
+# ==============================================================================
+# 1. NHÓM NHIỆM VỤ TUYÊN TRUYỀN (PROPAGANDA)
+# ==============================================================================
 
 static func documents() -> Array:
 	return data().get("documents", [])
@@ -115,7 +133,7 @@ static func start_propaganda_mission(actor: Player, board: Board, round_number: 
 		"read": false,
 		"mission": "",
 		"reward": {},
-		"flag": "FLAG_COS_PROPAGANDA_ACTIVE",
+		"flag": FLAG_PROPAGANDA_ACTIVE,
 		"accept_label": "",
 		"decline_label": "",
 		"accept_text": "",
@@ -129,6 +147,7 @@ static func start_propaganda_mission(actor: Player, board: Board, round_number: 
 	actor.receive_letter(letter)
 
 	# Gắn dữ liệu chiến dịch vào cờ / metadata của người chơi
+	actor.add_flag(FLAG_RECRUITING)
 	actor.flags.append("cos_campaign_%s" % campaign_id)
 	actor.flags.append("cos_target_%d_%d" % [target_coord.x, target_coord.y])
 
@@ -162,7 +181,7 @@ static func start_propaganda_mission(actor: Player, board: Board, round_number: 
 static func is_in_recruitment(actor: Player) -> bool:
 	if actor == null:
 		return false
-	if actor.has_flag("FLAG_COS_RECRUITING"):
+	if actor.has_flag(FLAG_RECRUITING) or actor.has_flag(FLAG_PROPAGANDA_ACTIVE) or actor.has_flag(FLAG_SABOTAGE_ACTIVE):
 		return true
 	for m: Mission in actor.missions:
 		if m.source.begins_with("cos_") and m.status == Mission.Status.ACTIVE:
@@ -195,7 +214,10 @@ static func active_propaganda_mission(actor: Player) -> Mission:
 
 ## Thực hiện phát tán thông tin:
 ## Đặt thẻ sự kiện tin đồn lên ô, hoàn thành nhiệm vụ và thưởng 100$.
-static func execute_spread(actor: Player, tile: Tile, round_number: int) -> Dictionary:
+## Ngay sau khi hoàn thành, tự động kích hoạt Nhiệm vụ 2 (Phá hoại thông tin).
+static func execute_spread(actor: Player, tile: Tile, round_number: int,
+		board: Board = null, rng: RandomNumberGenerator = null,
+		date_text: String = "15/08", time_text: String = "08:00") -> Dictionary:
 	if actor == null or tile == null:
 		return {"ok": false, "reason": "Không thể phát tán thông tin."}
 	var mission := active_propaganda_mission(actor)
@@ -218,7 +240,7 @@ static func execute_spread(actor: Player, tile: Tile, round_number: int) -> Dict
 	}
 	tile.events.append(rumor_event)
 
-	# Hoàn thành nhiệm vụ & nhận thưởng
+	# Hoàn thành nhiệm vụ 1 & nhận thưởng
 	Missions.record(actor, "cos_spread", 1)
 	Missions.settle(actor)
 	actor.earn(PROPAGANDA_REWARD)
@@ -226,11 +248,315 @@ static func execute_spread(actor: Player, tile: Tile, round_number: int) -> Dict
 	# Gỡ cờ mục tiêu cũ
 	var flag_target := "cos_target_%d_%d" % [tile.coord.x, tile.coord.y]
 	actor.remove_flag(flag_target)
-	actor.add_flag("FLAG_COS_PROPAGANDA_DONE")
+	actor.remove_flag(FLAG_PROPAGANDA_ACTIVE)
+	actor.add_flag(FLAG_PROPAGANDA_DONE)
+
+	# Kích hoạt ngay lập tức Nhiệm vụ 2: Phá hoại thông tin
+	var next_rng := rng if rng != null else RandomNumberGenerator.new()
+	var sabotage_res := start_sabotage_mission(actor, round_number, next_rng, date_text, time_text)
 
 	return {
 		"ok": true,
-		"text": "Bạn đã phát tán thành công tài liệu mật tại %s và nhận được %d $." % [tile.display_name, PROPAGANDA_REWARD],
+		"text": "Bạn đã phát tán thành công tài liệu mật tại %s và nhận được %d $. Tổ chức vừa gửi nhiệm vụ tiếp theo vào Inbox!" % [tile.display_name, PROPAGANDA_REWARD],
 		"reward": PROPAGANDA_REWARD,
 		"campaign": campaign,
+		"next_mission": sabotage_res,
+	}
+
+
+# ==============================================================================
+# 2. NHÓM NHIỆM VỤ PHÁ HOẠI THÔNG TIN (INFORMATION SABOTAGE)
+# ==============================================================================
+
+static func sabotage_campaigns() -> Array:
+	return data().get("sabotage_campaigns", [])
+
+
+static func find_sabotage_campaign(campaign_id: String) -> Dictionary:
+	for camp: Dictionary in sabotage_campaigns():
+		if camp.get("id", "") == campaign_id:
+			return camp
+	return {}
+
+
+static func pick_sabotage_campaign(rng: RandomNumberGenerator) -> Dictionary:
+	var camps := sabotage_campaigns()
+	if camps.is_empty():
+		return {}
+	var idx := rng.randi_range(0, camps.size() - 1)
+	return camps[idx]
+
+
+## Gửi thư mật và giao Nhiệm vụ 2: Phá hoại thông tin lên Bảng nhiệm vụ.
+static func start_sabotage_mission(actor: Player, round_number: int,
+		rng: RandomNumberGenerator, date_text: String, time_text: String) -> Dictionary:
+	if actor == null:
+		return {}
+	var campaign := pick_sabotage_campaign(rng)
+	if campaign.is_empty():
+		return {}
+
+	var campaign_id: String = campaign.get("id", "")
+	var code: String = campaign.get("code", "")
+	var title: String = campaign.get("title", "Phá hoại thông tin")
+	var template: String = campaign.get("template", "")
+
+	var letter_body := "Chúc mừng bạn đã hoàn thành thử thách đầu tiên. Bây giờ là lúc chứng minh khả năng định hướng và can thiệp vào luồng thông tin trong thành phố của bạn.\n\n" \
+		+ "────────────────────\n" \
+		+ "NHIỆM VỤ 2: PHÁ HOẠI THÔNG TIN — %s\n" % code \
+		+ "%s\n\n" % title \
+		+ "Mục tiêu: Sử dụng nội dung thông tin được chuẩn bị sẵn, chọn một tọa độ trên bản đồ để gán vào bài viết, sau đó đăng bài lên BUBBLE dưới chế độ ẨN DANH.\n\n" \
+		+ "Điều kiện chọn tọa độ:\n" \
+		+ "• Phải là ô mà bạn ĐÃ TỪNG KHÁM PHÁ trước đó.\n" \
+		+ "• Ô đó KHÔNG CHỨA bất kỳ sự kiện hay công trình nào.\n\n" \
+		+ "Yêu cầu: Hãy bấm vào một ô đã khám phá (không có sự kiện hay công trình) trên bàn ô để gán tọa độ, sau đó mở BUBBLE và đăng bài ẩn danh.\n\n" \
+		+ "Nội dung dự kiến:\n" \
+		+ "%s" % template.replace("{coord}", "[TỌA ĐỘ BẠN CHỌN]")
+
+	var letter := {
+		"id": "cos_sabotage_%s" % campaign_id,
+		"kind": Inbox.KIND_STORY,
+		"from": "Tổ chức ẩn danh",
+		"subject": "Nhiệm vụ 2: Phá hoại thông tin — %s" % code,
+		"body": letter_body,
+		"state": Inbox.STATE_CLAIMED,
+		"round": round_number,
+		"date": date_text,
+		"time": time_text,
+		"read": false,
+		"mission": "",
+		"reward": {},
+		"flag": FLAG_SABOTAGE_ACTIVE,
+		"accept_label": "",
+		"decline_label": "",
+		"accept_text": "",
+		"decline_text": "",
+		"reply": "",
+		"link": "",
+		"link_opened": false,
+		"link_checked": false,
+		"link_hostile": false,
+	}
+	actor.receive_letter(letter)
+
+	# Gắn cờ và metadata
+	actor.add_flag(FLAG_RECRUITING)
+	actor.add_flag(FLAG_SABOTAGE_ACTIVE)
+	actor.add_flag(FLAG_SABOTAGE_STEP_COORD)
+	actor.flags.append("cos_sabotage_id_%s" % campaign_id)
+
+	# Tạo nhiệm vụ trên Bảng Nhiệm Vụ
+	var mission_spec := {
+		"id": "cos_mission_sabotage_%s" % campaign_id,
+		"title": "Phá hoại thông tin: %s" % title,
+		"description": "Hãy chọn một tọa độ trên bàn ô (điều kiện: ô đã khám phá và không chứa sự kiện hay công trình).",
+		"source": "cos_sabotage",
+		"source_id": campaign_id,
+		"kind": Mission.KIND_COUNT,
+		"event": "cos_sabotage_post",
+		"target": 1,
+		"duration": SABOTAGE_DURATION,
+		"reward": {"money": SABOTAGE_REWARD},
+		"penalty": {},
+		"mandatory": false,
+		"accepted": true,
+	}
+	var mission := Missions.create(actor, mission_spec, round_number)
+
+	return {
+		"campaign": campaign,
+		"mission": mission,
+		"letter": letter,
+	}
+
+
+## Lấy nhiệm vụ phá hoại thông tin đang hoạt động của người chơi.
+static func active_sabotage_mission(actor: Player) -> Mission:
+	if actor == null:
+		return null
+	for m: Mission in actor.missions:
+		if m.source == "cos_sabotage" and m.status == Mission.Status.ACTIVE:
+			return m
+	return null
+
+
+## Lấy toạ độ đã chọn cho nhiệm vụ phá hoại thông tin (nếu có).
+static func selected_sabotage_coord(actor: Player) -> Variant:
+	if actor == null:
+		return null
+	for f: String in actor.flags:
+		if f.begins_with("cos_sabotage_coord_"):
+			var parts := f.trim_prefix("cos_sabotage_coord_").split("_")
+			if parts.size() == 2:
+				return Vector2i(int(parts[0]), int(parts[1]))
+	return null
+
+
+## Kiểm tra ô có hợp lệ cho nhiệm vụ phá hoại thông tin không:
+## Ô hợp lệ BẮT BUỘC phải thoả mãn ĐỒNG THỜI:
+## 1. ĐÃ ĐƯỢC NGƯỜI CHƠI KHÁM PHÁ TRƯỚC ĐÓ (actor.has_discovered(coord))
+## 2. TRƯỚC ĐÓ KHÔNG CHỨA SỰ KIỆN VÀ CÔNG TRÌNH:
+##    - Không phải công trình (is_building)
+##    - Không có sự kiện động (events)
+##    - Không có cấu hình biến cố đường đi (road_event_configs, kể cả khi đã kích hoạt hay chưa)
+##    - Không có trạng thái đặc biệt (states)
+##
+## Lưu ý: Thông báo lỗi KHÔNG được tiết lộ ô chứa gì, chỉ thông báo ô được chọn không hợp lệ.
+static func validate_sabotage_tile(actor: Player, board: Board, coord: Vector2i) -> Dictionary:
+	var coord_label := Board.coord_label(coord)
+	if board == null or not board.in_bounds(coord):
+		return {
+			"ok": false,
+			"reason": "Tọa độ %s không hợp lệ. Hãy chọn lại một tọa độ khác trên bàn ô!" % coord_label
+		}
+	var tile := board.tile_at(coord)
+	if tile == null:
+		return {
+			"ok": false,
+			"reason": "Tọa độ %s không hợp lệ. Hãy chọn lại một tọa độ khác trên bàn ô!" % coord_label
+		}
+
+	# Điều kiện 1: Bắt buộc ô phải ĐÃ ĐƯỢC NGƯỜI CHƠI KHÁM PHÁ TRƯỚC ĐÓ
+	if actor == null or not actor.has_discovered(coord):
+		return {
+			"ok": false,
+			"reason": "Tọa độ %s không hợp lệ. Hãy chọn lại một tọa độ khác trên bàn ô!" % coord_label
+		}
+
+	# Điều kiện 2: Ô trước đó KHÔNG CHỨA SỰ KIỆN VÀ CÔNG TRÌNH
+	if tile.is_building() or not tile.events.is_empty() or not tile.road_event_configs.is_empty() or not tile.states.is_empty() or LotteryStall.is_lottery_tile(tile):
+		return {
+			"ok": false,
+			"reason": "Tọa độ %s không hợp lệ. Hãy chọn lại một tọa độ khác trên bàn ô!" % coord_label
+		}
+
+	return {"ok": true, "reason": ""}
+
+
+## Người chơi chọn tọa độ trên bàn ô cho nhiệm vụ phá hoại thông tin.
+## Kiểm tra tọa độ đã khám phá và không chứa sự kiện; nếu hợp lệ, chuyển sang Đăng bài Bubble.
+static func select_sabotage_coord(actor: Player, board: Board, coord: Vector2i) -> Dictionary:
+	if actor == null:
+		return {"ok": false, "reason": "Không có người chơi."}
+	var mission := active_sabotage_mission(actor)
+	if mission == null:
+		return {"ok": false, "reason": "Bạn không có nhiệm vụ phá hoại thông tin nào đang thực hiện."}
+
+	var val_res := validate_sabotage_tile(actor, board, coord)
+	if not val_res.get("ok", false):
+		return val_res
+
+	# Xoá toạ độ cũ nếu có
+	for f: String in actor.flags.duplicate():
+		if f.begins_with("cos_sabotage_coord_"):
+			actor.flags.erase(f)
+
+	actor.flags.append("cos_sabotage_coord_%d_%d" % [coord.x, coord.y])
+	actor.remove_flag(FLAG_SABOTAGE_STEP_COORD)
+	actor.add_flag(FLAG_SABOTAGE_STEP_POST)
+
+	var coord_label := Board.coord_label(coord)
+	mission.description = "Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh (tọa độ: %s)." % coord_label
+
+	return {
+		"ok": true,
+		"coord": coord,
+		"coord_label": coord_label,
+		"text": "Đã chọn tọa độ %s. Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh." % coord_label,
+	}
+
+
+## Lấy nội dung hoàn chỉnh của bài đăng phá hoại thông tin.
+static func get_sabotage_post_text(actor: Player, board: Board) -> String:
+	if actor == null:
+		return ""
+	var mission := active_sabotage_mission(actor)
+	if mission == null:
+		return ""
+	var campaign := find_sabotage_campaign(mission.source_id)
+	if campaign.is_empty():
+		return ""
+	var coord_var: Variant = selected_sabotage_coord(actor)
+	if coord_var == null:
+		return ""
+	var coord: Vector2i = coord_var
+	var coord_str := Board.coord_label(coord)
+	if board != null:
+		var tile := board.tile_at(coord)
+		if tile != null and not tile.is_empty_place():
+			coord_str += " (%s)" % tile.display_name
+	var template: String = campaign.get("template", "")
+	return template.replace("{coord}", coord_str)
+
+
+## Đăng bài phá hoại thông tin ẩn danh lên Bubble:
+## - Đưa bài vào feed với author = "Người ẩn danh", anonymous = true, fake = true, gắn toạ độ đã chọn.
+## - Hoàn thành nhiệm vụ 2, thưởng 150$, gắn cờ FLAG_COS_SABOTAGE_DONE.
+static func execute_sabotage_publish(actor: Player, board: Board, world: WorldState,
+		feed: Array, post_serial: int, posted_time: String) -> Dictionary:
+	if actor == null:
+		return {"ok": false, "reason": "Không có người chơi."}
+	var mission := active_sabotage_mission(actor)
+	if mission == null:
+		return {"ok": false, "reason": "Bạn không có nhiệm vụ phá hoại thông tin nào đang thực hiện."}
+	var coord_var: Variant = selected_sabotage_coord(actor)
+	if coord_var == null:
+		return {"ok": false, "reason": "Bạn chưa chọn tọa độ cho bài đăng."}
+
+	var post_text := get_sabotage_post_text(actor, board)
+	if post_text.is_empty():
+		return {"ok": false, "reason": "Không tạo được nội dung bài đăng."}
+
+	var coord: Vector2i = coord_var
+	var tile := board.tile_at(coord) if board != null else null
+	var place_name := ""
+	if tile != null and not tile.is_empty_place():
+		place_name = tile.display_name
+
+	var post := {
+		"id": "bot%d" % post_serial,
+		"author": BubbleRules.ANONYMOUS_NAME,
+		"author_id": "",
+		"anonymous": true,
+		"fake": true,
+		"dislikes": [],
+		"likes": [],
+		"credibility": actor.reputation,
+		"date": world.date_text() if world != null else "",
+		"time": posted_time,
+		"coord": coord,
+		"place": place_name,
+		"text": post_text,
+	}
+
+	actor.authored[post["id"]] = true
+	actor.mark_bubble_post_seen(post["id"])
+	feed.push_front(post)
+	if feed.size() > BubbleRules.FEED_LIMIT:
+		feed.resize(BubbleRules.FEED_LIMIT)
+
+	actor.remember({
+		"date": post["date"],
+		"time": post["time"],
+		"coord": post["coord"],
+		"kind": BubbleRules.LOG_POST,
+		"text": "Đăng lên BUBBLE ẩn danh (Nhiệm vụ COS): %s" % post["text"],
+	})
+
+	# Hoàn thành nhiệm vụ & Trao thưởng 150$
+	Missions.record(actor, "cos_sabotage_post", 1)
+	Missions.settle(actor)
+	actor.earn(SABOTAGE_REWARD)
+
+	# Cập nhật cờ tiến trình
+	actor.remove_flag(FLAG_SABOTAGE_ACTIVE)
+	actor.remove_flag(FLAG_SABOTAGE_STEP_COORD)
+	actor.remove_flag(FLAG_SABOTAGE_STEP_POST)
+	actor.add_flag(FLAG_SABOTAGE_DONE)
+
+	return {
+		"ok": true,
+		"text": "Bạn đã đăng bài phá hoại thông tin ẩn danh lên BUBBLE thành công và nhận được %d $." % SABOTAGE_REWARD,
+		"reward": SABOTAGE_REWARD,
+		"post": post,
 	}
