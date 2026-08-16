@@ -48,6 +48,8 @@ func load_all() -> void:
 	var buildings_data: Dictionary = _read_json(BUILDINGS_PATH)
 	jobs = buildings_data.get("jobs", {})
 	skills = buildings_data.get("skills", {})
+	buildings.clear()
+	building_order.clear()
 	for entry: Dictionary in buildings_data.get("buildings", []):
 		var id: String = entry.get("id", "")
 		if id.is_empty():
@@ -62,6 +64,8 @@ func load_all() -> void:
 
 ## Nạp một danh sách có id vào bảng tra cứu kèm mảng giữ thứ tự khai báo.
 func _load_list(path: String, key: String, table: Dictionary, order: Array[String]) -> void:
+	table.clear()
+	order.clear()
 	for entry: Dictionary in _read_json(path).get(key, []):
 		var id: String = entry.get("id", "")
 		if id.is_empty():

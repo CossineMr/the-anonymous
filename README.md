@@ -102,27 +102,13 @@ Trò chơi diễn ra tại một đô thị giả tưởng hiện đại. Mỗi 
 
 Tuy nhiên, ẩn sâu trong lòng thành phố là sự hiện diện của **COS** — một tổ chức/thực thể công nghệ ngầm có khả năng ký sinh vào tài khoản và thiết bị cá nhân của người chơi nhằm bóp méo luồng thông tin họ nhìn thấy.
 
-<img src="art/document/scenes.png" alt="Vietnam Scenery" width="100%" />
+
 ---
 
 ### 5.2. Vòng lặp Gameplay Cốt lõi (Core Gameplay Loop)
 
-Một ván đấu tiêu chuẩn dành cho từ **4 người chơi trở lên**, vận hành theo cơ chế lượt (Turn-based):
-
-```mermaid
-graph TD
-    A[Bắt đầu Lượt: Cập nhật Trạng thái & Sinh hoạt phí] --> B[Lập kế hoạch: Đi bộ hoặc Đặt xe Vivu]
-    B --> C[Di chuyển trên Bàn cờ Đô thị]
-    C --> D{Gặp Biến cố / Ô Đặc biệt?}
-    D -- Có --> E[Xử lý Biến cố: Ngập, Cháy, Tai nạn, Cướp...]
-    D -- Không --> F[Ghé thăm Công trình Đô thị]
-    E --> G[Soạn thảo & Đăng tin cảnh báo lên Bubble]
-    F --> H[Làm việc kiếm tiền / Chữa bệnh / Học tập / Nộp bài báo]
-    G --> I[Sử dụng Điện thoại: Mua sắm, Chat, Quét COS, Tố cáo]
-    H --> I
-    I --> J[Kết thúc Lượt & Chuyển sang Người chơi tiếp theo]
-```
-
+Một ván đấu tiêu chuẩn dành cho từ **4 người chơi trở lên**, vận hành theo cơ chế lượt (Turn-based).
+<!-- 
 ```
 <!-- ========================================================================= -->
 <!-- [ẢNH CHỤP SCENE 3: GIAO DIỆN TƯƠNG TÁC TẠI CÔNG TRÌNH & MINIGAME LÀM VIỆC]-->
@@ -130,10 +116,10 @@ graph TD
 <!-- Mô tả: Cửa sổ popup tương tác khi bước vào Tòa soạn Báo chí hoặc         -->
 <!-- minigame pha chế tại Quán Cafe / Fast Food với các chỉ số công việc.     -->
 <!-- ========================================================================= -->
-```
+<!-- ```
 ```markdown
 *Placeholder: [Ảnh chụp Tương tác Công trình & Minigame Nghề nghiệp]*
-```
+``` -->
 
 #### Hệ thống 9 Công trình Đô thị Đặc trưng:
 1. **Tòa soạn Báo chí (Newsroom)**: Nơi nhà báo thẩm định nguồn tin, xuất bản tin tức chính thống, phản bác tin giả trên Bubble.
@@ -143,13 +129,14 @@ graph TD
 5. **Trung tâm Thể thao (Sports Center)**: Rèn luyện thể lực giúp gia tăng quãng đường di chuyển và độ bền bỉ.
 6. **Chuỗi Dịch vụ F&B (Fast Food, Cafe, Quán ăn, Quán nước vỉa hè)**: Nơi người chơi làm việc kiếm sống hoặc mua thực phẩm để giải tỏa thanh đói/khát.
 
+<img src="art/document/scenes.png" alt="Vietnam Scenery" width="100%" />
 ---
 
 ### 5.3. Hệ điều hành Điện thoại Ảo & Mạng Xã hội Bubble
 
 Mỗi người chơi được trang bị một chiếc smartphone ảo tích hợp các ứng dụng tương tác đa chiều:
 
-```
+<!-- ```
 <!-- ========================================================================= -->
 <!-- [ẢNH CHỤP SCENE 4: GIAO DIỆN ĐIỆN THOẠI THÔNG MINH & BUBBLE FEED]          -->
 <!-- Vị trí chụp: res://scripts/phone_ui.gd & res://scripts/phone_social.gd    -->
@@ -157,10 +144,8 @@ Mỗi người chơi được trang bị một chiếc smartphone ảo tích h�
 <!-- hiển thị các bài post của người chơi khác, nút Tán thành / Phản bác,     -->
 <!-- cảnh báo tin giả và chức năng quyên góp / hỗ trợ cộng đồng.               -->
 <!-- ========================================================================= -->
-```
-```markdown
-*Placeholder: [Ảnh chụp Giao diện Smartphone Ảo & Ứng dụng Bubble]*
-```
+<!-- ``` -->
+<img src="art/document/phone.png" alt="Vietnam Scenery" width="100%" />
 
 * **Mạng xã hội BUBBLE**: Nơi người chơi chia sẻ biến cố, cảnh báo điểm ngập, kêu gọi quyên góp, hoặc phản đối những tin đăng sai sự thật.
 * **Ứng dụng Gọi xe VIVU**: Giúp di chuyển nhanh chóng giữa các tọa độ trên bàn cờ nhưng có thể gặp rủi ro tắc đường hoặc bị COS can thiệp lộ trình.
@@ -181,17 +166,16 @@ Khác với các tựa game ma sói thông thường chỉ dựa vào lời nói
    - COS âm thầm gửi thư mời qua Inbox với lời hứa hẹn chu cấp tài chính khổng lồ (**120$ – 150$/lượt**).
    - Đổi lại, người chơi bị tha hóa phải thực hiện các nhiệm vụ phá hoại ngầm: phóng hỏa, phá máy biến áp gây mất điện toàn thành phố, hoặc phát tán tin đồn độc hại.
 
-```
+<!-- ```
 <!-- ========================================================================= -->
 <!-- [ẢNH CHỤP SCENE 5: THƯ MỜI CHIÊU MỘ ẨN DANH & NHIỆM VỤ PHÁ HOẠI]         -->
 <!-- Vị trí chụp: res://scripts/inbox.gd & res://scripts/mission_board.gd      -->
 <!-- Mô tả: Giao diện Hộp thư đến hiển thị bức thư bí mật từ tổ chức ngầm     -->
 <!-- và bảng nhiệm vụ hắc ám giao việc cho thành viên phe Đen.                -->
 <!-- ========================================================================= -->
-```
-```markdown
-*Placeholder: [Ảnh chụp Thư mời Chiêu mộ & Nhiệm vụ Phá hoại của COS]*
-```
+<!-- ``` -->
+<img src="art/document/COS_invitation.png" alt="Vietnam Scenery" width="100%" />
+
 
 ---
 
@@ -205,17 +189,15 @@ Trò chơi xây dựng một ma trận phe phái động đầy kịch tính:
 | 🔘 **Phe XÁM (Gray)** | Nạn nhân bị thao túng thông tin | Đã bị COS ký sinh vào máy nhưng **chưa hợp tác**. Nhìn thấy thông tin sai lệch mà không hay biết. | **Cách 1**: Dùng ReportCOS quét sạch -> Về Trắng.<br>**Cách 2**: Chấp nhận hợp tác -> Trở thành Đen ngay lập tức. |
 | ⚫ **Phe ĐEN (Black)** | Đồng minh của thế lực phá hoại | Nhận trợ cấp 120$/lượt, sở hữu kênh chat bí mật giữa những người Đen, có quyền biểu quyết chọn người Trắng tiếp theo để lây nhiễm. | Đã ký cam kết hoặc hoàn thành chuỗi nhiệm vụ phá hoại. |
 
-```
+<!-- ```
 <!-- ========================================================================= -->
 <!-- [ẢNH CHỤP SCENE 6: CỬA SỔ BIẾN CỐ TRÊN ĐƯỜNG & HÀNH ĐỘNG XỬ LÝ]          -->
 <!-- Vị trí chụp: res://scripts/event_window.gd & road_events.json             -->
 <!-- Mô tả: Popup khi người chơi gặp sự kiện Ngập lụt hoặc Tai nạn giao thông, -->
 <!-- hiển thị các lựa chọn: Giúp người bị nạn, Tự xử lý, Đăng tin lên Bubble.  -->
 <!-- ========================================================================= -->
-```
-```markdown
-*Placeholder: [Ảnh chụp Sự kiện Biến cố Giao thông / Thảm họa Đô thị]*
-```
+<!-- ``` -->
+<img src="art/document/events_fire.png" alt="Vietnam Scenery" width="100%" />
 
 #### Điều kiện Thắng cuộc (Win Conditions):
 * 🏆 **Phe TRẮNG Chiến thắng khi**:

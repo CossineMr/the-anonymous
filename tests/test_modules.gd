@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_building_action_dispatcher()
 	_test_life_rent_system()
 	_test_work_theme()
+	_test_catalog_and_two_player_movement()
 	await _test_game_loader()
 	if _failed:
 		get_tree().quit(1)
@@ -117,6 +118,30 @@ func _test_game_loader() -> void:
 	await loader.load_all_async(get_tree(), [{"id": "1", "name": "Test"}], 12345)
 	_assert(completed, "GameLoader phải hoàn thành nạp tài nguyên")
 	_assert(loader.progress == 1.0, "GameLoader sau khi xong phải đạt 1.0")
+
+
+func _test_catalog_and_two_player_movement() -> void:
+	var cat := Catalog.shared()
+	cat.load_all()
+	var count_1 := cat.building_order.size()
+	cat.load_all()
+	var count_2 := cat.building_order.size()
+	cat.load_all()
+	var count_3 := cat.building_order.size()
+	_assert(count_1 > 0 and count_1 == count_2 and count_2 == count_3,
+		"Catalog.load_all() phải idempotent, không được nhân đôi building_order")
+
+	# Kiểm tra 2 người chơi trong trận đấu
+	var roster: Array = [{"id": "p1", "name": "Người 1"}, {"id": "p2", "name": "Người 2"}]
+	var test_seed := 888999
+	Game.start_game(roster, test_seed)
+	var p2 := Game.player("p2")
+	_assert(p2 != null, "Game phải khởi tạo người chơi 2")
+
+	var step_coord := Game.board.wrapped(p2.coord + Vector2i(1, 0))
+	var move_intent := TurnIntent.move_along([step_coord])
+	var result := Game.validate("p2", move_intent)
+	_assert(result.get("ok", false), "Người chơi 2 phải di chuyển được sang ô liền kề: %s" % result.get("reason", ""))
 
 
 func _assert(condition: bool, message: String) -> void:
