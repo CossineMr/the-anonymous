@@ -85,6 +85,9 @@ var player: Player
 ## Hàng đơn của lượt này, đúng mảng mà bàn đấu đang giữ.
 var orders: Array = []
 
+## Những đơn hàng đã xếp chia sẻ lên BUBBLE trong lượt hiện tại.
+var pending_shared: Dictionary = {}
+
 ## Nguyên liệu đang trôi trong chảo.
 var basket: Array[String] = []
 
@@ -133,7 +136,8 @@ var _flash_timer: float = 0.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	_build()
+	if _stove == null:
+		_build()
 
 
 ## Mở một ca mới. Gọi mỗi khi người chơi bước vào ca của lượt.
@@ -142,6 +146,8 @@ func _ready() -> void:
 ## lượt đổi menu. Đăng thẳng vào `new_menu` ngay đây — quán tự lo chuyện menu,
 ## người chơi không phải lục danh sách chọn lại đúng những món đã bốc sẵn.
 func begin(player_: Player, orders_: Array, wanted_: Array) -> void:
+	if _stove == null:
+		_build()
 	player = player_
 	orders = orders_
 	basket.clear()
@@ -678,8 +684,13 @@ func _order_card(order: Dictionary, index: int) -> Control:
 	# Chỉ thẻ đã bị COS làm sai thông tin mới được chia sẻ. Tên khách không xuất
 	# hiện trên thẻ và cũng không đi vào bài đăng.
 	if Cos.order_has_error(order):
-		column.add_child(_card_button(tr("Chia sẻ lên BUBBLE"),
-			func() -> void: shared_order.emit.call_deferred(id)))
+		var is_shared := bool(order.get("bubble_shared", false)) or pending_shared.has(id)
+		var share := _card_button(
+			tr("Đã chia sẻ lên BUBBLE") if is_shared else tr("Chia sẻ lên BUBBLE"),
+			func() -> void: shared_order.emit.call_deferred(id)
+		)
+		share.disabled = is_shared
+		column.add_child(share)
 	return card
 
 

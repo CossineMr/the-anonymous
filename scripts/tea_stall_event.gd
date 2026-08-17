@@ -439,10 +439,8 @@ static func order_count(actor: Player, rng: RandomNumberGenerator) -> int:
 ## lệch vào TÊN món — món trên đơn luôn là món khách vãng lai thật sự gọi,
 ## không thì cái ly đúng công thức mà quán vẫn không nhận cho qua.
 ##
-## `price` là giá niêm yết, dùng để tính doanh thu — không bao giờ bị đụng tới.
-## `paid` là số tiền NHƯ THẺ ĐƠN GHI: nếu máy `actor` (người đang đứng quầy) đang
-## nhiễm COS, con số này có thể lệch khỏi `price`, thuần làm cảnh — không đơn nào
-## bị huỷ hay bị từ chối vì nó, vì quầy này không có nút báo lỗi.
+## Khách vãng lai của quán cho một lượt, khi lượt trước không người chơi nào
+## đặt đồ uống của quán. Đơn do hệ thống tự tạo không bị COS can thiệp.
 static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 	var pool := drinks()
 	if pool.is_empty():
@@ -454,26 +452,14 @@ static func npc_orders(actor: Player, rng: RandomNumberGenerator) -> Array:
 		var original_drink: String = entry.get("id", "")
 		var order_id := "tea%d" % i
 		var price := int(entry.get("price", 0))
-		var paid := price
-		if actor != null:
-			if Cos.order_mutation_field(order_id) == Cos.ORDER_FIELD_PRICE:
-				paid = Cos.order_paid_seen(actor,
-					Cos.order_field_key(order_id, "quay", "tien"), paid)
-			else:
-				var ids: Array = []
-				for drink: Dictionary in pool:
-					ids.append(drink.get("id", ""))
-				entry = entry.duplicate()
-				entry["id"] = Cos.order_dish_seen(actor,
-					Cos.order_field_key(order_id, "quay", "mon"), original_drink, ids)
 		out.append({
 			"id": order_id,
-			"drink": entry.get("id", ""),
+			"drink": original_drink,
 			"customer": names[rng.randi_range(0, names.size() - 1)] if not names.is_empty()
 				else "Khách",
 			"color": index_color(i),
 			"price": price,
-			"paid": maxi(paid, 0),
+			"paid": price,
 			"_cos_original_item": original_drink,
 			"_cos_original_paid": price,
 			"served": "",
@@ -517,31 +503,32 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 	var order_id: String = raw.get("id", "")
 	var shown_paid := int(raw.get("paid", official * qty))
 	var shown_drink := real_drink
-	var mutation_field := Cos.ORDER_FIELD_PRICE if shown_paid != official * qty \
-		else Cos.order_mutation_field(order_id)
-	var pool: Array = []
-	for entry: Dictionary in drinks():
-		pool.append(entry.get("id", ""))
 	var buyer: Player = Game.players.get(buyer_id, null) if not buyer_id.is_empty() else null
-	if buyer != null and mutation_field == Cos.ORDER_FIELD_PRICE:
-		shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
-			shown_paid)
-	elif buyer != null:
-		shown_drink = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
-			shown_drink, pool)
-	if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
-		shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
-			shown_paid)
-	elif actor != null:
-		shown_drink = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
-			shown_drink, pool)
-	var cos_touched := (buyer != null and Cos.infected(buyer)) \
-		or (actor != null and Cos.infected(actor))
-	if cos_touched and mutation_field == Cos.ORDER_FIELD_PRICE \
-			and shown_paid == official * qty:
-		shown_paid = official * qty + 1
-	elif cos_touched and mutation_field == Cos.ORDER_FIELD_ITEM:
-		shown_drink = Cos.ensure_different_order_item(shown_drink, real_drink, pool, order_id)
+	# Đơn do hệ thống tự tạo (không có người mua là người chơi thực) KHÔNG bị COS can thiệp
+	if buyer != null:
+		var mutation_field := Cos.ORDER_FIELD_PRICE if shown_paid != official * qty \
+			else Cos.order_mutation_field(order_id)
+		var pool: Array = []
+		for entry: Dictionary in drinks():
+			pool.append(entry.get("id", ""))
+		if mutation_field == Cos.ORDER_FIELD_PRICE:
+			shown_paid = Cos.order_paid_seen(buyer, Cos.order_field_key(order_id, "mua", "tien"),
+				shown_paid)
+		else:
+			shown_drink = Cos.order_dish_seen(buyer, Cos.order_field_key(order_id, "mua", "mon"),
+				shown_drink, pool)
+		if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
+			shown_paid = Cos.order_paid_seen(actor, Cos.order_field_key(order_id, "quay", "tien"),
+				shown_paid)
+		elif actor != null:
+			shown_drink = Cos.order_dish_seen(actor, Cos.order_field_key(order_id, "quay", "mon"),
+				shown_drink, pool)
+		var cos_touched := Cos.infected(buyer) or (actor != null and Cos.infected(actor))
+		if cos_touched and mutation_field == Cos.ORDER_FIELD_PRICE \
+				and shown_paid == official * qty:
+			shown_paid = official * qty + 1
+		elif cos_touched and mutation_field == Cos.ORDER_FIELD_ITEM:
+			shown_drink = Cos.ensure_different_order_item(shown_drink, real_drink, pool, order_id)
 	return {
 		"id": order_id,
 		"drink": shown_drink,

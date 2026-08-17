@@ -12,6 +12,7 @@ var _shop_menu_round: int = -1
 var deliveries: Array[Dictionary] = []
 var _fresh_shop_orders: Array[Dictionary] = []
 var _fresh_fast_orders: Array[Dictionary] = []
+var _fresh_tea_orders: Array[Dictionary] = []
 var _order_serial: int = 0
 
 var restaurant_orders: Array[Dictionary] = []
@@ -29,6 +30,7 @@ func reset() -> void:
 	deliveries.clear()
 	_fresh_shop_orders.clear()
 	_fresh_fast_orders.clear()
+	_fresh_tea_orders.clear()
 	_order_serial = 0
 	restaurant_orders.clear()
 	tea_stall_orders.clear()
@@ -125,6 +127,7 @@ func queue_delivery(player_id: String, goods: Dictionary, count: int,
 		goods_id: String, unit_paid: int, round_number: int) -> void:
 	var dish_id := PhoneData.dish_of(goods_id)
 	var fast_id := PhoneData.fast_dish_of(goods_id)
+	var tea_id := PhoneData.tea_drink_of(goods_id)
 	var delivery := {
 		"player": player_id,
 		"goods": goods.duplicate(),
@@ -164,6 +167,22 @@ func queue_delivery(player_id: String, goods: Dictionary, count: int,
 				"paid": unit_paid,
 			})
 		return
+	elif not tea_id.is_empty():
+		_order_serial += 1
+		var order_id := "%s%d" % [PhoneData.TEA_ORDER_PREFIX, _order_serial]
+		delivery["order_id"] = order_id
+		delivery["ordered"] = tea_id
+		delivery["sent"] = ""
+		delivery["through_shop"] = true
+		_fresh_tea_orders.append({
+			"id": order_id,
+			"drink": tea_id,
+			"qty": count,
+			"buyer": player_id,
+			"paid": unit_paid * count,
+		})
+		deliveries.append(delivery)
+		return
 	deliveries.append(delivery)
 
 
@@ -195,9 +214,18 @@ func build_restaurant_orders(staff: Player, rng: RandomNumberGenerator) -> void:
 
 func build_tea_stall_orders(staff: Player, rng: RandomNumberGenerator) -> void:
 	tea_stall_orders.clear()
-	if staff == null:
-		return
-	tea_stall_orders.assign(TeaStallEvent.npc_orders(staff, rng))
+	for entry: Dictionary in _fresh_tea_orders:
+		tea_stall_orders.append(TeaStallEvent.dress_order(staff, entry, rng))
+	_fresh_tea_orders.clear()
+
+	if tea_stall_orders.is_empty() and staff != null:
+		for entry: Dictionary in TeaStallEvent.npc_orders(staff, rng):
+			_order_serial += 1
+			entry["id"] = "tea%d" % _order_serial
+			tea_stall_orders.append(entry)
+
+	for i in tea_stall_orders.size():
+		tea_stall_orders[i]["color"] = TeaStallEvent.index_color(i)
 
 
 func build_cafe_orders(staff: Player, rng: RandomNumberGenerator) -> void:
@@ -445,6 +473,58 @@ func _cancel_order(order: Dictionary, players: Dictionary, round_number: int,
 	}
 
 
+func settle_tea_stall_orders(staff: Player, players: Dictionary, round_number: int,
+		round_notices: Dictionary) -> void:
+	for order: Dictionary in tea_stall_orders:
+		if order.get("cancelled", false):
+			_cancel_tea_order(order, players, round_number, round_notices)
+			continue
+		var sent: String = order.get("served", "")
+		if sent.is_empty():
+			sent = order.get("drink", "")
+			order["auto"] = true
+		for delivery: Dictionary in deliveries:
+			if delivery.get("order_id", "") == order.get("id", ""):
+				delivery["sent"] = sent
+				delivery["sender"] = staff.id if staff != null else ""
+	tea_stall_orders.clear()
+
+
+func _cancel_tea_order(order: Dictionary, players: Dictionary, round_number: int,
+		round_notices: Dictionary) -> void:
+	var order_id: String = order.get("id", "")
+	var kept: Array[Dictionary] = []
+	for delivery: Dictionary in deliveries:
+		if delivery.get("order_id", "") != order_id:
+			kept.append(delivery)
+	deliveries = kept
+
+	var buyer_id: String = order.get("buyer", "")
+	if buyer_id.is_empty() or not players.has(buyer_id):
+		return
+	var buyer: Player = players[buyer_id]
+	var refund := int(order.get("paid", 0))
+	buyer.earn(refund)
+	buyer.receipts.push_front({
+		"order_id": order_id,
+		"ordered": order.get("drink", ""),
+		"sent": "",
+		"cancelled": true,
+		"name": TeaStallEvent.drink_name(order.get("drink", "")),
+		"count": int(order.get("qty", 1)),
+		"paid": refund,
+		"sender": "",
+		"round": round_number,
+		"reported": true,
+	})
+	round_notices[buyer_id] = {
+		"title": "Ngon Go: đơn quán nước của bạn bị huỷ",
+		"text": "Quán nước vừa huỷ đơn [b]%s[/b] của bạn.\n\nĐơn không được phục vụ, và %d $ đã hoàn về ví của bạn."
+			% [TeaStallEvent.drink_name(order.get("drink", "")), refund],
+		"label": "Đóng",
+	}
+
+
 func arrive_deliveries(players: Dictionary, round_number: int) -> void:
 	var still: Array[Dictionary] = []
 	for delivery: Dictionary in deliveries:
@@ -457,14 +537,22 @@ func arrive_deliveries(players: Dictionary, round_number: int) -> void:
 		var goods: Dictionary = delivery["goods"]
 		var sent: String = delivery.get("sent", "")
 		if not sent.is_empty() and sent != delivery.get("ordered", ""):
-			var swapped := RestaurantEvent.dish(sent)
-			goods = {
-				"id": PhoneData.shop_goods_id(sent),
-				"name": swapped.get("name", sent),
-				"shop": PhoneData.shop_name(),
-				"hunger": int(swapped.get("hunger", 0)),
-				"thirst": int(swapped.get("thirst", 0)),
-			}
+			var order_id: String = delivery.get("order_id", "")
+			if order_id.begins_with(PhoneData.TEA_ORDER_PREFIX):
+				goods = PhoneData.goods(PhoneData.TEA_PREFIX + sent)
+			elif order_id.begins_with(PhoneData.FAST_LINE_PREFIX):
+				goods = PhoneData.goods(PhoneData.fast_goods_id(sent))
+			elif order_id.begins_with(PhoneData.CAFE_ORDER_PREFIX):
+				goods = PhoneData.goods(PhoneData.CAFE_PREFIX + sent)
+			else:
+				var swapped := RestaurantEvent.dish(sent)
+				goods = {
+					"id": PhoneData.shop_goods_id(sent),
+					"name": swapped.get("name", sent),
+					"shop": PhoneData.shop_name(),
+					"hunger": int(swapped.get("hunger", 0)),
+					"thirst": int(swapped.get("thirst", 0)),
+				}
 		actor.store_goods(goods, int(delivery.get("count", 1)))
 		actor.receipts.push_front({
 			"order_id": delivery.get("order_id", ""),

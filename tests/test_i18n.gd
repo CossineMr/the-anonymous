@@ -2,7 +2,7 @@ extends Node
 
 
 func _ready() -> void:
-	var original := I18n.current_locale()
+	var original: String = I18n.current_locale()
 
 	I18n.set_locale("en")
 	assert(I18n.text("Ngôn ngữ") == "Language")
@@ -45,6 +45,46 @@ func _ready() -> void:
 		{"type": "modify_hunger", "amount": 1},
 		{"type": "modify_thirst", "amount": 1},
 	]) == "Hunger +1 · Thirst +1")
+
+	# Chuỗi cửa sổ chuẩn bị ván đấu / nạp tài nguyên
+	assert(I18n.text("CHUẨN BỊ VÁN ĐẤU") == "MATCH PREPARATION")
+	assert(I18n.text("Thời gian đã đợi: 0 giây") == "Elapsed time: 0s")
+	assert(I18n.text("Thời gian đã đợi: 5 giây") == "Elapsed time: 5 s")
+	assert(I18n.text("Người chơi sẵn sàng (0/1)") == "Players ready (0/1)")
+	assert(I18n.text("Người chơi sẵn sàng (2/4)") == "Players ready (2/4)")
+	assert(I18n.text("(bạn)") == "(you)")
+	assert(I18n.text(" (bạn)") == " (you)")
+	assert(I18n.text("[✓] Đã sẵn sàng") == "[✓] Ready")
+	assert(I18n.text("[...] Đang tải...") == "[...] Loading...")
+	assert(I18n.text("Đang chuẩn bị nạp tài nguyên...") == "Preparing resources...")
+	assert(I18n.text("Đang nạp cấu hình dữ liệu...") == "Loading data configurations...")
+	assert(I18n.text("Đang nạp hình ảnh công trình...") == "Loading building graphics...")
+	assert(I18n.text("Đang nạp hình ảnh phong cảnh...") == "Loading scenery graphics...")
+	assert(I18n.text("Đang nạp biểu tượng tiện ích...") == "Loading utility icons...")
+	assert(I18n.text("Đang khởi tạo bản đồ thế giới...") == "Initializing world map...")
+	assert(I18n.text("Đã tải xong toàn bộ thành phần!") == "All components loaded!")
+
+	# Chuỗi Quầy sổ số và giao diện trận đấu
+	assert(I18n.text("🎟️ QUẦY SỔ SỐ MAY MẮN") == "🎟️ LUCKY LOTTERY STALL")
+	assert(I18n.text("QUẦY SỔ SỐ MAY MẮN") == "LUCKY LOTTERY STALL")
+	assert(I18n.text("Quầy sổ số") == "Lottery stall")
+	assert(I18n.text("Chưa chọn mã số") == "No numbers selected")
+	assert(I18n.text("Xác nhận (%d vé miễn phí)") == "Confirm (%d free tickets)")
+	assert(I18n.text("Không đủ tiền (150 $)") == "Not enough money (150 $)")
+	assert(I18n.text("Xác nhận mua với 150 $") == "Confirm purchase for 150 $")
+	assert(I18n.text("Kéo để di chuyển cửa sổ · Bấm đúp để đưa về giữa") == "Drag to move window · Double-click to center")
+	assert(I18n.text("🎉 ĐÃ ĐĂNG KÝ VÉ THÀNH CÔNG!") == "🎉 TICKETS REGISTERED SUCCESSFULLY!")
+	assert(I18n.text("Kết quả quay thưởng Quầy sổ số — Lượt 5") == "Lottery Stall Draw Results — Round 5")
+	assert(I18n.text("TRÒ CHƠI SẮP BẮT ĐẦU") == "GAME IS ABOUT TO START")
+	assert(I18n.text("BẮT ĐẦU!") == "START!")
+	assert(I18n.text("Huỷ chuyến") == "Cancel ride")
+	assert(I18n.text("Vào ca làm hôm nay") == "Start today's work shift")
+	assert(I18n.text("Xem lại ca làm") == "Review work shift")
+	assert(I18n.text("Đã chốt ca") == "Shift finalized")
+	assert(I18n.text("Rời ván?") == "Leave match?")
+
+	var icon_btn := IconButton.make("pause", "Tạm dừng ván: đồng hồ suy nghĩ và đồng hồ thực thi cùng đứng lại.")
+	assert(icon_btn != null and icon_btn.tooltip_text == "Pause match: both planning and execution timers freeze.")
 
 	I18n.set_locale("vi")
 	assert(I18n.text("Trà đá") == "Trà đá")

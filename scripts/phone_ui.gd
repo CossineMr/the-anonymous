@@ -59,6 +59,9 @@ var placed_lines: Array = []
 ## lần nữa.
 var pending_mail: Dictionary = {}
 
+## Những biên nhận giao hàng sai đã xếp đăng lên BUBBLE trong lượt hiện tại.
+var pending_receipt_shares: Dictionary = {}
+
 ## Kích thước máy. Chiều cao vừa đủ để cả cột vật dụng ở góc dưới bên trái vẫn
 ## còn chỗ đứng phía dưới máy — cột đó cao bao nhiêu thì PocketBar báo sang
 ## bằng set_bottom_clearance().
@@ -209,6 +212,7 @@ func refresh() -> void:
 	if page is PhoneFood:
 		(page as PhoneFood).pending_cost = pending_cost
 		(page as PhoneFood).placed_lines = placed_lines
+		(page as PhoneFood).pending_receipt_shares = pending_receipt_shares
 	if page is PhoneSocial:
 		(page as PhoneSocial).pending = pending_mail
 	if page.has_method("refresh"):

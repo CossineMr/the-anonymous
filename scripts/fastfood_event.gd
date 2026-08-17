@@ -304,38 +304,42 @@ static func dress_order(actor: Player, raw: Dictionary, rng: RandomNumberGenerat
 	var real_total := 0
 	for id: String in real_items:
 		real_total += dish_price(id)
-	var mutation_field := Cos.ORDER_FIELD_PRICE \
-		if int(raw.get("paid", real_total)) != real_total \
-		else Cos.order_mutation_field(order_id)
 
-	var shown_items: Array = []
-	for i in real_items.size():
-		var shown: String = String(real_items[i])
-		if buyer != null and mutation_field == Cos.ORDER_FIELD_ITEM:
-			shown = Cos.order_dish_seen(buyer,
-				Cos.order_field_key("%s:%d" % [order_id, i], "mua", "mon"), shown, pool)
-		if actor != null and mutation_field == Cos.ORDER_FIELD_ITEM:
-			shown = Cos.order_dish_seen(actor,
-				Cos.order_field_key("%s:%d" % [order_id, i], "quay", "mon"), shown, pool)
-		shown_items.append(shown)
-
+	var shown_items: Array = real_items.duplicate()
 	var total := real_total
 	var real_paid := int(raw.get("paid", real_total))
 	var shown_paid := real_paid
-	if buyer != null and mutation_field == Cos.ORDER_FIELD_PRICE:
-		shown_paid = Cos.order_paid_seen(buyer,
-			Cos.order_field_key(order_id, "mua", "tien"), shown_paid)
-	if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
-		shown_paid = Cos.order_paid_seen(actor,
-			Cos.order_field_key(order_id, "quay", "tien"), shown_paid)
-	var cos_touched := (buyer != null and Cos.infected(buyer)) \
-		or (actor != null and Cos.infected(actor))
-	if cos_touched and mutation_field == Cos.ORDER_FIELD_PRICE and shown_paid == real_total:
-		shown_paid = real_total + 1
-	elif cos_touched and mutation_field == Cos.ORDER_FIELD_ITEM:
-		for i in shown_items.size():
-			shown_items[i] = Cos.ensure_different_order_item(shown_items[i], real_items[i], pool,
-				"%s:%d" % [order_id, i])
+
+	# Đơn do hệ thống tự tạo (không có người mua là người chơi thực) KHÔNG bị COS can thiệp
+	if buyer != null:
+		var mutation_field := Cos.ORDER_FIELD_PRICE \
+			if int(raw.get("paid", real_total)) != real_total \
+			else Cos.order_mutation_field(order_id)
+
+		shown_items.clear()
+		for i in real_items.size():
+			var shown: String = String(real_items[i])
+			if mutation_field == Cos.ORDER_FIELD_ITEM:
+				shown = Cos.order_dish_seen(buyer,
+					Cos.order_field_key("%s:%d" % [order_id, i], "mua", "mon"), shown, pool)
+			if actor != null and mutation_field == Cos.ORDER_FIELD_ITEM:
+				shown = Cos.order_dish_seen(actor,
+					Cos.order_field_key("%s:%d" % [order_id, i], "quay", "mon"), shown, pool)
+			shown_items.append(shown)
+
+		if mutation_field == Cos.ORDER_FIELD_PRICE:
+			shown_paid = Cos.order_paid_seen(buyer,
+				Cos.order_field_key(order_id, "mua", "tien"), shown_paid)
+		if actor != null and mutation_field == Cos.ORDER_FIELD_PRICE:
+			shown_paid = Cos.order_paid_seen(actor,
+				Cos.order_field_key(order_id, "quay", "tien"), shown_paid)
+		var cos_touched := Cos.infected(buyer) or (actor != null and Cos.infected(actor))
+		if cos_touched and mutation_field == Cos.ORDER_FIELD_PRICE and shown_paid == real_total:
+			shown_paid = real_total + 1
+		elif cos_touched and mutation_field == Cos.ORDER_FIELD_ITEM:
+			for i in shown_items.size():
+				shown_items[i] = Cos.ensure_different_order_item(shown_items[i], real_items[i], pool,
+					"%s:%d" % [order_id, i])
 
 	var who: String = raw.get("customer", "")
 	if who.is_empty():

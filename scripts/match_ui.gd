@@ -936,6 +936,10 @@ func _on_shared_wrong_order(receipt_id: String) -> void:
 		_notice = _locked_reason()
 		_refresh()
 		return
+	if MatchDraftQueries.pending_receipt_shares(_orders).has(receipt_id):
+		_notice = "Đơn giao sai này đã được xếp chia sẻ trong lượt."
+		_refresh()
+		return
 	var receipt := _receipt_for_share(receipt_id)
 	if receipt.is_empty():
 		_notice = "Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE."
@@ -956,12 +960,20 @@ func _on_shared_wrong_order(receipt_id: String) -> void:
 	})
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một biên nhận giao sai.
 func _submit_share(pick: String) -> void:
-	var receipt := _receipt_for_share(_share_receipt_id)
+	var receipt_id := _share_receipt_id
+	_share_receipt_id = ""
 	_close_event()
+	if receipt_id.is_empty():
+		return
+	if MatchDraftQueries.pending_receipt_shares(_orders).has(receipt_id):
+		_notice = "Đơn giao sai này đã được xếp chia sẻ trong lượt."
+		_refresh()
+		return
+	var receipt := _receipt_for_share(receipt_id)
 	if receipt.is_empty():
 		return
 	var shop: String = receipt.get("shop", "quán")
-	var from_fastfood := _share_receipt_id.begins_with("fl")
+	var from_fastfood := receipt_id.begins_with("fl")
 	var ordered_name := FastfoodEvent.dish_name(receipt.get("ordered", "")) if from_fastfood \
 		else RestaurantEvent.dish_name(receipt.get("ordered", ""))
 	var sent_name := FastfoodEvent.dish_name(receipt.get("sent", "")) if from_fastfood \
@@ -972,7 +984,7 @@ func _submit_share(pick: String) -> void:
 		"post": Game.POST_LOG,
 		"anon": pick == PICK_SHARE_ANON,
 		"where": false,
-		"receipt_id": _share_receipt_id,
+		"receipt_id": receipt_id,
 		"text": "%s giao sai đơn hàng của tôi: đặt %s mà nhận được %s." % [
 			shop, ordered_name, sent_name],
 	}
@@ -993,6 +1005,15 @@ func _receipt_for_share(receipt_id: String) -> Dictionary:
 func _on_order_shared(scope: String, order_id: String) -> void:
 	if _is_locked():
 		_notice = _locked_reason()
+		_refresh()
+		return
+	if MatchDraftQueries.pending_staff_order_shares(_orders, scope).has(order_id):
+		_notice = "Thông tin đơn này đã được xếp chia sẻ trong lượt."
+		_refresh()
+		return
+	var staff_order: Dictionary = Game.staff_order_for(_viewer, scope, order_id)
+	if staff_order.get("bubble_shared", false):
+		_notice = "Thông tin đơn này đã được chia sẻ lên BUBBLE."
 		_refresh()
 		return
 	var text := _order_share_text(scope, order_id)
@@ -1026,8 +1047,22 @@ func _order_share_text(scope: String, order_id: String) -> String:
 ## Chốt lựa chọn trong cửa sổ hỏi chia sẻ một thẻ đơn.
 func _submit_order_share(_pick: String) -> void:
 	var text := _share_order_text
+	var scope := _share_order_scope
+	var order_id := _share_order_id
+	_share_order_text = ""
+	_share_order_scope = ""
+	_share_order_id = ""
 	_close_event()
-	if text.is_empty():
+	if text.is_empty() or order_id.is_empty():
+		return
+	if MatchDraftQueries.pending_staff_order_shares(_orders, scope).has(order_id):
+		_notice = "Thông tin đơn này đã được xếp chia sẻ trong lượt."
+		_refresh()
+		return
+	var staff_order: Dictionary = Game.staff_order_for(_viewer, scope, order_id)
+	if staff_order.get("bubble_shared", false):
+		_notice = "Thông tin đơn này đã được chia sẻ lên BUBBLE."
+		_refresh()
 		return
 	var order := {
 		"kind": Game.ORDER_POST,
@@ -1036,8 +1071,8 @@ func _submit_order_share(_pick: String) -> void:
 		"anon": false,
 		"where": false,
 		"text": text,
-		"staff_order_scope": _share_order_scope,
-		"staff_order_id": _share_order_id,
+		"staff_order_scope": scope,
+		"staff_order_id": order_id,
 	}
 	if not _queue_order_entry(order):
 		return
@@ -1773,25 +1808,37 @@ func _open_work() -> void:
 	# lại, còn "Tạm rời bếp" chỉ ẩn màn hình, không kết ca — mở lại giữa lượt
 	# phải thấy đúng cái mình vừa làm dở, không phải một ca trắng tinh.
 	if CafeEvent.is_staff(_viewer):
+		_cafe_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_CAFE)
 		if _cafe_work_shift_round != Game.round_number:
 			_cafe_work.begin(_viewer, Game.cafe_order_queue(_viewer.id))
 			_cafe_work_shift_round = Game.round_number
+		else:
+			_cafe_work.refresh()
 		_cafe_work.visible = true
 	elif TeaStallEvent.is_staff(_viewer):
+		_tea_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_TEA_STALL)
 		if _tea_work_shift_round != Game.round_number:
 			_tea_work.begin(_viewer, Game.tea_stall_order_queue(_viewer.id))
 			_tea_work_shift_round = Game.round_number
+		else:
+			_tea_work.refresh()
 		_tea_work.visible = true
 	elif FastfoodEvent.is_staff(_viewer):
+		_fast_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_FASTFOOD)
 		if _fast_work_shift_round != Game.round_number:
 			_fast_work.begin(_viewer, Game.fastfood_order_queue(_viewer.id))
 			_fast_work_shift_round = Game.round_number
+		else:
+			_fast_work.refresh()
 		_fast_work.visible = true
 	else:
+		_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_RESTAURANT)
 		if _work_shift_round != Game.round_number:
 			_work.begin(_viewer, Game.restaurant_order_queue(_viewer.id),
 				Game.restaurant_menu_task(_viewer.id))
 			_work_shift_round = Game.round_number
+		else:
+			_work.refresh()
 		_work.visible = true
 	_board_view.visible = false
 	# Ba biểu tượng ở góc dưới bên trái đè đúng lên kệ kho nguyên liệu, nên chúng
@@ -1819,21 +1866,57 @@ func _close_work() -> void:
 ## Ca đã khép lại ở phía người chơi: gửi bản báo cáo cho cả bàn rồi chốt lượt.
 ##
 ## Chốt lượt ở đây chỉ có nghĩa khi còn đang suy nghĩ. Nếu ca kéo dài sang Giai
+func _shift_action_id() -> String:
+	if CafeEvent.is_staff(_viewer):
+		return CafeEvent.ACT_SHIFT
+	if TeaStallEvent.is_staff(_viewer):
+		return TeaStallEvent.ACT_SHIFT
+	if FastfoodEvent.is_staff(_viewer):
+		return FastfoodEvent.ACT_SHIFT
+	return RestaurantEvent.ACT_SHIFT
+
+
+## Ca đã khép lại ở phía người chơi: gửi bản báo cáo cho cả bàn rồi chốt lượt.
+##
+## Chốt lượt ở đây chỉ có nghĩa khi còn đang suy nghĩ. Nếu ca kéo dài sang Giai
 ## đoạn Thực thi thì lượt đã chốt từ trước rồi, và bản báo cáo được đem chấm ngay
 ## lúc nó về tới — đó chính là chỗ nghề này thoát khỏi cái đồng hồ chung.
 func _on_shift_reported(report: Dictionary) -> void:
 	Lobby.send_shift(report)
 	if Game.phase == Game.Phase.PLANNING and not Game.has_confirmed(_viewer.id):
-		_submit(_with_orders(TurnIntent.interact(RestaurantEvent.ACT_SHIFT)))
+		_submit(_with_orders(TurnIntent.interact(_shift_action_id())))
+
+
+func _finish_current_work_shift() -> void:
+	if FastfoodEvent.is_staff(_viewer):
+		if not _fast_work.reported:
+			_fast_work.finish()
+		else:
+			_submit(_with_orders(TurnIntent.interact(FastfoodEvent.ACT_SHIFT)))
+	elif TeaStallEvent.is_staff(_viewer):
+		if not _tea_work.reported:
+			_tea_work.finish()
+		else:
+			_submit(_with_orders(TurnIntent.interact(TeaStallEvent.ACT_SHIFT)))
+	elif CafeEvent.is_staff(_viewer):
+		if not _cafe_work.reported:
+			_cafe_work.finish()
+		else:
+			_submit(_with_orders(TurnIntent.interact(CafeEvent.ACT_SHIFT)))
+	elif RestaurantEvent.is_staff(_viewer):
+		if not _work.reported:
+			_work.finish()
+		else:
+			_submit(_with_orders(TurnIntent.interact(RestaurantEvent.ACT_SHIFT)))
+	else:
+		_submit(_with_orders(TurnIntent.wait_turn()))
 
 
 ## Một ca vừa được chấm xong trên mọi máy. Chỉ ca của chính mình mới cần đọc kết
 ## quả.
 ##
-## Ca làm bình thường (hết lượt là hết ca) KHÔNG còn mở cửa sổ HẾT CA nữa — chỉ
-## một dòng thụ động trong bảng thông tin, nói làm tốt hay dở và uy tín nghề đổi
-## bao nhiêu. Mất việc hay hết hẳn hợp đồng thì vẫn còn là một cửa sổ, vì đó là
-## lúc công việc của người chơi thật sự đổi khác, đáng để dừng lại đọc.
+## Ca làm bình thường giữ nguyên màn hình làm việc để người chơi xem lại đơn đã làm,
+## không tự động đóng lại. Chỉ khi hết hợp đồng hoặc bị đuổi mới mở cửa sổ kết quả.
 func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 	if player_id != _viewer.id:
 		_refresh()
@@ -1841,8 +1924,8 @@ func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 	var at_fastfood: bool = result.get("job", "") == FastfoodEvent.JOB
 	var at_tea: bool = result.get("job", "") == TeaStallEvent.JOB
 	var at_cafe: bool = result.get("job", "") == CafeEvent.JOB
-	_close_work()
 	if result.get("offer", false):
+		_close_work()
 		if at_cafe:
 			_open_event(CafeEvent.PAGE_EXTEND)
 		elif at_tea:
@@ -1853,8 +1936,10 @@ func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 		return
 	var told: String = result.get("text", "")
 	if told.is_empty():
+		_refresh()
 		return
 	if result.get("done", false) or result.get("fired", false):
+		_close_work()
 		_open_result(result.get("title", "Sau ca làm"), told, false)
 		return
 	var top := RestaurantEvent.career_max()
@@ -1865,7 +1950,7 @@ func _on_shift_resolved(player_id: String, result: Dictionary) -> void:
 	elif at_fastfood:
 		top = FastfoodEvent.career_max()
 	_add_notice(_shift_notice_text(result, top))
-	_refresh_info()
+	_refresh()
 
 
 ## Câu thông báo thụ động cho một ca làm bình thường: làm tốt hay dở, cộng hay
@@ -2356,6 +2441,7 @@ func _refresh() -> void:
 	_phone.pending_cost = _pending_cost()
 	_phone.pending_mail = _pending_mail()
 	_phone.placed_lines = _placed_lines()
+	_phone.pending_receipt_shares = MatchDraftQueries.pending_receipt_shares(_orders)
 	_phone.refresh()
 	_pocket.set_posted(_pending_history_posts())
 	_pocket.refresh()
@@ -2365,6 +2451,18 @@ func _refresh() -> void:
 	_missions.pending_shared = MatchDraftQueries.pending_mission_shares(_orders)
 	_missions.locked = _is_locked()
 	_missions.refresh()
+	_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_RESTAURANT)
+	_fast_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_FASTFOOD)
+	_tea_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_TEA_STALL)
+	_cafe_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_CAFE)
+	if _work.visible:
+		_work.refresh()
+	if _fast_work.visible:
+		_fast_work.refresh()
+	if _tea_work.visible:
+		_tea_work.refresh()
+	if _cafe_work.visible:
+		_cafe_work.refresh()
 	_refresh_board_button()
 
 
@@ -2726,6 +2824,22 @@ func _rebuild_actions() -> void:
 		label.text = tr("Đã chốt: %s") % (chosen.summary(Game.catalog, _viewer) if chosen != null
 			else tr("lượt này"))
 		_actions.add_child(label)
+		if Game.has_work_screen(_viewer):
+			if _work_open():
+				_actions.add_child(_text_button("Tạm rời bếp (xem bản đồ)", _close_work))
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 6)
+				for entry: Array in [
+						["Điện thoại", Callable(_pocket, "toggle_phone")],
+						["Túi đồ", Callable(_pocket, "open_bag")],
+						["Nhật ký", Callable(_pocket, "open_history")],
+						["Nhiệm vụ", Callable(self, "_toggle_missions")]]:
+					var button := _text_button(entry[0], entry[1])
+					button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					row.add_child(button)
+				_actions.add_child(row)
+			else:
+				_actions.add_child(_text_button("Xem lại ca làm", _open_work))
 		return
 
 	if not _viewer.pending_road_event.is_empty():
@@ -2834,7 +2948,10 @@ func _rebuild_actions() -> void:
 	end_button.pressed.connect(func() -> void:
 		_board_view.show_path([])
 		_path.clear()
-		_submit(_with_orders(TurnIntent.wait_turn()))
+		if Game.has_work_screen(_viewer):
+			_finish_current_work_shift()
+		else:
+			_submit(_with_orders(TurnIntent.wait_turn()))
 	)
 	column.add_child(end_button)
 
@@ -3053,11 +3170,23 @@ func _add_event_buttons() -> void:
 		if not Game.shift_pending(_viewer.id):
 			_actions.add_child(PhoneData.line(
 				tr("Ca hôm nay đã xong. Chờ lượt sau."), Color("#8a8d94"), 12, true))
+			if _work_open():
+				_actions.add_child(_text_button("Tạm rời bếp (xem bản đồ)", _close_work))
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 6)
+				for entry: Array in [
+						["Điện thoại", Callable(_pocket, "toggle_phone")],
+						["Túi đồ", Callable(_pocket, "open_bag")],
+						["Nhật ký", Callable(_pocket, "open_history")],
+						["Nhiệm vụ", Callable(self, "_toggle_missions")]]:
+					var button := _text_button(entry[0], entry[1])
+					button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					row.add_child(button)
+				_actions.add_child(row)
+			else:
+				_actions.add_child(_text_button("Xem lại ca làm", _open_work))
 			return
-		var started := not _work.takes.is_empty() or not _fast_work.takes.is_empty() \
-			or not _tea_work.served.is_empty() or not _cafe_work.served.is_empty()
-		_actions.add_child(_text_button(
-			"Quay lại ca làm" if started else "Vào ca làm hôm nay", _open_work))
+
 		if _work_open():
 			_actions.add_child(_text_button("Tạm rời bếp (xem bản đồ)", _close_work))
 			# Hàng biểu tượng ở góc màn hình đang phải lui, nên mấy đường vào ấy
@@ -3073,6 +3202,15 @@ func _add_event_buttons() -> void:
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(button)
 			_actions.add_child(row)
+		else:
+			var started := (_work_shift_round == Game.round_number) \
+				or (_fast_work_shift_round == Game.round_number) \
+				or (_tea_work_shift_round == Game.round_number) \
+				or (_cafe_work_shift_round == Game.round_number) \
+				or not _work.takes.is_empty() or not _fast_work.takes.is_empty() \
+				or not _tea_work.served.is_empty() or not _cafe_work.served.is_empty()
+			_actions.add_child(_text_button(
+				"Quay lại ca làm" if started else "Vào ca làm hôm nay", _open_work))
 		return
 
 	if _pinned != _viewer.coord:
@@ -3166,7 +3304,7 @@ func _busy_label() -> String:
 
 func _text_button(label: String, on_press: Callable) -> Button:
 	var button := Button.new()
-	button.text = label
+	button.text = tr(label)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.pressed.connect(on_press)
 	return button

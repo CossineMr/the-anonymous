@@ -19,6 +19,9 @@ func _ready() -> void:
 	_test_event_video_layout()
 	_test_stat_blinking()
 	_test_cart_badge()
+	_test_tea_stall_order_mechanics()
+	_test_fastfood_no_auto_finish_in_planning()
+	_test_tea_stall_no_auto_finish_in_planning()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -565,6 +568,135 @@ func _test_cart_badge() -> void:
 		"badge phải hiển thị tổng số lượng 5")
 	tabs_multi.free()
 	food.free()
+
+
+func _test_tea_stall_order_mechanics() -> void:
+	Cos.seeding_on = false
+	Game.start_game([
+		{"id": "clerk", "name": "Người Đứng Quầy"},
+		{"id": "buyer1", "name": "Người Mua 1"},
+		{"id": "buyer2", "name": "Người Mua 2"},
+	], 20260817, 11)
+
+	var clerk: Player = Game.players["clerk"]
+	var buyer1: Player = Game.players["buyer1"]
+	var buyer2: Player = Game.players["buyer2"]
+
+	clerk.job = TeaStallEvent.JOB
+	clerk.work_state = {
+		TeaStallEvent.KEY_SHIFT: 2, # chính thức
+		TeaStallEvent.KEY_CONTRACT: 10,
+		TeaStallEvent.KEY_SERVED: 0,
+		TeaStallEvent.KEY_EARNED: 0,
+		TeaStallEvent.KEY_PEAKED: false,
+		TeaStallEvent.KEY_PERFECT: true,
+		TeaStallEvent.KEY_EXTENDED: false,
+		TeaStallEvent.KEY_OFFER: false,
+	}
+
+	buyer1.money = 100
+	buyer2.money = 100
+
+	# 1. Đặt đơn từ 2 người chơi khác nhau
+	var intent1 := TurnIntent.wait_turn()
+	intent1.orders.append({"kind": Game.ORDER_BUY, "id": "tea:tra_da", "qty": 2})
+
+	var intent2 := TurnIntent.wait_turn()
+	intent2.orders.append({"kind": Game.ORDER_BUY, "id": "tea:tra_chanh", "qty": 1})
+
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({"buyer1": intent1.to_dict(), "buyer2": intent2.to_dict()})
+	Game.begin_next_round()
+
+	var orders: Array = Game.tea_stall_order_queue("clerk")
+	_assert(orders.size() == 2, "Người đứng quầy phải nhận đủ 2 đơn từ người chơi khác, nhận được: %d" % orders.size())
+	_assert(orders[0].get("buyer", "") == "buyer1" or orders[1].get("buyer", "") == "buyer1", "Đơn phải có buyer1")
+	_assert(orders[0].get("buyer", "") == "buyer2" or orders[1].get("buyer", "") == "buyer2", "Đơn phải có buyer2")
+
+	# 2. Phục vụ đơn và settle
+	var report := {
+		"served": {
+			orders[0].get("id", ""): orders[0].get("drink", ""),
+			orders[1].get("id", ""): orders[1].get("drink", ""),
+		},
+		"left": 0,
+	}
+	Lobby.apply_shift("clerk", report)
+	Game.phase = Game.Phase.PLANNING
+	Game.execute_round({})
+	Game.begin_next_round()
+
+	# 3. Lượt sau không ai đặt đơn -> Hệ thống phải tự sinh đơn NPC
+	var npc_orders_list: Array = Game.tea_stall_order_queue("clerk")
+	_assert(not npc_orders_list.is_empty(), "Khi không có người chơi đặt, hệ thống phải tự tạo đơn cho người đứng quầy")
+	for npc_ord: Dictionary in npc_orders_list:
+		_assert(npc_ord.get("buyer", "").is_empty(), "Đơn do hệ thống tự tạo không có buyer là người chơi")
+		_assert(not Cos.order_has_error(npc_ord), "Đơn do hệ thống tự tạo KHÔNG được bị COS làm sai")
+		_assert(npc_ord.get("paid", 0) == npc_ord.get("price", 0), "Đơn hệ thống giá niêm yết và số tiền ghi nhận phải bằng nhau")
+
+	# 4. Kiểm tra đơn do hệ thống tự tạo kể cả khi nhân viên nhiễm COS cũng không bị COS can thiệp
+	Cos.infect(clerk, 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345
+	var cos_clerk_npc_orders := TeaStallEvent.npc_orders(clerk, rng)
+	for ord: Dictionary in cos_clerk_npc_orders:
+		_assert(not Cos.order_has_error(ord), "Đơn hệ thống npc_orders không bao giờ bị COS can thiệp kể cả khi nhân viên nhiễm")
+		_assert(ord.get("paid", 0) == ord.get("price", 0), "Đơn hệ thống phải giữ nguyên giá gốc")
+
+
+func _test_fastfood_no_auto_finish_in_planning() -> void:
+	var fast_work := FastfoodWork.new()
+	add_child(fast_work)
+	var staff := Player.create("fast_tester", "Tester", FastfoodEvent.JOB, Vector2i.ZERO)
+	var orders := [
+		{"id": "f_1", "customer": "Khách 1", "items": ["burger"], "total": 15, "paid": 15},
+	]
+	fast_work.begin(staff, orders)
+	var reported_emitted := false
+	fast_work.shift_reported.connect(func(_r: Dictionary) -> void: reported_emitted = true)
+
+	# Đóng gói và giao đơn
+	fast_work.packed = ["burger"]
+	fast_work._on_parcel_dropped("f_1")
+
+	# Trong planning phase (overtime = false), hoàn thành hết đơn không được tự động finish/chốt lượt
+	_assert(fast_work.is_done(), "Đơn đã giao xong thì is_done() phải là true")
+	_assert(not fast_work.reported, "Trong lượt ra quyết định, giao xong đơn không được tự động reported = true")
+	_assert(not reported_emitted, "Trong lượt ra quyết định, giao xong đơn không được tự động bắn signal shift_reported")
+
+	# Khi sang overtime (start_overtime), nếu is_done() = true thì hệ thống tự động finish luôn
+	fast_work.start_overtime()
+	_assert(fast_work.reported, "Khi hết giờ chuyển sang overtime mà đã làm xong đơn thì hệ thống phải tự động finish")
+	_assert(reported_emitted, "Khi hết giờ chuyển sang overtime mà đã làm xong đơn thì phải bắn shift_reported")
+
+	fast_work.queue_free()
+
+
+func _test_tea_stall_no_auto_finish_in_planning() -> void:
+	var tea_work := TeaStallWork.new()
+	add_child(tea_work)
+	var staff := Player.create("tea_tester", "Tester", TeaStallEvent.JOB, Vector2i.ZERO)
+	var orders := [
+		{"id": "t_1", "customer": "Khách 1", "drink": "tra_da", "qty": 1, "price": 5, "paid": 5},
+	]
+	tea_work.begin(staff, orders)
+	var reported_emitted := false
+	tea_work.shift_reported.connect(func(_r: Dictionary) -> void: reported_emitted = true)
+
+	# Pha nước và giao đơn
+	tea_work.served["t_1"] = "tra_da"
+
+	# Trong planning phase (overtime = false), hoàn thành hết đơn không được tự động finish/chốt lượt
+	_assert(tea_work.is_done(), "Đơn đã giao xong thì is_done() phải là true")
+	_assert(not tea_work.reported, "Trong lượt ra quyết định, giao xong đơn không được tự động reported = true")
+	_assert(not reported_emitted, "Trong lượt ra quyết định, giao xong đơn không được tự động bắn signal shift_reported")
+
+	# Khi sang overtime (start_overtime), nếu is_done() = true thì hệ thống tự động finish luôn
+	tea_work.start_overtime()
+	_assert(tea_work.reported, "Khi hết giờ chuyển sang overtime mà đã làm xong đơn thì hệ thống phải tự động finish")
+	_assert(reported_emitted, "Khi hết giờ chuyển sang overtime mà đã làm xong đơn thì phải bắn shift_reported")
+
+	tea_work.queue_free()
 
 
 func _assert(condition: bool, message: String) -> void:

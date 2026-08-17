@@ -106,11 +106,12 @@ func _on_match_preparing(seed_value: int, roster: Array) -> void:
 	_elapsed_seconds = 0.0
 	_loading_elapsed.text = tr("Thời gian đã đợi: 0 giây")
 	_update_loading_roster(Lobby.ready_peers)
+	Music.fade_out(1.5)
 
 	_loader = GameLoader.new()
 	_loader.progress_changed.connect(func(prog: float, msg: String) -> void:
 		_local_progress_bar.value = prog
-		_local_progress_text.text = msg
+		_local_progress_text.text = I18n.text(msg)
 	)
 	_loader.load_completed.connect(func() -> void:
 		Lobby.report_local_ready()
@@ -138,10 +139,10 @@ func _update_loading_roster(ready_peers: Array) -> void:
 		if id == local_id:
 			suffix += tr(" (bạn)")
 		if is_ready:
-			row.text = "%d.  %s%s  ·  [✓] Đã sẵn sàng" % [i + 1, entry.get("name", ""), suffix]
+			row.text = "%d.  %s%s  ·  %s" % [i + 1, entry.get("name", ""), suffix, tr("[✓] Đã sẵn sàng")]
 			row.add_theme_color_override("font_color", Color("#a6e3a1"))
 		else:
-			row.text = "%d.  %s%s  ·  [...] Đang tải..." % [i + 1, entry.get("name", ""), suffix]
+			row.text = "%d.  %s%s  ·  %s" % [i + 1, entry.get("name", ""), suffix, tr("[...] Đang tải...")]
 			row.add_theme_color_override("font_color", Color("#9399b2"))
 		_loading_roster.add_child(row)
 

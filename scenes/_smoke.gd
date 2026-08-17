@@ -1,4 +1,4 @@
-﻿extends Node
+extends Node
 
 ## Kiểm tra vòng lặp lượt: đọc trạng thái, kiểm tra hành động, chốt quyết định
 ## mà không đụng thế giới, rồi thực thi đồng loạt.
@@ -1762,25 +1762,21 @@ func _check_hospital() -> void:
 		"Bầm tím (1) + Gãy tay (3) là 3 lượt, không phải 4")
 	assert(Statuses.treat_fee(pair) == 80, "Phí thì cộng: 20 + 60")
 
-	print("\n=== BỆNH VIỆN: BỐN TÌNH HUỐNG KHÔNG CÓ BỘ LỌC, GẶP LẠI LÀ CHUYỆN THƯỜNG ===")
+	print("\n=== BỆNH VIỆN: BỐN TÌNH HUỐNG CÓ BỘ LỌC, TRẢI ĐỀU QUA CÁC LƯỢT ===")
 	assert(HospitalEvent.data().get("situations", []).size() == 4)
 	var landed := {}
-	for i in 40:
-		var id: String = HospitalEvent.situation(
-			Game.event_rng(Game.HOSPITAL_PURPOSE, "p1")).get("id", "")
+	for i in 4:
+		var rng := Game.event_rng(Game.HOSPITAL_PURPOSE, "p1")
+		var s: Dictionary = HospitalEvent.situation(an, rng)
+		var id: String = s.get("id", "")
 		landed[id] = int(landed.get(id, 0)) + 1
 		Game.phase = Game.Phase.PLANNING
 		Game.execute_round({"p1": TurnIntent.interact(HospitalEvent.ACT_LEAVE).to_dict()})
 		Game.begin_next_round()
-	print("  ghé 40 lần: %s" % [landed])
-	assert(landed.size() == 4, "Cả bốn tình huống đều phải xuất hiện")
-	var repeated := false
-	for id: String in landed:
-		if int(landed[id]) > 10:
-			repeated = true
-	assert(repeated, "Không có bộ lọc thì phải có cái gặp nhiều hơn hẳn cái khác")
-	assert(an.seen.get("hospital_situations", []).is_empty(),
-		"Bệnh viện không ghi nhớ tình huống nào cả")
+	print("  ghé 4 lần: %s" % [landed])
+	assert(landed.size() == 4, "Bộ lọc phải cho ra đủ 4 tình huống khác nhau trong 4 lượt đầu")
+	assert((an.seen.get("hospital_situations", []) as Array).is_empty(),
+		"Sau khi đi hết 1 vòng 4 tình huống, danh sách nhớ phải nạp lại từ đầu")
 
 	print("\n=== BỆNH VIỆN: NGƯỜI KHOẺ THÌ KHÔNG CÓ GÌ ĐỂ CHỮA ===")
 	assert(not HospitalEvent.needs_care(an))
@@ -4196,8 +4192,7 @@ func _check_cos() -> void:
 			caught_at = Game.round_number
 			break
 	Cos.seeding_on = false
-	print("  gieo %.0f %%/lượt -> An dính COS ở lượt %d"
-		% [Cos.SEED_CHANCE * 100.0, caught_at])
+	print("  tự gieo -> An dính COS ở lượt %d" % caught_at)
 	assert(caught_at > 0, "Chạy đủ lâu thì COS phải tự gieo trúng ai đó")
 	assert(not Game.observe("p1").has("cos") and not Game.observe("p1").has("cos_since"),
 		"Bảng thông tin không được lộ tình trạng nhiễm")

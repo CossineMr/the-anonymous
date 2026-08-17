@@ -31,7 +31,6 @@ const REPORT_COST := 20
 const FALSE_REPORT_PENALTY := 30
 const SELF_SCAN_COST := 140
 const SELF_SCAN_COOLDOWN_ROUNDS := 3
-const CosRecruitment = preload("res://scripts/modules/cos_recruitment.gd")
 
 ## Thời gian chạy hoạt ảnh cho mỗi ô đi qua. Giai đoạn Thực thi kéo dài đúng
 ## bằng thời gian hoạt ảnh cần, nên con số này quyết định lượt nhanh hay chậm.
@@ -1093,7 +1092,14 @@ func shared_stamp(purpose: String, participants: Array) -> String:
 ## máy nào cũng vậy.
 func event_rng(purpose: String, player_id: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d:%s:%d:%s" % [match_seed, purpose, round_number, player_id])
+	var h: int = hash("%d:%s:%d:%s" % [match_seed, purpose, round_number, player_id])
+	# Phân phối đều toàn bộ bit hạt giống (avalanche mixing) để các lượt kế tiếp
+	# không bao giờ tạo ra chuỗi giá trị tương quan hay theo thứ tự.
+	h = (h ^ (h >> 30)) * -4658895280553007687
+	h = (h ^ (h >> 27)) * -7723592293117605633
+	h = h ^ (h >> 31)
+	rng.seed = h
+	rng.randi() # Khởi động nhịp sinh ngẫu nhiên
 	return rng
 
 
@@ -2187,6 +2193,7 @@ func begin_next_round() -> void:
 	# huỷ đơn vừa ghi ra đã bị xoá ngay.
 	_settle_restaurant_orders()
 	_settle_fastfood_orders()
+	_settle_tea_stall_orders()
 	# Người đang đi làm có thêm một lượt thâm niên, rồi mới xét xem lượt này họ
 	# còn giữ được việc hay không — mất việc thì cũng mất luôn lương lượt đó.
 	for id: String in living():
@@ -2633,6 +2640,10 @@ func _collect_cos_order_changes() -> void:
 
 func _settle_fastfood_orders() -> void:
 	commerce.settle_fastfood_orders(fastfood_staff(), players, round_number, round_notices)
+
+
+func _settle_tea_stall_orders() -> void:
+	commerce.settle_tea_stall_orders(tea_stall_staff(), players, round_number, round_notices)
 
 
 func _settle_restaurant_orders() -> void:

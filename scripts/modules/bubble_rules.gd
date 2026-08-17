@@ -138,7 +138,7 @@ static func apply_like(player_id: String, post_id: String, players: Dictionary,
 	return done
 
 
-static func publish(player_id: String, entry: Dictionary, index: int, actor: Player,
+static func publish(player_id: String, entry: Dictionary, _index: int, actor: Player,
 		board: Board, world: WorldState, feed: Array, post_serial: int,
 		posted_time: String) -> Dictionary:
 	var anonymous: bool = entry.get("anon", false) \

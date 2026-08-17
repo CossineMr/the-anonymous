@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_free_tickets_and_purchase()
 	_test_only_one_participation()
 	_test_delayed_delivery_and_claim()
+	_test_window_dragging()
 	if _failed:
 		push_error("❌ Một số bài test Quầy sổ số đã thất bại!")
 		get_tree().quit(1)
@@ -194,3 +195,43 @@ func _test_delayed_delivery_and_claim() -> void:
 	_assert(tra_da_item.get("count", 0) == 1, "Số lượng trà đá trong túi đồ là 1")
 	_assert(actor.fresh_goods >= 1, "Huy hiệu đồ mới trong túi phải được cập nhật")
 	_assert(letter.get("state", "") == Inbox.STATE_CLAIMED, "Trạng thái thư phải chuyển sang STATE_CLAIMED")
+
+
+func _test_window_dragging() -> void:
+	var actor := Player.create("player_lottery_ui", "Người Kéo Cửa Sổ", Player.NO_JOB, Vector2i(0, 0))
+	var win := LotteryWindow.new()
+	add_child(win)
+	win.size = Vector2(1600.0, 900.0)
+	win.open(actor, 1, 5555)
+
+	_assert(win.visible, "LotteryWindow phải hiển thị khi open()")
+	_assert(win._panel != null, "LotteryWindow phải có _panel")
+	
+	var initial_pos: Vector2 = win._panel.position
+	_assert(initial_pos.x >= 0.0 and initial_pos.y >= 0.0, "Cửa sổ ban đầu phải nằm trong màn hình")
+
+	# Bơm sự kiện kéo thanh tiêu đề
+	var press_event := InputEventMouseButton.new()
+	press_event.button_index = MOUSE_BUTTON_LEFT
+	press_event.pressed = true
+	win._on_header_input(press_event)
+	_assert(win._dragging, "Sau khi nhấn chuột trái vào header, cờ _dragging phải bật")
+
+	# Di chuyển chuột
+	var motion_event := InputEventMouseMotion.new()
+	motion_event.position = Vector2(200, 150)
+	win._on_header_input(motion_event)
+	_assert(win._moved, "Cửa sổ đã được đánh dấu là đã di chuyển (_moved = true)")
+
+	# Bấm đúp để đưa về giữa
+	var dbl_click := InputEventMouseButton.new()
+	dbl_click.button_index = MOUSE_BUTTON_LEFT
+	dbl_click.pressed = true
+	dbl_click.double_click = true
+	win._on_header_input(dbl_click)
+	_assert(not win._moved, "Bấm đúp phải đưa _moved về false")
+	_assert(win._panel.position.is_equal_approx(initial_pos), "Bấm đúp phải đưa cửa sổ về vị trí giữa ban đầu")
+
+	win.close()
+	_assert(not win.visible, "Cửa sổ phải ẩn khi close()")
+	win.queue_free()

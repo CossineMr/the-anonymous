@@ -1,7 +1,7 @@
 {
   "intro": "Cửa tự động trượt mở, hơi lạnh và mùi thuốc sát trùng ùa ra. Bên trong, tiếng gọi số xen với tiếng bánh xe cáng lăn trên nền gạch. Bạn dừng lại trước cửa, còn vào hay không thì tuỳ bạn.",
 
-  "_situations_note": "Bốn tình huống này KHÔNG có bộ lọc như mấy ô khác: mỗi lần vào là bốc lại từ đầu cả bốn, gặp lại cái cũ là chuyện thường. Chúng chỉ dựng bối cảnh, không gây thêm trạng thái bất lợi nào.",
+  "_situations_note": "Bốn tình huống này sử dụng bộ lọc tình huống như mọi công trình khác, bốc ngẫu nhiên và ghi nhớ các tình huống đã gặp.",
 
   "situations": [
     {

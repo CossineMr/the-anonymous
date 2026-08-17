@@ -1,7 +1,5 @@
 extends Node
 
-const GameState = preload("res://scripts/game_state.gd")
-
 var _failed := false
 
 
@@ -148,13 +146,12 @@ func _test_recruitment_immunity_and_fog_block() -> void:
 	_assert(EconomyRules.ride_limit(actor) == 999, "Hạn mức đi xe ViVu không bị giới hạn bởi tiền khi đang tuyển dụng COS")
 
 	# 2. Kiểm tra khóa cơ chế khám phá ô khi đang trong quy trình tuyển dụng
-	var game_state := GameState.new()
-	game_state.board = board
-	game_state.world = WorldState.new()
-	game_state.players[actor.id] = actor
+	Game.board = board
+	Game.world = WorldState.new()
+	Game.players[actor.id] = actor
 	var unvisited_step := Vector2i(3, 3)
 	_assert(not actor.has_discovered(unvisited_step), "Ô (3, 3) chưa từng được khám phá")
-	game_state._apply_move(actor.id, [unvisited_step], true)
+	Game._apply_move(actor.id, [unvisited_step], true)
 	_assert(not actor.has_discovered(unvisited_step), "Di chuyển trong lúc đang tuyển dụng COS không được mở khám phá ô")
 
 	# 3. Kiểm tra miễn nhiễm với biến cố trên đường

@@ -65,6 +65,9 @@ var player: Player
 ## Hàng đơn của lượt này, đúng mảng mà bàn đấu đang giữ.
 var orders: Array = []
 
+## Những đơn hàng đã xếp chia sẻ lên BUBBLE trong lượt hiện tại.
+var pending_shared: Dictionary = {}
+
 ## Thẻ đơn đang làm dở, rỗng nếu chưa chọn đơn nào.
 var current: String = ""
 
@@ -101,10 +104,13 @@ var _flash_timer: float = 0.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	_build()
+	if _order_box == null:
+		_build()
 
 
 func begin(player_: Player, orders_: Array) -> void:
+	if _order_box == null:
+		_build()
 	player = player_
 	orders = orders_
 	current = ""
@@ -599,16 +605,23 @@ func _order_card(order: Dictionary) -> Control:
 		column.add_child(PhoneData.line(CafeEvent.say("order_picked"), tint, FONT_NOTE, true))
 
 	if Cos.order_has_error(order):
+		var is_shared := bool(order.get("bubble_shared", false)) or pending_shared.has(id)
 		var share := Button.new()
-		share.text = tr("Chia sẻ lên BUBBLE")
+		share.text = tr("Đã chia sẻ lên BUBBLE") if is_shared else tr("Chia sẻ lên BUBBLE")
+		share.disabled = is_shared
 		share.add_theme_font_size_override("font_size", FONT_NOTE)
-		share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
+		if not is_shared:
+			share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
 		column.add_child(share)
 	return card
 
 
 func _refresh_clock() -> void:
 	if not is_instance_valid(_clock):
+		return
+	if reported:
+		_clock.text = I18n.text("Đã chốt ca")
+		_clock.add_theme_color_override("font_color", MUTED)
 		return
 	if overtime:
 		_clock.text = tr("Làm bù: %0.1f giây") % overtime_left

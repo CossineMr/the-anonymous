@@ -440,7 +440,7 @@ func _build_letter() -> void:
 	column.add_child(head)
 
 	column.add_child(PhoneData.line(letter.get("subject", ""), UNREAD, 13, true))
-	column.add_child(PhoneData.line(letter.get("body", ""), TEXT, 12, true))
+	column.add_child(PhoneData.line(I18n.text_block(letter.get("body", "")), TEXT, 12, true))
 
 	if letter.get("kind", "") == Inbox.KIND_QUEST:
 		column.add_child(_quest_panel(letter))
@@ -453,7 +453,7 @@ func _build_letter() -> void:
 		replied.add_theme_constant_override("separation", 3)
 		replied.add_child(PhoneData.line(tr("Trả lời của %s") % I18n.text(letter.get("from", "")),
 			MUTED, 10))
-		replied.add_child(PhoneData.line(reply, TEXT, 12, true))
+		replied.add_child(PhoneData.line(I18n.text_block(reply), TEXT, 12, true))
 		answer.add_child(replied)
 		column.add_child(answer)
 

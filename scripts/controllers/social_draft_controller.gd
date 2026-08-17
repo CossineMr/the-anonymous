@@ -42,38 +42,67 @@ static func receipt_for_share(receipt_id: String, viewer: Player) -> Dictionary:
 		return {}
 	for receipt: Dictionary in viewer.receipts:
 		if receipt.get("order_id", "") == receipt_id:
-			return receipt
+			var ordered_id: String = receipt.get("ordered", "")
+			var sent_id: String = receipt.get("sent", "")
+			var wrong := not ordered_id.is_empty() and sent_id != ordered_id
+			if wrong and not receipt.get("shared", false):
+				return receipt
 	return {}
 
 
 static func order_share_text(scope: String, order_id: String, viewer: Player) -> String:
-	if viewer == null or not Game.is_running():
+	if viewer == null:
 		return ""
 	var order: Dictionary = Game.staff_order_for(viewer, scope, order_id)
-	if order.is_empty():
+	if order.is_empty() or not Cos.order_has_error(order) or order.get("bubble_shared", false):
 		return ""
-	var staff_name := viewer.display_name
 	var paid := int(order.get("paid", 0))
 
 	if scope == Readout.SCOPE_FASTFOOD:
 		var names: PackedStringArray = []
 		for dish_id: String in order.get("items", []):
-			names.append(FastfoodEvent.dish_name(dish_id))
-		return "Đơn Fast Food %s của tôi: khách trả %d $, các món là %s." % [
-			order_id, paid, ", ".join(names)
+			names.append(Readout.name_of(scope, dish_id, FastfoodEvent.dish_name(dish_id)))
+		var total := Readout.amount(scope, order_id, Readout.FIELD_TOTAL, int(order.get("total", 0)))
+		if total <= 0:
+			for dish_id: String in order.get("items", []):
+				total += FastfoodEvent.dish_price(dish_id)
+		var shown_paid := Readout.amount(scope, order_id, Readout.FIELD_PAID, paid)
+		return "Đơn Fast Food: khách trả %d $ cho đơn hàng có giá niêm yết %d $, các món là %s." % [
+			shown_paid, total, ", ".join(names)
 		]
 	if scope == Readout.SCOPE_TEA_STALL:
 		var drink_id: String = order.get("drink", "")
-		return "Đơn quán nước %s: khách đưa %d $ cho món %s." % [
-			order_id, paid, TeaStallEvent.drink_name(drink_id)
+		var qty := int(order.get("qty", 1))
+		var official := Readout.amount(scope, order_id, Readout.FIELD_PRICE, int(order.get("price", 0))) * qty
+		if official <= 0:
+			official = TeaStallEvent.drink_price(drink_id) * qty
+		var shown_paid := Readout.amount(scope, order_id, Readout.FIELD_PAID, int(order.get("paid", official)))
+		var drink_name := Readout.name_of(scope, drink_id, TeaStallEvent.drink_name(drink_id))
+		var item_str := ("%s ×%d" % [drink_name, qty]) if qty > 1 else drink_name
+		return "Đơn quán nước: khách trả %d $ cho món %s có giá niêm yết %d $." % [
+			shown_paid, item_str, official
 		]
 	if scope == Readout.SCOPE_CAFE:
 		var drink_id: String = order.get("drink", "")
-		return "Đơn quán cà phê %s: khách thanh toán %d $ cho món %s." % [
-			order_id, paid, CafeEvent.drink_name(drink_id)
+		var qty := int(order.get("qty", 1))
+		var official := Readout.amount(scope, order_id, Readout.FIELD_PRICE, int(order.get("price", 0))) * qty
+		if official <= 0:
+			official = CafeEvent.drink_price(drink_id) * qty
+		var shown_paid := Readout.amount(scope, order_id, Readout.FIELD_PAID, int(order.get("paid", official)))
+		var drink_name := Readout.name_of(scope, drink_id, CafeEvent.drink_name(drink_id))
+		var item_str := ("%s ×%d" % [drink_name, qty]) if qty > 1 else drink_name
+		return "Đơn quán cà phê: khách trả %d $ cho món %s có giá niêm yết %d $." % [
+			shown_paid, item_str, official
 		]
 
 	var dish_id: String = order.get("dish", "")
-	return "Đơn quán ăn %s của nhân viên %s: khách trả %d $ cho món %s." % [
-		order_id, staff_name, paid, RestaurantEvent.dish_name(dish_id)
+	var qty := int(order.get("qty", 1))
+	var official := Readout.amount(scope, order_id, Readout.FIELD_PRICE, int(order.get("official", 0))) * qty
+	if official <= 0:
+		official = RestaurantEvent.dish_price(dish_id) * qty
+	var shown_paid := Readout.amount(scope, order_id, Readout.FIELD_PAID, paid)
+	var dish_name := Readout.name_of(scope, dish_id, RestaurantEvent.dish_name(dish_id))
+	var item_str := ("%s ×%d" % [dish_name, qty]) if qty > 1 else dish_name
+	return "Đơn quán ăn: khách trả %d $ cho món %s có giá niêm yết %d $." % [
+		shown_paid, item_str, official
 	]

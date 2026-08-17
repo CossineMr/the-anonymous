@@ -216,7 +216,7 @@ static func active_propaganda_mission(actor: Player) -> Mission:
 ## Đặt thẻ sự kiện tin đồn lên ô, hoàn thành nhiệm vụ và thưởng 100$.
 ## Ngay sau khi hoàn thành, tự động kích hoạt Nhiệm vụ 2 (Phá hoại thông tin).
 static func execute_spread(actor: Player, tile: Tile, round_number: int,
-		board: Board = null, rng: RandomNumberGenerator = null,
+		_board: Board = null, rng: RandomNumberGenerator = null,
 		date_text: String = "15/08", time_text: String = "08:00") -> Dictionary:
 	if actor == null or tile == null:
 		return {"ok": false, "reason": "Không thể phát tán thông tin."}

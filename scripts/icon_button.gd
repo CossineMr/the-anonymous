@@ -14,7 +14,7 @@ var glyph: String = ""
 static func make(glyph_name: String, tooltip: String, side: float = 40.0) -> IconButton:
 	var button := IconButton.new()
 	button.glyph = glyph_name
-	button.tooltip_text = tooltip
+	button.tooltip_text = I18n.text(tooltip)
 	button.custom_minimum_size = Vector2(side, side)
 	return button
 

@@ -93,12 +93,13 @@ static func apply_building_action(building_id: String, player_id: String, action
 			return restaurant_result(player_id, action_id, outcome, actor.career)
 
 		HospitalEvent.BUILDING_ID:
+			var rng: RandomNumberGenerator = event_rng_fn.call("benhvien", player_id)
 			var outcome := {}
 			match action_id:
 				HospitalEvent.ACT_LEAVE:
-					outcome = HospitalEvent.resolve_leave(actor)
+					outcome = HospitalEvent.resolve_leave(actor, rng)
 				HospitalEvent.ACT_TREAT:
-					outcome = HospitalEvent.resolve_admit(actor)
+					outcome = HospitalEvent.resolve_admit(actor, rng)
 			return hospital_result(player_id, action_id, outcome)
 
 		RentHouseEvent.BUILDING_ID:

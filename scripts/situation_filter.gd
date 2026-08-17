@@ -141,4 +141,8 @@ static func exhausted(rule_: Rule, actor: Player) -> bool:
 static func _one(list: Array, rng: RandomNumberGenerator) -> Dictionary:
 	if list.is_empty():
 		return {}
-	return list[rng.randi_range(0, list.size() - 1)]
+	var gen := rng
+	if gen == null:
+		gen = RandomNumberGenerator.new()
+		gen.randomize()
+	return list[gen.randi_range(0, list.size() - 1)]

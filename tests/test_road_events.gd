@@ -4,7 +4,7 @@ var _failed := false
 
 
 func _ready() -> void:
-	var original_locale := I18n.current_locale()
+	var original_locale: String = I18n.current_locale()
 	I18n.set_locale("vi")
 	var engine := RoadEventEngine.load_default()
 	_assert(engine.definitions.size() == 9, "phải nạp đủ 9 Event Definition")

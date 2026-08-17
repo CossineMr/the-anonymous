@@ -58,6 +58,9 @@ var player: Player
 ## Tiền của những món đã đặt trong lượt này nhưng chưa tới Giai đoạn Thực thi.
 var pending_cost: int = 0
 
+## Những biên nhận giao hàng sai đã xếp đăng lên BUBBLE trong lượt hiện tại.
+var pending_receipt_shares: Dictionary = {}
+
 ## Giỏ hàng đang gom: id hàng hoá -> số lượng. Giỏ chỉ nằm trong máy, chưa tốn
 ## đồng nào cho tới khi bấm đặt.
 var cart: Dictionary = {}
@@ -663,12 +666,12 @@ func _receipt_card(receipt: Dictionary) -> PanelContainer:
 		column.add_child(PhoneData.line(tr("Bạn đặt: %s")
 			% PhoneData.ordered_name(receipt.get("order_id", ""), ordered_id), MUTED, 11))
 		column.add_child(PhoneData.line(tr("⚠️ Món nhận được không đúng đơn"), BAD, 11))
-		if receipt.get("shared", false):
+		var receipt_id: String = receipt.get("order_id", "")
+		if receipt.get("shared", false) or pending_receipt_shares.has(receipt_id):
 			column.add_child(PhoneData.line(tr("Đã chia sẻ lên BUBBLE."), MUTED, 10, true))
 		else:
 			var share := Button.new()
 			share.text = tr("Chia sẻ lên BUBBLE")
-			var receipt_id: String = receipt.get("order_id", "")
 			share.pressed.connect(func() -> void:
 				shared_wrong_order.emit.call_deferred(receipt_id))
 			column.add_child(share)

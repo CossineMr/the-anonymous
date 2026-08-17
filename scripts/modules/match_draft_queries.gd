@@ -42,6 +42,33 @@ static func pending_mission_shares(orders: Array) -> Dictionary:
 	return out
 
 
+## Những thẻ đơn ca làm việc (quán ăn, fast food, quán nước, cà phê) đã xếp chia sẻ lên BUBBLE.
+static func pending_staff_order_shares(orders: Array, scope: String = "") -> Dictionary:
+	var out := {}
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") != TurnOrderKinds.POST:
+			continue
+		var staff_order_id: String = entry.get("staff_order_id", "")
+		if staff_order_id.is_empty():
+			continue
+		var entry_scope: String = entry.get("staff_order_scope", "")
+		if scope.is_empty() or entry_scope == scope:
+			out[staff_order_id] = true
+	return out
+
+
+## Những biên nhận giao hàng sai đã xếp đăng than phiền lên BUBBLE.
+static func pending_receipt_shares(orders: Array) -> Dictionary:
+	var out := {}
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") != TurnOrderKinds.POST:
+			continue
+		var receipt_id: String = entry.get("receipt_id", "")
+		if not receipt_id.is_empty():
+			out[receipt_id] = true
+	return out
+
+
 static func goods_cost(orders: Array, viewer: Player) -> int:
 	var total := 0
 	for entry: Dictionary in orders:

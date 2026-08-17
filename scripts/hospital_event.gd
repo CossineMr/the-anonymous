@@ -40,6 +40,8 @@ const PICK_YES := "hosp_yes"
 const PICK_NO := "hosp_no"
 const PICK_CLOSE := "hosp_close"
 
+const SEEN_SITUATIONS := "hospital_situations"
+
 static var _data: Dictionary
 
 
@@ -65,13 +67,29 @@ static func say(key: String) -> String:
 	return I18n.text(treat().get(key, ""))
 
 
-## Tình huống của lượt này. Bốc thẳng trong cả bốn, không nhớ gì cả — xem chú
-## thích đầu tệp.
-static func situation(rng: RandomNumberGenerator) -> Dictionary:
-	var list: Array = data().get("situations", [])
-	if list.is_empty():
-		return {}
-	return list[rng.randi_range(0, list.size() - 1)]
+# --- Bốc nội dung & Bộ lọc tình huống --------------------------------------
+
+## Bộ lọc tình huống của bệnh viện. Xem `SituationFilter`.
+static func filter(_actor: Player = null) -> SituationFilter.Rule:
+	return SituationFilter.rule(SEEN_SITUATIONS, data().get("situations", []),
+		{}, "", data().get("filter", true))
+
+
+## Tình huống của lượt này khi người chơi bước vào bệnh viện.
+static func situation(arg1 = null, arg2 = null) -> Dictionary:
+	var actor: Player = null
+	var rng: RandomNumberGenerator = null
+	if arg1 is Player:
+		actor = arg1
+		if arg2 is RandomNumberGenerator:
+			rng = arg2
+	elif arg1 is RandomNumberGenerator:
+		rng = arg1
+		if arg2 is Player:
+			actor = arg2
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+	return SituationFilter.pick(filter(actor), actor, rng)
 
 
 # --- Chữa trị ---------------------------------------------------------------
@@ -126,7 +144,7 @@ static func page(page_id: String, actor: Player, rng: RandomNumberGenerator) -> 
 			}
 
 		PAGE_SITUATION:
-			var picked := situation(rng)
+			var picked := situation(actor, rng)
 			var choices: Array = []
 			# Chỉ người đang mang bệnh mới có việc để làm ở đây; còn lại chỉ là
 			# khách đi ngang qua một buổi trực bận rộn.
@@ -169,12 +187,18 @@ static func page(page_id: String, actor: Player, rng: RandomNumberGenerator) -> 
 
 # --- Giai đoạn Thực thi -----------------------------------------------------
 
-static func resolve_leave(_actor: Player) -> Dictionary:
+static func resolve_leave(actor: Player, rng: RandomNumberGenerator = null) -> Dictionary:
+	var rule := filter(actor)
+	if rng != null:
+		SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	return {"ok": true, "text": "Bạn rời khỏi bệnh viện."}
 
 
 ## Nhập viện. Khoá chân đúng bằng trạng thái lâu nhất, không cộng dồn.
-static func resolve_admit(actor: Player) -> Dictionary:
+static func resolve_admit(actor: Player, rng: RandomNumberGenerator = null) -> Dictionary:
+	var rule := filter(actor)
+	if rng != null:
+		SituationFilter.note(rule, actor, SituationFilter.pick(rule, actor, rng))
 	if not needs_care(actor):
 		return {"ok": false, "text": say("healthy")}
 	actor.start_busy(Player.BUSY_TREATMENT, Statuses.treat_turns(actor.statuses))

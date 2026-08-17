@@ -45,9 +45,6 @@ static func career_warning_of(actor: Player) -> int:
 	return SchoolEvent.career_warning()
 
 
-const CosRecruitment = preload("res://scripts/modules/cos_recruitment.gd")
-
-
 static func ride_fare(tiles: int, actor: Player = null) -> int:
 	if actor != null and CosRecruitment.is_in_recruitment(actor):
 		return 0

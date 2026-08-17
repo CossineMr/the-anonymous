@@ -64,6 +64,9 @@ var player: Player
 ## Hàng đơn của lượt này, đúng mảng mà bàn đấu đang giữ.
 var orders: Array = []
 
+## Những đơn hàng đã xếp chia sẻ lên BUBBLE trong lượt hiện tại.
+var pending_shared: Dictionary = {}
+
 ## Đơn đang làm dở, rỗng nếu chưa chọn đơn nào.
 var current: String = ""
 
@@ -102,10 +105,13 @@ var _flash_timer: float = 0.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	_build()
+	if _order_strip == null:
+		_build()
 
 
 func begin(player_: Player, orders_: Array) -> void:
+	if _order_strip == null:
+		_build()
 	player = player_
 	orders = orders_
 	current = ""
@@ -578,10 +584,13 @@ func _order_card(order: Dictionary) -> Control:
 		column.add_child(pick)
 
 	if Cos.order_has_error(order):
+		var is_shared := bool(order.get("bubble_shared", false)) or pending_shared.has(id)
 		var share := Button.new()
-		share.text = tr("Chia sẻ lên BUBBLE")
+		share.text = tr("Đã chia sẻ lên BUBBLE") if is_shared else tr("Chia sẻ lên BUBBLE")
+		share.disabled = is_shared
 		share.add_theme_font_size_override("font_size", FONT_NOTE)
-		share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
+		if not is_shared:
+			share.pressed.connect(func() -> void: shared_order.emit.call_deferred(id))
 		column.add_child(share)
 	return card
 
@@ -603,7 +612,10 @@ func _on_pick_order(order_id: String) -> void:
 ## Thả gói hàng lên một thẻ đơn. Không kiểm xem có đúng đơn không — thả nhầm thẻ
 ## là giao nhầm khách, y như bên Quán ăn.
 ##
-## Giao đơn cuối tự động chốt ca — xem `RestaurantWork._on_dish_served()`.
+## Trong lượt ra quyết định (planning), hoàn thành hết đơn sẽ KHÔNG tự động chốt ca
+## để người chơi có thể kiểm tra, chia sẻ bài lên BUBBLE... Cho tới khi bấm Kết thúc lượt
+## hoặc hết giờ thì hệ thống mới chốt ca. Trong giờ làm bù (overtime) thì giao xong đơn
+## cuối sẽ chốt ca ngay.
 func _on_parcel_dropped(order_id: String) -> void:
 	if packed.is_empty() or served.has(order_id):
 		return
@@ -612,7 +624,7 @@ func _on_parcel_dropped(order_id: String) -> void:
 	if current == order_id:
 		current = ""
 	refresh()
-	if is_done():
+	if overtime and is_done():
 		finish.call_deferred()
 
 
@@ -640,6 +652,10 @@ func _refresh_clock() -> void:
 		_clock.text = I18n.text("LÀM BÙ: %d giây · %d đơn"
 			% [ceili(overtime_left), pending_orders()])
 		_clock.add_theme_color_override("font_color", BAD)
+		return
+	if is_done():
+		_clock.text = I18n.text("Đã xong đơn · Bấm Kết thúc lượt để chốt ca")
+		_clock.add_theme_color_override("font_color", ACCENT)
 		return
 	_clock.text = I18n.text("Còn %d giây · %d đơn chờ"
 		% [ceili(Lobby.planning_left), pending_orders()])
