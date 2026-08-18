@@ -156,7 +156,8 @@ func host_room(player_name: String) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(PORT, MAX_PLAYERS)
 	if err != OK:
-		return tr("Không mở được phòng (cổng %d có thể đang bận).") % PORT
+		peer.close()
+		return tr("Không mở được phòng (cổng %d có thể đang bận hoặc đang có tiến trình khác mở phòng).") % PORT
 
 	multiplayer.multiplayer_peer = peer
 	is_host = true
@@ -187,6 +188,7 @@ func join_room(code: String, player_name: String) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, PORT)
 	if err != OK:
+		peer.close()
 		return tr("Không kết nối được tới %s.") % address
 
 	multiplayer.multiplayer_peer = peer
@@ -196,7 +198,7 @@ func join_room(code: String, player_name: String) -> String:
 
 
 func leave() -> void:
-	if _online and multiplayer.multiplayer_peer != null:
+	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	_online = false

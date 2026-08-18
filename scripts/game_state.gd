@@ -387,16 +387,16 @@ func pay_subsidy() -> void:
 
 ## Lương thực nhận một lượt của một người, sau khi đã tính luật cắt lương của
 ## chính nghề ấy. Mỗi nghề cắt một kiểu nên phải hỏi đúng nghề đó.
-static func wage_of(actor: Player) -> int:
+func wage_of(actor: Player) -> int:
 	return EconomyRules.wage_of(actor)
 
 
 ## Thang uy tín nghề của nghề người này đang làm, và mốc bị cắt lương.
-static func career_max_of(actor: Player) -> int:
+func career_max_of(actor: Player) -> int:
 	return EconomyRules.career_max_of(actor)
 
 
-static func career_warning_of(actor: Player) -> int:
+func career_warning_of(actor: Player) -> int:
 	return EconomyRules.career_warning_of(actor)
 
 
@@ -469,6 +469,8 @@ func apply_player_report(reporter_id: String, target_id: String) -> Dictionary:
 		return success
 
 	reporter.change_reputation(-FALSE_REPORT_PENALTY)
+	if reporter.reputation < 0:
+		_eliminate(reporter_id)
 	var failed := {
 		"ok": true,
 		"correct": false,
@@ -1057,13 +1059,13 @@ func _apply_like(player_id: String, post_id: String) -> Array:
 
 
 ## Tiền của một chuyến xe dài `tiles` ô.
-static func ride_fare(tiles: int, actor: Player = null) -> int:
+func ride_fare(tiles: int, actor: Player = null) -> int:
 	return EconomyRules.ride_fare(tiles, actor)
 
 
 ## Chuyến xe dài nhất mà người này còn đủ tiền trả, tính bằng ô. Bàn ô lấy con
 ## số này làm chỗ dừng bút: vẽ thêm một ô nữa là vượt ví.
-static func ride_limit(actor: Player) -> int:
+func ride_limit(actor: Player) -> int:
 	return EconomyRules.ride_limit(actor)
 
 
@@ -2062,6 +2064,7 @@ func _advance_mission_turn() -> void:
 				"label": "Đóng",
 			}
 		Inbox.sync(actor)
+	_check_discredited_eliminations()
 
 
 ## Gửi thư của lượt mới tới hộp thư của từng người, và khép lại những bức đã quá
@@ -2272,16 +2275,28 @@ func _settle_life() -> void:
 ## đi nào.
 func _eliminate(player_id: String) -> void:
 	var actor: Player = players[player_id]
-	board.tile_at(actor.coord).remove_occupant(player_id)
+	var tile := board.tile_at(actor.coord)
+	if tile != null:
+		tile.remove_occupant(player_id)
 	actor.eliminate()
 	clear_intent(player_id)
-	round_notices[player_id] = {
-		"title": "Bạn đã bị loại",
-		"text": "Trái tim cuối cùng của bạn đã mất.\n\nVán chơi của bạn dừng lại ở đây: "
-			+ "quân cờ được nhấc khỏi bàn, và điểm mạng thì không có cách nào lấy lại.\n\n"
-			+ "Bạn vẫn xem được thành phố này, nhưng không còn đi hay làm gì được nữa.",
-		"label": "Đành vậy",
-	}
+	if actor.reputation < 0:
+		round_notices[player_id] = {
+			"title": "Bạn đã bị loại",
+			"text": "Điểm uy tín công dân của bạn đã rơi xuống dưới 0.\n\n"
+				+ "Uy tín xã hội của bạn đã hoàn toàn sụp đổ. Bạn bị trục xuất khỏi thành phố "
+				+ "và không thể tiếp tục tham gia ván chơi.\n\n"
+				+ "Bạn vẫn xem được thành phố này, nhưng không còn đi hay làm gì được nữa.",
+			"label": "Đành vậy",
+		}
+	else:
+		round_notices[player_id] = {
+			"title": "Bạn đã bị loại",
+			"text": "Trái tim cuối cùng của bạn đã mất.\n\nVán chơi của bạn dừng lại ở đây: "
+				+ "quân cờ được nhấc khỏi bàn, và điểm mạng thì không có cách nào lấy lại.\n\n"
+				+ "Bạn vẫn xem được thành phố này, nhưng không còn đi hay làm gì được nữa.",
+			"label": "Đành vậy",
+		}
 	player_eliminated.emit(player_id)
 
 
@@ -2292,7 +2307,7 @@ func _eliminate(player_id: String) -> void:
 ## dấu trên thanh trạng thái. Họ chỉ mở điện thoại ra và đọc phải một con số mà
 ## người bên cạnh đọc ra khác.
 func _spread_cos() -> void:
-	LifeRentSystem.spread_cos(living(), players, round_number, event_rng)
+	LifeRentSystem.spread_cos(living(), players, round_number, match_seed, event_rng)
 
 
 ## Khép lại chuyện thuê trọ của lượt: mỗi hợp đồng nhích một lượt, ai hết hạn
@@ -2313,6 +2328,14 @@ func _settle_rent() -> void:
 ## lượt mới.
 func _settle_careers() -> void:
 	LifeRentSystem.settle_careers(player_order, players, round_notices)
+	_check_discredited_eliminations()
+
+
+func _check_discredited_eliminations() -> void:
+	for id: String in living():
+		var actor: Player = players.get(id, null)
+		if actor != null and actor.reputation < 0:
+			_eliminate(id)
 
 
 ## Đi hết đường đã chọn, khám phá từng ô đi qua.

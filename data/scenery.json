@@ -186,6 +186,18 @@
           "description": "Một quầy sổ số nhỏ bên góc phố với bảng treo các dãy số may mắn, người qua lại thỉnh thoảng ghé vào thử vận may."
         }
       ]
+    },
+    {
+      "id": "limited_reward",
+      "name": "Chương trình phần thưởng giới hạn",
+      "weight": 0,
+      "color": "#2b2d34",
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/STREET2.png",
+          "description": "Địa điểm tổ chức Chương trình phần thưởng giới hạn, nơi treo bảng thông báo thể lệ thử thách đặc biệt dành cho những người chơi nhanh chân nhất."
+        }
+      ]
     }
   ]
 }

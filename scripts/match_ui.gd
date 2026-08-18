@@ -117,6 +117,9 @@ var _missions: MissionBoard
 ## Cửa sổ Quầy sổ số
 var _lottery_window: LotteryWindow
 
+## Cửa sổ Chương trình phần thưởng giới hạn
+var _limited_reward_window: LimitedRewardWindow
+
 ## Tấm bảng nhiệm vụ trong cột vật dụng ở góc dưới bên trái. Nút do PocketBar
 ## dựng và xếp chỗ, còn chấm báo với màu cảnh báo trên nó thì bàn đấu vẽ, vì chỉ
 ## bàn đấu mới biết trong ván đang có việc gì gấp.
@@ -292,6 +295,18 @@ func _ready() -> void:
 	)
 	_lottery_window.closed.connect(_refresh)
 	add_child(_lottery_window)
+
+	_limited_reward_window = LimitedRewardWindow.new()
+	_limited_reward_window.joined.connect(func() -> void:
+		_board_view.queue_redraw()
+		_refresh()
+		if _phone != null:
+			_phone.refresh()
+		if _missions != null and _missions.is_open():
+			_missions.refresh()
+	)
+	_limited_reward_window.closed.connect(_refresh)
+	add_child(_limited_reward_window)
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
@@ -518,6 +533,7 @@ func _pin(coord: Vector2i) -> void:
 
 
 func _update_path(coord: Vector2i) -> void:
+	_notice = ""
 	if coord == _viewer.coord:
 		_set_path([])
 		return
@@ -561,6 +577,7 @@ func _preview_path(new_path: Array) -> void:
 	var fare := Game.ride_fare(_path.size(), _viewer)
 	_board_view.route_note = ("%d $" % fare if fare > 0 else tr("Miễn phí")) if _ride else ""
 	_rebuild_actions()
+	_refresh_info()
 
 
 ## Cập nhật đường đang chọn và gửi lên làm bản nháp, để hết giờ mà chưa kịp
@@ -1087,6 +1104,8 @@ func _on_mission_shared(mission_id: String) -> void:
 		_notice = _locked_reason()
 		_refresh()
 		return
+	if _post_quota_spent():
+		return
 	var mission := Missions.find(_viewer, mission_id)
 	if mission == null:
 		return
@@ -1258,7 +1277,7 @@ func _apply_ride_limit() -> void:
 	if CosRecruitment.is_in_recruitment(_viewer):
 		_board_view.max_steps = 999
 	else:
-		_board_view.max_steps = maxi(_viewer.money - _goods_cost(), 0) / Game.RIDE_FARE_PER_TILE
+		_board_view.max_steps = floori(float(maxi(_viewer.money - _goods_cost(), 0)) / float(Game.RIDE_FARE_PER_TILE))
 
 
 # --- Sự kiện tại công trình ------------------------------------------------
@@ -2764,17 +2783,37 @@ func _render(lines: PackedStringArray) -> void:
 				full.append("[color=#9fd39f][b]Nhiệm vụ COS (Đã gán ô %s):[/b] Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh.[/color]" % coord_label)
 				full.append("")
 
-		# Thông tin Quầy sổ số nếu đang đứng tại ô Quầy sổ số
+		# Thông tin Ô sự kiện đặc biệt nếu đang đứng tại ô đặc biệt hoặc ô có huy hiệu
 		if Game != null and Game.board != null and Game.board.in_bounds(_pinned) and _pinned == _viewer.coord:
 			var pin_tile := Game.board.tile_at(_pinned)
 			if pin_tile != null and LotteryStall.is_lottery_tile(pin_tile):
 				if LotteryStall.has_participated(_viewer):
-					full.append("[color=#8a8d98][b]Quầy sổ số:[/b] Bạn đã tham gia thử vận may tại đây (mỗi người chơi chỉ được tham gia 1 lần duy nhất).[/color]")
+					full.append("[color=#8a8d98][b]Ô sự kiện đặc biệt — Quầy sổ số:[/b] Bạn đã tham gia thử vận may tại đây (mỗi người chơi chỉ được tham gia 1 lần duy nhất).[/color]")
 					full.append("")
 				else:
 					var free_left := LotteryStall.free_tickets_left(_viewer)
 					var free_hint := ("Còn %d lượt miễn phí" % free_left) if free_left > 0 else "Vé mua thêm 150 $"
-					full.append("[color=#f0c674][b]Quầy sổ số:[/b] Thử vận may với 50 mã số (%s). Kết quả được gửi vào FLOW sau 4 lượt.[/color]" % free_hint)
+					full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Quầy sổ số:[/b] Thử vận may với 50 mã số (%s). Kết quả được gửi vào FLOW sau 4 lượt.[/color]" % free_hint)
+					full.append("")
+			elif pin_tile != null and LimitedReward.is_limited_reward_tile(pin_tile):
+				if LimitedReward.has_participated(_viewer):
+					var col_cnt := LimitedReward.collected_count(_viewer)
+					if col_cnt >= LimitedReward.TOTAL_BADGES:
+						full.append("[color=#7fc97f][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Bạn đã hoàn thành thu thập đủ 3/3 huy hiệu (thưởng 500 $ trong FLOW).[/color]")
+					else:
+						full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Bạn đã tham gia (Đã thu thập %d/%d huy hiệu). Hãy quan sát biểu tượng trên bản đồ để thu thập đủ 3 huy hiệu nhận 500 $.[/color]" % [col_cnt, LimitedReward.TOTAL_BADGES])
+					full.append("")
+				else:
+					var slots := LimitedReward.slots_left(Game.players)
+					if slots > 0:
+						full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Chương trình thử thách đặc biệt (Còn %d/2 suất). Bấm 'Vào tìm hiểu' để xem thể lệ và nhận thưởng 500 $.[/color]" % slots)
+					else:
+						full.append("[color=#8a8d98][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Chương trình đã đủ 2 người chơi tham gia (Đã hết suất).[/color]")
+					full.append("")
+			elif pin_tile != null and LimitedReward.is_badge_available_for(_viewer, Game.board, _pinned):
+				var badge := LimitedReward.badge_at_coord(Game.board, _pinned)
+				if not badge.is_empty():
+					full.append("[color=#7fc97f][b]Huy hiệu đặc biệt:[/b] Phát hiện %s tại đây! Hãy bấm nút 'Thu thập' để bỏ vào túi đồ.[/color]" % badge.get("name", "Huy hiệu"))
 					full.append("")
 
 	full.append_array(lines)
@@ -2898,6 +2937,72 @@ func _rebuild_actions() -> void:
 				_lottery_window.open(_viewer, Game.round_number, Game.match_seed)
 			)
 			column.add_child(lot_btn)
+
+		# Nút Chương trình phần thưởng giới hạn nếu đang đứng tại ô sự kiện
+		if cur_tile != null and LimitedReward.is_limited_reward_tile(cur_tile):
+			if not LimitedReward.has_participated(_viewer):
+				if not LimitedReward.is_ignored_this_round(_viewer, Game.round_number):
+					var slots := LimitedReward.slots_left(Game.players)
+					var btn_learn := ActionButton.make(
+						"action",
+						"Vào tìm hiểu",
+						"Xem thể lệ Chương trình phần thưởng giới hạn (Còn %d/2 suất tham gia)." % slots,
+						Color("#e0a34f")
+					)
+					btn_learn.pressed.connect(func() -> void:
+						_limited_reward_window.open(_viewer, Game.players, Game.round_number)
+					)
+					column.add_child(btn_learn)
+
+					var btn_ignore := ActionButton.make(
+						"cancel",
+						"Không quan tâm",
+						"Bỏ qua thông báo về Chương trình phần thưởng giới hạn trong lượt này.",
+						Color("#8a8d98")
+					)
+					btn_ignore.pressed.connect(func() -> void:
+						LimitedReward.set_ignored_this_round(_viewer, Game.round_number)
+						_refresh()
+					)
+					column.add_child(btn_ignore)
+			else:
+				var btn_progress := ActionButton.make(
+					"action",
+					"Xem tiến độ chương trình",
+					"Mở bảng thông tin Chương trình phần thưởng giới hạn.",
+					Color("#7fc97f")
+				)
+				btn_progress.pressed.connect(func() -> void:
+					_limited_reward_window.open(_viewer, Game.players, Game.round_number)
+				)
+				column.add_child(btn_progress)
+
+		# Nút Thu thập huy hiệu nếu đang đứng tại ô chứa huy hiệu chưa nhặt
+		if cur_tile != null and LimitedReward.is_badge_available_for(_viewer, Game.board, _viewer.coord):
+			var badge := LimitedReward.badge_at_coord(Game.board, _viewer.coord)
+			var badge_name: String = badge.get("name", "Huy hiệu")
+			var collect_btn := ActionButton.make(
+				"action",
+				"Thu thập %s" % badge_name,
+				"Bỏ %s vào túi đồ để tích lũy đủ 3 huy hiệu nhận 500 $." % badge_name,
+				Color("#7fc97f")
+			)
+			collect_btn.pressed.connect(func() -> void:
+				var world_date := Game.world.date_text() if Game.world != null else ""
+				var time_text := Game.personal_stamp(_viewer.id, "limited_reward:collect")
+				var col_res := LimitedReward.collect_badge(_viewer, Game.board, _viewer.coord, Game.round_number, world_date, time_text)
+				if col_res.get("ok", false):
+					_notice = col_res.get("text", "")
+					_board_view.queue_redraw()
+					_refresh()
+					if _pocket != null:
+						_pocket.refresh()
+					if _missions != null and _missions.is_open():
+						_missions.refresh()
+					if _phone != null:
+						_phone.refresh()
+			)
+			column.add_child(collect_btn)
 
 	# Nút chọn tọa độ / đăng bài cho nhiệm vụ Phá hoại thông tin COS
 	var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
@@ -3142,7 +3247,7 @@ func _add_ride_row() -> void:
 		note.text = tr("Còn lại %d $, không đủ cho thêm một ô nào nữa.") % spare
 	else:
 		note.text = tr("Còn lại %d $ sau chuyến này, đi thêm được %d ô nữa.") % [
-			spare, spare / Game.RIDE_FARE_PER_TILE]
+			spare, floori(float(spare) / float(Game.RIDE_FARE_PER_TILE))]
 	_actions.add_child(note)
 
 	# Hai nút xếp dọc như hàng nút của sự kiện, không gói vào hàng ngang: nút ở

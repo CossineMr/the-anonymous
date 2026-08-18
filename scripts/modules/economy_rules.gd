@@ -56,4 +56,4 @@ static func ride_limit(actor: Player) -> int:
 		return 0
 	if CosRecruitment.is_in_recruitment(actor):
 		return 999
-	return actor.money / RIDE_FARE_PER_TILE
+	return floori(float(actor.money) / float(RIDE_FARE_PER_TILE))

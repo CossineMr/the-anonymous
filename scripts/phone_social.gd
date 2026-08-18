@@ -93,6 +93,9 @@ func _build() -> void:
 		child.queue_free()
 	add_theme_constant_override("separation", 8)
 
+	if player != null and tab == INBOX:
+		Inbox.sync(player)
+
 	# Đang đọc dở một bức thư thì cả màn hình dành cho nó.
 	if tab == INBOX and not open_id.is_empty():
 		_build_letter()
@@ -446,7 +449,8 @@ func _build_letter() -> void:
 		column.add_child(_quest_panel(letter))
 
 	var reply: String = letter.get("reply", "")
-	if not reply.is_empty():
+	var is_closed: bool = Inbox.is_closed(letter)
+	if not reply.is_empty() and is_closed:
 		var answer := PanelContainer.new()
 		answer.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
 		var replied := VBoxContainer.new()
@@ -500,15 +504,17 @@ func _quest_panel(letter: Dictionary) -> PanelContainer:
 func _letter_buttons(letter: Dictionary) -> Array[Button]:
 	var buttons: Array[Button] = []
 	var id: String = letter.get("id", "")
+	var mission_id: String = letter.get("mission", "")
 
 	# Đã bấm trong lượt này rồi thì thôi, chờ cuối lượt. Bỏ luôn cả lượt thì câu
 	# trả lời cũng bỏ theo.
-	if pending.has(id):
-		var act: String = pending[id]
+	if pending.has(id) or (!mission_id.is_empty() and pending.has(mission_id)):
+		var act: String = pending[id] if pending.has(id) else pending[mission_id]
 		var waiting := Button.new()
 		waiting.text = I18n.text(_pending_text(act))
 		waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		waiting.disabled = true
+		waiting.add_theme_color_override("font_disabled_color", MUTED)
 		buttons.append(waiting)
 		return buttons
 
@@ -535,8 +541,27 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 					tr("Nhận quà · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
 
 		Inbox.STATE_DONE:
-			buttons.append(_answer_button(
-				tr("Nhận thưởng · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
+			var mission := Inbox.mission_of(player, letter)
+			if mission != null and mission.status == Mission.Status.CLAIMED:
+				var reward_str := Inbox.reward_text(player, letter)
+				var claimed_btn := Button.new()
+				claimed_btn.text = tr("Đã nhận thưởng") if reward_str.is_empty() else tr("Đã nhận thưởng · %s") % reward_str
+				claimed_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				claimed_btn.disabled = true
+				claimed_btn.add_theme_color_override("font_disabled_color", MUTED)
+				buttons.append(claimed_btn)
+			else:
+				buttons.append(_answer_button(
+					tr("Nhận thưởng · %s") % Inbox.reward_text(player, letter), id, Inbox.ACT_CLAIM))
+
+		Inbox.STATE_CLAIMED:
+			var reward_str := Inbox.reward_text(player, letter)
+			var claimed_btn := Button.new()
+			claimed_btn.text = tr("Đã nhận thưởng") if reward_str.is_empty() else tr("Đã nhận thưởng · %s") % reward_str
+			claimed_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			claimed_btn.disabled = true
+			claimed_btn.add_theme_color_override("font_disabled_color", MUTED)
+			buttons.append(claimed_btn)
 
 	if String(letter.get("id", "")).begins_with("cos_sabotage_"):
 		var sab_coord: Variant = CosRecruitment.selected_sabotage_coord(player)

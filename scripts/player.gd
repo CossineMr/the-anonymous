@@ -477,9 +477,9 @@ func lose_life(percent: int) -> int:
 	return taken
 
 
-## Đã mất trái tim cuối cùng. Người này bị loại khỏi ván.
+## Đã mất trái tim cuối cùng hoặc uy tín công dân rơi xuống dưới 0. Người này bị loại khỏi ván.
 func is_dead() -> bool:
-	return life <= 0
+	return life <= 0 or reputation < 0
 
 
 ## Còn ở trong ván hay không. Người đã bị loại vẫn còn trong danh sách người
@@ -496,6 +496,7 @@ func is_playing() -> bool:
 ## Vị trí thì GIỮ NGUYÊN: quân cờ của họ được nhấc khỏi bàn (`Tile.occupants`)
 ## nhưng toạ độ vẫn còn để bảng thông tin và nhật ký cũ đọc được.
 func eliminate() -> void:
+	life = 0
 	busy_kind = ""
 	busy_left = 0
 	busy_program = ""
@@ -554,7 +555,7 @@ func spend(amount: int) -> bool:
 
 
 func change_reputation(delta: int) -> void:
-	reputation = clampi(reputation + delta, 0, REPUTATION_MAX)
+	reputation = mini(reputation + delta, REPUTATION_MAX)
 
 
 func has_flag(flag: String) -> bool:

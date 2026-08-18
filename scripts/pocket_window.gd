@@ -63,6 +63,11 @@ var _title: Label
 var _column: VBoxContainer
 var _scroll: ScrollContainer
 
+var _preview_overlay: Control
+var _preview_icon: TextureRect
+var _preview_name: Label
+var _preview_desc: Label
+
 
 func setup(player_: Player) -> void:
 	player = player_
@@ -75,6 +80,7 @@ func is_open() -> bool:
 func close() -> void:
 	if not visible:
 		return
+	_hide_badge_preview()
 	visible = false
 	view = ""
 	closed.emit()
@@ -185,6 +191,62 @@ func _ready() -> void:
 	_column.add_theme_constant_override("separation", 6)
 	_scroll.add_child(_column)
 
+	# Lớp xem trước hình ảnh huy hiệu (không phông nền khung, chỉ có hình nổi)
+	_preview_overlay = Control.new()
+	_preview_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_preview_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_preview_overlay.visible = false
+	add_child(_preview_overlay)
+
+	var preview_dim := ColorRect.new()
+	preview_dim.color = Color(0.01, 0.01, 0.02, 0.78)
+	preview_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	preview_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	preview_dim.gui_input.connect(_on_preview_dim_input)
+	_preview_overlay.add_child(preview_dim)
+
+	var preview_center := CenterContainer.new()
+	preview_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	preview_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_overlay.add_child(preview_center)
+
+	var preview_box := VBoxContainer.new()
+	preview_box.add_theme_constant_override("separation", 14)
+	preview_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	preview_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_center.add_child(preview_box)
+
+	_preview_icon = TextureRect.new()
+	_preview_icon.custom_minimum_size = Vector2(220, 220)
+	_preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_box.add_child(_preview_icon)
+
+	_preview_name = Label.new()
+	_preview_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_preview_name.add_theme_color_override("font_color", ACCENT)
+	_preview_name.add_theme_font_size_override("font_size", 18)
+	_preview_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_box.add_child(_preview_name)
+
+	_preview_desc = Label.new()
+	_preview_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_preview_desc.add_theme_color_override("font_color", MUTED)
+	_preview_desc.add_theme_font_size_override("font_size", 12)
+	_preview_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_preview_desc.custom_minimum_size = Vector2(400, 0)
+	preview_box.add_child(_preview_desc)
+
+	var preview_hint := Label.new()
+	preview_hint.text = tr("(Bấm vào khoảng trống để đóng)")
+	preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_hint.add_theme_color_override("font_color", Color("#6c707d"))
+	preview_hint.add_theme_font_size_override("font_size", 11)
+	preview_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_box.add_child(preview_hint)
+
 
 ## Bấm Esc là đóng lại, khỏi phải rê chuột lên nút.
 func _input(event: InputEvent) -> void:
@@ -193,6 +255,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
 		accept_event()
+		if is_instance_valid(_preview_overlay) and _preview_overlay.visible:
+			_hide_badge_preview()
+			return
 		close()
 
 
@@ -204,7 +269,36 @@ func _on_dim_input(event: InputEvent) -> void:
 		close()
 
 
+func _on_preview_dim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		_hide_badge_preview()
+
+
+func _show_badge_preview(item: Dictionary) -> void:
+	var icon_path := String(item.get("icon", ""))
+	if icon_path.is_empty():
+		icon_path = String(item.get("image", ""))
+	if icon_path.is_empty():
+		icon_path = LimitedReward.get_badge_icon(String(item.get("id", "")))
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		_preview_icon.texture = load(icon_path)
+	else:
+		_preview_icon.texture = null
+	_preview_name.text = item.get("name", "Huy hiệu")
+	_preview_desc.text = tr(item.get("desc", ""))
+	if is_instance_valid(_preview_overlay):
+		_preview_overlay.visible = true
+
+
+func _hide_badge_preview() -> void:
+	if is_instance_valid(_preview_overlay):
+		_preview_overlay.visible = false
+
+
 func _reset(title: String) -> void:
+	_hide_badge_preview()
 	# Cửa sổ này dựng lúc bàn đấu còn chưa được cấp kích thước, mà Control đang
 	# ẩn thì không được chia lại khổ, nên phải tự xin đúng khổ màn hình ngay
 	# trước khi hiện ra — nếu không cả tấm bảng dồn hết lên góc trái.
@@ -231,13 +325,24 @@ func _bag_row(item: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", PhoneData.card_style(CARD))
 
+	var is_badge := not bool(item.get("consumable", true)) or LimitedReward.is_badge_item(item)
+	if is_badge:
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				_show_badge_preview(item)
+		)
+
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.add_child(row)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.mouse_filter = Control.MOUSE_FILTER_PASS
 	var count := int(item.get("count", 1))
 	column.add_child(PhoneData.line(
 		item.get("name", "") if count <= 1 else "%s ×%d" % [item.get("name", ""), count],
@@ -250,15 +355,24 @@ func _bag_row(item: Dictionary) -> PanelContainer:
 		effects.append(PhoneData.vital_note(tr("Khát"), int(item["thirst"])))
 	if not effects.is_empty():
 		column.add_child(PhoneData.line(" · ".join(effects), MUTED, 11))
+	elif not String(item.get("desc", "")).is_empty():
+		column.add_child(PhoneData.line(tr(item.get("desc", "")), MUTED, 11))
 	row.add_child(column)
 
-	var use := Button.new()
-	use.text = tr("Dùng")
-	var id: String = item.get("id", "")
-	# Bấm xong là cả cửa sổ được dựng lại nên tín hiệu phải bắn ở khung hình sau,
-	# không thì cái nút tự xoá mình ngay giữa lúc đang xử lý cú bấm.
-	use.pressed.connect(func() -> void: use_item.emit.call_deferred(id))
-	row.add_child(use)
+	if bool(item.get("consumable", true)):
+		var use := Button.new()
+		use.text = tr("Dùng")
+		var id: String = item.get("id", "")
+		# Bấm xong là cả cửa sổ được dựng lại nên tín hiệu phải bắn ở khung hình sau,
+		# không thì cái nút tự xoá mình ngay giữa lúc đang xử lý cú bấm.
+		use.pressed.connect(func() -> void: use_item.emit.call_deferred(id))
+		row.add_child(use)
+	else:
+		var badge_btn := Button.new()
+		badge_btn.text = tr("Sưu tập · Xem")
+		badge_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		badge_btn.pressed.connect(func() -> void: _show_badge_preview(item))
+		row.add_child(badge_btn)
 	return card
 
 

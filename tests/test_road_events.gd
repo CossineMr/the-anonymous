@@ -194,14 +194,9 @@ func _test_travel_specific_events(engine: RoadEventEngine, board: Board) -> void
 	board.tile_at(second).road_event_configs = []
 	var rider := Player.create("jam-car", "Jam Car", Player.NO_JOB, start)
 	var jam := engine.try_trigger(rider, [first, second], board, [], 4, 4242, true)
-	_assert(jam.is_empty() and rider.pending_road_event.is_empty(),
-		"đi ngang qua biến cố thường không được mở khung sự kiện")
-	_assert(rider.marked_road_events.has(first),
-		"đi ngang qua phải ghi nhớ đúng ô để đặt dấu chấm than")
-	var stopped_jam := engine.try_trigger(rider, [first], board, [], 5, 4242, true)
-	_assert(stopped_jam.get("case_id", "") == "jam_car"
-		and not rider.marked_road_events.has(first),
-		"quay lại dừng ở ô đã đánh dấu phải mở đúng tình huống đã bốc")
+	_assert(not jam.is_empty() and jam.get("case_id", "") == "jam_car"
+		and jam.get("stop_travel", false),
+		"đi vào ô kẹt xe khi đi ViVu phải kích hoạt và buộc dừng hành trình ngay")
 
 	board.tile_at(first).states = ["POWER_OUTAGE"]
 	board.tile_at(first).road_event_configs = [{"event_id": "power_outage", "probability": 1.0}]
@@ -323,12 +318,17 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 		"Không quan tâm phải trừ 10 uy tín và không gây choáng")
 	var flood: Dictionary = engine._case_by_id(engine.event_definition("flood"), "flooded_road")
 	_assert(flood.get("stop_travel", false), "ngập lụt phải buộc dừng hành trình")
+	var jam_car: Dictionary = engine._case_by_id(engine.event_definition("traffic_jam"), "jam_car")
+	_assert(jam_car.get("stop_travel", false), "kẹt xe ViVu phải buộc dừng hành trình")
+	var jam_walk: Dictionary = engine._case_by_id(engine.event_definition("traffic_jam"), "jam_walk")
+	_assert(jam_walk.get("stop_travel", false), "kẹt xe đi bộ phải buộc dừng hành trình")
 	for definition: Dictionary in engine.definitions.values():
 		for event_case: Dictionary in definition.get("cases", []):
 			if event_case.get("stop_travel", false):
 				_assert(definition.get("id", "") == "flood" or (definition.get("id", "") \
-					== "traffic_accident" and event_case.get("id", "") == "involved"),
-					"chỉ flood và traffic_accident/involved được phép buộc dừng")
+					== "traffic_accident" and event_case.get("id", "") == "involved") \
+					or definition.get("id", "") == "traffic_jam",
+					"chỉ flood, traffic_accident/involved và traffic_jam được phép buộc dừng")
 	_assert(ResourceLoader.exists("res://art/UTILITIES/exclamation.png"),
 		"ảnh exclamation.png dùng để đánh dấu biến cố phải nạp được")
 	var mugged: Dictionary = engine._case_by_id(engine.event_definition("robbery"), "mugged")

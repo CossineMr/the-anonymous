@@ -457,10 +457,16 @@ func _buttons(mission: Mission) -> Array[Button]:
 	var buttons: Array[Button] = []
 
 	# Đã bấm trong lượt này rồi thì thôi, chờ cuối lượt. Bỏ luôn cả lượt thì câu
-	# trả lời cũng bỏ theo. Bấm từ hộp thư cũng rơi vào đây (xem `pending` ở
-	# match_ui.gd), nên chỗ này không cần biết câu trả lời tới từ đâu.
-	if pending.has(mission.id):
-		var waiting := _paper_button(_pending_text(pending[mission.id]), Callable(), true)
+	var linked_letter_id := ""
+	if player != null:
+		for mail_item: Dictionary in player.mail:
+			if mail_item.get("mission", "") == mission.id:
+				linked_letter_id = mail_item.get("id", "")
+				break
+
+	if pending.has(mission.id) or (!linked_letter_id.is_empty() and pending.has(linked_letter_id)):
+		var act: String = pending[mission.id] if pending.has(mission.id) else pending[linked_letter_id]
+		var waiting := _paper_button(_pending_text(act), Callable(), true)
 		waiting.disabled = true
 		buttons.append(waiting)
 		if not _is_secret_cos_mission(mission):
@@ -479,6 +485,12 @@ func _buttons(mission: Mission) -> Array[Button]:
 			buttons.append(_answer_button(
 				tr("Nhận thưởng") if reward.is_empty() else tr("Nhận thưởng · %s") % reward,
 				mission.id, Game.MISSION_CLAIM))
+		Mission.Status.CLAIMED:
+			var reward := Missions.reward_text(mission)
+			var claimed_label := tr("Đã nhận thưởng") if reward.is_empty() else tr("Đã nhận thưởng · %s") % reward
+			var btn := _paper_button(claimed_label, Callable(), false)
+			btn.disabled = true
+			buttons.append(btn)
 
 	if mission.status == Mission.Status.ACTIVE and mission.source == "cos_sabotage":
 		var sel_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
@@ -506,9 +518,10 @@ func _is_secret_cos_mission(mission: Mission) -> bool:
 ## Nút chia sẻ luôn có mặt, nhưng mờ đi và không nhận thêm cú bấm sau khi việc đã
 ## được xếp đăng trong lượt hoặc đã thật sự xuất hiện trên BUBBLE.
 func _share_button(mission: Mission) -> Button:
-	var button := _paper_button(tr("Chia sẻ lên BUBBLE"), func() -> void:
+	var is_shared := mission.bubble_shared or pending_shared.has(mission.id)
+	var button := _paper_button(tr("Đã chia sẻ lên BUBBLE") if is_shared else tr("Chia sẻ lên BUBBLE"), func() -> void:
 		shared.emit.call_deferred(mission.id))
-	button.disabled = locked or mission.bubble_shared or pending_shared.has(mission.id)
+	button.disabled = locked or is_shared
 	return button
 
 

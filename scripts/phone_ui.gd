@@ -696,6 +696,12 @@ func _show_page(page_id: String) -> void:
 
 	var page := _page_node(page_id)
 	_screen.add_child(page)
+	if page is PhoneFood:
+		(page as PhoneFood).pending_cost = pending_cost
+		(page as PhoneFood).placed_lines = placed_lines
+		(page as PhoneFood).pending_receipt_shares = pending_receipt_shares
+	if page is PhoneSocial:
+		(page as PhoneSocial).pending = pending_mail
 	if page.has_method("refresh"):
 		page.call("refresh")
 

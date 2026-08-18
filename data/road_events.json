@@ -464,6 +464,7 @@
           "id": "jam_car",
           "name": "Kẹt xe khi đi ViVu",
           "video": "res://art/events/traffic_jam.ogv",
+          "stop_travel": true,
           "conditions": [
             {
               "type": "travel_mode",
@@ -529,6 +530,7 @@
           "id": "jam_walk",
           "name": "Gặp ùn tắc khi đi bộ",
           "video": "res://art/events/traffic_jam.ogv",
+          "stop_travel": true,
           "conditions": [
             {
               "type": "travel_mode",

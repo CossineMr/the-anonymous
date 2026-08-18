@@ -50,6 +50,51 @@ func _ready() -> void:
 	_assert(not event.is_open() and board.is_open() and board.open_id == mission.id,
 		"bấm Thôi phải trở lại đúng trang nhiệm vụ phía sau")
 
+	# Kiểm tra nút trước khi chia sẻ: text "Chia sẻ lên BUBBLE" và không bị disabled
+	var share_btn_before: Button = null
+	for child in board._column.get_children():
+		if child is Button and child.text == tr("Chia sẻ lên BUBBLE"):
+			share_btn_before = child
+	_assert(share_btn_before != null and not share_btn_before.disabled,
+		"nhiệm vụ chưa chia sẻ phải có nút 'Chia sẻ lên BUBBLE' sáng và bấm được")
+
+	# Bấm chia sẻ công khai
+	match_ui.call("_on_mission_shared", mission.id)
+	match_ui.call("_on_event_choice", match_ui.get("PICK_SHARE_OPEN"))
+	await get_tree().process_frame
+
+	# Kiểm tra nút sau khi đã xếp chia sẻ: text "Đã chia sẻ lên BUBBLE" và bị disabled
+	var share_btn_after: Button = null
+	for child in board._column.get_children():
+		if child is Button and child.text == tr("Đã chia sẻ lên BUBBLE"):
+			share_btn_after = child
+	_assert(share_btn_after != null and share_btn_after.disabled,
+		"nhiệm vụ đã xếp chia sẻ phải đổi nhãn thành 'Đã chia sẻ lên BUBBLE' và bị disabled")
+
+	# Chốt lượt và thực thi lượt
+	var intent_with_orders: TurnIntent = match_ui.call("_with_orders", TurnIntent.wait_turn())
+	_assert(intent_with_orders.orders.size() == 1 and intent_with_orders.orders[0].get("kind") == Game.ORDER_POST,
+		"TurnIntent phải mang theo lệnh đăng bài chia sẻ nhiệm vụ")
+	Game.execute_round({"1": intent_with_orders.to_dict()})
+
+	# Kiểm tra bài đăng trên BUBBLE
+	_assert(mission.bubble_shared, "nhiệm vụ phải được đánh dấu bubble_shared = true sau khi thực thi")
+	_assert(Game.feed.size() == 1, "Game.feed phải có 1 bài đăng")
+	var post: Dictionary = Game.feed[0]
+	_assert(post.get("text", "").contains(mission.title),
+		"bài đăng trên BUBBLE phải chứa tiêu đề nhiệm vụ")
+
+	# Sang lượt mới và kiểm tra BUBBLE trong điện thoại
+	Game.begin_next_round()
+	var phone_social := PhoneSocial.new()
+	phone_social.tab = PhoneSocial.BUBBLE
+	phone_social.setup(actor)
+	phone_social.refresh()
+	var filtered_feed := phone_social._filtered_bubble_feed()
+	_assert(filtered_feed.size() == 1 and filtered_feed[0].get("id") == post.get("id"),
+		"BUBBLE feed trong điện thoại ở lượt sau phải hiển thị bài đăng nhiệm vụ")
+	phone_social.free()
+
 	if _failed:
 		get_tree().quit(1)
 	else:

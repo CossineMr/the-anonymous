@@ -259,16 +259,16 @@ static func sync(actor: Player) -> void:
 	if actor == null:
 		return
 	for letter: Dictionary in actor.mail:
-		if letter.get("kind", "") != KIND_QUEST:
-			continue
 		var mission := mission_of(actor, letter)
 		if mission == null:
 			continue
 		match mission.status:
 			Mission.Status.ACTIVE:
-				letter["state"] = STATE_ACCEPTED
+				if letter.get("state", "") != STATE_ACCEPTED and letter.get("state", "") != STATE_CLAIMED:
+					letter["state"] = STATE_ACCEPTED
 			Mission.Status.COMPLETED:
-				letter["state"] = STATE_DONE
+				if letter.get("state", "") != STATE_CLAIMED:
+					letter["state"] = STATE_DONE
 			Mission.Status.CLAIMED:
 				letter["state"] = STATE_CLAIMED
 			Mission.Status.FAILED:
@@ -514,7 +514,7 @@ static func reward_text(actor: Player, letter: Dictionary) -> String:
 ## diện không sinh thêm một bản sao thừa.
 static func _reward_seen(reader: Player, letter: Dictionary, reward: Dictionary) -> Dictionary:
 	var money := int(reward.get("money", 0))
-	if money <= 0:
+	if money <= 0 or bool(letter.get("immune_cos", false)) or letter.get("from", "") == "Chương trình phần thưởng giới hạn":
 		return reward
 	var shown := Cos.price_seen(reader, Cos.reward_key(letter.get("id", "")), money)
 	if shown == money:

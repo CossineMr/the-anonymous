@@ -257,6 +257,7 @@ static func claim(actor: Player, mission_id: String) -> Dictionary:
 	if not mission.rewarded:
 		mission.rewarded = true
 		paid = grant(actor, mission.reward)
+	Inbox.sync(actor)
 	var result := _yes()
 	result["text"] = paid
 	return result

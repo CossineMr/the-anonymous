@@ -22,6 +22,8 @@ func _ready() -> void:
 	_test_tea_stall_order_mechanics()
 	_test_fastfood_no_auto_finish_in_planning()
 	_test_tea_stall_no_auto_finish_in_planning()
+	_test_spread_cos_deterministic_and_guaranteed()
+	_test_reputation_below_zero_elimination()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -697,6 +699,91 @@ func _test_tea_stall_no_auto_finish_in_planning() -> void:
 	_assert(reported_emitted, "Khi hết giờ chuyển sang overtime mà đã làm xong đơn thì phải bắn shift_reported")
 
 	tea_work.queue_free()
+
+
+func _test_spread_cos_deterministic_and_guaranteed() -> void:
+	Cos.seeding_on = true
+	var p1 := Player.create("p1", "Player 1", Player.NO_JOB, Vector2i.ZERO)
+	var p2 := Player.create("p2", "Player 2", Player.NO_JOB, Vector2i.ZERO)
+	var players_dict := {"p1": p1, "p2": p2}
+	var living_ids := ["p1", "p2"]
+	var test_seed := 123456
+
+	# 1. Tính toán target_round kỳ vọng từ test_seed
+	var rng_round := RandomNumberGenerator.new()
+	var h: int = hash("%d:cos:seed_round" % test_seed)
+	h = (h ^ (h >> 30)) * -4658895280553007687
+	h = (h ^ (h >> 27)) * -7723592293117605633
+	h = h ^ (h >> 31)
+	rng_round.seed = h
+	rng_round.randi()
+	var expected_target_round := rng_round.randi_range(5, 15)
+
+	# 2. Trước target_round: không được ai bị nhiễm
+	for r in range(1, expected_target_round):
+		LifeRentSystem.spread_cos(living_ids, players_dict, r, test_seed)
+		_assert(not Cos.infected(p1) and not Cos.infected(p2),
+			"Trước target_round (%d), không ai được bị nhiễm COS (lượt %d)" % [expected_target_round, r])
+
+	# 3. Tại đúng target_round: chắc chắn 1 người bị nhiễm
+	LifeRentSystem.spread_cos(living_ids, players_dict, expected_target_round, test_seed)
+	var infected_count := (1 if Cos.infected(p1) else 0) + (1 if Cos.infected(p2) else 0)
+	_assert(infected_count == 1,
+		"Tại target_round (%d), phải có đúng 1 người bị nhiễm COS" % expected_target_round)
+
+	# 4. Các lượt sau target_round (ví dụ tới lượt 41): không được gieo thêm
+	for r in range(expected_target_round + 1, 42):
+		LifeRentSystem.spread_cos(living_ids, players_dict, r, test_seed)
+		var current_infected := (1 if Cos.infected(p1) else 0) + (1 if Cos.infected(p2) else 0)
+		_assert(current_infected == 1,
+			"Các lượt sau target_round không được gieo thêm COS cho người thứ 2 (lượt %d)" % r)
+
+	# 5. Kiểm thử fallback: nếu một ván bị bỏ lỡ đến lượt 20 mới chạy spread_cos lần đầu (khi chưa ai nhiễm)
+	Cos.cleanse(p1)
+	Cos.cleanse(p2)
+	LifeRentSystem.spread_cos(living_ids, players_dict, 20, test_seed)
+	_assert(Cos.infected(p1) or Cos.infected(p2),
+		"Khi round_number > target_round mà chưa ai nhiễm thì spread_cos vẫn phải gieo ngay cho 1 người")
+
+	Cos.cleanse(p1)
+	Cos.cleanse(p2)
+
+
+func _test_reputation_below_zero_elimination() -> void:
+	var p := Player.create("rep_tester", "Rep Tester", Player.NO_JOB, Vector2i.ZERO)
+	p.reputation = 50
+
+	# 1. Trừ điểm nhưng chưa xuống dưới 0 (còn 10 điểm) -> vẫn sống
+	p.change_reputation(-40)
+	_assert(p.reputation == 10, "50 - 40 phải bằng 10 uy tín")
+	_assert(p.is_playing() and not p.is_dead(), "Uy tín = 10 thì người chơi vẫn đang chơi")
+
+	# 2. Trừ điểm về đúng 0 -> BẰNG 0 THÌ CHƯA BỊ LOẠI
+	p.change_reputation(-10)
+	_assert(p.reputation == 0, "10 - 10 phải bằng 0 uy tín")
+	_assert(not p.is_dead(), "Uy tín BẰNG 0 thì is_dead() phải trả về false")
+	_assert(p.is_playing(), "Uy tín BẰNG 0 thì is_playing() phải trả về true (chưa bị loại)")
+
+	# 3. Trừ điểm xuống DƯỚI 0 (ví dụ -1) -> BỊ LOẠI
+	p.change_reputation(-1)
+	_assert(p.reputation == -1, "0 - 1 phải bằng -1 uy tín")
+	_assert(p.is_dead(), "Uy tín DƯỚI 0 (-1) thì is_dead() phải trả về true")
+	_assert(not p.is_playing(), "Uy tín DƯỚI 0 (-1) thì is_playing() phải trả về false (đã bị loại)")
+
+	# 4. Kiểm thử qua LifeRentSystem.settle_life
+	var players_dict := {"rep_tester": p}
+	var living_order := ["rep_tester"]
+	var notices := {}
+	var eliminated_called := false
+	var mock_eliminate := func(pid: String) -> void:
+		if pid == "rep_tester":
+			eliminated_called = true
+			p.eliminate()
+
+	LifeRentSystem.settle_life(living_order, players_dict, func(_a: Player) -> bool: return false,
+		mock_eliminate, notices)
+	_assert(eliminated_called, "LifeRentSystem.settle_life phải gọi hàm loại bỏ khi uy tín < 0")
+	_assert(p.life <= 0, "Sau khi eliminate, p.life phải <= 0")
 
 
 func _assert(condition: bool, message: String) -> void:

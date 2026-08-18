@@ -69,7 +69,7 @@ static func settle_life(player_order: Array, players: Dictionary,
 
 
 static func spread_cos(living_ids: Array, players: Dictionary, round_number: int,
-		event_rng_fn: Callable) -> void:
+		match_seed: int, event_rng_fn: Callable = Callable()) -> void:
 	if not Cos.seeding_on:
 		return
 
@@ -79,15 +79,20 @@ static func spread_cos(living_ids: Array, players: Dictionary, round_number: int
 		if Cos.infected(actor) or actor.flags.has(Cos.FLAG_COLLABORATOR):
 			return # Đã có người Xám/Đen, ngừng gieo lây nhiễm tự động
 
-	# Bước 1: Chọn một lượt từ 5 đến 15 (sử dụng seed toàn cục của ván)
-	var rng_round: RandomNumberGenerator = event_rng_fn.call("cos:seed_round", "global") \
-		if event_rng_fn.is_valid() else RandomNumberGenerator.new()
+	# Bước 1: Chọn một lượt từ 5 đến 15 (sử dụng seed cố định toàn cục của ván theo match_seed)
+	var rng_round := RandomNumberGenerator.new()
+	var h: int = hash("%d:cos:seed_round" % match_seed)
+	h = (h ^ (h >> 30)) * -4658895280553007687
+	h = (h ^ (h >> 27)) * -7723592293117605633
+	h = h ^ (h >> 31)
+	rng_round.seed = h
+	rng_round.randi()
 	var target_round := rng_round.randi_range(5, 15)
 
-	if round_number != target_round:
+	if round_number < target_round:
 		return
 
-	# Bước 2: Tại đúng lượt đã chọn, chọn ngẫu nhiên 1 người còn sống để lây
+	# Bước 2: Tại đúng lượt đã chọn (hoặc lượt kế tiếp nếu lượt đó chưa gieo được), chọn ngẫu nhiên 1 người còn sống để lây
 	var clean_ids := []
 	for id: String in living_ids:
 		var actor: Player = players.get(id, null)

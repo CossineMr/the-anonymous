@@ -101,6 +101,11 @@ static func pending_mail(orders: Array, viewer: Player = null) -> Dictionary:
 				continue
 			var letter := Inbox.find(viewer, mission.source_id)
 			if letter.is_empty():
+				for mail_item: Dictionary in viewer.mail:
+					if mail_item.get("mission", "") == mission.id:
+						letter = mail_item
+						break
+			if letter.is_empty():
 				continue
 			match entry.get("act", ""):
 				TurnOrderKinds.MISSION_ACCEPT:

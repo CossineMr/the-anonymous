@@ -39,6 +39,7 @@ var seed: int = 0
 var _catalog: Catalog
 var _tiles: Array[Tile] = []
 var _building_coords: Dictionary = {}  ## building_id -> Vector2i
+var limited_reward_badge_coords: Array[Vector2i] = []  ## 3 toạ độ ô trống chứa huy hiệu phần thưởng giới hạn
 
 
 ## Kích thước bản đồ gợi ý cho số người tham gia. 4 người cho ra bản đồ 15x15.
@@ -250,24 +251,56 @@ func _build(board_size: int, board_seed: int) -> void:
 				)
 			_tiles[y * size + x] = tile
 
-	# Đảm bảo có DUY NHẤT một ô Quầy sổ số trên toàn bộ bàn cờ
+	# Đảm bảo có DUY NHẤT một ô Quầy sổ số và một ô Chương trình phần thưởng giới hạn
 	var non_building_tiles: Array[Tile] = []
 	for t: Tile in _tiles:
 		if t != null and not t.is_building():
-			if t.scenery_id == LotteryStall.SCENERY_ID:
+			if t.scenery_id == LotteryStall.SCENERY_ID or t.scenery_id == LimitedReward.SCENERY_ID:
 				t.scenery_id = "sidewalk"
 				t.display_name = _catalog.scenery_name("sidewalk")
 			non_building_tiles.append(t)
 
 	if not non_building_tiles.is_empty():
-		var chosen_idx := rng.randi_range(0, non_building_tiles.size() - 1)
-		var chosen_tile := non_building_tiles[chosen_idx]
-		var variant := _catalog.pick_scenery_variant(LotteryStall.SCENERY_ID, rng)
-		chosen_tile.kind = Tile.Kind.NORMAL
-		chosen_tile.scenery_id = LotteryStall.SCENERY_ID
-		chosen_tile.display_name = _catalog.scenery_name(LotteryStall.SCENERY_ID)
-		chosen_tile.description = variant.get("description", "Quầy sổ số may mắn bên đường.")
-		chosen_tile.image_path = variant.get("image", "")
+		# 1. Đặt 1 ô Quầy sổ số
+		var lottery_idx := rng.randi_range(0, non_building_tiles.size() - 1)
+		var lottery_tile := non_building_tiles[lottery_idx]
+		var lot_variant := _catalog.pick_scenery_variant(LotteryStall.SCENERY_ID, rng)
+		lottery_tile.kind = Tile.Kind.NORMAL
+		lottery_tile.scenery_id = LotteryStall.SCENERY_ID
+		lottery_tile.display_name = _catalog.scenery_name(LotteryStall.SCENERY_ID)
+		lottery_tile.description = lot_variant.get("description", "Quầy sổ số may mắn bên đường.")
+		lottery_tile.image_path = lot_variant.get("image", "")
+		non_building_tiles.remove_at(lottery_idx)
+
+		# 2. Đặt 1 ô Chương trình phần thưởng giới hạn
+		if not non_building_tiles.is_empty():
+			var reward_idx := rng.randi_range(0, non_building_tiles.size() - 1)
+			var reward_tile := non_building_tiles[reward_idx]
+			var rew_variant := _catalog.pick_scenery_variant(LimitedReward.SCENERY_ID, rng)
+			reward_tile.kind = Tile.Kind.NORMAL
+			reward_tile.scenery_id = LimitedReward.SCENERY_ID
+			reward_tile.display_name = _catalog.scenery_name(LimitedReward.SCENERY_ID)
+			reward_tile.description = rew_variant.get("description", "Chương trình phần thưởng giới hạn dành cho người may mắn nhất.")
+			reward_tile.image_path = rew_variant.get("image", "")
+
+	# 3. Chọn 3 ô TRỐNG để đặt 3 huy hiệu phần thưởng giới hạn
+	limited_reward_badge_coords.clear()
+	var empty_tiles: Array[Tile] = []
+	for t: Tile in _tiles:
+		if t != null and t.is_empty_place():
+			empty_tiles.append(t)
+	# Nếu không đủ ô trống hoàn toàn thì lấy thêm ô non-building
+	if empty_tiles.size() < LimitedReward.TOTAL_BADGES:
+		for t: Tile in _tiles:
+			if t != null and not t.is_building() and not empty_tiles.has(t) \
+					and t.scenery_id != LotteryStall.SCENERY_ID and t.scenery_id != LimitedReward.SCENERY_ID:
+				empty_tiles.append(t)
+
+	var pool_empty := empty_tiles.duplicate()
+	while limited_reward_badge_coords.size() < LimitedReward.TOTAL_BADGES and not pool_empty.is_empty():
+		var idx := rng.randi_range(0, pool_empty.size() - 1)
+		limited_reward_badge_coords.append(pool_empty[idx].coord)
+		pool_empty.remove_at(idx)
 
 
 ## Rải công trình ngẫu nhiên, mỗi ô nhiều nhất một công trình. Cố giữ khoảng
