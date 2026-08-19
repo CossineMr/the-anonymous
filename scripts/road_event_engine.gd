@@ -94,7 +94,19 @@ func configure_board(board: Board, match_seed: int) -> void:
 		_shuffle_array(chosen_pool_configs, rng)
 
 	# 3. Chọn ngẫu nhiên vị trí các ô trên bản đồ
-	var shuffled_coords := all_coords.duplicate()
+	# Loại trừ: ô Quầy sổ số, ô Chương trình phần thưởng giới hạn, ô Khóa học kỹ năng miễn phí, và các ô chứa huy hiệu phần thưởng giới hạn
+	var available_coords: Array[Vector2i] = []
+	for coord: Vector2i in all_coords:
+		var tile := board.tile_at(coord)
+		if tile == null:
+			continue
+		if LimitedReward.is_limited_reward_tile(tile) or LotteryStall.is_lottery_tile(tile) or FreeSkillCourse.is_course_tile(tile):
+			continue
+		if board.limited_reward_badge_coords.has(coord) or (board.free_skill_course_coord != Vector2i(-1, -1) and board.free_skill_course_coord == coord):
+			continue
+		available_coords.append(coord)
+
+	var shuffled_coords := available_coords.duplicate()
 	_shuffle_array(shuffled_coords, rng)
 
 	var coord_idx := 0
@@ -591,13 +603,27 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 	rng.seed = hash("%d:road-action:%d:%s:%s:%s" % [
 		match_seed, round_number, actor.id, event_id, action_id])
 	var outcome: Dictionary = {}
-	if not (selected_action.get("outcomes", []) as Array).is_empty():
-		outcome = _pick_weighted(selected_action.get("outcomes", []), rng)
+	var outcomes: Array = selected_action.get("outcomes", []) as Array
+	if not outcomes.is_empty():
+		if FreeSkillCourse.has_martial_arts(actor) and event_id == "robbery" and action_id == "chase":
+			# Kỹ năng Võ thuật: 100% chiến thắng khi đối mặt cướp giật và đuổi theo
+			outcome = outcomes[0]
+		else:
+			outcome = _pick_weighted(outcomes, rng)
 	var effects: Array = selected_action.get("effects", [])
 	var text: String = selected_action.get("result_text", "")
 	if not outcome.is_empty():
-		effects = outcome.get("effects", [])
+		effects = (outcome.get("effects", []) as Array).duplicate(true)
 		text = outcome.get("text", text)
+
+	# Phần thưởng kỹ năng Võ thuật (+20 Uy tín công dân)
+	if FreeSkillCourse.has_martial_arts(actor) and event_id == "robbery" and action_id == "chase":
+		effects.append({
+			"type": "modify_reputation",
+			"amount": FreeSkillCourse.MARTIAL_ARTS_REPUTATION,
+		})
+		text += "\n\n[Kỹ năng Võ thuật] Nhờ có kỹ năng Võ thuật, bạn đã chắc chắn 100%% khống chế tên cướp và nhận thêm +%d Uy tín công dân!" % FreeSkillCourse.MARTIAL_ARTS_REPUTATION
+
 	var meta := {
 		"date": "",
 		"time": "",

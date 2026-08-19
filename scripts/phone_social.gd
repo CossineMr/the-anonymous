@@ -757,8 +757,7 @@ func _build_bubble_detail() -> void:
 		# Bấm vào toạ độ là gập máy lại và ô ấy nháy sáng trên bản đồ: đọc xong
 		# muốn biết chỗ đó nằm đâu thì khỏi tự dò.
 		var jump := Button.new()
-		jump.text = "%s%s" % [Board.coord_label(at),
-			"" if place.is_empty() else " · %s" % place]
+		jump.text = Board.coord_label(at)
 		jump.icon = Sticker.texture(Sticker.SEARCH)
 		jump.expand_icon = true
 		jump.add_theme_constant_override("icon_max_width", 16)

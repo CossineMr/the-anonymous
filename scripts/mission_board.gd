@@ -469,7 +469,7 @@ func _buttons(mission: Mission) -> Array[Button]:
 		var waiting := _paper_button(_pending_text(act), Callable(), true)
 		waiting.disabled = true
 		buttons.append(waiting)
-		if not _is_secret_cos_mission(mission):
+		if not _cannot_share_on_bubble(mission):
 			buttons.append(_share_button(mission))
 		return buttons
 
@@ -505,7 +505,7 @@ func _buttons(mission: Mission) -> Array[Button]:
 			, true)
 			buttons.append(pub_btn)
 
-	if not _is_secret_cos_mission(mission):
+	if not _cannot_share_on_bubble(mission):
 		buttons.append(_share_button(mission))
 	return buttons
 
@@ -513,6 +513,20 @@ func _buttons(mission: Mission) -> Array[Button]:
 ## Kiểm tra nhiệm vụ thuộc quy trình bí mật của COS: không được chia sẻ lên BUBBLE.
 func _is_secret_cos_mission(mission: Mission) -> bool:
 	return mission != null and (mission.source == "cos_propaganda" or mission.source.begins_with("cos_") or mission.id.begins_with("cos_"))
+
+
+## Kiểm tra nhiệm vụ không được chia sẻ lên BUBBLE từ Bảng nhiệm vụ:
+## - Nhiệm vụ bí mật của COS.
+## - Nhiệm vụ Thu thập huy hiệu của Chương trình phần thưởng giới hạn (chia sẻ trực tiếp tại ô sự kiện hoặc qua nhật ký).
+func _cannot_share_on_bubble(mission: Mission) -> bool:
+	if mission == null:
+		return true
+	if _is_secret_cos_mission(mission):
+		return true
+	if mission.source_id == LimitedReward.MISSION_SOURCE_ID or mission.id.begins_with(LimitedReward.MISSION_ID_PREFIX):
+		return true
+	return false
+
 
 
 ## Nút chia sẻ luôn có mặt, nhưng mờ đi và không nhận thêm cú bấm sau khi việc đã

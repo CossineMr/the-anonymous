@@ -60,6 +60,20 @@ const INFORMED := "informed"
 ## cuối khóa rèn luyện thể lực.
 const LONG_STRIDE := "long_stride"
 
+## Kĩ năng bị động VÕ THUẬT: 100% chiến thắng khi chống/đuổi cướp, mỗi lần
+## thành công +20 Uy tín công dân. Học tại Khóa học kỹ năng miễn phí.
+const MARTIAL_ARTS := "martial_arts"
+
+## Kĩ năng bị động TINH MẮT: tầm nhìn tạm thời 3×3 quanh vị trí hiện tại.
+## Không tính là khám phá, ô rời phạm vi sẽ tối trở lại. Học tại Khóa học kỹ
+## năng miễn phí.
+const KEEN_EYE := "keen_eye"
+
+## Kĩ năng bị động SƠ CỨU NHANH: tự chữa ngay trạng thái bất lợi cấp 1–3
+## (Nhẹ, Trung bình, Nặng), không chữa được cấp 4 (Rất nặng). Học tại Khóa
+## học kỹ năng miễn phí.
+const FIRST_AID := "first_aid"
+
 ## Người mang SẢI CHÂN DÀI đi bộ tốn bao nhiêu phần so với người thường. Đi 3 ô
 ## với hệ số này tốn xấp xỉ đúng bằng đi 2 ô hồi chưa rèn — đi xa thêm một ô mà
 ## không mệt thêm, chứ không phải được thêm một ô miễn phí.
@@ -579,6 +593,9 @@ func has_status(status: String) -> bool:
 ## thời gian tới Bệnh viện tính từ đúng lượt nhận chứ không phải từ lượt sau.
 func add_status(status: String) -> void:
 	if statuses.has(status):
+		return
+	if FreeSkillCourse.has_first_aid(self) and FreeSkillCourse.can_first_aid_cure(status):
+		# Kỹ năng Sơ cứu nhanh: tự động chữa ngay trạng thái cấp 1–3 mà không cần vào bệnh viện
 		return
 	statuses.append(status)
 	status_clock[status] = Statuses.grace_of(status)

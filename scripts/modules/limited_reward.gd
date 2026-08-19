@@ -73,6 +73,58 @@ static func is_limited_reward_tile(tile: Tile) -> bool:
 	return tile.scenery_id == SCENERY_ID or tile.display_name == "Chương trình phần thưởng giới hạn"
 
 
+## Tìm ô Chương trình phần thưởng giới hạn trên bàn cờ
+static func find_tile(board: Board) -> Tile:
+	if board == null:
+		return null
+	for y in board.size:
+		for x in board.size:
+			var t := board.tile_at(Vector2i(x, y))
+			if is_limited_reward_tile(t):
+				return t
+	return null
+
+
+## Lấy toạ độ ô Chương trình phần thưởng giới hạn trên bàn cờ
+static func get_stall_coord(board: Board) -> Vector2i:
+	var t := find_tile(board)
+	if t != null:
+		return t.coord
+	if board != null and "limited_reward_stall_coord" in board:
+		var c: Variant = board.limited_reward_stall_coord
+		if c is Vector2i and c.x >= 0:
+			return c
+	return Vector2i(-1, -1)
+
+
+## Gỡ bỏ ô Chương trình phần thưởng giới hạn trên bàn cờ khi đã nhận đủ 2 người chơi tham gia:
+## Biến đổi ô thành ô trống thông thường (EMPTY), không có bất cứ sự kiện hay quầy đặc biệt nào.
+static func remove_stall_tile(board: Board) -> void:
+	if board == null:
+		return
+	var t := find_tile(board)
+	if t != null:
+		t.kind = Tile.Kind.EMPTY
+		t.scenery_id = Catalog.EMPTY_ID
+		t.display_name = "Khu đất trống"
+		t.description = "Một khoảng đất trống bên đường."
+		t.image_path = ""
+		t.events.clear()
+		t.road_event_configs.clear()
+		t.states.clear()
+
+
+## Lấy nội dung chia sẻ bài đăng về Chương trình phần thưởng giới hạn
+static func get_share_text(board: Board = null, fallback_coord: Vector2i = Vector2i(-1, -1)) -> String:
+	var coord := fallback_coord
+	if coord.x < 0 and board != null:
+		coord = get_stall_coord(board)
+	var coord_text := "[tọa độ]"
+	if coord.x >= 0:
+		coord_text = Board.coord_label(coord)
+	return "Tại đây hiện đang có Chương trình phần thưởng giới hạn chỉ dành cho hai người chơi may mắn đến nhận đầu tiên. Số lượng phần thưởng không phải là vô hạn, vì vậy những người đến sớm sẽ có cơ hội nhận phần thưởng trước khi chương trình kết thúc hoặc phần thưởng được trao hết. Nếu bạn đang tìm kiếm một cơ hội đổi đời, hãy thử ghé qua ô %s để kiểm tra. Đừng chần chừ nữa." % coord_text
+
+
 ## Kiểm tra người chơi đã tham gia chương trình chưa
 static func has_participated(actor: Player) -> bool:
 	if actor == null:
@@ -133,7 +185,8 @@ static func can_join(actor: Player, players: Dictionary) -> Dictionary:
 
 
 ## Đăng ký tham gia chương trình
-static func join_program(actor: Player, players: Dictionary, round_number: int, world_date: String = "", time_text: String = "") -> Dictionary:
+static func join_program(actor: Player, players: Dictionary, round_number: int,
+		world_date: String = "", time_text: String = "", board: Board = null) -> Dictionary:
 	var check := can_join(actor, players)
 	if not check.get("ok", false):
 		return check
@@ -158,12 +211,20 @@ static func join_program(actor: Player, players: Dictionary, round_number: int, 
 	Missions.create(actor, spec, round_number)
 
 	actor.remember({
+		"id": "limited_reward_join_%s_%d" % [actor.id, round_number],
 		"date": world_date,
 		"time": time_text,
 		"coord": actor.coord,
 		"kind": Game.LOG_EVENT if "LOG_EVENT" in Game else "event",
-		"text": "Tham gia Chương trình phần thưởng giới hạn (Nhiệm vụ: Thu thập 3 huy hiệu)",
+		"text": get_share_text(null, actor.coord),
 	})
+
+	# Khi đã đủ 2 người chơi tham gia, ô sự kiện Chương trình phần thưởng giới hạn biến mất khỏi bàn cờ
+	var target_board := board
+	if target_board == null and Game != null and Game.board != null:
+		target_board = Game.board
+	if participant_count(players) >= MAX_PARTICIPANTS:
+		remove_stall_tile(target_board)
 
 	return {
 		"ok": true,

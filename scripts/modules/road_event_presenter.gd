@@ -6,7 +6,7 @@ extends RefCounted
 
 
 static func _tr(source: String) -> String:
-	return TranslationServer.translate(source)
+	return I18n.text(source)
 
 
 ## Mọi thẻ road event đều có cùng lối tạm đóng, bất kể dữ liệu của từng case có

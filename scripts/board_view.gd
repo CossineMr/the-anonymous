@@ -7,6 +7,8 @@ extends Control
 ## công trình hay khung cảnh ở đó. Quân cờ cũng chỉ hiện người đang đứng cùng
 ## ô với người xem; vị trí những người khác là thông tin không được để lộ.
 
+const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
+
 ## Bấm chuột phải lên một ô đã đi qua: muốn kể về nơi đó trên mạng.
 signal tile_reported(coord: Vector2i)
 
@@ -266,6 +268,9 @@ func play_walk(from: Vector2i, path: Array, by_car: bool = false) -> void:
 	_walk_t = 0.0
 	_walk_pos = Vector2(from)
 	_walking = true
+	if viewer != null and FreeSkillCourse.has_keen_eye(viewer) and board != null:
+		FreeSkillCourse.refresh_keen_eye_glimpses(viewer, board, from)
+		watch_area = FreeSkillCourse.vision_tiles(board, from)
 	queue_redraw()
 
 
@@ -293,12 +298,18 @@ func _get_tooltip(at_position: Vector2) -> String:
 ## tới: chừng nào quân cờ còn đang đi, những ô phía trước vẫn phải kín như cũ và
 ## chỉ hé ra đúng lúc đặt chân lên.
 func is_revealed(coord: Vector2i) -> bool:
-	if viewer == null or not viewer.has_discovered(coord):
+	if viewer == null:
+		return false
+	if not watch_area.has(coord) and not viewer.has_discovered(coord):
 		return false
 	if not _walking:
 		return true
 	var step := _walk.find(coord)
-	return step < 0 or step <= _walk_index
+	if step >= 0:
+		return step <= _walk_index
+	if watch_area.has(coord):
+		return true
+	return viewer.discovered.has(coord)
 
 
 func _process(delta: float) -> void:
@@ -689,9 +700,9 @@ func _draw() -> void:
 			else:
 				var scenery := catalog.scenery_color(tile.scenery_id)
 				draw_rect(rect, scenery * Color(dim, dim, dim, TILE_ALPHA))
-				if tile.is_empty_place() or LimitedReward.is_limited_reward_tile(tile):
-					# Ô trống hoặc ô sự kiện giới hạn không có biểu tượng riêng, chỉ có
-					# mấy đốm sáng lấp lánh như một ô trống bình thường.
+				if tile.is_empty_place() or LimitedReward.is_limited_reward_tile(tile) or FreeSkillCourse.is_course_tile(tile):
+					# Ô trống, ô sự kiện giới hạn hoặc ô khóa học kỹ năng ẩn không có
+					# biểu tượng riêng, chỉ có mấy đốm sáng lấp lánh như ô trống.
 					_draw_sparkles(rect, coord, dim)
 					sparkling = true
 				else:
@@ -717,8 +728,8 @@ func _draw() -> void:
 	# Huy hiệu của Chương trình phần thưởng giới hạn vẽ nổi trên ô đối với người tham gia
 	_draw_limited_reward_badges()
 
-	# Hiệu ứng viền phát sáng của ô Chương trình phần thưởng giới hạn
-	_draw_limited_reward_glow()
+	# Hiệu ứng viền phát sáng của ô Khóa học kỹ năng miễn phí
+	_draw_free_skill_course_glow()
 
 	_draw_tokens(font, here)
 
@@ -1037,69 +1048,23 @@ func _draw_event_bubble(path: String, token_center: Vector2, token_radius: float
 ## Đánh dấu các ô có biến cố thường mà người chơi đã đi ngang qua. Khi họ quay
 ## lại và dừng đúng ô, engine lấy marker ra để mở tình huống đã bốc trước đó.
 func _draw_event_marks() -> void:
-	if viewer == null:
-		return
-	for at: Variant in viewer.marked_road_events:
-		if not at is Vector2i or not board.in_bounds(at) or not is_revealed(at):
-			continue
-		var tile_rect := _rect_of(at)
-		var span := Vector2(_cell * EVENT_MARK_WIDTH_RATIO, _cell * EVENT_MARK_HEIGHT_RATIO)
-		var margin := _cell * EVENT_MARK_MARGIN_RATIO
-		var box := Rect2(tile_rect.end - span - Vector2(margin, margin), span)
-		Sticker.draw_on(self, EVENT_MARK_TEXTURE, box)
+	BoardDrawHelper.draw_event_marks(self, viewer, board, _cell, is_revealed, _rect_of)
 
 
 ## Vẽ biểu tượng huy hiệu của Chương trình phần thưởng giới hạn đối với người chơi đã tham gia.
 ## Huy hiệu được vẽ nổi trên ô bất kể ô đó đã được khám phá hay chưa.
 func _draw_limited_reward_badges() -> void:
-	if viewer == null or board == null or not ("limited_reward_badge_coords" in board):
-		return
-	if not LimitedReward.has_participated(viewer):
-		return
-	var coords: Array = board.limited_reward_badge_coords
-	for i in coords.size():
-		var at: Variant = coords[i]
-		if not at is Vector2i or not board.in_bounds(at):
-			continue
-		var coord: Vector2i = at
-		# Nếu đã thu thập huy hiệu tại toạ độ này rồi thì không vẽ nữa
-		if LimitedReward.has_collected_badge_index(viewer, i):
-			continue
-		var badge := LimitedReward.get_badge(i)
-		var icon_path: String = badge.get("icon", "")
-		if icon_path.is_empty() or not ResourceLoader.exists(icon_path):
-			continue
-		var tile_rect := _rect_of(coord)
-		if _cell < ICON_MIN_CELL:
-			continue
-		var badge_rect := tile_rect.grow(-_cell * ICON_INSET)
-		Sticker.draw_on(self, icon_path, badge_rect, Color(1.0, 1.0, 1.0, 0.95))
+	BoardDrawHelper.draw_limited_reward_badges(self, viewer, board, _cell, _rect_of)
 
 
-## Vẽ hiệu ứng viền phát sáng nhấp nháy cho ô Chương trình phần thưởng giới hạn
+## Vẽ hiệu ứng viền phát sáng nhấp nháy cho ô Khóa học kỹ năng miễn phí
+func _draw_free_skill_course_glow() -> void:
+	BoardDrawHelper.draw_free_skill_course_glow(self, board, _rect_of)
+
+
 func _draw_limited_reward_glow() -> void:
-	if board == null:
-		return
-	var time := float(Time.get_ticks_msec()) / 1000.0
-	var pulse := 0.5 + 0.5 * sin(time * 3.6)
-	for y in board.size:
-		for x in board.size:
-			var coord := Vector2i(x, y)
-			var tile := board.tile_at(coord)
-			if tile != null and LimitedReward.is_limited_reward_tile(tile):
-				var rect := _rect_of(coord)
-				# Nền phát sáng vàng kim
-				var fill_col := Color("#f0c674")
-				fill_col.a = 0.10 + 0.18 * pulse
-				draw_rect(rect, fill_col)
-				# Viền vàng kim nhấp nháy
-				var glow_col := Color("#f0c674")
-				glow_col.a = 0.60 + 0.40 * pulse
-				draw_rect(rect.grow(1.5), glow_col, false, 2.5 + pulse * 1.5)
-				# Viền hào quang mở rộng
-				var halo_col := Color("#ffd580")
-				halo_col.a = 0.40 * pulse
-				draw_rect(rect.grow(3.5 + pulse * 2.5), halo_col, false, 1.5)
+	# Đã bỏ hiệu ứng phát sáng cho ô Chương trình phần thưởng giới hạn
+	pass
 
 
 ## Chiếc xe của dịch vụ tài xế online, đầu xe quay theo hướng đang chạy, chở

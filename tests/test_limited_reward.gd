@@ -24,6 +24,7 @@ func _ready() -> void:
 	_test_pocket_badge_preview()
 	_test_no_duplicate_rewards_mission_board_and_flow()
 	_test_generic_quest_and_story_no_duplicate()
+	_test_share_content_consistency()
 
 	if _failed:
 		push_error("❌ Một số bài test Chương trình phần thưởng giới hạn đã thất bại!")
@@ -46,6 +47,8 @@ func _test_board_generation() -> void:
 
 	var lottery_count := 0
 	var reward_count := 0
+	var reward_tile: Tile = null
+	var lottery_tile: Tile = null
 
 	for y in board.size:
 		for x in board.size:
@@ -53,33 +56,80 @@ func _test_board_generation() -> void:
 			if t != null:
 				if t.scenery_id == LotteryStall.SCENERY_ID:
 					lottery_count += 1
+					lottery_tile = t
 				elif t.scenery_id == LimitedReward.SCENERY_ID:
 					reward_count += 1
+					reward_tile = t
 
 	_assert(lottery_count == 1, "Bàn cờ phải có DUY NHẤT 1 ô Quầy sổ số (có %d)" % lottery_count)
 	_assert(reward_count == 1, "Bàn cờ phải có DUY NHẤT 1 ô Chương trình phần thưởng giới hạn (có %d)" % reward_count)
 	_assert(board.limited_reward_badge_coords.size() == 3, "Bàn cờ phải có đúng 3 toạ độ huy hiệu (có %d)" % board.limited_reward_badge_coords.size())
 
-	# Kiểm tra 3 toạ độ phân biệt
+	# Kiểm tra ô Chương trình phần thưởng giới hạn không chứa bất kỳ sự kiện hay công trình nào
+	_assert(reward_tile != null, "Phải tìm thấy ô Chương trình phần thưởng giới hạn")
+	_assert(not reward_tile.is_building(), "Ô Chương trình phần thưởng giới hạn không được là công trình")
+	_assert(reward_tile.events.is_empty(), "Ô Chương trình phần thưởng giới hạn không được chứa sự kiện động")
+	_assert(reward_tile.road_event_configs.is_empty(), "Ô Chương trình phần thưởng giới hạn không được chứa cấu hình biến cố")
+	_assert(reward_tile.states.is_empty(), "Ô Chương trình phần thưởng giới hạn không được chứa trạng thái đặc biệt")
+
+	# Kiểm tra 3 toạ độ phân biệt và không chứa sự kiện nào
 	var c0: Vector2i = board.limited_reward_badge_coords[0]
 	var c1: Vector2i = board.limited_reward_badge_coords[1]
 	var c2: Vector2i = board.limited_reward_badge_coords[2]
 	_assert(c0 != c1 and c0 != c2 and c1 != c2, "3 toạ độ huy hiệu phải phân biệt nhau")
 
+	for c in board.limited_reward_badge_coords:
+		var bt := board.tile_at(c)
+		_assert(bt != null, "Ô chứa huy hiệu tại %s phải tồn tại" % str(c))
+		_assert(bt.is_empty_place() or not bt.is_building(), "Ô chứa huy hiệu tại %s không được là công trình" % str(c))
+		_assert(bt.events.is_empty(), "Ô chứa huy hiệu tại %s không được chứa sự kiện động" % str(c))
+		_assert(bt.road_event_configs.is_empty(), "Ô chứa huy hiệu tại %s không được chứa cấu hình biến cố" % str(c))
+		_assert(bt.states.is_empty(), "Ô chứa huy hiệu tại %s không được chứa trạng thái" % str(c))
+		_assert(bt.scenery_id != LimitedReward.SCENERY_ID, "Ô chứa huy hiệu không được trùng ô Chương trình phần thưởng giới hạn")
+		_assert(bt.scenery_id != LotteryStall.SCENERY_ID, "Ô chứa huy hiệu không được trùng ô Quầy sổ số")
+
+	# Kiểm tra sau khi RoadEventEngine.configure_board được gọi
+	var road_events := RoadEventEngine.load_default()
+	road_events.configure_board(board, 12345)
+
+	# Ô Chương trình phần thưởng giới hạn và 3 ô huy hiệu TUYỆT ĐỐI không bị gieo biến cố
+	_assert(reward_tile.events.is_empty(), "Sau configure_board: ô Chương trình phần thưởng giới hạn không được có sự kiện")
+	_assert(reward_tile.road_event_configs.is_empty(), "Sau configure_board: ô Chương trình phần thưởng giới hạn không được có biến cố đường")
+	_assert(reward_tile.states.is_empty(), "Sau configure_board: ô Chương trình phần thưởng giới hạn không được có trạng thái")
+
+	if lottery_tile != null:
+		_assert(lottery_tile.road_event_configs.is_empty(), "Sau configure_board: ô Quầy sổ số không được có biến cố đường")
+
+	for c in board.limited_reward_badge_coords:
+		var bt := board.tile_at(c)
+		_assert(bt.events.is_empty(), "Sau configure_board: ô huy hiệu %s không được có sự kiện" % str(c))
+		_assert(bt.road_event_configs.is_empty(), "Sau configure_board: ô huy hiệu %s không được có biến cố đường" % str(c))
+		_assert(bt.states.is_empty(), "Sau configure_board: ô huy hiệu %s không được có trạng thái" % str(c))
+
+
 
 func _test_participation_rules() -> void:
-	var p1 := Player.create("p1", "Người 1", Player.NO_JOB, Vector2i(0, 0))
-	var p2 := Player.create("p2", "Người 2", Player.NO_JOB, Vector2i(0, 0))
-	var p3 := Player.create("p3", "Người 3", Player.NO_JOB, Vector2i(0, 0))
+	var catalog := Catalog.new()
+	var board := Board.new()
+	board.generate(15, 5555, catalog)
+
+	var stall_tile := LimitedReward.find_tile(board)
+	_assert(stall_tile != null, "Ban đầu phải có ô Chương trình phần thưởng giới hạn")
+	var stall_coord := stall_tile.coord
+
+	var p1 := Player.create("p1", "Người 1", Player.NO_JOB, stall_coord)
+	var p2 := Player.create("p2", "Người 2", Player.NO_JOB, stall_coord)
+	var p3 := Player.create("p3", "Người 3", Player.NO_JOB, stall_coord)
 	var players := {"p1": p1, "p2": p2, "p3": p3}
 
 	_assert(LimitedReward.slots_left(players) == 2, "Ban đầu phải còn 2 suất")
 
 	# P1 tham gia
-	var res1 := LimitedReward.join_program(p1, players, 1, "15/08", "08:00")
+	var res1 := LimitedReward.join_program(p1, players, 1, "15/08", "08:00", board)
 	_assert(res1.get("ok", false), "P1 phải tham gia thành công")
 	_assert(LimitedReward.has_participated(p1), "P1 phải được đánh dấu đã tham gia")
 	_assert(LimitedReward.slots_left(players) == 1, "Sau P1 còn 1 suất")
+	_assert(LimitedReward.is_limited_reward_tile(board.tile_at(stall_coord)), "Sau khi P1 tham gia, ô vẫn tồn tại cho người thứ 2")
 
 	# Kiểm tra nhiệm vụ của P1
 	var m1 := Missions.find(p1, "%s:%s" % [LimitedReward.MISSION_ID_PREFIX, p1.id])
@@ -87,16 +137,22 @@ func _test_participation_rules() -> void:
 	_assert(m1.title == "Thu thập huy hiệu", "Tên nhiệm vụ phải đúng")
 
 	# P1 không thể tham gia lần 2
-	var res1_dup := LimitedReward.join_program(p1, players, 1, "15/08", "08:00")
+	var res1_dup := LimitedReward.join_program(p1, players, 1, "15/08", "08:00", board)
 	_assert(not res1_dup.get("ok", false), "P1 không được tham gia trùng lặp")
 
-	# P2 tham gia
-	var res2 := LimitedReward.join_program(p2, players, 1, "15/08", "08:00")
+	# P2 tham gia -> Đủ 2 người, ô sự kiện biến mất khỏi bàn cờ
+	var res2 := LimitedReward.join_program(p2, players, 1, "15/08", "08:00", board)
 	_assert(res2.get("ok", false), "P2 phải tham gia thành công")
 	_assert(LimitedReward.slots_left(players) == 0, "Sau P2 phải hết suất (0 suất)")
 
-	# P3 tham gia -> Bị từ chối vì hết suất
-	var res3 := LimitedReward.join_program(p3, players, 1, "15/08", "08:00")
+	# Sau khi P2 tham gia (đủ 2 người): ô sự kiện biến mất, trở thành ô trống thông thường
+	var tile_after := board.tile_at(stall_coord)
+	_assert(not LimitedReward.is_limited_reward_tile(tile_after), "Ô sự kiện Chương trình phần thưởng giới hạn phải biến mất khỏi bàn cờ")
+	_assert(tile_after.is_empty_place(), "Ô phải trở thành ô trống thông thường")
+	_assert(LimitedReward.find_tile(board) == null, "Không còn tìm thấy ô Chương trình phần thưởng giới hạn trên bàn cờ")
+
+	# P3 đi vào ô -> Không thấy sự kiện và không thể tham gia
+	var res3 := LimitedReward.join_program(p3, players, 1, "15/08", "08:00", board)
 	_assert(not res3.get("ok", false), "P3 phải bị từ chối do hết suất")
 	_assert(not LimitedReward.has_participated(p3), "P3 không được tham gia")
 
@@ -412,3 +468,38 @@ func _test_generic_quest_and_story_no_duplicate() -> void:
 	# 5. Thử nhận tiếp lần 2 trong FLOW -> Bị từ chối, không cộng tiền
 	var flow_claim_dup := Inbox.answer(player_gen, quest_letter.get("id", ""), Inbox.ACT_CLAIM, 1)
 	_assert(player_gen.money == initial_money + 300, "Ví TUYỆT ĐỐI không bị nhận trùng tiền (vẫn đúng 300 $)")
+
+
+func _test_share_content_consistency() -> void:
+	var catalog := Catalog.new()
+	var board := Board.new()
+	board.generate(15, 9999, catalog)
+
+	var stall_tile := LimitedReward.find_tile(board)
+	_assert(stall_tile != null, "Phải tìm thấy ô Chương trình phần thưởng giới hạn trên bàn cờ")
+	var stall_coord := stall_tile.coord
+	var coord_label := Board.coord_label(stall_coord)
+
+	var p := Player.create("p_share", "Người chia sẻ", Player.NO_JOB, stall_coord)
+	var players := {"p_share": p}
+	LimitedReward.join_program(p, players, 1, "16/08", "08:00")
+
+	# 1. Kiểm tra nội dung lưu trong Lịch sử hoạt động
+	_assert(not p.history.is_empty(), "Người chơi phải có dòng nhật ký khi tham gia")
+	var history_entry := p.history[0]
+	var history_text: String = history_entry.get("text", "")
+	_assert(history_text.contains("Tại đây hiện đang có Chương trình phần thưởng giới hạn"), "Nội dung nhật ký phải chứa câu mở đầu chuẩn")
+	_assert(history_text.contains("chỉ dành cho hai người chơi may mắn đến nhận đầu tiên"), "Nội dung nhật ký phải chứa đoạn mô tả 2 người may mắn")
+	_assert(history_text.contains(coord_label), "Nội dung nhật ký phải chứa tọa độ ô chuẩn: %s" % coord_label)
+	_assert(history_text.contains("Đừng chần chừ nữa."), "Nội dung nhật ký phải chứa câu kết")
+
+	# 2. Kiểm tra nội dung khi chia sẻ trực tiếp từ ô sự kiện
+	var stall_share_text := LimitedReward.get_share_text(board, stall_coord)
+	_assert(stall_share_text == history_text, "Nội dung chia sẻ trực tiếp từ ô sự kiện và Lịch sử hoạt động phải đồng nhất hoàn toàn")
+
+	# 3. Kiểm tra nhãn nút nhảy tọa độ BUBBLE chỉ chứa tọa độ, không kèm tên ô
+	var button_label := Board.coord_label(stall_coord)
+	_assert(not button_label.contains("·"), "Nhãn nút toạ độ trên BUBBLE không được chứa dấu cách và tên ô")
+	_assert(button_label == coord_label, "Nhãn nút toạ độ trên BUBBLE phải đúng định dạng toạ độ thuần")
+
+

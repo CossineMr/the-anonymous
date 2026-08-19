@@ -39,6 +39,37 @@ static func is_lottery_tile(tile: Tile) -> bool:
 	return tile.scenery_id == SCENERY_ID or tile.display_name == "Quầy sổ số"
 
 
+## Tìm ô Quầy sổ số trên bàn cờ
+static func find_tile(board: Board) -> Tile:
+	if board == null:
+		return null
+	for t: Tile in board.tiles:
+		if is_lottery_tile(t):
+			return t
+	return null
+
+
+## Lấy toạ độ ô Quầy sổ số trên bàn cờ
+static func get_stall_coord(board: Board) -> Vector2i:
+	if board == null:
+		return Vector2i(-1, -1)
+	var t := find_tile(board)
+	if t != null:
+		return t.coord
+	return Vector2i(-1, -1)
+
+
+## Lấy nội dung chia sẻ bài đăng về Quầy sổ số
+static func get_share_text(board: Board = null, fallback_coord: Vector2i = Vector2i(-1, -1)) -> String:
+	var coord := fallback_coord
+	if coord.x < 0 and board != null:
+		coord = get_stall_coord(board)
+	var coord_text := "[tọa độ]"
+	if coord.x >= 0:
+		coord_text = Board.coord_label(coord)
+	return "Tại ô %s đang có sự kiện Quầy sổ số với 3 lượt quay miễn phí. Giải thưởng có giá trị từ 12$ đến 999$, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến ô %s để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này." % [coord_text, coord_text]
+
+
 ## Kiểm tra người chơi đã từng tham gia Quầy sổ số chưa (chỉ được tham gia 1 lần)
 static func has_participated(actor: Player) -> bool:
 	if actor == null:

@@ -424,7 +424,8 @@ static func validate_sabotage_tile(actor: Player, board: Board, coord: Vector2i)
 		}
 
 	# Điều kiện 2: Ô trước đó KHÔNG CHỨA SỰ KIỆN VÀ CÔNG TRÌNH
-	if tile.is_building() or not tile.events.is_empty() or not tile.road_event_configs.is_empty() or not tile.states.is_empty() or LotteryStall.is_lottery_tile(tile):
+	if tile.is_building() or not tile.events.is_empty() or not tile.road_event_configs.is_empty() or not tile.states.is_empty() \
+			or LotteryStall.is_lottery_tile(tile) or LimitedReward.is_limited_reward_tile(tile) or FreeSkillCourse.is_course_tile(tile):
 		return {
 			"ok": false,
 			"reason": "Tọa độ %s không hợp lệ. Hãy chọn lại một tọa độ khác trên bàn ô!" % coord_label

@@ -198,6 +198,18 @@
           "description": "Địa điểm tổ chức Chương trình phần thưởng giới hạn, nơi treo bảng thông báo thể lệ thử thách đặc biệt dành cho những người chơi nhanh chân nhất."
         }
       ]
+    },
+    {
+      "id": "free_skill_course",
+      "name": "Khóa học kỹ năng miễn phí",
+      "weight": 0,
+      "color": "#2b2d34",
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/STREET2.png",
+          "description": "Một địa điểm yên tĩnh nơi đang diễn ra chương trình đào tạo kỹ năng miễn phí dành cho cộng đồng."
+        }
+      ]
     }
   ]
 }

@@ -8,6 +8,8 @@ extends Control
 ## người chơi khác.
 
 const MENU_SCENE := "res://scenes/menu.tscn"
+const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
+const FreeSkillCourseWindow = preload("res://scripts/free_skill_course_window.gd")
 
 ## Ô trống không có tên để in đậm, lời dẫn của nó viết nghiêng và nhạt hơn hẳn
 ## khung cảnh có thật, nhìn là biết ngay chỗ đó chẳng có gì.
@@ -119,6 +121,9 @@ var _lottery_window: LotteryWindow
 
 ## Cửa sổ Chương trình phần thưởng giới hạn
 var _limited_reward_window: LimitedRewardWindow
+
+## Cửa sổ Khóa học kỹ năng miễn phí
+var _free_skill_course_window: FreeSkillCourseWindow
 
 ## Tấm bảng nhiệm vụ trong cột vật dụng ở góc dưới bên trái. Nút do PocketBar
 ## dựng và xếp chỗ, còn chấm báo với màu cảnh báo trên nó thì bàn đấu vẽ, vì chỉ
@@ -307,6 +312,19 @@ func _ready() -> void:
 	)
 	_limited_reward_window.closed.connect(_refresh)
 	add_child(_limited_reward_window)
+
+	_free_skill_course_window = FreeSkillCourseWindow.new()
+	_free_skill_course_window.skill_chosen.connect(func() -> void:
+		if _viewer != null and FreeSkillCourse.has_keen_eye(_viewer) and Game != null and Game.board != null:
+			FreeSkillCourse.refresh_keen_eye_glimpses(_viewer, Game.board)
+			_board_view.watch_area = Game.rent_watch_area(_viewer.id)
+		_board_view.queue_redraw()
+		_refresh()
+		if _phone != null:
+			_phone.refresh()
+	)
+	_free_skill_course_window.closed.connect(_refresh)
+	add_child(_free_skill_course_window)
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
@@ -2374,6 +2392,9 @@ func _on_round_started(round_number: int) -> void:
 	# lệnh bẻ màn hình của máy này trước khi bất cứ thứ gì được vẽ ra. Máy sạch thì
 	# hàm này chỉ dọn chứ không ghi gì.
 	Cos.rebend(_viewer)
+	# Cập nhật tầm nhìn Tinh mắt ở đầu lượt
+	if _viewer != null and FreeSkillCourse.has_keen_eye(_viewer) and Game != null and Game.board != null:
+		FreeSkillCourse.refresh_keen_eye_glimpses(_viewer, Game.board)
 	# Chuyến xe và mấy đơn hàng của lượt trước đã xong, lượt mới bắt đầu lại từ
 	# đôi chân và một cái điện thoại chưa bấm gì.
 	_ride = false
@@ -2517,6 +2538,15 @@ func _apply_lockout() -> void:
 ## được mở ra, nên bảng thông tin và phông nền cùng dời theo bước chân thay vì
 ## nhảy thẳng tới đích.
 func _on_walk_stepped(coord: Vector2i) -> void:
+	if _viewer != null and FreeSkillCourse.has_keen_eye(_viewer) and Game != null and Game.board != null:
+		FreeSkillCourse.refresh_keen_eye_glimpses(_viewer, Game.board, coord)
+		var wa: Array[Vector2i] = []
+		if RentHouseEvent.is_sheltered(_viewer):
+			wa = RentHouseEvent.vision_tiles(Game.board, _viewer.coord)
+		for t: Vector2i in FreeSkillCourse.vision_tiles(Game.board, coord):
+			if not wa.has(t):
+				wa.append(t)
+		_board_view.watch_area = wa
 	_pin(coord)
 	_show_scenery(coord, SCENERY_FADE_SECONDS)
 	# Quân cờ vừa đứng lại ở ô cuối cùng đi được. Giờ mới tới lượt lời giải thích:
@@ -2618,14 +2648,14 @@ func _refresh_info() -> void:
 	_skills.refresh()
 	_cos_admin.refresh()
 
-	# Vùng nhìn ra từ ô cửa sổ nhà trọ, và những ai đang đi lại trong đó. Cả hai
-	# đều lấy từ `observe()` chứ không đọc thẳng bàn ô: bản đồ chỉ được vẽ đúng
-	# những gì người xem có quyền biết.
-	_board_view.watch_area = view.get("watch_area", [])
-	var watched := {}
-	for entry: Dictionary in view.get("watch", []):
-		watched[entry.get("coord", Vector2i.ZERO)] = entry.get("people", [])
-	_board_view.watch = watched
+	# Vùng nhìn ra từ ô cửa sổ nhà trọ hoặc Tinh mắt, và những ai đang đi lại trong đó.
+	# Trong lúc đang chạy hoạt ảnh di chuyển thì để bước chân tự cập nhật watch_area.
+	if not _board_view.is_walking():
+		_board_view.watch_area = view.get("watch_area", [])
+		var watched := {}
+		for entry: Dictionary in view.get("watch", []):
+			watched[entry.get("coord", Vector2i.ZERO)] = entry.get("people", [])
+		_board_view.watch = watched
 
 	var coord := _pinned
 
@@ -2645,103 +2675,16 @@ func _refresh_info() -> void:
 
 ## Ô đang đứng: thấy được cả người cùng ô, sự kiện và nhiệm vụ tại đây.
 func _show_here(view: Dictionary) -> void:
-	var lines: PackedStringArray = []
-	if view["empty"]:
-		# Ô trống không có tên nơi chốn để nêu: chỉ còn lời dẫn của người đi qua.
-		lines.append(EMPTY_HEAD % tr(EMPTY_LINE))
-		lines.append(EMPTY_TEXT % I18n.text(view["scene"]))
-	else:
-		lines.append("[b]%s[/b]" % I18n.text(view["place_name"]))
-		lines.append(I18n.text(view["scene"]))
-
-	# Với ô công trình thì tên ô và mô tả ô đã chính là của công trình, chỉ nêu
-	# thêm khi có công trình nào khác với tên ô.
-	for building: Dictionary in view["buildings"]:
-		if building["name"] == view["place_name"]:
-			continue
-		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color] [b]%s[/b]"
-			% [tr("Công trình tại đây:"), I18n.text(building["name"])])
-		lines.append(I18n.text(building["description"]))
-
-	var people: Array = view["people"]
-	if not people.is_empty():
-		var names: PackedStringArray = []
-		for person: Dictionary in people:
-			# Nghề chỉ hiện với những ai mang nghề công khai; người khác vẫn chỉ là
-			# một cái tên.
-			var job: String = I18n.text(person.get("job_name", ""))
-			names.append("[color=#%s]%s[/color]%s" % [
-				(person["color"] as Color).to_html(false), person["name"],
-				"" if job.is_empty() else " [color=#8a8d94](%s)[/color]" % job
-			])
-		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color] %s" % [tr("Cùng ô với bạn:"), ", ".join(names)])
-
-	# Đang trú trong phòng trọ: nói rõ còn mấy lượt và ngoài kia đang có ai, vì
-	# đó là hai thứ duy nhất người ngồi trong phòng cần biết để quyết định lượt
-	# này ở lại hay bước ra.
-	var shelter: Dictionary = view["shelter"]
-	if shelter.get("inside", false):
-		var watching: PackedStringArray = []
-		for entry: Dictionary in view["watch"]:
-			for person: Dictionary in entry["people"]:
-				watching.append("[color=#%s]%s[/color]" % [
-					(person["color"] as Color).to_html(false), person["name"]])
-		lines.append("")
-		lines.append("[color=#8fd0ff]%s[/color]" % (tr("Bạn đang trú trong phòng trọ — còn %d lượt thuê.") % shelter["left"]))
-		lines.append("[color=#8a8d94]%s[/color]" % RentHouseEvent.watch_line(watching))
-	elif shelter.get("renting", false):
-		lines.append("")
-		lines.append("[color=#8fd0ff]%s[/color]"
-			% (tr("Bạn còn %d lượt thuê ở nhà trọ, quay lại là vào phòng được.")
-				% shelter["left"]))
-
-	var events: Array = view["events"]
-	if not events.is_empty():
-		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color]" % tr("Đang diễn ra tại đây:"))
-		for event: Dictionary in events:
-			lines.append("• %s" % I18n.text(event.get("title", event.get("id", ""))))
-
-	var quests: Array = view["quests_here"]
-	if not quests.is_empty():
-		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color]" % tr("Nhiệm vụ tại đây:"))
-		for quest: Dictionary in quests:
-			# Tên việc và nơi giao việc mới là thứ người chơi nhớ, không phải mã
-			# nhiệm vụ.
-			lines.append("• %s — %s" % [I18n.text(quest.get("title", "")),
-				I18n.text(quest.get("source", ""))])
-
-	if _building_offer():
-		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color]" % I18n.text(_building_intro()))
-
-	# Mỗi trạng thái một dòng, đủ ba điều người chơi cần để quyết định có quay vào
-	# Bệnh viện hay không: nặng tới đâu (màu), còn mấy lượt, và không kịp thì mất
-	# bao nhiêu điểm mạng. Cái gấp nhất đã được xếp lên đầu từ observe().
-	var alerts: Array = view["self"]["status_alerts"]
-	if not alerts.is_empty():
-		lines.append("")
-		lines.append("[color=#d99a9a]%s[/color]" % tr("Đang mang:"))
-		for alert: Dictionary in alerts:
-			lines.append("• [color=%s][b]%s[/b][/color] — %s" % [
-				alert["color"], I18n.text(alert["name"]), I18n.text(alert["text"])])
-
+	var intro := _building_intro() if _building_offer() else ""
+	var lines: PackedStringArray = MatchObservationPresenter.build_here_lines(view, _building_offer(), intro)
 	_render(lines)
 
 
 ## Ô chưa từng đặt chân tới: không được để lộ gì, kể cả tên ô.
 func _show_unknown() -> void:
-	var lines: PackedStringArray = []
-	lines.append("[color=#8a8d94]%s[/color]" % tr("Vùng chưa khám phá"))
-	lines.append(tr("Bạn chưa từng đặt chân tới ô này nên chưa biết ở đó có gì."))
 	var kind := _viewer.tile_flag(_pinned)
-	if not kind.is_empty():
-		lines.append("")
-		lines.append("[color=#e0b877]%s[/color]" % (
-			tr("Cờ ghi nhớ: %s") % _tile_flag_label(kind)))
+	var flag_label := _tile_flag_label(kind) if not kind.is_empty() else ""
+	var lines: PackedStringArray = MatchObservationPresenter.build_unknown_lines(_viewer, _pinned, flag_label)
 	_render(lines)
 
 
@@ -2759,63 +2702,7 @@ func _add_notice(text: String) -> void:
 ## Việc đang giữ chân người chơi thì ngược lại: nó nói về chính người chơi chứ
 ## không phải về ô đang xem, nên nằm hẳn trên đầu bảng và hiện dù đang xem ô nào.
 func _render(lines: PackedStringArray) -> void:
-	var full: PackedStringArray = []
-	# Đã bị loại thì không còn gì để bàn về lượt này nữa, nên câu ấy đứng trên tất
-	# cả — kể cả trên việc đang dở, vốn cũng đã được gỡ bỏ theo.
-	if _viewer.is_dead():
-		full.append("[color=#e0574f]%s[/color]" % tr("Bạn đã bị loại khỏi ván."))
-		full.append("")
-	elif _viewer.is_busy():
-		full.append("[color=#f0c674]%s[/color]" % I18n.text(Game.busy_reason(_viewer)))
-		full.append("")
-
-	# Hướng dẫn nhiệm vụ Phá hoại thông tin của COS trong cửa sổ Quản lý thông tin
-	if _viewer != null and not _viewer.is_dead():
-		var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
-		if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE:
-			var sel_coord_var: Variant = CosRecruitment.selected_sabotage_coord(_viewer)
-			if sel_coord_var == null:
-				full.append("[color=#f0c674][b]Nhiệm vụ COS:[/b] Hãy chọn một tọa độ trên bàn ô (điều kiện: ô đã khám phá và không chứa sự kiện hay công trình).[/color]")
-				full.append("")
-			else:
-				var coord: Vector2i = sel_coord_var
-				var coord_label := Board.coord_label(coord)
-				full.append("[color=#9fd39f][b]Nhiệm vụ COS (Đã gán ô %s):[/b] Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh.[/color]" % coord_label)
-				full.append("")
-
-		# Thông tin Ô sự kiện đặc biệt nếu đang đứng tại ô đặc biệt hoặc ô có huy hiệu
-		if Game != null and Game.board != null and Game.board.in_bounds(_pinned) and _pinned == _viewer.coord:
-			var pin_tile := Game.board.tile_at(_pinned)
-			if pin_tile != null and LotteryStall.is_lottery_tile(pin_tile):
-				if LotteryStall.has_participated(_viewer):
-					full.append("[color=#8a8d98][b]Ô sự kiện đặc biệt — Quầy sổ số:[/b] Bạn đã tham gia thử vận may tại đây (mỗi người chơi chỉ được tham gia 1 lần duy nhất).[/color]")
-					full.append("")
-				else:
-					var free_left := LotteryStall.free_tickets_left(_viewer)
-					var free_hint := ("Còn %d lượt miễn phí" % free_left) if free_left > 0 else "Vé mua thêm 150 $"
-					full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Quầy sổ số:[/b] Thử vận may với 50 mã số (%s). Kết quả được gửi vào FLOW sau 4 lượt.[/color]" % free_hint)
-					full.append("")
-			elif pin_tile != null and LimitedReward.is_limited_reward_tile(pin_tile):
-				if LimitedReward.has_participated(_viewer):
-					var col_cnt := LimitedReward.collected_count(_viewer)
-					if col_cnt >= LimitedReward.TOTAL_BADGES:
-						full.append("[color=#7fc97f][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Bạn đã hoàn thành thu thập đủ 3/3 huy hiệu (thưởng 500 $ trong FLOW).[/color]")
-					else:
-						full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Bạn đã tham gia (Đã thu thập %d/%d huy hiệu). Hãy quan sát biểu tượng trên bản đồ để thu thập đủ 3 huy hiệu nhận 500 $.[/color]" % [col_cnt, LimitedReward.TOTAL_BADGES])
-					full.append("")
-				else:
-					var slots := LimitedReward.slots_left(Game.players)
-					if slots > 0:
-						full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Chương trình thử thách đặc biệt (Còn %d/2 suất). Bấm 'Vào tìm hiểu' để xem thể lệ và nhận thưởng 500 $.[/color]" % slots)
-					else:
-						full.append("[color=#8a8d98][b]Ô sự kiện đặc biệt — Chương trình phần thưởng giới hạn:[/b] Chương trình đã đủ 2 người chơi tham gia (Đã hết suất).[/color]")
-					full.append("")
-			elif pin_tile != null and LimitedReward.is_badge_available_for(_viewer, Game.board, _pinned):
-				var badge := LimitedReward.badge_at_coord(Game.board, _pinned)
-				if not badge.is_empty():
-					full.append("[color=#7fc97f][b]Huy hiệu đặc biệt:[/b] Phát hiện %s tại đây! Hãy bấm nút 'Thu thập' để bỏ vào túi đồ.[/color]" % badge.get("name", "Huy hiệu"))
-					full.append("")
-
+	var full: PackedStringArray = MatchObservationPresenter.build_special_header_lines(_viewer, Game.board if Game != null else null, _pinned, Game.players if Game != null else {})
 	full.append_array(lines)
 	if not _notice.is_empty():
 		full.append("")
@@ -2927,82 +2814,127 @@ func _rebuild_actions() -> void:
 			)
 			column.add_child(act_btn)
 
-		# Nút vào Quầy sổ số nếu đang đứng tại ô Quầy sổ số và CHƯA từng tham gia
+		# Nút sự kiện đặc biệt dùng chung (Quầy sổ số, Chương trình phần thưởng giới hạn...)
 		var cur_tile := Game.board.tile_at(_viewer.coord) if Game != null and Game.board != null else null
-		if cur_tile != null and LotteryStall.is_lottery_tile(cur_tile) and not LotteryStall.has_participated(_viewer):
-			var free_left := LotteryStall.free_tickets_left(_viewer)
-			var lot_label := "Vào Quầy sổ số (%s)" % ("Còn %d vé miễn phí" % free_left if free_left > 0 else "150 $/vé")
-			var lot_btn := ActionButton.make("action", lot_label, "Chọn mã số may mắn để có cơ hội trúng giải lên tới 999 $.", Color("#e0a34f"))
-			lot_btn.pressed.connect(func() -> void:
-				_lottery_window.open(_viewer, Game.round_number, Game.match_seed)
-			)
-			column.add_child(lot_btn)
-
-		# Nút Chương trình phần thưởng giới hạn nếu đang đứng tại ô sự kiện
-		if cur_tile != null and LimitedReward.is_limited_reward_tile(cur_tile):
-			if not LimitedReward.has_participated(_viewer):
-				if not LimitedReward.is_ignored_this_round(_viewer, Game.round_number):
-					var slots := LimitedReward.slots_left(Game.players)
-					var btn_learn := ActionButton.make(
-						"action",
-						"Vào tìm hiểu",
-						"Xem thể lệ Chương trình phần thưởng giới hạn (Còn %d/2 suất tham gia)." % slots,
-						Color("#e0a34f")
-					)
-					btn_learn.pressed.connect(func() -> void:
-						_limited_reward_window.open(_viewer, Game.players, Game.round_number)
-					)
-					column.add_child(btn_learn)
-
-					var btn_ignore := ActionButton.make(
-						"cancel",
-						"Không quan tâm",
-						"Bỏ qua thông báo về Chương trình phần thưởng giới hạn trong lượt này.",
-						Color("#8a8d98")
-					)
-					btn_ignore.pressed.connect(func() -> void:
-						LimitedReward.set_ignored_this_round(_viewer, Game.round_number)
-						_refresh()
-					)
-					column.add_child(btn_ignore)
-			else:
-				var btn_progress := ActionButton.make(
+		if cur_tile != null:
+			if LotteryStall.is_lottery_tile(cur_tile):
+				var lot_learn_btn := ActionButton.make(
 					"action",
-					"Xem tiến độ chương trình",
-					"Mở bảng thông tin Chương trình phần thưởng giới hạn.",
-					Color("#7fc97f")
+					"Vào tìm hiểu",
+					"Xem thể lệ và tham gia thử vận may tại Quầy sổ số.",
+					Color("#e0a34f")
 				)
-				btn_progress.pressed.connect(func() -> void:
+				lot_learn_btn.pressed.connect(func() -> void:
+					_lottery_window.open(_viewer, Game.round_number, Game.match_seed)
+				)
+				column.add_child(lot_learn_btn)
+
+				var is_lot_shared: bool = MatchDraftQueries.is_special_event_shared(_orders, _viewer, "lottery_stall", Game.feed if Game != null else [])
+				var lot_share_btn := ActionButton.make(
+					"broadcast",
+					"Đã chia sẻ lên BUBBLE" if is_lot_shared else "Chia sẻ lên BUBBLE",
+					"Thông tin Quầy sổ số đã được chia sẻ lên BUBBLE." if is_lot_shared else "Đăng thông tin về Quầy sổ số lên BUBBLE.",
+					Color("#8a8d98") if is_lot_shared else Color("#78a9ff")
+				)
+				lot_share_btn.disabled = is_lot_shared
+				if not is_lot_shared:
+					lot_share_btn.pressed.connect(func() -> void:
+						var entry := {
+							"id": "lottery_stall_%s_%d" % [_viewer.id, Game.round_number],
+							"date": Game.world.date_text() if Game.world != null else "",
+							"time": Game.personal_stamp(_viewer.id, "lottery:stall"),
+							"coord": _viewer.coord,
+							"kind": "event",
+							"text": LotteryStall.get_share_text(Game.board, _viewer.coord),
+						}
+						_on_post_log(entry)
+					)
+				column.add_child(lot_share_btn)
+
+			elif LimitedReward.is_limited_reward_tile(cur_tile):
+				var slots := LimitedReward.slots_left(Game.players)
+				var learn_tooltip := ("Xem thể lệ Chương trình phần thưởng giới hạn (Còn %d/2 suất tham gia)." % slots) if not LimitedReward.has_participated(_viewer) else "Mở bảng thông tin Chương trình phần thưởng giới hạn."
+				var btn_learn := ActionButton.make(
+					"action",
+					"Vào tìm hiểu",
+					learn_tooltip,
+					Color("#e0a34f")
+				)
+				btn_learn.pressed.connect(func() -> void:
 					_limited_reward_window.open(_viewer, Game.players, Game.round_number)
 				)
-				column.add_child(btn_progress)
+				column.add_child(btn_learn)
 
-		# Nút Thu thập huy hiệu nếu đang đứng tại ô chứa huy hiệu chưa nhặt
-		if cur_tile != null and LimitedReward.is_badge_available_for(_viewer, Game.board, _viewer.coord):
-			var badge := LimitedReward.badge_at_coord(Game.board, _viewer.coord)
-			var badge_name: String = badge.get("name", "Huy hiệu")
-			var collect_btn := ActionButton.make(
-				"action",
-				"Thu thập %s" % badge_name,
-				"Bỏ %s vào túi đồ để tích lũy đủ 3 huy hiệu nhận 500 $." % badge_name,
-				Color("#7fc97f")
-			)
-			collect_btn.pressed.connect(func() -> void:
-				var world_date := Game.world.date_text() if Game.world != null else ""
-				var time_text := Game.personal_stamp(_viewer.id, "limited_reward:collect")
-				var col_res := LimitedReward.collect_badge(_viewer, Game.board, _viewer.coord, Game.round_number, world_date, time_text)
-				if col_res.get("ok", false):
-					_notice = col_res.get("text", "")
-					_board_view.queue_redraw()
-					_refresh()
-					if _pocket != null:
-						_pocket.refresh()
-					if _missions != null and _missions.is_open():
-						_missions.refresh()
-					if _phone != null:
-						_phone.refresh()
-			)
-			column.add_child(collect_btn)
+				var is_lim_shared: bool = MatchDraftQueries.is_special_event_shared(_orders, _viewer, "limited_reward", Game.feed if Game != null else [])
+				var btn_share := ActionButton.make(
+					"broadcast",
+					"Đã chia sẻ lên BUBBLE" if is_lim_shared else "Chia sẻ lên BUBBLE",
+					"Thông tin Chương trình phần thưởng giới hạn đã được chia sẻ lên BUBBLE." if is_lim_shared else "Đăng thông tin về Chương trình phần thưởng giới hạn lên BUBBLE.",
+					Color("#8a8d98") if is_lim_shared else Color("#78a9ff")
+				)
+				btn_share.disabled = is_lim_shared
+				if not is_lim_shared:
+					btn_share.pressed.connect(func() -> void:
+						var entry := {
+							"id": "limited_reward_%s_%d" % [_viewer.id, Game.round_number],
+							"date": Game.world.date_text() if Game.world != null else "",
+							"time": Game.personal_stamp(_viewer.id, "limited_reward:stall"),
+							"coord": _viewer.coord,
+							"kind": "event",
+							"text": LimitedReward.get_share_text(Game.board, _viewer.coord),
+						}
+						_on_post_log(entry)
+					)
+				column.add_child(btn_share)
+
+			elif FreeSkillCourse.is_course_tile(cur_tile):
+				var avail_count: int = FreeSkillCourse.skills_left(Game.players)
+				var course_participated: bool = FreeSkillCourse.has_participated(_viewer)
+				var course_tooltip: String = "Mở cửa sổ Khóa học kỹ năng miễn phí."
+				if course_participated:
+					var chosen_name: String = String(FreeSkillCourse.get_skill_info(FreeSkillCourse.chosen_skill_id(_viewer)).get("name", ""))
+					course_tooltip = "Bạn đã hoàn thành khóa học (Kỹ năng: %s)." % chosen_name
+				elif avail_count > 0:
+					course_tooltip = "Xem và chọn 1 trong %d kỹ năng miễn phí còn lại." % avail_count
+				else:
+					course_tooltip = "Chương trình đã hết kỹ năng."
+				var course_btn := ActionButton.make(
+					"action",
+					"Tìm hiểu sự kiện",
+					course_tooltip,
+					Color("#e0a34f")
+				)
+				course_btn.pressed.connect(func() -> void:
+					_free_skill_course_window.open(_viewer, Game.players, Game.round_number)
+				)
+				column.add_child(course_btn)
+
+			# Nút Thu thập huy hiệu nếu đang đứng tại ô chứa huy hiệu chưa nhặt
+			if LimitedReward.is_badge_available_for(_viewer, Game.board, _viewer.coord):
+				var badge := LimitedReward.badge_at_coord(Game.board, _viewer.coord)
+				var badge_name: String = badge.get("name", "Huy hiệu")
+				var collect_btn := ActionButton.make(
+					"action",
+					"Thu thập %s" % badge_name,
+					"Bỏ %s vào túi đồ để tích lũy đủ 3 huy hiệu nhận 500 $." % badge_name,
+					Color("#7fc97f")
+				)
+				collect_btn.pressed.connect(func() -> void:
+					var world_date := Game.world.date_text() if Game.world != null else ""
+					var time_text := Game.personal_stamp(_viewer.id, "limited_reward:collect")
+					var col_res := LimitedReward.collect_badge(_viewer, Game.board, _viewer.coord, Game.round_number, world_date, time_text)
+					if col_res.get("ok", false):
+						_notice = col_res.get("text", "")
+						_board_view.queue_redraw()
+						_refresh()
+						if _pocket != null:
+							_pocket.refresh()
+						if _missions != null and _missions.is_open():
+							_missions.refresh()
+						if _phone != null:
+							_phone.refresh()
+				)
+				column.add_child(collect_btn)
 
 	# Nút chọn tọa độ / đăng bài cho nhiệm vụ Phá hoại thông tin COS
 	var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
@@ -3534,21 +3466,7 @@ func _show_remembered(coord: Vector2i) -> void:
 	var tile := Game.board.tile_at(coord)
 	if tile == null or not _board_view.is_revealed(coord):
 		return
-
-	var lines: PackedStringArray = []
-	if tile.is_empty_place():
-		lines.append(EMPTY_HEAD % tr(EMPTY_LINE))
-		lines.append(EMPTY_TEXT % I18n.text(tile.description))
-	else:
-		lines.append("[color=#8a8d94]%s[/color]" % tr("Bạn nhớ về nơi này"))
-		lines.append("[b]%s[/b]" % I18n.text(tile.display_name))
-		lines.append(I18n.text(tile.description))
-	for building_id: String in tile.buildings:
-		if Game.catalog.building_name(building_id) == tile.display_name:
-			continue
-		lines.append("")
-		lines.append("[color=#8a8d94]%s[/color] [b]%s[/b]"
-			% [tr("Công trình tại đây:"), I18n.text(Game.catalog.building_name(building_id))])
+	var lines: PackedStringArray = MatchObservationPresenter.build_remembered_lines(tile, Game.catalog if Game != null else null)
 	_render(lines)
 
 

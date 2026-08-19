@@ -293,11 +293,14 @@ func _on_join_pressed() -> void:
 
 	var world_date := ""
 	var time_text := ""
-	if Game != null and Game.world != null:
-		world_date = Game.world.date_text()
-		time_text = Game.personal_stamp(_actor.id, "limited_reward:join")
+	var board: Board = null
+	if Game != null:
+		board = Game.board
+		if Game.world != null:
+			world_date = Game.world.date_text()
+			time_text = Game.personal_stamp(_actor.id, "limited_reward:join")
 
-	var res := LimitedReward.join_program(_actor, _players, _round_number, world_date, time_text)
+	var res := LimitedReward.join_program(_actor, _players, _round_number, world_date, time_text, board)
 	if res.get("ok", false):
 		_refresh_view()
 		joined.emit()

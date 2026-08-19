@@ -25,6 +25,21 @@
       "name": "Người thạo tin",
       "note": "Mở BUBBLE ra là biết bài nào là tin thật, bài nào là tin giả. Bài giả thì bạn phản đối được, và tiếng nói của bạn nặng hơn người thường.",
       "from": "Mở ra khi bạn trúng tuyển nhà truyền thông của tòa soạn."
+    },
+    "martial_arts": {
+      "name": "Võ thuật",
+      "note": "Khi đối mặt với sự kiện cướp giật và chọn hành động đuổi theo hoặc chống lại tên cướp: 100% chiến thắng. Mỗi lần thành công: +20 Uy tín công dân.",
+      "from": "Học tại Khóa học kỹ năng miễn phí (ô sự kiện đặc biệt trên bàn cờ)."
+    },
+    "keen_eye": {
+      "name": "Tinh mắt",
+      "note": "Tầm nhìn tạm thời 3×3 ô quanh vị trí hiện tại. Nhìn thấy thông tin mờ của các ô xung quanh (không tính là khám phá). Phạm vi di chuyển cùng bạn, ô rời khỏi phạm vi sẽ tối trở lại.",
+      "from": "Học tại Khóa học kỹ năng miễn phí (ô sự kiện đặc biệt trên bàn cờ)."
+    },
+    "first_aid": {
+      "name": "Sơ cứu nhanh",
+      "note": "Tự chữa ngay trạng thái bất lợi cấp 1 (Nhẹ), cấp 2 (Trung bình) và cấp 3 (Nặng) mà không cần vào bệnh viện. Không chữa được cấp 4 (Rất nặng).",
+      "from": "Học tại Khóa học kỹ năng miễn phí (ô sự kiện đặc biệt trên bàn cờ)."
     }
   },
   "buildings": [

@@ -672,6 +672,8 @@ static func status_text(mission: Mission) -> String:
 static func share_text(mission: Mission, round_number: int) -> String:
 	if mission == null:
 		return ""
+	if mission.source_id == LimitedReward.MISSION_SOURCE_ID or mission.id.begins_with(LimitedReward.MISSION_ID_PREFIX):
+		return LimitedReward.get_share_text(Game.board if Game != null else null)
 	var lines := PackedStringArray([
 		"Việc \"%s\" — %s · %s." % [
 			mission.title, source_text(mission), status_text(mission)],

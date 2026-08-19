@@ -1,0 +1,290 @@
+# CƠ CHẾ PHÂN BỐ VÀ LUÂN PHIÊN SỰ KIỆN TRÊN BÀN Ô
+
+Khi hệ thống khởi tạo bàn ô cho một ván đấu, **30% tổng số ô trên toàn bộ bàn ô sẽ chứa sự kiện**.
+
+Các ô sự kiện được chia thành hai nhóm:
+
+* **10% tổng số ô của toàn bản đồ:** sự kiện **bắt buộc người chơi phải dừng lại**.
+* **20% tổng số ô của toàn bản đồ:** sự kiện **không bắt buộc dừng**, cho phép người chơi đi ngang qua và tiếp tục lộ trình.
+
+Như vậy:
+
+**10% ô sự kiện bắt buộc dừng + 20% ô sự kiện cho phép đi qua = 30% tổng số ô của toàn bàn ô chứa sự kiện.**
+
+# 1. Danh sách nội dung sự kiện
+
+Game phải có **danh sách đầy đủ tất cả nội dung/tình huống sự kiện có thể được đưa lên bàn ô**.
+
+Danh sách này **không chỉ bao gồm các sự kiện bắt buộc người chơi phải dừng lại**, mà bao gồm **cả hai nhóm sự kiện**:
+
+### Nhóm A – Sự kiện bắt buộc dừng
+
+Đây là những sự kiện mà khi người chơi gặp phải, lộ trình phải dừng tại ô đó và người chơi phải xử lý sự kiện.
+
+### Nhóm B – Sự kiện cho phép đi ngang qua
+
+Đây là những sự kiện không bắt buộc người chơi phải dừng. Người chơi có thể đi qua ô và tiếp tục lộ trình theo cơ chế của từng sự kiện.
+
+Cả **Nhóm A và Nhóm B đều phải sử dụng cơ chế luân phiên sự kiện không lặp sớm** được mô tả bên dưới.
+
+# 2. Không random độc lập từng sự kiện
+
+Hệ thống **không được random độc lập từ toàn bộ danh sách mỗi lần cần chọn một sự kiện**.
+
+Nếu sử dụng random thông thường, có thể xảy ra trường hợp một vài tình huống liên tục được lựa chọn:
+
+**A → A → C → A → B → C → A...**
+
+trong khi những tình huống khác như D, E hoặc F không bao giờ xuất hiện.
+
+Điều này phải được ngăn chặn.
+
+Mục tiêu của hệ thống là:
+
+> **Tất cả nội dung sự kiện trong từng danh sách phải lần lượt có cơ hội được sử dụng trước khi hệ thống bắt đầu lặp lại các sự kiện đã sử dụng.**
+
+# 3. Cơ chế “pool sự kiện” cho cả hai nhóm
+
+Mỗi nhóm sự kiện phải có **pool lựa chọn riêng**.
+
+Ví dụ:
+
+**Pool A – Mandatory Event Pool**
+→ chứa toàn bộ sự kiện bắt buộc dừng.
+
+**Pool B – Passable Event Pool**
+→ chứa toàn bộ sự kiện cho phép người chơi đi ngang qua.
+
+Khi bắt đầu một vòng phân bố, mỗi pool chứa **toàn bộ các nội dung sự kiện thuộc nhóm tương ứng**.
+
+# 4. Quy trình lựa chọn một sự kiện
+
+Mỗi khi hệ thống cần chọn một tình huống để gán vào một ô:
+
+### Bước 1 – Xác định loại ô
+
+Nếu ô đang được phân bố thuộc **10% sự kiện bắt buộc dừng**:
+
+→ lấy sự kiện từ **Mandatory Event Pool**.
+
+Nếu ô thuộc **20% sự kiện cho phép đi ngang qua**:
+
+→ lấy sự kiện từ **Passable Event Pool**.
+
+### Bước 2 – Chọn ngẫu nhiên
+
+Hệ thống chọn **ngẫu nhiên một sự kiện trong pool tương ứng**.
+
+### Bước 3 – Gán sự kiện vào ô
+
+Nội dung vừa được chọn được đưa vào ô sự kiện tương ứng trên bàn ô.
+
+### Bước 4 – Loại tạm thời khỏi pool
+
+Ngay sau khi được sử dụng, sự kiện đó phải **bị loại tạm thời khỏi pool lựa chọn hiện tại**.
+
+Nó không được phép tiếp tục xuất hiện trong cùng vòng lựa chọn.
+
+# 5. Ví dụ với sự kiện bắt buộc dừng
+
+Giả sử Mandatory Event Pool có:
+
+**A – B – C – D – E – F**
+
+Hệ thống random:
+
+**C**
+
+Sau khi C được sử dụng:
+
+**A – B – D – E – F**
+
+Lần sau có thể chọn:
+
+**A**
+
+Pool còn:
+
+**B – D – E – F**
+
+Quá trình có thể tiếp tục:
+
+**C → A → F → B → D → E**
+
+Như vậy, toàn bộ sáu sự kiện đều xuất hiện trước khi C, A, F... được phép xuất hiện lần thứ hai.
+
+# 6. Ví dụ với sự kiện cho phép đi ngang qua
+
+Cơ chế tương tự phải áp dụng cho nhóm sự kiện không bắt buộc dừng.
+
+Giả sử Passable Event Pool có:
+
+**G – H – I – J – K – L – M**
+
+Hệ thống có thể random theo thứ tự:
+
+**J → G → M → H → K → I → L**
+
+Sau mỗi lần lựa chọn, sự kiện vừa được sử dụng sẽ bị loại khỏi pool.
+
+Do đó J không được xuất hiện lần thứ hai cho đến khi:
+
+**G, H, I, K, L và M**
+
+đều đã được lựa chọn ít nhất một lần.
+
+# 7. Reset pool khi đã sử dụng hết danh sách
+
+Khi một pool không còn sự kiện nào:
+
+→ hệ thống xác nhận rằng **toàn bộ nội dung trong danh sách đó đã được sử dụng hết một vòng**.
+
+Sau đó:
+
+1. Khôi phục toàn bộ danh sách sự kiện của nhóm đó.
+2. Tạo lại pool đầy đủ.
+3. Bắt đầu một vòng random mới.
+4. Tiếp tục cơ chế chọn → sử dụng → loại khỏi pool.
+
+Ví dụ:
+
+### Vòng 1
+
+**A → F → C → B → E → D**
+
+Pool hết.
+
+### Vòng 2
+
+Reset lại:
+
+**A – B – C – D – E – F**
+
+Thứ tự vòng mới có thể là:
+
+**D → B → F → A → C → E**
+
+Không yêu cầu các vòng có cùng thứ tự.
+
+# 8. Hai pool hoạt động độc lập
+
+Pool của sự kiện bắt buộc dừng và pool của sự kiện cho phép đi ngang qua phải được quản lý **độc lập với nhau**.
+
+Ví dụ:
+
+Mandatory Event Pool đã sử dụng hết toàn bộ nội dung:
+
+→ chỉ **Mandatory Event Pool được reset**.
+
+Nếu Passable Event Pool vẫn còn các sự kiện chưa được sử dụng:
+
+→ **không reset Passable Event Pool**.
+
+Tương tự, nếu Passable Event Pool hết trước:
+
+→ chỉ reset danh sách của nhóm đó.
+
+Điều này bảo đảm mỗi loại sự kiện duy trì vòng phân phối đầy đủ của riêng mình.
+
+# 9. Trường hợp số ô ít hơn số nội dung sự kiện
+
+Nếu số ô dành cho một nhóm sự kiện **ít hơn số tình huống hiện có trong danh sách**, hệ thống không cần ép toàn bộ nội dung phải xuất hiện trong cùng một bản đồ.
+
+Ví dụ:
+
+Có:
+
+**15 sự kiện bắt buộc dừng**
+
+nhưng bản đồ chỉ cần:
+
+**10 ô sự kiện bắt buộc dừng.**
+
+Hệ thống sẽ:
+
+→ random không lặp **10 trong số 15 sự kiện**.
+
+Năm sự kiện còn lại không cần phải được ép vào bản đồ nếu không còn ô phù hợp.
+
+Tuy nhiên, trong quá trình lựa chọn 10 sự kiện đó:
+
+> **Không được lựa chọn một sự kiện lần thứ hai trong khi vẫn còn những sự kiện chưa được lựa chọn trong pool.**
+
+# 10. Trường hợp số ô nhiều hơn số nội dung sự kiện
+
+Nếu số ô cần phân bố **nhiều hơn số sự kiện trong danh sách**, hệ thống phải sử dụng hết danh sách trước rồi mới bắt đầu lặp.
+
+Ví dụ:
+
+Có:
+
+**6 sự kiện cho phép đi ngang qua**
+
+nhưng cần:
+
+**14 ô thuộc nhóm này.**
+
+Hệ thống có thể thực hiện:
+
+### Vòng 1
+
+6 sự kiện khác nhau.
+
+### Vòng 2
+
+6 sự kiện khác nhau.
+
+### Vòng 3
+
+2 sự kiện được lấy từ một pool mới.
+
+Như vậy, không có sự kiện nào được lặp sớm chỉ vì random.
+
+# 11. Nguyên tắc triển khai bắt buộc
+
+Hệ thống phải đảm bảo:
+
+1. **30% tổng số ô trên bản đồ chứa sự kiện.**
+2. **10% tổng số ô** là sự kiện bắt buộc dừng.
+3. **20% tổng số ô** là sự kiện cho phép đi ngang qua.
+4. Danh sách nội dung sự kiện phải bao gồm **cả hai loại sự kiện trên**.
+5. Cả hai loại sự kiện đều phải sử dụng cơ chế **random không lặp theo vòng**.
+6. Sự kiện bắt buộc dừng và sự kiện cho phép đi ngang qua phải có **pool riêng**.
+7. Mỗi sự kiện sau khi được chọn phải **tạm thời bị loại khỏi pool tương ứng**.
+8. Một sự kiện không được xuất hiện lại trong cùng một vòng nếu pool vẫn còn sự kiện khác chưa được sử dụng.
+9. Chỉ khi toàn bộ sự kiện trong một pool đã được sử dụng hết mới được **reset pool đó**.
+10. Sau khi reset, thứ tự sự kiện của vòng mới tiếp tục được random.
+11. Việc reset một pool không được tự động reset pool còn lại.
+12. Hệ thống phải cố gắng bảo đảm **toàn bộ nội dung sự kiện được phân phối đa dạng, không để một vài sự kiện liên tục xuất hiện trong khi những sự kiện khác bị bỏ quên do random**.
+
+## Logic rút gọn
+
+**Xác định loại sự kiện**
+↓
+**Chọn pool tương ứng**
+
+**Bắt buộc dừng**
+→ Mandatory Event Pool
+
+**Cho phép đi qua**
+→ Passable Event Pool
+
+↓
+**Random 1 nội dung chưa được sử dụng trong vòng**
+↓
+**Gán vào ô**
+↓
+**Loại nội dung đó khỏi pool**
+↓
+**Tiếp tục với các nội dung còn lại**
+
+Nếu pool còn nội dung
+→ tiếp tục lấy từ pool hiện tại.
+
+Nếu pool đã hết
+→ **Reset riêng pool đó**
+→ bắt đầu vòng mới.
+
+Mục tiêu của cơ chế là:
+
+> **Ngẫu nhiên về thứ tự, đa dạng về nội dung, không lặp lại quá sớm và không để các sự kiện trong danh sách bị bỏ quên chỉ vì kết quả random.**

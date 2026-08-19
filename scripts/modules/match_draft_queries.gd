@@ -69,6 +69,35 @@ static func pending_receipt_shares(orders: Array) -> Dictionary:
 	return out
 
 
+## Kiểm tra xem sự kiện đặc biệt (lottery_stall, limited_reward...) đã được xếp đăng lên BUBBLE hoặc đã đăng chưa
+static func is_special_event_shared(orders: Array, actor: Player, event_type: String, feed: Array = []) -> bool:
+	if actor == null:
+		return false
+	# Kiểm tra trong các đơn nháp của lượt hiện tại
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.POST:
+			var hid: String = entry.get("history_id", "")
+			if hid.begins_with(event_type):
+				return true
+	# Kiểm tra trong cờ người chơi
+	if actor.has_flag("shared:" + event_type) or actor.has_flag("shared_" + event_type):
+		return true
+	# Kiểm tra trong nhật ký đã ghi
+	for item: Dictionary in actor.history:
+		var eid: String = item.get("id", "")
+		if eid.begins_with(event_type) and item.get("posted", false):
+			return true
+	# Kiểm tra trong feed BUBBLE toàn cục
+	for post: Dictionary in feed:
+		if post.get("author_id", "") == actor.id or (post.get("anonymous", false) and actor.authored.has(post.get("id", ""))):
+			var ptext: String = post.get("text", "")
+			if event_type == "lottery_stall" and ptext.contains("Quầy sổ số"):
+				return true
+			elif event_type == "limited_reward" and ptext.contains("Chương trình phần thưởng giới hạn"):
+				return true
+	return false
+
+
 static func goods_cost(orders: Array, viewer: Player) -> int:
 	var total := 0
 	for entry: Dictionary in orders:

@@ -370,6 +370,12 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	mission_arrivals.clear()
 	_deliver_mail()
 
+	for id: String in players:
+		if FreeSkillCourse.has_keen_eye(players[id]):
+			FreeSkillCourse.refresh_keen_eye_glimpses(players[id], board)
+		if FreeSkillCourse.has_first_aid(players[id]):
+			FreeSkillCourse.apply_first_aid(players[id])
+
 	game_started.emit(board)
 	round_started.emit(round_number)
 
@@ -794,191 +800,23 @@ func busy_reason(actor: Player) -> String:
 func check_orders(actor: Player, intent: TurnIntent) -> Dictionary:
 	if intent.orders.is_empty():
 		return {"ok": true, "reason": ""}
-
-	var spend := 0
-	var answered := {}
-	var posted := 0
-
-	for entry: Dictionary in intent.orders:
-		var id: String = entry.get("id", "")
-		match entry.get("kind", ""):
-			ORDER_BUY:
-				var goods := PhoneData.goods(id)
-				if goods.is_empty():
-					return {"ok": false, "reason": "Ứng dụng không còn món hàng này."}
-				# Soát ví theo GIÁ NGƯỜI MUA NHÌN THẤY, vì đó cũng là số tiền họ
-				# sẽ trả. Phép bốc của COS là tất định nên máy mình và máy chủ
-				# phòng cùng ra một con số, không sinh ra một lần từ chối lộ liễu
-				# ngay lúc bấm.
-				spend += Cos.price_seen(actor, Cos.goods_key(id), int(goods["price"])) \
-					* maxi(int(entry.get("qty", 1)), 1)
-			ORDER_POST:
-				# Đếm chung bài đăng vị trí, nhật ký và các nội dung chia sẻ khác.
-				# Không dựa riêng vào UI vì quyết định còn có thể đến từ máy khách.
-				posted += 1
-				if posted > POST_LIMIT:
-					return {"ok": false, "reason":
-						"Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % POST_LIMIT}
-				var source_key := ""
-				var duplicate_reason := "Thông tin đơn này đã được xếp đăng trong lượt."
-				if not String(entry.get("mission_id", "")).is_empty():
-					source_key = "mission_share:%s" % entry.get("mission_id", "")
-					duplicate_reason = "Nhiệm vụ này đã được xếp chia sẻ trong lượt."
-				elif not String(entry.get("receipt_id", "")).is_empty():
-					source_key = "receipt:%s" % entry.get("receipt_id", "")
-				elif not String(entry.get("staff_order_id", "")).is_empty():
-					source_key = "staff:%s:%s" % [entry.get("staff_order_scope", ""),
-						entry.get("staff_order_id", "")]
-				if not source_key.is_empty():
-					if answered.has(source_key):
-						return {"ok": false, "reason": duplicate_reason}
-					answered[source_key] = true
-				var post_check := _check_post(actor, entry)
-				if not post_check["ok"]:
-					return post_check
-			ORDER_MAIL:
-				# Mỗi bức thư chỉ trả lời một lần trong một lượt: bấm nhận rồi lại
-				# bấm từ chối thì hai câu trả lời chọi nhau. Thư giao nhiệm vụ và
-				# thẻ tương ứng trên Bảng nhiệm vụ dùng chung một khóa.
-				var letter := Inbox.find(actor, id)
-				var mail_mission_id: String = letter.get("mission", "")
-				var mail_key := "mission::%s" % mail_mission_id \
-					if not mail_mission_id.is_empty() else "mail::%s" % id
-				if answered.has(mail_key):
-					return {"ok": false, "reason": "Bức thư này bạn đã trả lời trong lượt rồi."}
-				answered[mail_key] = true
-				var mail_check := Inbox.check(actor, id, entry.get("act", ""))
-				if not mail_check["ok"]:
-					return mail_check
-			ORDER_MISSION:
-				# Một nhiệm vụ cũng chỉ được trả lời một lần trong một lượt, kể cả
-				# lần bấm kia đến từ chính lá thư đã giao nó.
-				var mission_key := "mission::%s" % id
-				if answered.has(mission_key):
-					return {"ok": false, "reason": "Nhiệm vụ này bạn đã trả lời trong lượt rồi."}
-				answered[mission_key] = true
-				var mission_check := check_mission_act(actor, id, entry.get("act", ""))
-				if not mission_check["ok"]:
-					return mission_check
-			ORDER_DISLIKE, ORDER_LIKE:
-				# Một bài chỉ bấm ĐÚNG MỘT nút, kể cả trong cùng một lượt: bấm tán
-				# thành rồi lại bấm phản đối thì hai lượt bấm chọi nhau.
-				if answered.has(id):
-					return {"ok": false, "reason": "Bài này bạn đã bấm trong lượt rồi."}
-				answered[id] = true
-				var post_check := may_vote(actor, find_post(id))
-				if not post_check["ok"]:
-					return post_check
-			ORDER_LINK:
-				# Bấm rồi thì thôi: một đường dẫn chỉ mở được đúng một lần.
-				var letter := Inbox.find(actor, id)
-				if letter.is_empty() or String(letter.get("link", "")).is_empty():
-					return {"ok": false, "reason": "Bức thư này không kèm đường dẫn nào."}
-				if letter.get("link_opened", false):
-					return {"ok": false, "reason": "Đường dẫn này bạn đã mở rồi."}
-			ORDER_SOS:
-				# Nút gọi cấp cứu chỉ sáng khi trong người đang có thương tích hoặc
-				# bệnh; và gọi xe rồi thì ngồi yên chờ, không tự đi đâu nữa.
-				if not HospitalEvent.needs_care(actor):
-					return {"ok": false, "reason": HospitalEvent.say("sos_locked")}
-				if intent.is_travel():
-					return {"ok": false, "reason":
-						"Đã gọi cấp cứu thì ngồi yên chờ xe, không đi đâu nữa."}
-			ORDER_COS_INFECT:
-				if answered.has("cos_admin"):
-					return {"ok": false, "reason": "Bạn đã xếp một thay đổi COS trong lượt này."}
-				answered["cos_admin"] = true
-				if actor.id != "1":
-					return {"ok": false, "reason": "Chỉ chủ phòng được dùng khung quản lý COS."}
-				if Cos.infected(actor):
-					return {"ok": false, "reason": "Máy chủ phòng đã nhiễm COS."}
-			ORDER_COS_CLEANSE:
-				if answered.has("cos_admin"):
-					return {"ok": false, "reason": "Bạn đã xếp một thay đổi COS trong lượt này."}
-				answered["cos_admin"] = true
-				if actor.id != "1":
-					return {"ok": false, "reason": "Chỉ chủ phòng được dùng khung quản lý COS."}
-				if not Cos.infected(actor):
-					return {"ok": false, "reason": "Máy chủ phòng đang sạch."}
-			_:
-				return {"ok": false, "reason": "Việc trong điện thoại không hợp lệ."}
-
-	var fare := EconomyRules.ride_fare(intent.path.size(), actor) if intent.kind == TurnIntent.Kind.RIDE else 0
-	if spend + fare > actor.money:
-		if fare > 0:
-			return {"ok": false, "reason":
-				"Đơn hàng %d $ cộng tiền xe %d $ là quá ví %d $ của bạn."
-				% [spend, fare, actor.money]}
-		return {"ok": false, "reason":
-			"Đơn hàng hết %d $, mà bạn chỉ còn %d $." % [spend, actor.money]}
-	return {"ok": true, "reason": ""}
+	return MatchIntentValidator.check_orders(actor, intent, board, round_number, self)
 
 
 ## Cách trả lời một việc trên bảng có hợp lệ không. Giao diện hỏi trước khi cho
 ## bấm, Giai đoạn Thực thi hỏi lại lần nữa trước khi ghi.
 func check_mission_act(actor: Player, mission_id: String, act: String) -> Dictionary:
-	var mission := Missions.find(actor, mission_id)
-	if mission == null:
-		return {"ok": false, "reason": "Không tìm thấy nhiệm vụ này trên bảng."}
-	match act:
-		MISSION_ACCEPT, MISSION_ABANDON:
-			if mission.status != Mission.Status.AVAILABLE:
-				return {"ok": false, "reason": "Nhiệm vụ này không còn chờ bạn nhận nữa."}
-		MISSION_CLAIM:
-			if mission.status == Mission.Status.CLAIMED:
-				return {"ok": false, "reason": "Phần thưởng của nhiệm vụ này bạn đã nhận rồi."}
-			if mission.status != Mission.Status.COMPLETED:
-				return {"ok": false, "reason": "Nhiệm vụ chưa xong nên chưa có gì để nhận."}
-		_:
-			return {"ok": false, "reason": "Cách trả lời nhiệm vụ không hợp lệ."}
-	return {"ok": true, "reason": ""}
+	return MatchIntentValidator.check_mission_act(actor, mission_id, act)
 
 
 ## Soát một bài sắp đăng: người chơi chỉ kể được về nơi mình đã thấy, và bài
 ## chép từ nhật ký thì phải có chữ.
 func _check_post(actor: Player, entry: Dictionary) -> Dictionary:
-	var mission_id: String = entry.get("mission_id", "")
-	var checked_entry := entry
-	if not mission_id.is_empty():
-		var mission := Missions.find(actor, mission_id)
-		if mission == null or mission.bubble_shared:
-			return {"ok": false, "reason": "Nhiệm vụ này đã được chia sẻ lên BUBBLE."}
-		if mission.source == "cos_propaganda" or mission.source.begins_with("cos_") or mission.id.begins_with("cos_"):
-			return {"ok": false, "reason": "Nhiệm vụ bí mật của COS không thể chia sẻ lên BUBBLE."}
-		# Nội dung nhiệm vụ do trạng thái thật của máy chủ dựng, không tin bản tóm
-		# tắt cũ hoặc thiếu trường do máy khách gửi lên.
-		checked_entry = entry.duplicate(true)
-		checked_entry["text"] = Missions.share_text(mission, round_number)
-
-	var receipt_id: String = entry.get("receipt_id", "")
-	if not receipt_id.is_empty():
-		var receipt := _shareable_receipt(actor, receipt_id)
-		if receipt.is_empty():
-			return {"ok": false, "reason":
-				"Chỉ đơn giao sai món và chưa chia sẻ mới có thể đăng lên BUBBLE."}
-
-	var staff_order_id: String = entry.get("staff_order_id", "")
-	if not staff_order_id.is_empty():
-		if entry.get("anon", false):
-			return {"ok": false, "reason": "Người đứng quầy phải đăng bài này công khai."}
-		var order := staff_order_for(actor, entry.get("staff_order_scope", ""), staff_order_id)
-		if order.is_empty() or not Cos.order_has_error(order) or order.get("bubble_shared", false):
-			return {"ok": false, "reason":
-				"Chỉ thẻ đơn có thông tin bị sai và chưa chia sẻ mới có thể đăng lên BUBBLE."}
-	return BubbleRules.check_post(actor, checked_entry, board)
+	return MatchIntentValidator.check_post(actor, entry, board, round_number, self)
 
 
 func _shareable_receipt(actor: Player, receipt_id: String) -> Dictionary:
-	if actor == null:
-		return {}
-	for receipt: Dictionary in actor.receipts:
-		if receipt.get("order_id", "") != receipt_id:
-			continue
-		var ordered_id: String = receipt.get("ordered", "")
-		if not ordered_id.is_empty() and receipt.get("sent", "") != ordered_id \
-				and not receipt.get("shared", false):
-			return receipt
-	return {}
+	return MatchIntentValidator.shareable_receipt(actor, receipt_id)
 
 
 ## Tìm thẻ đơn trong đúng quầy mà người chơi đang làm. Không trả dữ liệu quầy
@@ -1523,6 +1361,12 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in active:
 		_watch_from_shelter(id)
 
+	for id: String in active:
+		if FreeSkillCourse.has_keen_eye(players[id]):
+			FreeSkillCourse.refresh_keen_eye_glimpses(players[id], board)
+		if FreeSkillCourse.has_first_aid(players[id]):
+			FreeSkillCourse.apply_first_aid(players[id])
+
 	# Bảng nhiệm vụ cũng chỉ biết lượt đã khép lại thế nào, nên tiến độ tính sau
 	# cùng, từ chính những kết quả vừa ghi ra.
 	var mission_news: Array = []
@@ -1614,30 +1458,38 @@ func _watch_from_shelter(player_id: String) -> void:
 		actor.glimpse(at)
 
 
-## Vùng nhìn ra được từ chỗ trú lúc này, rỗng khi người chơi không trú ở đâu.
+## Vùng nhìn ra được từ chỗ trú hoặc kỹ năng Tinh mắt lúc này.
 ##
 ## Kiểu trả về khai hẳn `Array[Vector2i]` để cả hai nhánh cùng ra một kiểu: bàn ô
 ## giữ vùng này trong một biến có kiểu, mà một mảng rỗng không kiểu thì không gán
 ## vào đó được.
 func rent_watch_area(player_id: String) -> Array[Vector2i]:
 	var actor := player(player_id)
-	if not RentHouseEvent.is_sheltered(actor):
-		return []
-	return RentHouseEvent.vision_tiles(board, actor.coord)
+	var area: Array[Vector2i] = []
+	if actor != null and RentHouseEvent.is_sheltered(actor):
+		area = RentHouseEvent.vision_tiles(board, actor.coord)
+	if actor != null and FreeSkillCourse.has_keen_eye(actor):
+		for t: Vector2i in FreeSkillCourse.vision_tiles(board, actor.coord):
+			if not area.has(t):
+				area.append(t)
+	return area
 
 
-## Những người đang đi lại trong vùng nhìn thấy từ cửa sổ nhà trọ, xếp theo ô:
+## Những người đang đi lại trong vùng nhìn thấy từ cửa sổ nhà trọ hoặc tầm nhìn Tinh mắt, xếp theo ô:
 ## [{ "coord": Vector2i, "people": [{ id, name, color, job_name }] }].
 ##
-## Chỉ người đang trú mới đọc được danh sách này, và trong đó KHÔNG có ai đang
+## Chỉ người đang trú hoặc có Tinh mắt mới đọc được danh sách này, và trong đó KHÔNG có ai đang
 ## cùng trú: người trú đã được nhấc khỏi `Tile.occupants` nên hai người trong hai
 ## căn phòng cạnh nhau vẫn không biết gì về nhau.
 func rent_watch(player_id: String) -> Array:
 	var actor := player(player_id)
-	if not RentHouseEvent.is_sheltered(actor):
+	if actor == null:
+		return []
+	var area := rent_watch_area(player_id)
+	if area.is_empty():
 		return []
 	var out: Array = []
-	for at: Vector2i in RentHouseEvent.vision_tiles(board, actor.coord):
+	for at: Vector2i in area:
 		var tile := board.tile_at(at)
 		if tile == null:
 			continue
@@ -2355,6 +2207,8 @@ func _apply_move(player_id: String, path: Array, by_car: bool = false) -> Dictio
 			actor.discover(step)
 	actor.coord = path[-1]
 	board.tile_at(actor.coord).add_occupant(player_id)
+	if FreeSkillCourse.has_keen_eye(actor):
+		FreeSkillCourse.refresh_keen_eye_glimpses(actor, board)
 
 	var cost := 0
 	var fare := 0
