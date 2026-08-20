@@ -173,6 +173,14 @@ var cos_invite_queue: Array[String] = []
 var cos_invite_target: String = ""
 var cos_invite_round_sent: int = 0
 
+## Các loại bẫy COS đã bốc trong chu kỳ hiện tại. Dùng chung cho cả ván để năm
+## lần giao liên tiếp không trùng loại; CosRecruitment xóa khi chu kỳ cạn.
+var cos_trap_drawn_ids: Array[String] = []
+
+## Thông báo bẫy đã nổ được giữ qua ranh giới lượt. Không ghi thẳng vào
+## round_notices trong Giai đoạn Thực thi vì bảng ấy được dọn khi mở lượt mới.
+var cos_trap_trigger_notices: Dictionary = {}
+
 ## Quyết định đã chốt của lượt này: player_id -> TurnIntent. Bên chủ ván giữ
 ## bản đầy đủ; máy khách chỉ giữ quyết định của chính mình.
 var intents: Dictionary = {}
@@ -359,6 +367,8 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 		cos_invite_queue[j] = tmp
 	cos_invite_target = ""
 	cos_invite_round_sent = 0
+	cos_trap_drawn_ids.clear()
+	cos_trap_trigger_notices.clear()
 
 	# Quán ăn treo menu ngay từ lượt đầu, chưa cần ai vào làm.
 	_rotate_shop_menu()
@@ -759,6 +769,15 @@ func available_actions(player_id: String) -> Array:
 			"cost": 0,
 			"desc": "Đưa tài liệu mật của COS vào ô này để gieo rắc tin đồn.",
 		})
+	if CosRecruitment.can_place_trap(actor, actor.coord):
+		var trap := CosRecruitment.assigned_trap(actor)
+		result.append({
+			"id": "cos_set_trap",
+			"name": "Thiết lập bẫy",
+			"label": "Thiết lập bẫy",
+			"cost": 0,
+			"desc": "Đặt %s tại tọa độ COS đã chỉ định." % trap.get("title", "bẫy"),
+		})
 	return result
 
 
@@ -1031,6 +1050,10 @@ func check_legality(player_id: String, intent: TurnIntent) -> Dictionary:
 				if not CosRecruitment.has_propaganda_at(actor, actor.coord):
 					return {"ok": false, "reason": "Bạn không có nhiệm vụ tuyên truyền nào tại ô này."}
 				return {"ok": true, "reason": ""}
+			if intent.action_id == "cos_set_trap":
+				if not CosRecruitment.can_place_trap(actor, actor.coord):
+					return {"ok": false, "reason": "Bạn phải đến đúng tọa độ được giao để thiết lập bẫy."}
+				return {"ok": true, "reason": ""}
 			# Đang bận thì chỉ còn giải quyết được đúng việc mình đang làm.
 			if actor.is_busy() and intent.action_id != SchoolEvent.ACT_TEACH \
 					and intent.action_id != RestaurantEvent.ACT_SHIFT \
@@ -1292,6 +1315,7 @@ func execute_round(all_intents: Dictionary) -> Array:
 			round_number, match_seed, by_car[id])
 		if road_result.is_empty():
 			continue
+		_queue_cos_trap_notice(road_result)
 		road_triggers[id] = road_result
 		if road_result.get("stop_travel", false):
 			var stop_at: Vector2i = road_result.get("tile", routes[id][-1])
@@ -1948,6 +1972,106 @@ func _deliver_mail() -> void:
 		Inbox.trim(actor)
 
 
+## Mở thưởng nhiệm vụ 1 và giao nhiệm vụ 2 cùng đầu lượt n+1.
+func _deliver_cos_sabotage_missions() -> void:
+	for id: String in living():
+		var actor: Player = players[id]
+		if not CosRecruitment.sabotage_delivery_due(actor, round_number):
+			continue
+		CosRecruitment.unlock_propaganda_reward(actor, round_number)
+		var delivered := CosRecruitment.start_sabotage_mission(
+			actor,
+			round_number,
+			event_rng("cos:sabotage:mission", id),
+			world.date_text(),
+			personal_stamp(id, "viec:cos_sabotage")
+		)
+		if delivered.is_empty():
+			continue
+		mail_arrivals[id] = int(mail_arrivals.get(id, 0)) + 1
+		Inbox.trim(actor)
+
+
+## Nhiệm vụ 3 chỉ được giao khi lượt kế sau nhiệm vụ 2 đã thật sự mở. Chạy sau
+## `_deliver_mail()` để số thư mới do FLOW vừa dọn không xóa mất lượt giao COS.
+func _deliver_cos_trap_missions() -> void:
+	for id: String in living():
+		var actor: Player = players[id]
+		if not CosRecruitment.trap_delivery_due(actor, round_number):
+			continue
+		# Nhiệm vụ 2 chỉ mở khóa nút nhận 150$ tại đây; người chơi phải tự nhận.
+		# Không tạo round_notice riêng vì FLOW/Bảng nhiệm vụ đã phản ánh trạng thái.
+		CosRecruitment.unlock_sabotage_reward(actor, round_number)
+		var delivered := CosRecruitment.start_trap_mission(
+			actor,
+			round_number,
+			event_rng("cos:trap:mission", id),
+			world.date_text(),
+			personal_stamp(id, "viec:cos_trap"),
+			cos_trap_drawn_ids
+		)
+		if delivered.is_empty():
+			continue
+		mail_arrivals[id] = int(mail_arrivals.get(id, 0)) + 1
+		Inbox.trim(actor)
+
+
+## Việc đặt bẫy là hành động cuối cùng, nhưng nút nhận 170$ chỉ được mở khi lượt
+## sau bắt đầu. Không tạo popup riêng: FLOW và Bảng nhiệm vụ đã hiển thị nút
+## nhận thưởng; người chơi vẫn phải tự nhận tiền.
+func _unlock_cos_trap_rewards() -> void:
+	for id: String in player_order:
+		var actor: Player = players.get(id, null)
+		if actor == null or not CosRecruitment.trap_reward_due(actor, round_number):
+			continue
+		CosRecruitment.unlock_trap_reward(actor, round_number)
+
+
+## Bẫy nổ trong Giai đoạn Thực thi nhưng thông báo riêng chỉ hiện cho người đặt
+## khi lượt mới mở. Gỡ metadata khỏi kết quả công khai sau khi đã cất vào hàng đợi.
+func _queue_cos_trap_notice(road_result: Dictionary) -> void:
+	if road_result.get("event_id", "") != "cos_trap":
+		return
+	var planter_id: String = road_result.get("planter_id", "")
+	if planter_id.is_empty():
+		return
+	if not cos_trap_trigger_notices.has(planter_id):
+		cos_trap_trigger_notices[planter_id] = []
+	var notices: Array = cos_trap_trigger_notices[planter_id]
+	notices.append("Một người chơi vừa đi vào %s và kích hoạt %s bạn đã thiết lập." % [
+		road_result.get("place_name", "vị trí được chỉ định"),
+		road_result.get("trap_title", "cái bẫy"),
+	])
+	road_result.erase("planter_id")
+	road_result.erase("trap_title")
+	road_result.erase("place_name")
+
+
+func _flush_cos_trap_notices() -> void:
+	for id: String in cos_trap_trigger_notices:
+		var lines: Array = cos_trap_trigger_notices[id]
+		if lines.is_empty():
+			continue
+		_append_cos_round_notice(id, "Bẫy COS đã được kích hoạt", "\n".join(lines))
+	cos_trap_trigger_notices.clear()
+
+
+func _append_cos_round_notice(player_id: String, title: String, message: String) -> void:
+	if message.is_empty():
+		return
+	if round_notices.has(player_id):
+		var current: Dictionary = round_notices[player_id]
+		var old_text: String = current.get("text", "")
+		current["text"] = message if old_text.is_empty() else "%s\n\n%s" % [old_text, message]
+		round_notices[player_id] = current
+		return
+	round_notices[player_id] = {
+		"title": title,
+		"text": message,
+		"label": "Đã hiểu",
+	}
+
+
 ## Lấy một món trong túi ra dùng. Đây là việc duy nhất trong ván có tác dụng
 ## ngay tại chỗ chứ không chờ Giai đoạn Thực thi.
 ##
@@ -2054,10 +2178,14 @@ func begin_next_round() -> void:
 	if is_subsidy_round(round_number):
 		pay_subsidy()
 	pay_wages()
+	_flush_cos_trap_notices()
+	_unlock_cos_trap_rewards()
 	# Bảng nhiệm vụ khép sổ trước hộp thư: việc quá hạn phải hỏng xong thì bức thư
 	# đã nhờ nó mới biết đường mà báo là người gửi đã thôi chờ.
 	_advance_mission_turn()
 	_deliver_mail()
+	_deliver_cos_sabotage_missions()
+	_deliver_cos_trap_missions()
 	_process_cos_invitation()
 	# Hàng đặt hai lượt trước giờ mới tới tay, rồi máy đặt món của quán nạp hàng
 	# đơn cho lượt mới.
@@ -2370,6 +2498,23 @@ func _apply_action(player_id: String, action_id: String, choice: int = -1,
 			"ok": spread_res.get("ok", false),
 			"action": action_id,
 			"text": spread_res.get("text", spread_res.get("reason", "")),
+		}
+	if action_id == "cos_set_trap":
+		var trap_res := CosRecruitment.execute_place_trap(actor, tile, round_number)
+		if trap_res.get("ok", false):
+			actor.remember({
+				"date": world.date_text(),
+				"time": personal_stamp(player_id, "viec:cos_set_trap"),
+				"coord": actor.coord,
+				"kind": LOG_EVENT,
+				"text": trap_res.get("text", ""),
+			})
+		return {
+			"player": player_id,
+			"kind": "action",
+			"ok": trap_res.get("ok", false),
+			"action": action_id,
+			"text": trap_res.get("text", trap_res.get("reason", "")),
 		}
 	# Việc đã làm ở đây thành một mẩu ký ức của ô này, chờ lúc rời đi mới chép
 	# vào nhật ký cùng với toạ độ.

@@ -241,6 +241,14 @@ static func claim(actor: Player, mission_id: String) -> Dictionary:
 	var mission := find(actor, mission_id)
 	if mission == null:
 		return _no("Không tìm thấy nhiệm vụ này trên bảng.")
+	# Thưởng COS 1–3 có mốc mở khóa theo lượt. Chặn ở tầng dữ liệu để cả FLOW,
+	# Bảng nhiệm vụ và mọi lời gọi nền đều không thể nhận sớm.
+	if mission.source == "cos_propaganda" and actor.has_flag("FLAG_COS_PROPAGANDA_REWARD_PENDING"):
+		return _no("Bạn chỉ có thể tự nhận 100$ từ lượt sau, cùng lúc nhiệm vụ tiếp theo được giao.")
+	if mission.source == "cos_sabotage" and actor.has_flag("FLAG_COS_SABOTAGE_REWARD_PENDING"):
+		return _no("Bạn chỉ có thể tự nhận 150$ từ lượt sau, cùng lúc nhiệm vụ tiếp theo được giao.")
+	if mission.source == "cos_trap" and actor.has_flag("FLAG_COS_TRAP_REWARD_PENDING"):
+		return _no("Bạn chỉ có thể tự nhận 170$ từ lượt sau.")
 	match mission.status:
 		Mission.Status.COMPLETED:
 			pass

@@ -165,6 +165,17 @@ static func build_special_header_lines(viewer: Player, board: Board, pinned_coor
 			full.append("[color=#9fd39f][b]Nhiệm vụ COS (Đã gán ô %s):[/b] Hãy đăng bài đăng này lên Bubble với chế độ ẩn danh.[/color]" % coord_label)
 			full.append("")
 
+	var trap_mission := CosRecruitment.active_trap_mission(viewer)
+	if trap_mission != null or viewer.has_flag(CosRecruitment.FLAG_TRAP_REWARD_PENDING):
+		var trap := CosRecruitment.assigned_trap(viewer)
+		var target_var: Variant = CosRecruitment.selected_sabotage_coord(viewer)
+		var target_label := Board.coord_label(target_var) if target_var is Vector2i else "tọa độ được chỉ định"
+		if viewer.has_flag(CosRecruitment.FLAG_TRAP_REWARD_PENDING):
+			full.append("[color=#9fd39f][b]Nhiệm vụ COS:[/b] Bẫy đã được thiết lập tại %s. Tổ chức sẽ chuyển 170$ vào lượt kế tiếp.[/color]" % target_label)
+		else:
+			full.append("[color=#f0c674][b]Nhiệm vụ COS — %s:[/b] Đến ô %s và thực hiện hành động 'Thiết lập bẫy'.[/color]" % [trap.get("title", "Thiết lập bẫy"), target_label])
+		full.append("")
+
 	# Thông tin Ô sự kiện đặc biệt nếu đang đứng tại ô đặc biệt hoặc ô có huy hiệu
 	if board != null and board.in_bounds(pinned_coord) and pinned_coord == viewer.coord:
 		var pin_tile := board.tile_at(pinned_coord)

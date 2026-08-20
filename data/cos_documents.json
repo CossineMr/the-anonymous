@@ -156,5 +156,78 @@
       "title": "Trạm Tiếp Tế",
       "template": "Trạm Tiếp Tế tại ô {coord} đang hoạt động và tồn tại suốt ván. Mỗi người chơi chỉ được nhận quyền lợi một lần: hồi phục 1 trái tim; hoặc đưa cả Đói và Khát về 0 rồi nhận miễn phí tối đa 10 món đồ ăn và/hoặc thức uống. Hai quyền lợi không thể nhận đồng thời."
     }
+  ],
+  "trap_campaigns": [
+    {
+      "id": "trap_robbery",
+      "code": "TRP01",
+      "title": "Bẫy cướp tiền",
+      "mission_text": "Đến đúng tọa độ đã chọn trong nhiệm vụ Phá hoại thông tin và thiết lập một toán cướp tại đó.",
+      "event_card": {
+        "title": "BẠN ĐANG BỊ MỘT TOÁN CƯỚP LAO VÀO!",
+        "body": "Bạn cố gắng chống trả nhưng chúng di chuyển rất nhanh. Một tên cướp chạy xe ngang qua, bất ngờ giật mất chiếc ví của bạn rồi nhanh chóng bỏ chạy. Bạn không thể ngăn chúng lại và đã bị mất một khoản tiền khá lớn. Bạn đã mất 50% số tiền hiện có của mình."
+      },
+      "effects": [
+        {"type": "modify_money_percent", "percent": -50.0}
+      ]
+    },
+    {
+      "id": "trap_reputation",
+      "code": "TRP02",
+      "title": "Bẫy làm giảm Uy tín công dân",
+      "mission_text": "Đến đúng tọa độ đã chọn trong nhiệm vụ Phá hoại thông tin và thiết lập một tình huống khiến mục tiêu bị người dân hiểu lầm.",
+      "event_card": {
+        "title": "BẠN VỪA BỊ HIỂU LẦM!",
+        "body": "Khi đang ở khu vực này, một số người dân xung quanh bất ngờ nhận nhầm bạn là người có liên quan đến một vụ việc đáng ngờ vừa xảy ra. Dù bạn cố gắng giải thích, những người xung quanh vẫn tỏ ra dè dặt và tránh xa bạn. Tin đồn nhanh chóng lan truyền khiến hình ảnh của bạn bị ảnh hưởng nghiêm trọng. Bạn bị giảm 20 Uy tín công dân."
+      },
+      "effects": [
+        {"type": "modify_reputation", "amount": -20}
+      ]
+    },
+    {
+      "id": "trap_vitals",
+      "code": "TRP03",
+      "title": "Bẫy làm tăng Đói/Khát",
+      "mission_text": "Đến đúng tọa độ đã chọn trong nhiệm vụ Phá hoại thông tin và thiết lập một sự cố làm mục tiêu kiệt sức.",
+      "event_card": {
+        "title": "BẠN VỪA GẶP MỘT TÌNH HUỐNG BẤT NGỜ!",
+        "body": "Trên đường di chuyển, bạn bất ngờ bị mắc kẹt tại khu vực này trong một khoảng thời gian dài. Xung quanh không có nơi nào để nghỉ ngơi hay tìm thức ăn, nước uống. Cơ thể bạn dần trở nên mệt mỏi và khó chịu vì phải chờ đợi quá lâu. Bạn bị tăng 20 Đói và 15 Khát."
+      },
+      "effects": [
+        {"type": "modify_hunger", "amount": 20},
+        {"type": "modify_thirst", "amount": 15}
+      ]
+    },
+    {
+      "id": "trap_heart",
+      "code": "TRP04",
+      "title": "Bẫy gây mất Trái tim",
+      "mission_text": "Đến đúng tọa độ đã chọn trong nhiệm vụ Phá hoại thông tin và thiết lập một tai nạn nguy hiểm tại đó.",
+      "event_card": {
+        "title": "BẠN VỪA GẶP MỘT TAI NẠN NGHIÊM TRỌNG!",
+        "body": "Khi đang di chuyển qua khu vực này, một vật thể bất ngờ đổ xuống ngay trước mặt khiến bạn không kịp tránh. Bạn bị va đập mạnh và ngã xuống đường. Sau một lúc, bạn mới có thể tỉnh dậy, nhưng vết thương khiến bạn mất đi một phần sức khỏe. Bạn đã mất 1 Trái tim."
+      },
+      "effects": [
+        {"type": "modify_life", "amount": -100}
+      ]
+    },
+    {
+      "id": "trap_adverse_status",
+      "code": "TRP05",
+      "title": "Bẫy gây trạng thái bất lợi",
+      "mission_text": "Đến đúng tọa độ đã chọn trong nhiệm vụ Phá hoại thông tin và thiết lập một vụ tấn công bất ngờ tại đó.",
+      "event_card": {
+        "title": "BẠN VỪA BỊ TẤN CÔNG!",
+        "body": "Bạn đang trên đường di chuyển thì bất ngờ bị một nhóm người hung hãn chặn lại. Chúng lao vào tấn công bạn mà không rõ lý do. Sau cuộc ẩu đả, bạn bị thương và gặp khó khăn khi tiếp tục hành trình. Bạn đã nhận một trạng thái bất lợi."
+      },
+      "effects": [
+        {
+          "type": "cos_random_adverse",
+          "status_ids": ["tray_xuoc", "bam_tim", "chong_mat", "gay_tay", "gay_xuong_suon", "gay_chan"],
+          "include_stun": true,
+          "stun_duration": 2
+        }
+      ]
+    }
   ]
 }

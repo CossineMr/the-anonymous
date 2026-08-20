@@ -170,6 +170,15 @@ static func check_mission_act(actor: Player, mission_id: String, act: String) ->
 			if mission.status != Mission.Status.AVAILABLE:
 				return {"ok": false, "reason": "Nhiệm vụ này không còn chờ bạn nhận nữa."}
 		TurnOrderKinds.MISSION_CLAIM:
+			if mission.source == "cos_propaganda" \
+					and actor.has_flag(CosRecruitment.FLAG_PROPAGANDA_REWARD_PENDING):
+				return {"ok": false, "reason": "Bạn chỉ có thể tự nhận 100$ từ lượt sau, cùng lúc nhiệm vụ tiếp theo được giao."}
+			if mission.source == "cos_sabotage" \
+					and actor.has_flag(CosRecruitment.FLAG_SABOTAGE_REWARD_PENDING):
+				return {"ok": false, "reason": "Bạn chỉ có thể tự nhận 150$ từ lượt sau, cùng lúc nhiệm vụ tiếp theo được giao."}
+			if mission.source == "cos_trap" \
+					and actor.has_flag(CosRecruitment.FLAG_TRAP_REWARD_PENDING):
+				return {"ok": false, "reason": "Bạn chỉ có thể tự nhận 170$ từ lượt sau."}
 			if mission.status == Mission.Status.CLAIMED:
 				return {"ok": false, "reason": "Phần thưởng của nhiệm vụ này bạn đã nhận rồi."}
 			if mission.status != Mission.Status.COMPLETED:

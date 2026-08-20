@@ -12,6 +12,7 @@ const SupplyStationModule = preload("res://scripts/modules/supply_station.gd")
 const DATA_PATH := "res://data/road_events.json"
 const ACTION_PREFIX := "road_event::"
 const QUICK_FIRST_AID_ACTION := "quick_first_aid"
+const COS_TRAP_ACK_ACTION := "cos_trap_ack"
 
 const STATUS_TRIGGERED := "TRIGGERED"
 const STATUS_WAITING := "WAITING_FOR_PLAYER_ACTION"
@@ -243,6 +244,17 @@ func pending_page(actor: Player) -> Dictionary:
 			"typing": true,
 			"choices": pending.get("choices", []),
 		}
+	if pending.get("event_id", "") == "cos_trap":
+		return {
+			"title": pending.get("title", "BIẾN CỐ BẤT NGỜ"),
+			"body": pending.get("body", ""),
+			"typing": true,
+			"choices": [{
+				"id": COS_TRAP_ACK_ACTION,
+				"label": "Tiếp tục",
+				"desc": "Xác nhận hậu quả và kết thúc biến cố.",
+			}],
+		}
 	var definition := event_definition(pending.get("event_id", ""))
 	var selected_case := _case_by_id(definition, pending.get("case_id", ""))
 	if selected_case.is_empty():
@@ -338,6 +350,101 @@ func _trigger_cos_rumor(actor: Player, tile: Tile, rumor: Dictionary, rng: Rando
 	}
 
 
+func _trigger_cos_trap(actor: Player, tile: Tile, trap: Dictionary,
+		round_number: int, match_seed: int) -> Dictionary:
+	var event_card: Dictionary = trap.get("event_card", {})
+	var title: String = event_card.get("title", "BIẾN CỐ BẤT NGỜ")
+	var body: String = event_card.get("body", "")
+	var effect_text := _apply_cos_trap_effects(
+		actor,
+		trap.get("effects", []),
+		round_number,
+		match_seed,
+		trap.get("trap_id", ""),
+		tile.coord,
+	)
+	if not effect_text.is_empty():
+		body += "\n\n[color=#e0a85c]%s[/color]" % effect_text
+
+	actor.pending_road_event = {
+		"event_id": "cos_trap",
+		"case_id": trap.get("trap_id", ""),
+		"tile": tile.coord,
+		"title": title,
+		"body": body,
+		"effect_text": effect_text,
+		"triggered_turn": round_number,
+	}
+	return {
+		"ok": true,
+		"event_id": "cos_trap",
+		"tile": tile.coord,
+		"text": title,
+		"stop_travel": true,
+		"planter_id": trap.get("planter_id", ""),
+		"place_name": trap.get("place_name", tile.display_name),
+		"trap_title": CosRecruitment.find_trap_campaign(
+			trap.get("trap_id", "")).get("title", "cái bẫy"),
+	}
+
+
+func _apply_cos_trap_effects(actor: Player, effects: Array, round_number: int,
+		match_seed: int, trap_id: String, coord: Vector2i) -> String:
+	var details: PackedStringArray = []
+	for effect: Dictionary in effects:
+		match String(effect.get("type", "")):
+			"modify_money_percent":
+				var before := actor.money
+				var percent := float(effect.get("percent", 0.0))
+				var magnitude := int(floor(float(before) * absf(percent) / 100.0))
+				var delta := -magnitude if percent < 0.0 else magnitude
+				actor.earn(delta)
+				details.append("Bạn mất %d $, còn lại %d $." % [before - actor.money, actor.money])
+			"modify_reputation":
+				var amount := int(effect.get("amount", 0))
+				actor.change_reputation(amount)
+				details.append("Uy tín công dân thay đổi %+d điểm." % amount)
+			"modify_hunger":
+				var amount := int(effect.get("amount", 0))
+				actor.set_hunger(actor.hunger + amount)
+				details.append("Đói tăng %d điểm." % amount)
+			"modify_thirst":
+				var amount := int(effect.get("amount", 0))
+				actor.set_thirst(actor.thirst + amount)
+				details.append("Khát tăng %d điểm." % amount)
+			"modify_life":
+				var amount := int(effect.get("amount", 0))
+				var lost := actor.lose_life(-amount) if amount < 0 else 0
+				details.append("Bạn mất %d Trái tim." % int(ceil(float(lost) / float(Player.HEART))))
+			"cos_random_adverse":
+				var options: Array[String] = []
+				for raw_id: Variant in effect.get("status_ids", []):
+					var status_id := String(raw_id)
+					if Statuses.exists(status_id) and not actor.has_status(status_id):
+						options.append(status_id)
+				if effect.get("include_stun", false):
+					options.append("__cos_stun__")
+				if options.is_empty():
+					continue
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash("%d:cos-trap:%d:%s:%s:%d:%d" % [
+					match_seed, round_number, actor.id, trap_id, coord.x, coord.y])
+				var picked := options[rng.randi_range(0, options.size() - 1)]
+				if picked == "__cos_stun__":
+					var duration := maxi(int(effect.get("stun_duration", 2)), 1)
+					add_temporary_effect(actor, {
+						"effect": "stun",
+						"duration": duration,
+					}, round_number, "cos_trap")
+					details.append("Bạn bị Choáng trong %d lượt." % duration)
+				else:
+					actor.add_status(picked)
+					details.append("Bạn nhận trạng thái %s." % Statuses.name_of(picked))
+			_:
+				push_warning("Hiệu ứng bẫy COS chưa được hỗ trợ: %s" % effect.get("type", ""))
+	return " ".join(details)
+
+
 ## Roll theo thứ tự các ô thật sự đã đi vào. Một nước đi chỉ mở tối đa một biến
 ## cố để không chồng nhiều modal. Tình huống có `stop_travel` được mở ngay và
 ## cắt đường. Tình huống thường chỉ mở nếu nó nằm ở ô cuối; đi ngang qua thì lưu
@@ -353,6 +460,14 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 		var tile := board.tile_at(at)
 		if tile == null:
 			continue
+		# Bẫy COS phải nổ ngay khi đi vào, kể cả ô chỉ nằm giữa lộ trình. Xóa khỏi
+		# ô trước khi mở thẻ để không máy nào có thể kích hoạt lần thứ hai.
+		for event_index in range(tile.events.size() - 1, -1, -1):
+			var trap: Dictionary = tile.events[event_index]
+			if trap.get("kind", "") == "cos_trap" \
+					and trap.get("planter_id", "") != actor.id:
+				tile.events.remove_at(event_index)
+				return _trigger_cos_trap(actor, tile, trap, round_number, match_seed)
 		for ev: Dictionary in tile.events:
 			if ev.get("kind", "") == "cos_rumor" and ev.get("planter_id", "") != actor.id:
 				if at == entered[-1] or bool(ev.get("stop_travel", false)):
@@ -530,6 +645,9 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 			if choice.get("id", "") == action_id:
 				return {"ok": true, "reason": ""}
 		return {"ok": false, "reason": "Lựa chọn không hợp lệ."}
+	if actor.pending_road_event.get("event_id", "") == "cos_trap":
+		return {"ok": true, "reason": ""} if action_id == COS_TRAP_ACK_ACTION \
+			else {"ok": false, "reason": "Lựa chọn không hợp lệ."}
 	if action_id == QUICK_FIRST_AID_ACTION:
 		if can_use_quick_first_aid(actor):
 			return {"ok": true, "reason": ""}
@@ -560,6 +678,8 @@ func fallback_action(actor: Player) -> String:
 	if actor.pending_road_event.get("event_id", "") == "cos_rumor":
 		var choices: Array = actor.pending_road_event.get("choices", [])
 		return choices[0].get("id", "") if not choices.is_empty() else ""
+	if actor.pending_road_event.get("event_id", "") == "cos_trap":
+		return encode_action(COS_TRAP_ACK_ACTION)
 	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
 	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
 	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
@@ -705,6 +825,19 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 			"resolved": true,
 			"planter_id": planter_id,
 			"place_name": place_name,
+		}
+
+	if event_id == "cos_trap":
+		var effect_text: String = pending.get("effect_text", "")
+		actor.pending_road_event = {}
+		return {
+			"player": actor.id,
+			"kind": "road_event_action",
+			"ok": true,
+			"event_id": event_id,
+			"action": action_id,
+			"text": effect_text if not effect_text.is_empty() else "Bạn đã vượt qua biến cố.",
+			"resolved": true,
 		}
 
 	if action_id == QUICK_FIRST_AID_ACTION:

@@ -542,7 +542,28 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 
 		Inbox.STATE_DONE:
 			var mission := Inbox.mission_of(player, letter)
-			if mission != null and mission.status == Mission.Status.CLAIMED:
+			if mission != null and mission.source == "cos_propaganda" \
+					and player.has_flag(CosRecruitment.FLAG_PROPAGANDA_REWARD_PENDING):
+				var propaganda_waiting_btn := Button.new()
+				propaganda_waiting_btn.text = tr("Có thể tự nhận 100$ từ lượt sau")
+				propaganda_waiting_btn.disabled = true
+				propaganda_waiting_btn.add_theme_color_override("font_disabled_color", MUTED)
+				buttons.append(propaganda_waiting_btn)
+			elif mission != null and mission.source == "cos_sabotage" \
+					and player.has_flag(CosRecruitment.FLAG_SABOTAGE_REWARD_PENDING):
+				var sabotage_waiting_btn := Button.new()
+				sabotage_waiting_btn.text = tr("Có thể tự nhận 150$ từ lượt sau")
+				sabotage_waiting_btn.disabled = true
+				sabotage_waiting_btn.add_theme_color_override("font_disabled_color", MUTED)
+				buttons.append(sabotage_waiting_btn)
+			elif mission != null and mission.source == "cos_trap" \
+					and player.has_flag(CosRecruitment.FLAG_TRAP_REWARD_PENDING):
+				var trap_waiting_btn := Button.new()
+				trap_waiting_btn.text = tr("Có thể tự nhận 170$ từ lượt sau")
+				trap_waiting_btn.disabled = true
+				trap_waiting_btn.add_theme_color_override("font_disabled_color", MUTED)
+				buttons.append(trap_waiting_btn)
+			elif mission != null and mission.status == Mission.Status.CLAIMED:
 				var reward_str := Inbox.reward_text(player, letter)
 				var claimed_btn := Button.new()
 				claimed_btn.text = tr("Đã nhận thưởng") if reward_str.is_empty() else tr("Đã nhận thưởng · %s") % reward_str
@@ -567,7 +588,7 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 		var sab_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
 		if sab_coord != null:
 			var btn := Button.new()
-			btn.text = tr("Mở BUBBLE để đăng bài ẩn danh (+150 $)")
+			btn.text = tr("Mở BUBBLE để đăng bài ẩn danh (mở thưởng 150$ ở lượt sau)")
 			btn.add_theme_font_size_override("font_size", 12)
 			btn.add_theme_color_override("font_color", ACCENT)
 			btn.pressed.connect(func() -> void:
@@ -927,7 +948,7 @@ func _build_cos_sabotage_card() -> Control:
 		pub_btn.add_theme_color_override("font_color", Color("#ffffff"))
 		pub_btn.pressed.connect(func() -> void:
 			if Game != null:
-				var res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order))
+				var res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order), Game.round_number)
 				if res.get("ok", false):
 					Game._feed_serial += 1
 					call_deferred("_build")
@@ -936,4 +957,3 @@ func _build_cos_sabotage_card() -> Control:
 
 	card.add_child(col)
 	return card
-

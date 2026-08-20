@@ -2840,11 +2840,12 @@ func _rebuild_actions() -> void:
 			var act_id: String = act.get("id", "")
 			var act_name: String = act.get("label", act.get("name", "Hành động"))
 			var act_desc: String = act.get("desc", "")
+			var is_cos_action := act_id == "cos_spread" or act_id == "cos_set_trap"
 			var act_btn := ActionButton.make(
-				"shield" if act_id == "cos_spread" else "action",
+				"shield" if is_cos_action else "action",
 				act_name,
 				act_desc,
-				Color("#d59a55") if act_id == "cos_spread" else ActionButton.CONFIRM
+				Color("#d59a55") if is_cos_action else ActionButton.CONFIRM
 			)
 			act_btn.pressed.connect(func() -> void:
 				_board_view.show_path([])
@@ -3111,9 +3112,9 @@ func _rebuild_actions() -> void:
 			)
 			column.add_child(sab_btn)
 		else:
-			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s (+150 $)." % Board.coord_label(_pinned), Color("#d59a55"))
+			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s; thưởng 150$ được mở ở lượt sau." % Board.coord_label(_pinned), Color("#d59a55"))
 			pub_btn.pressed.connect(func() -> void:
-				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order))
+				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order), Game.round_number)
 				if pub_res.get("ok", false):
 					Game._feed_serial += 1
 					_notice = pub_res.get("text", "")
@@ -3174,9 +3175,9 @@ func _add_tile_flag_picker() -> void:
 			)
 			column.add_child(sab_btn)
 		else:
-			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s (+150 $)." % Board.coord_label(_flag_picker_at), Color("#d59a55"))
+			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s; thưởng 150$ được mở ở lượt sau." % Board.coord_label(_flag_picker_at), Color("#d59a55"))
 			pub_btn.pressed.connect(func() -> void:
-				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order))
+				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order), Game.round_number)
 				if pub_res.get("ok", false):
 					Game._feed_serial += 1
 					_notice = pub_res.get("text", "")

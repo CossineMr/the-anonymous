@@ -98,14 +98,29 @@ func _test_auto_transition_from_mission_1() -> void:
 	var spread_res := CosRecruitment.execute_spread(actor, tile, 1, board, rng, "15/08", "08:30")
 
 	_assert(spread_res.get("ok", false), "Phát tán phải thành công")
-	_assert(actor.money == initial_money + 100, "Người chơi nhận 100$ thưởng từ nhiệm vụ 1")
+	_assert(actor.money == initial_money, "Nhiệm vụ 1 không được tự động trả 100$")
+	var propaganda_mission: Mission = start_prop["mission"]
+	_assert(propaganda_mission.status == Mission.Status.COMPLETED and not propaganda_mission.rewarded,
+		"Nhiệm vụ 1 phải chờ người chơi tự nhận thưởng")
+	_assert(not Missions.claim(actor, propaganda_mission.id).get("ok", true),
+		"Không được nhận 100$ ngay trong lượt hoàn thành nhiệm vụ 1")
+	_assert(actor.mail.size() == 1 and CosRecruitment.active_sabotage_mission(actor) == null,
+		"Không được giao nhiệm vụ 2 ngay trong lượt hoàn thành nhiệm vụ 1")
 
-	# Kiểm tra tự động chuyển tiếp sang Nhiệm vụ 2 (Phá hoại thông tin)
-	_assert(actor.mail.size() == 2, "Người chơi phải nhận ngay thư thứ 2 từ tổ chức COS trong Inbox")
+	# Sang lượt kế tiếp mới đồng thời mở thưởng nhiệm vụ 1 và giao nhiệm vụ 2.
+	var unlocked := CosRecruitment.unlock_propaganda_reward(actor, 2)
+	_assert(unlocked.get("ok", false), "Lượt kế tiếp phải mở thưởng nhiệm vụ 1")
+	var sabotage_res := CosRecruitment.start_sabotage_mission(actor, 2, rng, "16/08", "08:00")
+	var propaganda_claim := Missions.claim(actor, propaganda_mission.id)
+	_assert(propaganda_claim.get("ok", false) and actor.money == initial_money + 100,
+		"Người chơi tự nhận phải được đúng 100$ thưởng nhiệm vụ 1")
+
+	# Kiểm tra chuyển tiếp sang Nhiệm vụ 2 (Phá hoại thông tin) ở lượt n+1.
+	_assert(actor.mail.size() == 2, "Lượt n+1 phải nhận thư thứ 2 từ tổ chức COS trong Inbox")
 	_assert(actor.has_flag(CosRecruitment.FLAG_SABOTAGE_ACTIVE), "Cờ FLAG_COS_SABOTAGE_ACTIVE phải được bật")
 	_assert(actor.has_flag(CosRecruitment.FLAG_SABOTAGE_STEP_COORD), "Cờ FLAG_COS_SABOTAGE_STEP_COORD phải được bật")
 
-	var sabotage_mission := CosRecruitment.active_sabotage_mission(actor)
+	var sabotage_mission: Mission = sabotage_res.get("mission", null)
 	_assert(sabotage_mission != null, "Phải có nhiệm vụ phá hoại thông tin active trên bảng nhiệm vụ")
 	_assert(sabotage_mission.reward.get("money", 0) == 150, "Phần thưởng nhiệm vụ 2 phải là 150$")
 	_assert(sabotage_mission.duration == 3, "Thời hạn nhiệm vụ 2 phải là 3 lượt")
@@ -166,6 +181,22 @@ func _test_coord_selection() -> void:
 	_assert(actor.has_flag(CosRecruitment.FLAG_SABOTAGE_STEP_POST), "Cờ FLAG_COS_SABOTAGE_STEP_POST phải được bật")
 	_assert(mission.description.contains("Bubble"), "Mô tả nhiệm vụ phải chuyển sang yêu cầu đăng lên Bubble")
 
+	# Cấu hình biến cố tiềm năng và trạng thái môi trường ẩn không phải một sự
+	# kiện đang tồn tại. Đây là trường hợp ô Đường phố nhìn bình thường trong game.
+	var ordinary_tile := board.tile_at(empty_coord)
+	ordinary_tile.road_event_configs.append({"event_id": "test_hidden_config", "probability": 1.0})
+	ordinary_tile.states.append("test_hidden_state")
+	var configured_res := CosRecruitment.validate_sabotage_tile(actor, board, empty_coord)
+	_assert(configured_res.get("ok", false),
+		"Ô đã khám phá chỉ có cấu hình biến cố/trạng thái ẩn vẫn phải hợp lệ")
+	ordinary_tile.events.append({"kind": "test_active_event"})
+	var active_event_res := CosRecruitment.validate_sabotage_tile(actor, board, empty_coord)
+	_assert(not active_event_res.get("ok", true),
+		"Ô có sự kiện thực sự trong tile.events vẫn phải bị từ chối")
+	ordinary_tile.events.clear()
+	ordinary_tile.road_event_configs.clear()
+	ordinary_tile.states.clear()
+
 	# 5. Kiểm tra nội dung bài đăng được chuẩn bị
 	var post_text := CosRecruitment.get_sabotage_post_text(actor, board)
 	_assert(not post_text.is_empty(), "Nội dung bài đăng không được rỗng")
@@ -205,7 +236,9 @@ func _test_anonymous_bubble_publish() -> void:
 	var pub_res := CosRecruitment.execute_sabotage_publish(actor, board, world, feed, 101, "08:45")
 
 	_assert(pub_res.get("ok", false), "Đăng bài ẩn danh lên Bubble phải thành công")
-	_assert(actor.money == initial_money + 150, "Người chơi phải nhận đủ 150$ thưởng sau khi hoàn thành nhiệm vụ 2")
+	_assert(actor.money == initial_money, "Không được trả 150$ ngay trong lượt hoàn thành nhiệm vụ 2")
+	_assert(actor.has_flag(CosRecruitment.FLAG_SABOTAGE_REWARD_PENDING),
+		"Nhiệm vụ 2 hoàn thành phải chờ trả thưởng đến lượt giao nhiệm vụ 3")
 	_assert(actor.has_flag(CosRecruitment.FLAG_SABOTAGE_DONE), "Cờ FLAG_COS_SABOTAGE_DONE phải được bật")
 	_assert(not actor.has_flag(CosRecruitment.FLAG_SABOTAGE_ACTIVE), "Cờ FLAG_COS_SABOTAGE_ACTIVE phải được tắt")
 
@@ -222,7 +255,10 @@ func _test_anonymous_bubble_publish() -> void:
 	var mission := Missions.find(actor, "cos_mission_sabotage_" + pub_res.get("post", {}).get("id", ""))
 	for m: Mission in actor.missions:
 		if m.source == "cos_sabotage":
-			_assert(m.status == Mission.Status.COMPLETED or m.status == Mission.Status.CLAIMED, "Nhiệm vụ 2 phải ở trạng thái hoàn thành")
+			_assert(m.status == Mission.Status.COMPLETED and not m.rewarded,
+				"Nhiệm vụ 2 phải hoàn thành nhưng chưa nhận thưởng trong lượt đăng bài")
+			_assert(not Missions.claim(actor, m.id).get("ok", false),
+				"Không được nhận 150$ trước lượt giao nhiệm vụ 3")
 
 
 func _test_recruitment_restrictions_continue() -> void:

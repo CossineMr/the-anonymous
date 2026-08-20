@@ -11,6 +11,7 @@ const SupplyStationModule = preload("res://scripts/modules/supply_station.gd")
 ## gồm:
 ##   1. Nhóm nhiệm vụ Tuyên truyền (Propaganda)
 ##   2. Nhóm nhiệm vụ Phá hoại thông tin (Information Sabotage)
+##   3. Nhóm nhiệm vụ Thiết lập bẫy (Trap Setup)
 
 const DATA_PATH := "res://data/cos_documents.json"
 const PROPAGANDA_REWARD := 100
@@ -19,14 +20,32 @@ const PROPAGANDA_DURATION := 3
 const SABOTAGE_REWARD := 150
 const SABOTAGE_DURATION := 3
 
+const TRAP_REWARD := 170
+const TRAP_DURATION := 2
+
 const FLAG_RECRUITING := "FLAG_COS_RECRUITING"
 const FLAG_PROPAGANDA_ACTIVE := "FLAG_COS_PROPAGANDA_ACTIVE"
 const FLAG_PROPAGANDA_DONE := "FLAG_COS_PROPAGANDA_DONE"
+const FLAG_PROPAGANDA_REWARD_PENDING := "FLAG_COS_PROPAGANDA_REWARD_PENDING"
 
+const FLAG_SABOTAGE_PENDING := "FLAG_COS_SABOTAGE_PENDING"
 const FLAG_SABOTAGE_ACTIVE := "FLAG_COS_SABOTAGE_ACTIVE"
 const FLAG_SABOTAGE_DONE := "FLAG_COS_SABOTAGE_DONE"
 const FLAG_SABOTAGE_STEP_COORD := "FLAG_COS_SABOTAGE_STEP_COORD"
 const FLAG_SABOTAGE_STEP_POST := "FLAG_COS_SABOTAGE_STEP_POST"
+const FLAG_SABOTAGE_REWARD_PENDING := "FLAG_COS_SABOTAGE_REWARD_PENDING"
+
+const FLAG_TRAP_PENDING := "FLAG_COS_TRAP_PENDING"
+const FLAG_TRAP_ACTIVE := "FLAG_COS_TRAP_ACTIVE"
+const FLAG_TRAP_PLACED := "FLAG_COS_TRAP_PLACED"
+const FLAG_TRAP_REWARD_PENDING := "FLAG_COS_TRAP_REWARD_PENDING"
+const FLAG_TRAP_DONE := "FLAG_COS_TRAP_DONE"
+const FLAG_LOYALTY_PENDING := "FLAG_COS_LOYALTY_PENDING"
+
+const TRAP_DELIVERY_ROUND_PREFIX := "cos_trap_delivery_round_"
+const TRAP_REWARD_ROUND_PREFIX := "cos_trap_reward_round_"
+const TRAP_ID_PREFIX := "cos_trap_id_"
+const SABOTAGE_DELIVERY_ROUND_PREFIX := "cos_sabotage_delivery_round_"
 
 static var _data: Dictionary = {}
 
@@ -132,12 +151,12 @@ static func start_propaganda_mission(actor: Player, board: Board, round_number: 
 		"from": "Tổ chức ẩn danh",
 		"subject": "Tài liệu mật — %s" % code,
 		"body": letter_body,
-		"state": Inbox.STATE_CLAIMED,
+		"state": Inbox.STATE_ACCEPTED,
 		"round": round_number,
 		"date": date_text,
 		"time": time_text,
 		"read": false,
-		"mission": "",
+		"mission": "cos_mission_%s" % campaign_id,
 		"reward": {},
 		"flag": FLAG_PROPAGANDA_ACTIVE,
 		"accept_label": "",
@@ -187,7 +206,9 @@ static func start_propaganda_mission(actor: Player, board: Board, round_number: 
 static func is_in_recruitment(actor: Player) -> bool:
 	if actor == null:
 		return false
-	if actor.has_flag(FLAG_RECRUITING) or actor.has_flag(FLAG_PROPAGANDA_ACTIVE) or actor.has_flag(FLAG_SABOTAGE_ACTIVE):
+	if actor.has_flag(FLAG_RECRUITING) or actor.has_flag(FLAG_PROPAGANDA_ACTIVE) \
+			or actor.has_flag(FLAG_SABOTAGE_ACTIVE) or actor.has_flag(FLAG_TRAP_ACTIVE) \
+			or actor.has_flag(FLAG_TRAP_REWARD_PENDING):
 		return true
 	for m: Mission in actor.missions:
 		if m.source.begins_with("cos_") and m.status == Mission.Status.ACTIVE:
@@ -219,11 +240,11 @@ static func active_propaganda_mission(actor: Player) -> Mission:
 
 
 ## Thực hiện phát tán thông tin:
-## Đặt thẻ sự kiện tin đồn lên ô, hoàn thành nhiệm vụ và thưởng 100$.
-## Ngay sau khi hoàn thành, tự động kích hoạt Nhiệm vụ 2 (Phá hoại thông tin).
+## Đặt thẻ sự kiện tin đồn lên ô và hoàn thành nhiệm vụ 1. Thưởng 100$ cùng thư
+## nhiệm vụ 2 chỉ được mở/gửi khi lượt kế tiếp bắt đầu.
 static func execute_spread(actor: Player, tile: Tile, round_number: int,
-		_board: Board = null, rng: RandomNumberGenerator = null,
-		date_text: String = "15/08", time_text: String = "08:00") -> Dictionary:
+		_board: Board = null, _rng: RandomNumberGenerator = null,
+		_date_text: String = "15/08", _time_text: String = "08:00") -> Dictionary:
 	if actor == null or tile == null:
 		return {"ok": false, "reason": "Không thể phát tán thông tin."}
 	var mission := active_propaganda_mission(actor)
@@ -246,10 +267,15 @@ static func execute_spread(actor: Player, tile: Tile, round_number: int,
 	}
 	tile.events.append(rumor_event)
 
-	# Hoàn thành nhiệm vụ 1 & nhận thưởng
+	# Hoàn thành nhiệm vụ 1 nhưng không tự trả thưởng. FLOW và Bảng nhiệm vụ cùng
+	# chuyển sang trạng thái chờ để người chơi tự nhận 100$.
 	Missions.record(actor, "cos_spread", 1)
 	Missions.settle(actor)
-	actor.earn(PROPAGANDA_REWARD)
+	actor.add_flag(FLAG_PROPAGANDA_REWARD_PENDING)
+	queue_sabotage_delivery(actor, round_number + 1)
+	mission.description = "Nhiệm vụ đã hoàn thành. Bạn có thể tự nhận 100$ từ lượt kế tiếp, cùng lúc thư nhiệm vụ 2 được gửi."
+	mission.seen = false
+	Inbox.sync(actor)
 
 	# Gỡ cờ mục tiêu cũ
 	var flag_target := "cos_target_%d_%d" % [tile.coord.x, tile.coord.y]
@@ -257,17 +283,46 @@ static func execute_spread(actor: Player, tile: Tile, round_number: int,
 	actor.remove_flag(FLAG_PROPAGANDA_ACTIVE)
 	actor.add_flag(FLAG_PROPAGANDA_DONE)
 
-	# Kích hoạt ngay lập tức Nhiệm vụ 2: Phá hoại thông tin
-	var next_rng := rng if rng != null else RandomNumberGenerator.new()
-	var sabotage_res := start_sabotage_mission(actor, round_number, next_rng, date_text, time_text)
-
 	return {
 		"ok": true,
-		"text": "Bạn đã phát tán thành công tài liệu mật tại %s và nhận được %d $. Tổ chức vừa gửi nhiệm vụ tiếp theo vào Inbox!" % [tile.display_name, PROPAGANDA_REWARD],
-		"reward": PROPAGANDA_REWARD,
+		"text": "Bạn đã phát tán thành công tài liệu mật tại %s. Từ lượt sau, bạn có thể tự nhận %d $ và sẽ nhận thư nhiệm vụ tiếp theo." % [tile.display_name, PROPAGANDA_REWARD],
+		"reward_due": PROPAGANDA_REWARD,
 		"campaign": campaign,
-		"next_mission": sabotage_res,
+		"next_mission_due_round": round_number + 1,
 	}
+
+
+static func queue_sabotage_delivery(actor: Player, due_round: int) -> void:
+	if actor == null:
+		return
+	_clear_flags_with_prefix(actor, SABOTAGE_DELIVERY_ROUND_PREFIX)
+	actor.add_flag(FLAG_SABOTAGE_PENDING)
+	actor.add_flag("%s%d" % [SABOTAGE_DELIVERY_ROUND_PREFIX, maxi(due_round, 1)])
+
+
+static func sabotage_delivery_due(actor: Player, round_number: int) -> bool:
+	return actor != null and actor.has_flag(FLAG_SABOTAGE_PENDING) \
+		and _round_flag(actor, SABOTAGE_DELIVERY_ROUND_PREFIX) <= round_number
+
+
+## Mở khóa 100$ của nhiệm vụ 1 đúng lượt thư nhiệm vụ 2 được giao. Không cộng
+## tiền tự động; người chơi phải tự nhận trong FLOW hoặc Bảng nhiệm vụ.
+static func unlock_propaganda_reward(actor: Player, round_number: int) -> Dictionary:
+	if actor == null or not actor.has_flag(FLAG_PROPAGANDA_REWARD_PENDING) \
+			or not sabotage_delivery_due(actor, round_number):
+		return {}
+	var mission: Mission = null
+	for candidate: Mission in actor.missions:
+		if candidate.source == "cos_propaganda" and candidate.status == Mission.Status.COMPLETED:
+			mission = candidate
+			break
+	if mission == null:
+		return {"ok": false, "reason": "Không tìm thấy nhiệm vụ tuyên truyền đang chờ mở thưởng."}
+	actor.remove_flag(FLAG_PROPAGANDA_REWARD_PENDING)
+	mission.description = "Nhiệm vụ đã hoàn thành. Khoản 100$ đã sẵn sàng; hãy tự nhấn Nhận thưởng trong FLOW hoặc Bảng nhiệm vụ."
+	mission.seen = false
+	Inbox.sync(actor)
+	return {"ok": true, "reward": PROPAGANDA_REWARD}
 
 
 # ==============================================================================
@@ -332,12 +387,12 @@ static func start_sabotage_mission(actor: Player, round_number: int,
 		"from": "Tổ chức ẩn danh",
 		"subject": "Nhiệm vụ 2: Phá hoại thông tin — %s" % code,
 		"body": letter_body,
-		"state": Inbox.STATE_CLAIMED,
+		"state": Inbox.STATE_ACCEPTED,
 		"round": round_number,
 		"date": date_text,
 		"time": time_text,
 		"read": false,
-		"mission": "",
+		"mission": "cos_mission_sabotage_%s" % campaign_id,
 		"reward": {},
 		"flag": FLAG_SABOTAGE_ACTIVE,
 		"accept_label": "",
@@ -354,6 +409,8 @@ static func start_sabotage_mission(actor: Player, round_number: int,
 
 	# Gắn cờ và metadata
 	actor.add_flag(FLAG_RECRUITING)
+	actor.remove_flag(FLAG_SABOTAGE_PENDING)
+	_clear_flags_with_prefix(actor, SABOTAGE_DELIVERY_ROUND_PREFIX)
 	actor.add_flag(FLAG_SABOTAGE_ACTIVE)
 	actor.add_flag(FLAG_SABOTAGE_STEP_COORD)
 	actor.flags.append("cos_sabotage_id_%s" % campaign_id)
@@ -410,9 +467,13 @@ static func selected_sabotage_coord(actor: Player) -> Variant:
 ## 1. ĐÃ ĐƯỢC NGƯỜI CHƠI KHÁM PHÁ TRƯỚC ĐÓ (actor.has_discovered(coord))
 ## 2. TRƯỚC ĐÓ KHÔNG CHỨA SỰ KIỆN VÀ CÔNG TRÌNH:
 ##    - Không phải công trình (is_building)
-##    - Không có sự kiện động (events)
-##    - Không có cấu hình biến cố đường đi (road_event_configs, kể cả khi đã kích hoạt hay chưa)
-##    - Không có trạng thái đặc biệt (states)
+##    - Không có sự kiện thực sự đang tồn tại trên ô (events)
+##    - Không phải một trong các ô sự kiện đặc biệt cố định của ván
+##
+## `road_event_configs` chỉ là cấu hình xác suất cho một biến cố có thể xảy ra,
+## không phải sự kiện đang tồn tại. `states` cũng là dữ liệu môi trường ẩn. Hai
+## trường này được gieo dày trên bàn và người chơi không thể nhận biết, nên không
+## được dùng để vô hiệu hóa một ô đường phố bình thường.
 ##
 ## Lưu ý: Thông báo lỗi KHÔNG được tiết lộ ô chứa gì, chỉ thông báo ô được chọn không hợp lệ.
 static func validate_sabotage_tile(actor: Player, board: Board, coord: Vector2i) -> Dictionary:
@@ -437,7 +498,7 @@ static func validate_sabotage_tile(actor: Player, board: Board, coord: Vector2i)
 		}
 
 	# Điều kiện 2: Ô trước đó KHÔNG CHỨA SỰ KIỆN VÀ CÔNG TRÌNH
-	if tile.is_building() or not tile.events.is_empty() or not tile.road_event_configs.is_empty() or not tile.states.is_empty() \
+	if tile.is_building() or not tile.events.is_empty() \
 			or LotteryStall.is_lottery_tile(tile) or LimitedReward.is_limited_reward_tile(tile) \
 			or FreeSkillCourse.is_course_tile(tile) \
 			or UndergroundTrustExchangeModule.is_exchange_tile(tile) \
@@ -508,9 +569,10 @@ static func get_sabotage_post_text(actor: Player, board: Board) -> String:
 
 ## Đăng bài phá hoại thông tin ẩn danh lên Bubble:
 ## - Đưa bài vào feed với author = "Người ẩn danh", anonymous = true, fake = true, gắn toạ độ đã chọn.
-## - Hoàn thành nhiệm vụ 2, thưởng 150$, gắn cờ FLAG_COS_SABOTAGE_DONE.
+## - Hoàn thành nhiệm vụ 2, hẹn mở thưởng 150$ ở lượt giao nhiệm vụ 3 và gắn cờ FLAG_COS_SABOTAGE_DONE.
 static func execute_sabotage_publish(actor: Player, board: Board, world: WorldState,
-		feed: Array, post_serial: int, posted_time: String) -> Dictionary:
+		feed: Array, post_serial: int, posted_time: String,
+		completion_round: int = -1) -> Dictionary:
 	if actor == null:
 		return {"ok": false, "reason": "Không có người chơi."}
 	var mission := active_sabotage_mission(actor)
@@ -560,10 +622,12 @@ static func execute_sabotage_publish(actor: Player, board: Board, world: WorldSt
 		"text": "Đăng lên BUBBLE ẩn danh (Nhiệm vụ COS): %s" % post["text"],
 	})
 
-	# Hoàn thành nhiệm vụ & Trao thưởng 150$
+	# Hoàn thành nhiệm vụ ở lượt hiện tại. Khoản 150$ được chốt cùng lúc nhiệm vụ
+	# 3 được giao ở đầu lượt kế tiếp, không trao ngay tại đây.
 	Missions.record(actor, "cos_sabotage_post", 1)
 	Missions.settle(actor)
-	actor.earn(SABOTAGE_REWARD)
+	actor.add_flag(FLAG_SABOTAGE_REWARD_PENDING)
+	Inbox.sync(actor)
 
 	# Cập nhật cờ tiến trình
 	actor.remove_flag(FLAG_SABOTAGE_ACTIVE)
@@ -571,9 +635,294 @@ static func execute_sabotage_publish(actor: Player, board: Board, world: WorldSt
 	actor.remove_flag(FLAG_SABOTAGE_STEP_POST)
 	actor.add_flag(FLAG_SABOTAGE_DONE)
 
+	# Nhiệm vụ 3 không đến ngay trong lượt đăng bài. Đánh dấu để GameState giao
+	# thư khi lượt kế tiếp thực sự mở ra.
+	var finished_round := completion_round
+	if finished_round < 1:
+		finished_round = Game.round_number if Game != null else maxi(mission.accepted_turn, 1)
+	queue_trap_delivery(actor, finished_round + 1)
+
 	return {
 		"ok": true,
-		"text": "Bạn đã đăng bài phá hoại thông tin ẩn danh lên BUBBLE thành công và nhận được %d $." % SABOTAGE_REWARD,
-		"reward": SABOTAGE_REWARD,
+		"text": "Bạn đã đăng bài phá hoại thông tin ẩn danh lên BUBBLE thành công. Bạn có thể tự nhận %d $ từ lượt sau; nhiệm vụ tiếp theo cũng sẽ được gửi vào lượt đó." % SABOTAGE_REWARD,
+		"reward_due": SABOTAGE_REWARD,
 		"post": post,
 	}
+
+
+## Mở khóa thưởng nhiệm vụ 2 đúng đầu lượt mà nhiệm vụ 3 đến. Hàm chỉ bỏ khóa;
+## người chơi vẫn phải tự nhấn nhận 150$ trong FLOW hoặc Bảng nhiệm vụ.
+static func unlock_sabotage_reward(actor: Player, round_number: int) -> Dictionary:
+	if actor == null or not actor.has_flag(FLAG_SABOTAGE_REWARD_PENDING) \
+			or not trap_delivery_due(actor, round_number):
+		return {}
+	var mission: Mission = null
+	for candidate: Mission in actor.missions:
+		if candidate.source == "cos_sabotage" and candidate.status == Mission.Status.COMPLETED:
+			mission = candidate
+			break
+	if mission == null:
+		return {"ok": false, "reason": "Không tìm thấy nhiệm vụ phá hoại thông tin đang chờ mở thưởng."}
+	actor.remove_flag(FLAG_SABOTAGE_REWARD_PENDING)
+	mission.description = "Nhiệm vụ đã hoàn thành. Khoản 150$ đã sẵn sàng; hãy tự nhấn Nhận thưởng trong FLOW hoặc Bảng nhiệm vụ."
+	mission.seen = false
+	Inbox.sync(actor)
+	return {
+		"ok": true,
+		"reward": SABOTAGE_REWARD,
+		"text": "Khoản %d $ thưởng nhiệm vụ Phá hoại thông tin đã sẵn sàng để bạn tự nhận." % SABOTAGE_REWARD,
+	}
+
+
+# ==============================================================================
+# 3. NHÓM NHIỆM VỤ THIẾT LẬP BẪY (TRAP SETUP)
+# ==============================================================================
+
+static func trap_campaigns() -> Array:
+	return data().get("trap_campaigns", [])
+
+
+static func find_trap_campaign(trap_id: String) -> Dictionary:
+	for trap: Dictionary in trap_campaigns():
+		if trap.get("id", "") == trap_id:
+			return trap
+	return {}
+
+
+## Bốc không lặp trong một chu kỳ dùng chung của ván. `drawn_ids` thuộc
+## GameState; hết năm loại thì xóa ngay để lần kế tiếp mở chu kỳ mới.
+static func draw_trap_campaign(rng: RandomNumberGenerator, drawn_ids: Array) -> Dictionary:
+	var traps := trap_campaigns()
+	if traps.is_empty():
+		return {}
+	var available: Array = []
+	for trap: Dictionary in traps:
+		if not drawn_ids.has(trap.get("id", "")):
+			available.append(trap)
+	if available.is_empty():
+		drawn_ids.clear()
+		available = traps.duplicate()
+	var gen := rng
+	if gen == null:
+		gen = RandomNumberGenerator.new()
+		gen.randomize()
+	var picked: Dictionary = available[gen.randi_range(0, available.size() - 1)]
+	var picked_id: String = picked.get("id", "")
+	if not picked_id.is_empty() and not drawn_ids.has(picked_id):
+		drawn_ids.append(picked_id)
+	if drawn_ids.size() >= traps.size():
+		drawn_ids.clear()
+	return picked
+
+
+static func queue_trap_delivery(actor: Player, due_round: int) -> void:
+	if actor == null:
+		return
+	_clear_flags_with_prefix(actor, TRAP_DELIVERY_ROUND_PREFIX)
+	actor.add_flag(FLAG_TRAP_PENDING)
+	actor.add_flag("%s%d" % [TRAP_DELIVERY_ROUND_PREFIX, maxi(due_round, 1)])
+
+
+static func trap_delivery_due(actor: Player, round_number: int) -> bool:
+	return actor != null and actor.has_flag(FLAG_TRAP_PENDING) \
+		and _round_flag(actor, TRAP_DELIVERY_ROUND_PREFIX) <= round_number
+
+
+static func start_trap_mission(actor: Player, round_number: int,
+		rng: RandomNumberGenerator, date_text: String, time_text: String,
+		drawn_ids: Array) -> Dictionary:
+	if actor == null:
+		return {}
+	var coord_var: Variant = selected_sabotage_coord(actor)
+	if coord_var == null:
+		return {}
+	var trap := draw_trap_campaign(rng, drawn_ids)
+	if trap.is_empty():
+		return {}
+
+	var coord: Vector2i = coord_var
+	var coord_text := Board.coord_label(coord)
+	var trap_id: String = trap.get("id", "")
+	var code: String = trap.get("code", "")
+	var title: String = trap.get("title", "Thiết lập bẫy")
+	var letter_body := "Bạn đã chứng minh rằng mình có thể can thiệp vào luồng thông tin. Bây giờ hãy biến thông tin đó thành một mối nguy thực sự.\n\n" \
+		+ "────────────────────\n" \
+		+ "NHIỆM VỤ 3: THIẾT LẬP BẪY — %s\n" % code \
+		+ "%s\n\n" % title \
+		+ "%s\n\n" % trap.get("mission_text", "") \
+		+ "Tọa độ bắt buộc: %s\n" % coord_text \
+		+ "Thời hạn: 2 lượt, tính cả lượt nhận thư.\n" \
+		+ "Phần thưởng 170$ có thể tự nhận trong FLOW hoặc Bảng nhiệm vụ từ lượt kế tiếp sau khi bạn đặt bẫy thành công."
+
+	var mission_spec := {
+		"id": "cos_mission_trap_%s" % trap_id,
+		"title": "Thiết lập bẫy: %s" % title,
+		"description": "Đến đúng ô %s và thực hiện hành động 'Thiết lập bẫy'. Phần thưởng 170$ có thể tự nhận từ lượt sau khi đặt thành công." % coord_text,
+		"source": "cos_trap",
+		"source_id": trap_id,
+		"kind": Mission.KIND_COUNT,
+		"event": "cos_trap_place",
+		"target": 1,
+		"duration": TRAP_DURATION,
+		"reward": {"money": TRAP_REWARD},
+		"penalty": {},
+		"mandatory": false,
+		"accepted": true,
+	}
+	var mission := Missions.create(actor, mission_spec, round_number)
+	if mission == null:
+		return {}
+
+	var letter := {
+		"id": "cos_trap_%s" % trap_id,
+		"kind": Inbox.KIND_STORY,
+		"from": "Tổ chức ẩn danh",
+		"subject": "Nhiệm vụ 3: Thiết lập bẫy — %s" % code,
+		"body": letter_body,
+		"state": Inbox.STATE_ACCEPTED,
+		"round": round_number,
+		"date": date_text,
+		"time": time_text,
+		"read": false,
+		# Liên kết thật với nhiệm vụ để FLOW và Bảng nhiệm vụ luôn cùng trạng thái.
+		"mission": mission.id,
+		"reward": {},
+		"flag": FLAG_TRAP_ACTIVE,
+		"accept_label": "",
+		"decline_label": "",
+		"accept_text": "",
+		"decline_text": "",
+		"reply": "",
+		"link": "",
+		"link_opened": false,
+		"link_checked": false,
+		"link_hostile": false,
+	}
+	actor.receive_letter(letter)
+	actor.add_flag(FLAG_RECRUITING)
+	actor.add_flag(FLAG_TRAP_ACTIVE)
+	actor.remove_flag(FLAG_TRAP_PENDING)
+	_clear_flags_with_prefix(actor, TRAP_DELIVERY_ROUND_PREFIX)
+	_clear_flags_with_prefix(actor, TRAP_ID_PREFIX)
+	actor.add_flag("%s%s" % [TRAP_ID_PREFIX, trap_id])
+
+	return {"trap": trap, "target_coord": coord, "mission": mission, "letter": letter}
+
+
+static func active_trap_mission(actor: Player) -> Mission:
+	if actor == null:
+		return null
+	for mission: Mission in actor.missions:
+		if mission.source == "cos_trap" and mission.status == Mission.Status.ACTIVE:
+			return mission
+	return null
+
+
+static func assigned_trap(actor: Player) -> Dictionary:
+	var mission := active_trap_mission(actor)
+	if mission != null:
+		return find_trap_campaign(mission.source_id)
+	if actor != null:
+		for flag: String in actor.flags:
+			if flag.begins_with(TRAP_ID_PREFIX):
+				return find_trap_campaign(flag.trim_prefix(TRAP_ID_PREFIX))
+	return {}
+
+
+static func can_place_trap(actor: Player, coord: Vector2i) -> bool:
+	if actor == null or actor.has_flag(FLAG_TRAP_REWARD_PENDING):
+		return false
+	var mission := active_trap_mission(actor)
+	var target: Variant = selected_sabotage_coord(actor)
+	return mission != null and target is Vector2i and target == coord
+
+
+static func execute_place_trap(actor: Player, tile: Tile, round_number: int) -> Dictionary:
+	if actor == null or tile == null:
+		return {"ok": false, "reason": "Không thể thiết lập bẫy tại đây."}
+	if not can_place_trap(actor, tile.coord):
+		return {"ok": false, "reason": "Bạn phải đến đúng tọa độ được giao để thiết lập bẫy."}
+	var mission := active_trap_mission(actor)
+	var trap := find_trap_campaign(mission.source_id)
+	if trap.is_empty():
+		return {"ok": false, "reason": "Không tìm thấy dữ liệu loại bẫy được giao."}
+
+	tile.events.append({
+		"kind": "cos_trap",
+		"trap_id": trap.get("id", ""),
+		"planter_id": actor.id,
+		"event_card": (trap.get("event_card", {}) as Dictionary).duplicate(true),
+		"effects": (trap.get("effects", []) as Array).duplicate(true),
+		"stop_travel": true,
+		"planted_round": round_number,
+		"place_name": tile.display_name,
+	})
+
+	actor.remove_flag(FLAG_TRAP_ACTIVE)
+	actor.add_flag(FLAG_TRAP_PLACED)
+	actor.add_flag(FLAG_TRAP_REWARD_PENDING)
+	_clear_flags_with_prefix(actor, TRAP_REWARD_ROUND_PREFIX)
+	actor.add_flag("%s%d" % [TRAP_REWARD_ROUND_PREFIX, round_number + 1])
+	Missions.record(actor, "cos_trap_place", 1)
+	Missions.settle(actor)
+	# Nhiệm vụ đã hoàn thành, nhưng cờ chờ phía trên khóa mọi đường nhận thưởng
+	# cho tới khi lượt kế tiếp mở ra.
+	mission.description = "Bẫy đã được thiết lập tại %s. Bạn có thể tự nhận 170$ từ lượt kế tiếp." % Board.coord_label(tile.coord)
+	mission.seen = false
+	Inbox.sync(actor)
+
+	return {
+		"ok": true,
+		"text": "Bạn đã thiết lập %s tại %s. Bạn có thể tự nhận %d $ trong FLOW hoặc Bảng nhiệm vụ từ lượt kế tiếp." % [trap.get("title", "bẫy"), Board.coord_label(tile.coord), TRAP_REWARD],
+		"trap": trap,
+		"coord": tile.coord,
+		"reward_due_round": round_number + 1,
+	}
+
+
+static func trap_reward_due(actor: Player, round_number: int) -> bool:
+	return actor != null and actor.has_flag(FLAG_TRAP_REWARD_PENDING) \
+		and _round_flag(actor, TRAP_REWARD_ROUND_PREFIX) <= round_number
+
+
+static func unlock_trap_reward(actor: Player, round_number: int) -> Dictionary:
+	if not trap_reward_due(actor, round_number):
+		return {}
+	var mission: Mission = null
+	for candidate: Mission in actor.missions:
+		if candidate.source == "cos_trap" and candidate.status == Mission.Status.COMPLETED:
+			mission = candidate
+			break
+	if mission == null:
+		return {"ok": false, "reason": "Không tìm thấy nhiệm vụ đặt bẫy đang chờ mở thưởng."}
+	mission.description = "Bẫy đã được thiết lập. Khoản 170$ đã sẵn sàng; hãy tự nhấn Nhận thưởng trong FLOW hoặc Bảng nhiệm vụ."
+	mission.seen = false
+
+	actor.remove_flag(FLAG_TRAP_REWARD_PENDING)
+	actor.remove_flag(FLAG_TRAP_PLACED)
+	actor.add_flag(FLAG_TRAP_DONE)
+	actor.add_flag(FLAG_LOYALTY_PENDING)
+	_clear_flags_with_prefix(actor, TRAP_REWARD_ROUND_PREFIX)
+	Inbox.sync(actor)
+	return {
+		"ok": true,
+		"reward": TRAP_REWARD,
+		"text": "Tổ chức đã xác nhận nhiệm vụ Thiết lập bẫy. Khoản %d $ đã sẵn sàng; hãy tự nhấn Nhận thưởng trong FLOW hoặc Bảng nhiệm vụ." % TRAP_REWARD,
+	}
+
+
+static func _clear_flags_with_prefix(actor: Player, prefix: String) -> void:
+	if actor == null:
+		return
+	for index in range(actor.flags.size() - 1, -1, -1):
+		if String(actor.flags[index]).begins_with(prefix):
+			actor.flags.remove_at(index)
+
+
+static func _round_flag(actor: Player, prefix: String) -> int:
+	if actor == null:
+		return 0
+	for flag: String in actor.flags:
+		if flag.begins_with(prefix):
+			return int(flag.trim_prefix(prefix))
+	return 0

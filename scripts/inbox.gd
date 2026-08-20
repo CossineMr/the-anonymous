@@ -336,6 +336,14 @@ static func check(actor: Player, letter_id: String, act: String) -> Dictionary:
 				return {"ok": true, "reason": ""}
 			if state != STATE_DONE:
 				return {"ok": false, "reason": "Nhiệm vụ chưa xong nên chưa có gì để nhận."}
+			var mission := mission_of(actor, letter)
+			if mission != null:
+				if mission.source == "cos_propaganda" and actor.has_flag("FLAG_COS_PROPAGANDA_REWARD_PENDING"):
+					return {"ok": false, "reason": "Bạn chỉ có thể tự nhận 100$ từ lượt sau, cùng lúc nhiệm vụ tiếp theo được giao."}
+				if mission.source == "cos_sabotage" and actor.has_flag("FLAG_COS_SABOTAGE_REWARD_PENDING"):
+					return {"ok": false, "reason": "Bạn chỉ có thể tự nhận 150$ từ lượt sau, cùng lúc nhiệm vụ tiếp theo được giao."}
+				if mission.source == "cos_trap" and actor.has_flag("FLAG_COS_TRAP_REWARD_PENDING"):
+					return {"ok": false, "reason": "Bạn chỉ có thể tự nhận 170$ từ lượt sau."}
 		_:
 			return {"ok": false, "reason": "Cách trả lời thư không hợp lệ."}
 	return {"ok": true, "reason": ""}

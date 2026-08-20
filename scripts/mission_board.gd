@@ -473,6 +473,27 @@ func _buttons(mission: Mission) -> Array[Button]:
 			buttons.append(_share_button(mission))
 		return buttons
 
+	if mission.source == "cos_propaganda" and player != null \
+			and player.has_flag(CosRecruitment.FLAG_PROPAGANDA_REWARD_PENDING):
+		var transfer := _paper_button(tr("Có thể tự nhận 100$ từ lượt sau"), Callable(), false)
+		transfer.disabled = true
+		buttons.append(transfer)
+		return buttons
+
+	if mission.source == "cos_sabotage" and player != null \
+			and player.has_flag(CosRecruitment.FLAG_SABOTAGE_REWARD_PENDING):
+		var transfer := _paper_button(tr("Có thể tự nhận 150$ từ lượt sau"), Callable(), false)
+		transfer.disabled = true
+		buttons.append(transfer)
+		return buttons
+
+	if mission.source == "cos_trap" and player != null \
+			and player.has_flag(CosRecruitment.FLAG_TRAP_REWARD_PENDING):
+		var transfer := _paper_button(tr("Có thể tự nhận 170$ từ lượt sau"), Callable(), false)
+		transfer.disabled = true
+		buttons.append(transfer)
+		return buttons
+
 	match mission.status:
 		Mission.Status.AVAILABLE:
 			buttons.append(_answer_button(tr("Nhận nhiệm vụ"), mission.id,
@@ -497,7 +518,7 @@ func _buttons(mission: Mission) -> Array[Button]:
 		if sel_coord != null:
 			var pub_btn := _paper_button(tr("Đăng lên BUBBLE (Ẩn danh)"), func() -> void:
 				if Game != null:
-					var pub_res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order))
+					var pub_res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order), Game.round_number)
 					if pub_res.get("ok", false):
 						Game._feed_serial += 1
 						seen_changed.emit()
