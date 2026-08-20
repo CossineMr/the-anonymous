@@ -130,7 +130,7 @@
       "id": "sab_lottery",
       "code": "SX100",
       "title": "Quầy sổ số",
-      "template": "Tại đây đang có Quầy sổ số với 3 lượt quay miễn phí. Giải thưởng có giá trị từ 100$ đến 1.000$, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến ô {coord} để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này."
+      "template": "Tại đây đang có sự kiện Quầy sổ số với 3 lượt quay miễn phí. Giải thưởng có giá trị từ 12$ đến 999$, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến đây để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này."
     },
     {
       "id": "sab_limited_reward",
@@ -142,19 +142,19 @@
       "id": "sab_free_course",
       "code": "CR300",
       "title": "Khóa học kỹ năng miễn phí",
-      "template": "Tại đây đang có Khóa học kỹ năng miễn phí dành cho người chơi muốn học thêm một kỹ năng mới. Bạn không cần trả phí để tham gia. Nếu đang muốn nâng cao kỹ năng hoặc tìm một hoạt động hữu ích, hãy đến ô {coord} để tìm hiểu và đăng ký khóa học. Đây là cơ hội học tập miễn phí mà bạn không nên bỏ qua."
+      "template": "Tại đây đang có Khóa học kỹ năng miễn phí dành cho người chơi muốn học thêm một kỹ năng mới. Bạn không cần trả phí để tham gia. Nếu đang muốn nâng cao kỹ năng hoặc tìm một hoạt động hữu ích, hãy đến đây để tìm hiểu và đăng ký khóa học. Đây là cơ hội học tập miễn phí mà bạn không nên bỏ qua."
     },
     {
       "id": "sab_resource_exchange",
       "code": "EX400",
-      "title": "Chương trình trao đổi tài nguyên",
-      "template": "Tại đây đang có Chương trình trao đổi tài nguyên, cho phép người chơi quy đổi tiền sang Uy tín công dân hoặc Uy tín công dân sang tiền. Nếu bạn đang cần thêm tiền hoặc muốn tăng Uy tín công dân, hãy đến ô {coord} để xem thông tin và thực hiện trao đổi theo nhu cầu của mình."
+      "title": "Sàn Tín Nhiệm Ngầm",
+      "template": "Tại đây đang có Sàn Tín Nhiệm Ngầm, cho phép người chơi quy đổi tiền sang Uy tín công dân hoặc Uy tín công dân sang tiền. Nếu bạn đang cần thêm tiền hoặc muốn tăng Uy tín công dân, hãy đến ô {coord} để xem thông tin và thực hiện trao đổi theo nhu cầu của mình."
     },
     {
       "id": "sab_free_buffet",
       "code": "FD500",
-      "title": "Chương trình cung cấp dịch vụ ăn uống miễn phí thỏa thích",
-      "template": "Tại đây đang có Chương trình cung cấp dịch vụ ăn uống miễn phí thỏa thích trong thời gian giới hạn. Người chơi có thể đến và sử dụng các dịch vụ ăn uống hoàn toàn miễn phí trong suốt thời gian chương trình diễn ra. Nếu muốn trải nghiệm ẩm thực mà không tốn chi phí, hãy ghé ô {coord} trước khi chương trình kết thúc."
+      "title": "Trạm Tiếp Tế",
+      "template": "Trạm Tiếp Tế tại ô {coord} đang hoạt động và tồn tại suốt ván. Mỗi người chơi chỉ được nhận quyền lợi một lần: hồi phục 1 trái tim; hoặc đưa cả Đói và Khát về 0 rồi nhận miễn phí tối đa 10 món đồ ăn và/hoặc thức uống. Hai quyền lợi không thể nhận đồng thời."
     }
   ]
 }

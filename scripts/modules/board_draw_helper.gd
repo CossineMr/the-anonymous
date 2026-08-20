@@ -46,33 +46,33 @@ static func draw_limited_reward_badges(canvas: CanvasItem, viewer: Player, board
 		Sticker.draw_on(canvas, icon_path, badge_rect, Color(1.0, 1.0, 1.0, 0.95))
 
 
-const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
-
-
-## Vẽ hiệu ứng viền phát sáng nhấp nháy cho ô Khóa học kỹ năng miễn phí
+## Khóa học kỹ năng miễn phí không còn dùng viền phát sáng.
 static func draw_free_skill_course_glow(canvas: CanvasItem, board: Board, rect_of: Callable) -> void:
-	if canvas == null or board == null:
-		return
-	var time := float(Time.get_ticks_msec()) / 1000.0
-	var pulse := 0.5 + 0.5 * sin(time * 3.6)
-	for y in board.size:
-		for x in board.size:
-			var coord := Vector2i(x, y)
-			var tile := board.tile_at(coord)
-			if tile != null and FreeSkillCourse.is_course_tile(tile):
-				var rect: Rect2 = rect_of.call(coord)
-				# Nền phát sáng vàng kim
-				var fill_col := Color("#f0c674")
-				fill_col.a = 0.10 + 0.18 * pulse
-				canvas.draw_rect(rect, fill_col)
-				# Viền vàng kim nhấp nháy
-				var glow_col := Color("#f0c674")
-				glow_col.a = 0.60 + 0.40 * pulse
-				canvas.draw_rect(rect.grow(1.5), glow_col, false, 2.5 + pulse * 1.5)
-				# Viền hào quang mở rộng
-				var halo_col := Color("#ffd580")
-				halo_col.a = 0.40 * pulse
-				canvas.draw_rect(rect.grow(3.5 + pulse * 2.5), halo_col, false, 1.5)
+	pass
+
+
+static func underground_exchange_glow_coords(board: Board) -> Array[Vector2i]:
+	# Giữ hàm tương thích cho nơi gọi cũ, nhưng Sàn Tín Nhiệm Ngầm không còn
+	# được phép xuất hiện trong danh sách phát sáng.
+	return []
+
+
+## Sàn Tín Nhiệm Ngầm đã được loại khỏi hiệu ứng phát sáng.
+static func draw_underground_exchange_glow(canvas: CanvasItem, board: Board,
+		rect_of: Callable) -> void:
+	pass
+
+
+static func supply_station_glow_coords(board: Board) -> Array[Vector2i]:
+	# Giữ hàm tương thích cho nơi gọi cũ, nhưng Trạm Tiếp Tế không còn được
+	# phép xuất hiện trong danh sách phát sáng.
+	return []
+
+
+## Trạm Tiếp Tế đã được loại khỏi hiệu ứng phát sáng.
+static func draw_supply_station_glow(canvas: CanvasItem, board: Board,
+		rect_of: Callable) -> void:
+	pass
 
 
 ## Giữ lại hàm tương thích ngược nếu có chỗ gọi

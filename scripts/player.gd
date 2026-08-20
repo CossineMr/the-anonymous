@@ -69,9 +69,9 @@ const MARTIAL_ARTS := "martial_arts"
 ## năng miễn phí.
 const KEEN_EYE := "keen_eye"
 
-## Kĩ năng bị động SƠ CỨU NHANH: tự chữa ngay trạng thái bất lợi cấp 1–3
-## (Nhẹ, Trung bình, Nặng), không chữa được cấp 4 (Rất nặng). Học tại Khóa
-## học kỹ năng miễn phí.
+## Kĩ năng bị động SƠ CỨU NHANH: mở lựa chọn chữa trạng thái bất lợi cấp 1–3
+## trên chính thẻ biến cố vừa gây ra trạng thái ấy. Học tại Khóa học kỹ năng
+## miễn phí; không chữa được cấp 4 (Rất nặng).
 const FIRST_AID := "first_aid"
 
 ## Người mang SẢI CHÂN DÀI đi bộ tốn bao nhiêu phần so với người thường. Đi 3 ô
@@ -166,10 +166,9 @@ var thirst: int = 0
 ## Điểm mạng còn lại, tính bằng phần trăm của một trái tim. Vào ván là đủ ba
 ## trái tim; xem chú thích của LIFE_MAX về chuyện vì sao không đếm bằng trái tim.
 ##
-## Con số này CHỈ ĐI XUỐNG. Không có thuốc, không có bữa ăn, không có ca điều trị
-## nào hồi lại được điểm mạng đã mất — bệnh viện chỉ gỡ trạng thái bất lợi để nó
-## thôi ăn tiếp, chứ phần đã mất thì mất rồi. Vì vậy ba trái tim là toàn bộ vốn
-## liếng của một ván.
+## Con số này chỉ được hồi tại Trạm Tiếp Tế, đúng một lần cho mỗi người chơi.
+## Bệnh viện, thức ăn và các nguồn khác chỉ xử lý trạng thái hoặc nhu cầu, không
+## được gọi cơ chế hồi điểm mạng này.
 var life: int = LIFE_MAX
 
 ## Tiền mặt đang cầm, tính bằng đô.
@@ -491,6 +490,13 @@ func lose_life(percent: int) -> int:
 	return taken
 
 
+## Hồi điểm mạng có giới hạn trên. Hiện chỉ Trạm Tiếp Tế được phép gọi hàm này.
+func restore_life(percent: int) -> int:
+	var restored := mini(maxi(percent, 0), LIFE_MAX - life)
+	life += restored
+	return restored
+
+
 ## Đã mất trái tim cuối cùng hoặc uy tín công dân rơi xuống dưới 0. Người này bị loại khỏi ván.
 func is_dead() -> bool:
 	return life <= 0 or reputation < 0
@@ -593,9 +599,6 @@ func has_status(status: String) -> bool:
 ## thời gian tới Bệnh viện tính từ đúng lượt nhận chứ không phải từ lượt sau.
 func add_status(status: String) -> void:
 	if statuses.has(status):
-		return
-	if FreeSkillCourse.has_first_aid(self) and FreeSkillCourse.can_first_aid_cure(status):
-		# Kỹ năng Sơ cứu nhanh: tự động chữa ngay trạng thái cấp 1–3 mà không cần vào bệnh viện
 		return
 	statuses.append(status)
 	status_clock[status] = Statuses.grace_of(status)

@@ -3,7 +3,12 @@ extends Node
 
 func _ready() -> void:
 	I18n.set_locale("vi")
-	Game.start_game([{"id": "1", "name": "Road Event Confirmation"}], 86423, 7)
+	# Giữ người chơi thứ hai chưa chốt để kiểm tra người chơi 1 bị khóa lượt ngay
+	# sau khi bấm Sơ cứu nhanh mà chưa kích hoạt Giai đoạn Thực thi toàn bàn.
+	Game.start_game([
+		{"id": "1", "name": "Road Event Confirmation"},
+		{"id": "2", "name": "Waiting Player"},
+	], 86423, 7)
 	Lobby.in_match = true
 	Lobby.planning_left = Lobby.PLANNING_SECONDS
 	var actor: Player = Game.players["1"]
@@ -45,6 +50,19 @@ func _ready() -> void:
 	var sos_intent: TurnIntent = match_ui.call("_road_event_intent", "call_sos")
 	assert(Game._called_sos(sos_intent),
 		"Gọi cấp cứu trong thẻ phải tạo cùng ORDER_SOS với app điện thoại")
+
+	# Riêng Sơ cứu nhanh không đi qua ba bước Chọn/Xác nhận/Kết thúc lượt.
+	actor.add_passive(Player.FIRST_AID)
+	match_ui.call("_reopen_road_event")
+	match_ui.call("_on_event_choice", RoadEventEngine.QUICK_FIRST_AID_ACTION)
+	assert(Game.has_confirmed(actor.id),
+		"Bấm Sơ cứu nhanh phải chốt và kết thúc lượt của người chơi ngay")
+	var committed: TurnIntent = Game.my_intent(actor.id)
+	assert(committed != null and committed.action_id == Game.road_events.encode_action(
+		RoadEventEngine.QUICK_FIRST_AID_ACTION),
+		"quyết định đã chốt phải ghi Sơ cứu nhanh là lựa chọn của thẻ sự kiện")
+	assert(actor.has_status(accident_status),
+		"giai đoạn lập kế hoạch chỉ chốt quyết định; việc chữa diễn ra khi thực thi đồng bộ")
 
 	match_ui.queue_free()
 	await get_tree().process_frame

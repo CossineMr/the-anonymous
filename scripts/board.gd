@@ -14,6 +14,8 @@ extends RefCounted
 ## mọi máy dựng ra bản đồ giống hệt nhau.
 
 const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
+const UndergroundTrustExchange = preload("res://scripts/modules/underground_trust_exchange.gd")
+const SupplyStation = preload("res://scripts/modules/supply_station.gd")
 
 ## Số ô dành cho mỗi người tham gia khi tự suy ra kích thước bản đồ.
 const TILES_PER_PLAYER := 56
@@ -44,6 +46,8 @@ var _building_coords: Dictionary = {}  ## building_id -> Vector2i
 var limited_reward_stall_coord: Vector2i = Vector2i(-1, -1)  ## toạ độ ô Chương trình phần thưởng giới hạn
 var limited_reward_badge_coords: Array[Vector2i] = []  ## 3 toạ độ ô trống chứa huy hiệu phần thưởng giới hạn
 var free_skill_course_coord: Vector2i = Vector2i(-1, -1)  ## toạ độ ô Khóa học kỹ năng miễn phí
+var underground_trust_exchange_coord: Vector2i = Vector2i(-1, -1)  ## toạ độ ô Sàn Tín Nhiệm Ngầm
+var supply_station_coord: Vector2i = Vector2i(-1, -1)  ## toạ độ ô Trạm Tiếp Tế
 
 
 ## Kích thước bản đồ gợi ý cho số người tham gia. 4 người cho ra bản đồ 15x15.
@@ -217,6 +221,10 @@ func ascii_legend() -> Array[String]:
 func _build(board_size: int, board_seed: int) -> void:
 	size = maxi(board_size, 3)
 	seed = board_seed
+	limited_reward_stall_coord = Vector2i(-1, -1)
+	free_skill_course_coord = Vector2i(-1, -1)
+	underground_trust_exchange_coord = Vector2i(-1, -1)
+	supply_station_coord = Vector2i(-1, -1)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -262,11 +270,14 @@ func _build(board_size: int, board_seed: int) -> void:
 				)
 			_tiles[y * size + x] = tile
 
-	# Đảm bảo có DUY NHẤT một ô Quầy sổ số và một ô Chương trình phần thưởng giới hạn
+	# Đảm bảo mỗi loại sự kiện đặc biệt chỉ có đúng một ô trên bàn.
 	var non_building_tiles: Array[Tile] = []
 	for t: Tile in _tiles:
 		if t != null and not t.is_building() and t.events.is_empty() and t.road_event_configs.is_empty() and t.states.is_empty():
-			if t.scenery_id == LotteryStall.SCENERY_ID or t.scenery_id == LimitedReward.SCENERY_ID or t.scenery_id == FreeSkillCourse.SCENERY_ID:
+			if t.scenery_id == LotteryStall.SCENERY_ID or t.scenery_id == LimitedReward.SCENERY_ID \
+					or t.scenery_id == FreeSkillCourse.SCENERY_ID \
+					or t.scenery_id == UndergroundTrustExchange.SCENERY_ID \
+					or t.scenery_id == SupplyStation.SCENERY_ID:
 				t.scenery_id = "sidewalk"
 				t.display_name = _catalog.scenery_name("sidewalk")
 			non_building_tiles.append(t)
@@ -318,19 +329,64 @@ func _build(board_size: int, board_seed: int) -> void:
 			free_skill_course_coord = course_tile.coord
 			non_building_tiles.remove_at(course_idx)
 
-	# 4. Chọn 3 ô TRỐNG để đặt 3 huy hiệu phần thưởng giới hạn
+		# 4. Đặt 1 ô Sàn Tín Nhiệm Ngầm lâu dài.
+		if not non_building_tiles.is_empty():
+			var exchange_idx := rng.randi_range(0, non_building_tiles.size() - 1)
+			var exchange_tile := non_building_tiles[exchange_idx]
+			var exchange_variant := _catalog.pick_scenery_variant(
+				UndergroundTrustExchange.SCENERY_ID, rng)
+			exchange_tile.kind = Tile.Kind.NORMAL
+			exchange_tile.scenery_id = UndergroundTrustExchange.SCENERY_ID
+			exchange_tile.display_name = _catalog.scenery_name(
+				UndergroundTrustExchange.SCENERY_ID)
+			exchange_tile.description = exchange_variant.get("description",
+				"Một điểm giao dịch kín đáo giữa Tiền và Uy tín công dân.")
+			exchange_tile.image_path = exchange_variant.get("image", "")
+			exchange_tile.events.clear()
+			exchange_tile.road_event_configs.clear()
+			exchange_tile.states.clear()
+			underground_trust_exchange_coord = exchange_tile.coord
+			non_building_tiles.remove_at(exchange_idx)
+
+		# 5. Đặt 1 ô Trạm Tiếp Tế lâu dài.
+		if not non_building_tiles.is_empty():
+			var station_idx := rng.randi_range(0, non_building_tiles.size() - 1)
+			var station_tile := non_building_tiles[station_idx]
+			var station_variant := _catalog.pick_scenery_variant(
+				SupplyStation.SCENERY_ID, rng)
+			station_tile.kind = Tile.Kind.NORMAL
+			station_tile.scenery_id = SupplyStation.SCENERY_ID
+			station_tile.display_name = _catalog.scenery_name(SupplyStation.SCENERY_ID)
+			station_tile.description = station_variant.get("description",
+				"Một điểm tiếp tế cộng đồng cung cấp hai quyền lợi loại trừ lẫn nhau.")
+			station_tile.image_path = station_variant.get("image", "")
+			station_tile.events.clear()
+			station_tile.road_event_configs.clear()
+			station_tile.states.clear()
+			supply_station_coord = station_tile.coord
+			non_building_tiles.remove_at(station_idx)
+
+	# 6. Chọn 3 ô TRỐNG để đặt 3 huy hiệu phần thưởng giới hạn
 	# Bắt buộc: ô trống (EMPTY), không có công trình, không chứa bất cứ 1 sự kiện nào
 	limited_reward_badge_coords.clear()
 	var empty_tiles: Array[Tile] = []
 	for t: Tile in _tiles:
 		if t != null and t.is_empty_place() and not t.is_building() and t.events.is_empty() and t.road_event_configs.is_empty() and t.states.is_empty() \
-				and t.scenery_id != LotteryStall.SCENERY_ID and t.scenery_id != LimitedReward.SCENERY_ID and t.scenery_id != FreeSkillCourse.SCENERY_ID:
+				and t.scenery_id != LotteryStall.SCENERY_ID \
+				and t.scenery_id != LimitedReward.SCENERY_ID \
+				and t.scenery_id != FreeSkillCourse.SCENERY_ID \
+				and t.scenery_id != UndergroundTrustExchange.SCENERY_ID \
+				and t.scenery_id != SupplyStation.SCENERY_ID:
 			empty_tiles.append(t)
 	# Nếu không đủ ô trống hoàn toàn thì lấy thêm ô non-building không có sự kiện và không phải quầy
 	if empty_tiles.size() < LimitedReward.TOTAL_BADGES:
 		for t: Tile in _tiles:
 			if t != null and not t.is_building() and not empty_tiles.has(t) and t.events.is_empty() and t.road_event_configs.is_empty() and t.states.is_empty() \
-					and t.scenery_id != LotteryStall.SCENERY_ID and t.scenery_id != LimitedReward.SCENERY_ID and t.scenery_id != FreeSkillCourse.SCENERY_ID:
+					and t.scenery_id != LotteryStall.SCENERY_ID \
+					and t.scenery_id != LimitedReward.SCENERY_ID \
+					and t.scenery_id != FreeSkillCourse.SCENERY_ID \
+					and t.scenery_id != UndergroundTrustExchange.SCENERY_ID \
+					and t.scenery_id != SupplyStation.SCENERY_ID:
 				empty_tiles.append(t)
 
 	var pool_empty := empty_tiles.duplicate()

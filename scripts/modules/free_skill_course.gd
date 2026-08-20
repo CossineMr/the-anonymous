@@ -1,12 +1,15 @@
 class_name FreeSkillCourse
 extends RefCounted
 
+const SpecialEventPostsModule = preload("res://scripts/modules/special_event_posts.gd")
+
 ## Quản lý sự kiện và cơ chế "Khóa học kỹ năng miễn phí":
 ## - Là một Ô sự kiện đặc biệt ẩn trên bàn cờ.
 ## - Đi ngang qua → nhìn thấy như ô trống.
 ## - Bước trực tiếp vào → phát hiện sự kiện đặc biệt.
-## - Khi đứng tại ô, khu vực Quản lý thông tin hiển thị nút "Tìm hiểu sự kiện".
-## - Nhấn "Tìm hiểu sự kiện" mở cửa sổ cho phép chọn 1 trong các kỹ năng còn lại.
+## - Khi đứng tại ô, Quản lý thông tin hiện đúng 3 nút: "Vào tìm hiểu",
+##   "Chia sẻ lên BUBBLE" và "Kết thúc lượt".
+## - Nhấn "Vào tìm hiểu" mở cửa sổ cho phép chọn 1 trong các kỹ năng còn lại.
 ## - Mỗi người chơi CHỈ ĐƯỢC THAM GIA 1 LẦN (chọn 1 kỹ năng).
 ## - Khi có người chọn 1 kỹ năng, kỹ năng đó bị loại khỏi danh sách.
 ## - Người chơi vào sau chỉ thấy những kỹ năng còn lại.
@@ -15,7 +18,7 @@ extends RefCounted
 ## Ba kỹ năng:
 ##   + Võ thuật: 100% chiến thắng khi chống/đuổi cướp, +20 Uy tín công dân mỗi lần.
 ##   + Tinh mắt: tầm nhìn tạm thời 3×3 quanh vị trí hiện tại (không tính khám phá).
-##   + Sơ cứu nhanh: tự chữa trạng thái bất lợi cấp 1–3 ngay lập tức.
+##   + Sơ cứu nhanh: thêm lựa chọn chữa trạng thái cấp 1–3 vào thẻ biến cố.
 
 const SCENERY_ID := "free_skill_course"
 
@@ -31,10 +34,9 @@ const KEEN_EYE_RADIUS := 1
 ## Điểm Uy tín công dân cộng thêm khi chiến thắng cướp bằng Võ thuật.
 const MARTIAL_ARTS_REPUTATION := 20
 
-## Cấp trạng thái bất lợi tối đa mà Sơ cứu nhanh có thể chữa.
-## Nhẹ = cấp 1, Trung bình = cấp 2, Nặng = cấp 3, Rất nặng = cấp 4.
-const FIRST_AID_MAX_LEVEL := "Nặng"
-const FIRST_AID_BLOCKED_LEVEL := "Rất nặng"
+## Các cấp trạng thái bất lợi mà Sơ cứu nhanh có thể chữa.
+## Liệt kê tường minh để một cấp mới bổ sung sau này không vô tình được chữa.
+const FIRST_AID_CURABLE_LEVELS: Array[String] = ["Nhẹ", "Trung bình", "Nặng"]
 
 const SKILLS: Array[Dictionary] = [
 	{
@@ -52,7 +54,7 @@ const SKILLS: Array[Dictionary] = [
 	{
 		"id": "first_aid",
 		"name": "Sơ cứu nhanh",
-		"desc": "Tự chữa ngay trạng thái bất lợi cấp 1 (Nhẹ), cấp 2 (Trung bình) và cấp 3 (Nặng) mà không cần vào bệnh viện. Không chữa được cấp 4 (Rất nặng).",
+		"desc": "Khi một biến cố vừa gây trạng thái bất lợi cấp 1–3, thẻ biến cố có thêm lựa chọn Sơ cứu nhanh. Chọn phương án này sẽ chữa trạng thái, hoàn thành biến cố và kết thúc lượt. Không chữa được cấp 4 (Rất nặng).",
 		"passive_id": "first_aid",
 	},
 ]
@@ -87,6 +89,14 @@ static func get_course_coord(board: Board) -> Vector2i:
 		if c is Vector2i and c.x >= 0:
 			return c
 	return Vector2i(-1, -1)
+
+
+## Lấy nội dung chuẩn để chia sẻ bài đăng về Khóa học kỹ năng miễn phí.
+static func get_share_text(board: Board = null, fallback_coord: Vector2i = Vector2i(-1, -1)) -> String:
+	var coord := fallback_coord
+	if coord.x < 0 and board != null:
+		coord = get_course_coord(board)
+	return SpecialEventPostsModule.text(SpecialEventPostsModule.FREE_SKILL_COURSE, coord)
 
 
 ## Gỡ bỏ ô Khóa học kỹ năng miễn phí khi đã hết kỹ năng:
@@ -209,7 +219,7 @@ static func choose_skill(actor: Player, players: Dictionary, skill_id: String,
 		"time": time_text,
 		"coord": actor.coord,
 		"kind": Game.LOG_EVENT if "LOG_EVENT" in Game else "event",
-		"text": "Bạn đã hoàn thành Khóa học kỹ năng miễn phí và học được kỹ năng \"%s\"." % skill_info.get("name", skill_id),
+		"text": get_share_text(null, actor.coord),
 	})
 
 	# Khi hết kỹ năng → ô sự kiện biến mất
@@ -222,8 +232,6 @@ static func choose_skill(actor: Player, players: Dictionary, skill_id: String,
 	# Tự động kích hoạt tầm nhìn Tinh mắt ngay khi vừa học xong
 	if passive_id == Player.KEEN_EYE and target_board != null:
 		refresh_keen_eye_glimpses(actor, target_board)
-	elif passive_id == Player.FIRST_AID:
-		apply_first_aid(actor)
 
 	return {
 		"ok": true,
@@ -333,20 +341,19 @@ static func clear_keen_eye_glimpses(actor: Player) -> int:
 ## Trả về true nếu cấp trạng thái ≤ Nặng (cấp 1–3).
 static func can_first_aid_cure(status_id: String) -> bool:
 	var level := Statuses.level_of(status_id)
-	if level.is_empty():
-		return false
-	return level != FIRST_AID_BLOCKED_LEVEL
+	return FIRST_AID_CURABLE_LEVELS.has(level)
 
 
-## Thực hiện Sơ cứu nhanh: chữa tất cả trạng thái bất lợi cấp 1–3 hiện tại.
+## Thực hiện Sơ cứu nhanh cho các trạng thái do thẻ biến cố hiện tại vừa gây ra.
+## Không quét toàn bộ trạng thái của nhân vật để tránh chữa bệnh/vết thương cũ.
 ## Trả về danh sách ID trạng thái đã được chữa.
-static func apply_first_aid(actor: Player) -> Array[String]:
+static func apply_first_aid(actor: Player, event_statuses: Array) -> Array[String]:
 	if actor == null or not has_first_aid(actor):
 		return []
 	var cured: Array[String] = []
-	for status_id: String in actor.statuses.duplicate():
-		if can_first_aid_cure(status_id):
-			actor.statuses.erase(status_id)
-			actor.status_clock.erase(status_id)
+	for status_value: Variant in event_statuses:
+		var status_id := String(status_value)
+		if actor.has_status(status_id) and can_first_aid_cure(status_id):
+			actor.remove_status(status_id)
 			cured.append(status_id)
 	return cured

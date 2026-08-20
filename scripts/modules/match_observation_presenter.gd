@@ -7,6 +7,10 @@ const EMPTY_TEXT := "[i][color=#8a8d94]%s[/color][/i]"
 const EMPTY_HEAD := "[color=#8a8d94]%s[/color]"
 const EMPTY_LINE := "Bạn thấy tâm trí mình như làn sương che phủ..."
 const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
+const UndergroundTrustExchangeModule = preload(
+	"res://scripts/modules/underground_trust_exchange.gd"
+)
+const SupplyStationModule = preload("res://scripts/modules/supply_station.gd")
 
 
 static func _tr(source: String) -> String:
@@ -198,10 +202,19 @@ static func build_special_header_lines(viewer: Player, board: Board, pinned_coor
 			else:
 				var s_left := FreeSkillCourse.skills_left(players)
 				if s_left > 0:
-					full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Khóa học kỹ năng miễn phí:[/b] Cơ hội học 1 kỹ năng đặc biệt hoàn toàn miễn phí (Còn %d/%d kỹ năng). Bấm 'Tìm hiểu sự kiện' để chọn học.[/color]" % [s_left, FreeSkillCourse.TOTAL_SKILLS])
+					full.append("[color=#f0c674][b]Ô sự kiện đặc biệt — Khóa học kỹ năng miễn phí:[/b] Cơ hội học 1 kỹ năng đặc biệt hoàn toàn miễn phí (Còn %d/%d kỹ năng). Bấm 'Vào tìm hiểu' để chọn học.[/color]" % [s_left, FreeSkillCourse.TOTAL_SKILLS])
 				else:
 					full.append("[color=#8a8d98][b]Ô sự kiện đặc biệt — Khóa học kỹ năng miễn phí:[/b] Chương trình đã kết thúc (tất cả kỹ năng đã được chọn).[/color]")
 				full.append("")
+		elif pin_tile != null and UndergroundTrustExchangeModule.is_exchange_tile(pin_tile):
+			full.append("[color=#c7b6ff][b]Ô sự kiện đặc biệt — Sàn Tín Nhiệm Ngầm:[/b] Quy đổi hai chiều giữa Tiền và Uy tín công dân. Bấm 'Vào tìm hiểu' để mở sàn giao dịch.[/color]")
+			full.append("")
+		elif pin_tile != null and SupplyStationModule.is_station_tile(pin_tile):
+			var station_state := "Bạn đã nhận quyền lợi của mình." \
+				if SupplyStationModule.has_used(viewer) else \
+				"Bạn chưa nhận quyền lợi; hãy chọn đúng một trong hai phương án."
+			full.append("[color=#9fe0b7][b]Ô sự kiện đặc biệt — Trạm Tiếp Tế:[/b] %s Bấm 'Vào tìm hiểu' để xem chi tiết.[/color]" % station_state)
+			full.append("")
 		elif pin_tile != null and LimitedReward.is_badge_available_for(viewer, board, pinned_coord):
 			var badge := LimitedReward.badge_at_coord(board, pinned_coord)
 			if not badge.is_empty():

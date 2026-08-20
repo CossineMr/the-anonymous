@@ -210,6 +210,32 @@
           "description": "Một địa điểm yên tĩnh nơi đang diễn ra chương trình đào tạo kỹ năng miễn phí dành cho cộng đồng."
         }
       ]
+    },
+    {
+      "id": "underground_trust_exchange",
+      "name": "Sàn Tín Nhiệm Ngầm",
+      "weight": 0,
+      "color": "#24213a",
+      "icon": "res://art/UTILITIES/symbolNEUTRAL_EVENT.png",
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/STREET2.png",
+          "description": "Một điểm giao dịch kín đáo, nơi Tiền và Uy tín công dân được quy đổi theo tỷ lệ niêm yết của Sàn Tín Nhiệm Ngầm."
+        }
+      ]
+    },
+    {
+      "id": "supply_station",
+      "name": "Trạm Tiếp Tế",
+      "weight": 0,
+      "color": "#284238",
+      "icon": "res://art/UTILITIES/symbolNEUTRAL_EVENT.png",
+      "variants": [
+        {
+          "image": "res://art/LANDSCAPE/STREET2.png",
+          "description": "Một Trạm Tiếp Tế cộng đồng, nơi mỗi người chơi có thể nhận một trong hai quyền lợi duy nhất trong suốt ván đấu."
+        }
+      ]
     }
   ]
 }

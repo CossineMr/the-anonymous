@@ -1,23 +1,28 @@
 class_name RoadEventEngine
 extends RefCounted
 
+const UndergroundTrustExchangeModule = preload(
+	"res://scripts/modules/underground_trust_exchange.gd"
+)
+const SupplyStationModule = preload("res://scripts/modules/supply_station.gd")
+
 ## Bộ máy biến cố trên đường. Luật chỉ biết các toán tử condition/effect tổng quát;
 ## toàn bộ nội dung, case, action và xác suất nằm trong data/road_events.json.
 
 const DATA_PATH := "res://data/road_events.json"
 const ACTION_PREFIX := "road_event::"
+const QUICK_FIRST_AID_ACTION := "quick_first_aid"
 
 const STATUS_TRIGGERED := "TRIGGERED"
 const STATUS_WAITING := "WAITING_FOR_PLAYER_ACTION"
 const STATUS_RESOLVED := "RESOLVED"
 
-const TOTAL_STATE_EVENTS := 8
-const TOTAL_POOL_EVENTS := 12
-const TOTAL_ROAD_EVENTS := 20
+const TOTAL_EVENT_RATIO := 0.30
+const MANDATORY_EVENT_RATIO := 0.10
 
 var definitions: Dictionary = {}
-var pool: Array = []
-var state_events: Dictionary = {}
+var mandatory_pool: Array = []
+var passable_pool: Array = []
 
 
 static func load_default() -> RoadEventEngine:
@@ -28,8 +33,8 @@ static func load_default() -> RoadEventEngine:
 
 func _load(path: String) -> void:
 	definitions.clear()
-	pool.clear()
-	state_events.clear()
+	mandatory_pool.clear()
+	passable_pool.clear()
 	if not FileAccess.file_exists(path):
 		push_error("Không tìm thấy dữ liệu biến cố: %s" % path)
 		return
@@ -41,13 +46,93 @@ func _load(path: String) -> void:
 		var id: String = definition.get("id", "")
 		if not id.is_empty():
 			definitions[id] = definition
-	pool = (parsed.get("tile_event_pool", []) as Array).duplicate(true)
-	state_events = (parsed.get("state_events", {}) as Dictionary).duplicate(true)
+	mandatory_pool = (parsed.get("mandatory_event_pool", []) as Array).duplicate(true)
+	passable_pool = (parsed.get("passable_event_pool", []) as Array).duplicate(true)
+	_validate_distribution_pool(mandatory_pool, true, "mandatory_event_pool")
+	_validate_distribution_pool(passable_pool, false, "passable_event_pool")
+	_validate_distribution_coverage()
 
 
-## Gieo chính xác 20 biến cố ngẫu nhiên lên bản đồ (8 biến cố trạng thái và 12 biến cố pool).
-## Trong đó mỗi loại biến cố xuất hiện ít nhất một lần.
-## Cùng seed luôn sinh cùng cấu hình trên mọi máy khách.
+## Làm tròn tổng 30% trước, sau đó lấy nhóm 10% bắt buộc dừng; phần chênh lệch
+## còn lại thuộc nhóm đi qua để tổng hai nhóm luôn bằng tổng số ô sự kiện.
+func event_slot_counts(board_size: int) -> Dictionary:
+	var total_tiles := maxi(board_size, 0) * maxi(board_size, 0)
+	var total_events := roundi(float(total_tiles) * TOTAL_EVENT_RATIO)
+	var mandatory_events := roundi(float(total_tiles) * MANDATORY_EVENT_RATIO)
+	return {
+		"total": total_events,
+		"mandatory": mandatory_events,
+		"passable": total_events - mandatory_events,
+	}
+
+
+func _validate_distribution_pool(source: Array, expected_stop: bool, label: String) -> void:
+	var seen := {}
+	for raw: Variant in source:
+		if not raw is Dictionary:
+			push_error("%s chứa phần tử không phải Dictionary." % label)
+			continue
+		var config: Dictionary = raw
+		var event_id: String = config.get("event_id", "")
+		var case_ids: Array = config.get("case_ids", [])
+		var key := "%s:%s" % [event_id, JSON.stringify(case_ids)]
+		if seen.has(key):
+			push_error("%s chứa nội dung trùng trong cùng một vòng: %s" % [label, key])
+		seen[key] = true
+		var definition := event_definition(event_id)
+		if definition.is_empty() or case_ids.is_empty():
+			push_error("%s chứa cấu hình thiếu event/case hợp lệ: %s" % [label, key])
+			continue
+		if bool(config.get("stop_travel", not expected_stop)) != expected_stop:
+			push_error("%s khai báo stop_travel sai nhóm: %s" % [label, key])
+		for case_id: Variant in case_ids:
+			var event_case := _case_by_id(definition, String(case_id))
+			if event_case.is_empty() \
+					or bool(event_case.get("stop_travel", false)) != expected_stop:
+				push_error("%s chứa tình huống sai nhóm: %s/%s" % [
+					label, event_id, case_id])
+
+
+func _validate_distribution_coverage() -> void:
+	var covered := {}
+	for raw: Variant in mandatory_pool + passable_pool:
+		if not raw is Dictionary:
+			continue
+		var config: Dictionary = raw
+		for case_id: Variant in config.get("case_ids", []):
+			covered["%s/%s" % [config.get("event_id", ""), case_id]] = true
+	for definition: Dictionary in definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			var key := "%s/%s" % [definition.get("id", ""), event_case.get("id", "")]
+			if not covered.has(key):
+				push_error("Tình huống chưa được đưa vào pool phân phối: %s" % key)
+
+
+## Bốc ngẫu nhiên không hoàn lại. Pool chỉ được phục hồi sau khi mọi nội dung
+## trong vòng hiện tại đã được lấy hết.
+func _draw_pool_entries(source: Array, amount: int,
+		rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var full_pool: Array[Dictionary] = []
+	for raw: Variant in source:
+		if not raw is Dictionary:
+			continue
+		var entry := (raw as Dictionary).duplicate(true)
+		var event_id: String = entry.get("event_id", "")
+		if event_id.is_empty() or not definitions.has(event_id):
+			continue
+		full_pool.append(entry)
+	var drawn: Array[Dictionary] = []
+	while drawn.size() < amount and not full_pool.is_empty():
+		var cycle: Array = full_pool.duplicate(true)
+		_shuffle_array(cycle, rng)
+		var take := mini(amount - drawn.size(), cycle.size())
+		for i in take:
+			drawn.append((cycle[i] as Dictionary).duplicate(true))
+	return drawn
+
+
+## Gieo 30% tổng số ô bằng hai pool độc lập: 10% bắt buộc dừng và phần còn
+## lại cho phép đi qua. Tổng được làm tròn trước để hai nhóm luôn cộng đúng 30%.
 func configure_board(board: Board, match_seed: int) -> void:
 	if board == null or definitions.is_empty():
 		return
@@ -65,73 +150,58 @@ func configure_board(board: Board, match_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:road-board-config" % match_seed)
 
-	# 1. Tạo danh sách 8 biến cố trạng thái (đảm bảo 4 loại trạng thái đều có ít nhất 1)
-	var state_keys: Array[String] = ["FLOODED", "FIRE", "TRAFFIC_JAM", "POWER_OUTAGE"]
-	var valid_state_keys: Array[String] = []
-	for k: String in state_keys:
-		if state_events.has(k):
-			valid_state_keys.append(k)
-	if valid_state_keys.is_empty():
-		for k: Variant in state_events.keys():
-			valid_state_keys.append(String(k))
-
-	var chosen_states: Array[String] = []
-	for k: String in valid_state_keys:
-		chosen_states.append(k)
-	while chosen_states.size() < TOTAL_STATE_EVENTS and not valid_state_keys.is_empty():
-		var idx := rng.randi_range(0, valid_state_keys.size() - 1)
-		chosen_states.append(valid_state_keys[idx])
-	_shuffle_array(chosen_states, rng)
-
-	# 2. Tạo danh sách 12 biến cố pool (đảm bảo mọi loại biến cố trong pool đều có ít nhất 1)
-	var chosen_pool_configs: Array[Dictionary] = []
-	if not pool.is_empty():
-		for pool_entry: Dictionary in pool:
-			chosen_pool_configs.append(_pool_config(pool_entry, rng.randi()))
-		while chosen_pool_configs.size() < TOTAL_POOL_EVENTS:
-			var idx := rng.randi_range(0, pool.size() - 1)
-			chosen_pool_configs.append(_pool_config(pool[idx], rng.randi()))
-		_shuffle_array(chosen_pool_configs, rng)
-
-	# 3. Chọn ngẫu nhiên vị trí các ô trên bản đồ
-	# Loại trừ: ô Quầy sổ số, ô Chương trình phần thưởng giới hạn, ô Khóa học kỹ năng miễn phí, và các ô chứa huy hiệu phần thưởng giới hạn
+	# Các ô sự kiện đặc biệt và ô huy hiệu không nhận thêm biến cố đường.
 	var available_coords: Array[Vector2i] = []
 	for coord: Vector2i in all_coords:
 		var tile := board.tile_at(coord)
 		if tile == null:
 			continue
-		if LimitedReward.is_limited_reward_tile(tile) or LotteryStall.is_lottery_tile(tile) or FreeSkillCourse.is_course_tile(tile):
+		if LimitedReward.is_limited_reward_tile(tile) or LotteryStall.is_lottery_tile(tile) \
+				or FreeSkillCourse.is_course_tile(tile) \
+				or UndergroundTrustExchangeModule.is_exchange_tile(tile) \
+				or SupplyStationModule.is_station_tile(tile):
 			continue
-		if board.limited_reward_badge_coords.has(coord) or (board.free_skill_course_coord != Vector2i(-1, -1) and board.free_skill_course_coord == coord):
+		if board.limited_reward_badge_coords.has(coord) \
+				or (board.free_skill_course_coord != Vector2i(-1, -1) \
+				and board.free_skill_course_coord == coord) \
+				or (board.underground_trust_exchange_coord != Vector2i(-1, -1) \
+				and board.underground_trust_exchange_coord == coord) \
+				or (board.supply_station_coord != Vector2i(-1, -1) \
+				and board.supply_station_coord == coord):
 			continue
 		available_coords.append(coord)
 
 	var shuffled_coords := available_coords.duplicate()
 	_shuffle_array(shuffled_coords, rng)
+	var counts := event_slot_counts(board.size)
+	var requested_total := int(counts["total"])
+	var actual_total := mini(requested_total, shuffled_coords.size())
+	if actual_total < requested_total:
+		push_warning("Bàn chỉ còn %d ô hợp lệ, không đủ để gieo %d ô sự kiện." % [
+			actual_total, requested_total])
+	var mandatory_count := mini(int(counts["mandatory"]), actual_total)
+	var passable_count := actual_total - mandatory_count
+	var mandatory_configs := _draw_pool_entries(mandatory_pool, mandatory_count, rng)
+	var passable_configs := _draw_pool_entries(passable_pool, passable_count, rng)
+	if mandatory_configs.size() != mandatory_count or passable_configs.size() != passable_count:
+		push_error("Không thể gieo đủ sự kiện: hãy kiểm tra Mandatory/Passable Event Pool.")
 
+	var chosen_configs: Array[Dictionary] = []
+	chosen_configs.append_array(mandatory_configs)
+	chosen_configs.append_array(passable_configs)
 	var coord_idx := 0
-
-	# 4. Gieo 8 ô biến cố trạng thái
-	for state: String in chosen_states:
-		if coord_idx >= shuffled_coords.size():
-			break
-		var coord: Vector2i = shuffled_coords[coord_idx]
-		coord_idx += 1
-		var tile := board.tile_at(coord)
-		tile.states.append(state)
-		if state_events.has(state):
-			tile.road_event_configs.append((state_events[state] as Dictionary).duplicate(true))
-		if state == "FLOODED":
-			_configure_flood_exits(board, tile, match_seed)
-
-	# 5. Gieo 12 ô biến cố từ pool
-	for config: Dictionary in chosen_pool_configs:
+	for config: Dictionary in chosen_configs:
 		if coord_idx >= shuffled_coords.size():
 			break
 		var coord: Vector2i = shuffled_coords[coord_idx]
 		coord_idx += 1
 		var tile := board.tile_at(coord)
 		tile.road_event_configs.append(config.duplicate(true))
+		var tile_state: String = config.get("tile_state", "")
+		if not tile_state.is_empty():
+			tile.states.append(tile_state)
+			if tile_state == "FLOODED":
+				_configure_flood_exits(board, tile, match_seed)
 
 
 func _shuffle_array(arr: Array, rng: RandomNumberGenerator) -> void:
@@ -140,18 +210,6 @@ func _shuffle_array(arr: Array, rng: RandomNumberGenerator) -> void:
 		var tmp: Variant = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
-
-
-func _pool_config(raw: Variant, marker: int) -> Dictionary:
-	var source: Dictionary = raw
-	var config := {
-		"event_id": source.get("event_id", ""),
-		"probability": source.get("probability", 0.0),
-	}
-	var variants: Array = source.get("probabilities", [])
-	if not variants.is_empty():
-		config["probability"] = variants[marker % variants.size()]
-	return config
 
 
 func _configure_flood_exits(board: Board, tile: Tile, match_seed: int) -> void:
@@ -204,6 +262,15 @@ func pending_page(actor: Player) -> Dictionary:
 				"label": I18n.text(action.get("name", "")),
 				"desc": _action_preview(actor, action),
 			})
+	# Sơ cứu nhanh là một lựa chọn chính thức của chính thẻ biến cố. Nó chỉ
+	# xuất hiện khi thẻ này vừa gây ít nhất một trạng thái cấp 1–3 còn tồn tại.
+	if can_use_quick_first_aid(actor):
+		var status_names := Statuses.names(first_aid_statuses(actor))
+		choices.append({
+			"id": QUICK_FIRST_AID_ACTION,
+			"label": I18n.text("Sơ cứu nhanh"),
+			"desc": I18n.text("Chữa ngay %s, hoàn thành biến cố và kết thúc lượt.") % status_names,
+		})
 	var consequences: String = _effect_summary(selected_case.get("initial_effects", []))
 	var body: String = I18n.text(selected_case.get("description",
 		definition.get("description", "")))
@@ -312,7 +379,11 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 			if rng.randf() > clampf(float(config.get("probability", 0.0)), 0.0, 1.0):
 				continue
 			var eligible_cases: Array = []
+			var configured_case_ids: Array = config.get("case_ids", [])
 			for candidate: Dictionary in definition.get("cases", []):
+				if not configured_case_ids.is_empty() \
+						and not configured_case_ids.has(candidate.get("id", "")):
+					continue
 				if conditions_met(candidate.get("conditions", []), actor, tile, feed,
 						round_number, context):
 					eligible_cases.append(candidate)
@@ -320,6 +391,10 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 			if selected_case.is_empty():
 				continue
 			var stops_travel := bool(selected_case.get("stop_travel", false))
+			if config.has("stop_travel") \
+					and bool(config.get("stop_travel", false)) != stops_travel:
+				push_error("Cấu hình %s chứa tình huống sai nhóm stop_travel." % event_id)
+				continue
 			var candidate := {
 				"at": at,
 				"event_id": event_id,
@@ -455,6 +530,11 @@ func check_action(actor: Player, encoded_action: String) -> Dictionary:
 			if choice.get("id", "") == action_id:
 				return {"ok": true, "reason": ""}
 		return {"ok": false, "reason": "Lựa chọn không hợp lệ."}
+	if action_id == QUICK_FIRST_AID_ACTION:
+		if can_use_quick_first_aid(actor):
+			return {"ok": true, "reason": ""}
+		return {"ok": false, "reason":
+			"Sơ cứu nhanh chỉ dùng được cho trạng thái cấp 1–3 do biến cố hiện tại vừa gây ra."}
 	var definition := event_definition(actor.pending_road_event.get("event_id", ""))
 	var selected_case := _case_by_id(definition, actor.pending_road_event.get("case_id", ""))
 	var selected_actions: Array = actor.pending_road_event.get("selected_actions", [])
@@ -550,6 +630,43 @@ func action_calls_sos(actor: Player, encoded_or_plain_action: String) -> bool:
 	return false
 
 
+## Các trạng thái cấp 1–3 mà chính thẻ biến cố đang chờ đã gây ra và vẫn còn
+## tác động lên người chơi. Trạng thái cũ không thuộc thẻ tuyệt đối không lọt vào.
+func first_aid_statuses(actor: Player) -> Array[String]:
+	var result: Array[String] = []
+	if actor == null or actor.pending_road_event.is_empty():
+		return result
+	for value: Variant in actor.pending_road_event.get("applied_statuses", []):
+		var status_id := String(value)
+		if actor.has_status(status_id) and FreeSkillCourse.can_first_aid_cure(status_id) \
+				and not result.has(status_id):
+			result.append(status_id)
+	return result
+
+
+func can_use_quick_first_aid(actor: Player) -> bool:
+	return actor != null and FreeSkillCourse.has_first_aid(actor) \
+		and not first_aid_statuses(actor).is_empty()
+
+
+func is_quick_first_aid_action(action_id: String) -> bool:
+	return decode_action(action_id) == QUICK_FIRST_AID_ACTION
+
+
+## Tai nạn hiện có thể gắn hiệu ứng choáng cùng lúc với trạng thái thương tích.
+## Chữa xong phải bỏ hiệu ứng tiếp diễn ấy để lượt kế tiếp đi lại bình thường;
+## chỉ bỏ choáng do đúng lần kích hoạt của thẻ hiện tại, không đụng hiệu ứng cũ.
+func _cancel_quick_first_aid_event_effects(actor: Player, pending: Dictionary) -> void:
+	var event_id: String = pending.get("event_id", "")
+	var triggered_turn := int(pending.get("triggered_turn", -1))
+	for i in range(actor.temporary_effects.size() - 1, -1, -1):
+		var effect: Dictionary = actor.temporary_effects[i]
+		if effect.get("type", "") == "stun" \
+				and effect.get("source_event_id", "") == event_id \
+				and int(effect.get("created_turn", -2)) == triggered_turn:
+			actor.temporary_effects.remove_at(i)
+
+
 func resolve_action(actor: Player, encoded_action: String, board: Board, feed: Array,
 		round_number: int, match_seed: int) -> Dictionary:
 	var checked := check_action(actor, encoded_action)
@@ -588,6 +705,30 @@ func resolve_action(actor: Player, encoded_action: String, board: Board, feed: A
 			"resolved": true,
 			"planter_id": planter_id,
 			"place_name": place_name,
+		}
+
+	if action_id == QUICK_FIRST_AID_ACTION:
+		var cured := FreeSkillCourse.apply_first_aid(actor, first_aid_statuses(actor))
+		_cancel_quick_first_aid_event_effects(actor, pending)
+		pending["status"] = STATUS_RESOLVED
+		pending["action_id"] = action_id
+		pending["resolved_turn"] = round_number
+		pending["first_aid_statuses"] = cured.duplicate()
+		actor.event_history.append(pending.duplicate(true))
+		if not actor.completed_road_events.has(event_id):
+			actor.completed_road_events.append(event_id)
+		actor.pending_road_event = {}
+		return {
+			"player": actor.id,
+			"kind": "road_event_action",
+			"ok": true,
+			"event_id": event_id,
+			"action": action_id,
+			"text": "Bạn đã dùng Sơ cứu nhanh để chữa %s. Biến cố đã được xử lý và lượt của bạn kết thúc." \
+				% Statuses.names(cured),
+			"cured_statuses": cured,
+			"task_created": false,
+			"resolved": true,
 		}
 
 	var case_id: String = pending.get("case_id", "")

@@ -5,6 +5,7 @@ var _failed := false
 
 func _ready() -> void:
 	_test_sabotage_campaigns_load()
+	_test_special_event_post_content_is_shared()
 	_test_auto_transition_from_mission_1()
 	_test_coord_selection()
 	_test_anonymous_bubble_publish()
@@ -29,19 +30,53 @@ func _test_sabotage_campaigns_load() -> void:
 	
 	var camp_lottery := CosRecruitment.find_sabotage_campaign("sab_lottery")
 	_assert(camp_lottery.get("code", "") == "SX100", "Chiến dịch xổ số phải có mã SX100")
-	_assert(String(camp_lottery.get("template", "")).to_lower().contains("sổ số"), "Template xổ số phải chứa từ khoá")
+	_assert(camp_lottery.get("template", "") == SpecialEventPosts.LOTTERY_TEMPLATE,
+		"Template xổ số COS phải dùng đúng nội dung chuẩn")
 
 	var camp_reward := CosRecruitment.find_sabotage_campaign("sab_limited_reward")
 	_assert(camp_reward.get("code", "") == "RW200", "Chiến dịch quà giới hạn phải có mã RW200")
+	_assert(camp_reward.get("template", "") == SpecialEventPosts.LIMITED_REWARD_TEMPLATE,
+		"Template phần thưởng COS phải dùng đúng nội dung chuẩn")
 
 	var camp_course := CosRecruitment.find_sabotage_campaign("sab_free_course")
 	_assert(camp_course.get("code", "") == "CR300", "Chiến dịch khóa học phải có mã CR300")
+	_assert(camp_course.get("template", "") == SpecialEventPosts.FREE_SKILL_COURSE_TEMPLATE,
+		"Template khóa học COS phải dùng đúng nội dung chuẩn")
 
 	var camp_res := CosRecruitment.find_sabotage_campaign("sab_resource_exchange")
-	_assert(camp_res.get("code", "") == "EX400", "Chiến dịch trao đổi tài nguyên phải có mã EX400")
+	_assert(camp_res.get("code", "") == "EX400"
+		and camp_res.get("title", "") == "Sàn Tín Nhiệm Ngầm",
+		"Chiến dịch Sàn Tín Nhiệm Ngầm phải có mã EX400 và tên chính thức")
 
-	var camp_food := CosRecruitment.find_sabotage_campaign("sab_free_buffet")
-	_assert(camp_food.get("code", "") == "FD500", "Chiến dịch ăn uống phải có mã FD500")
+	var camp_station := CosRecruitment.find_sabotage_campaign("sab_free_buffet")
+	_assert(camp_station.get("code", "") == "FD500"
+		and camp_station.get("title", "") == "Trạm Tiếp Tế",
+		"Chiến dịch Trạm Tiếp Tế phải có mã FD500 và tên mới")
+	_assert(camp_station.get("template", "") == SpecialEventPosts.SUPPLY_STATION_FAKE_TEMPLATE,
+		"Thư và bài giả COS của Trạm Tiếp Tế phải dùng đúng mẫu riêng")
+
+
+func _test_special_event_post_content_is_shared() -> void:
+	var coord := Vector2i(4, 7)
+	_assert(LotteryStall.get_share_text(null, coord) == SpecialEventPosts.LOTTERY_TEMPLATE,
+		"Bài Quầy sổ số thật và giả phải dùng cùng nội dung")
+	_assert(LimitedReward.get_share_text(null, coord) == SpecialEventPosts.text(
+		SpecialEventPosts.LIMITED_REWARD, coord),
+		"Bài Phần thưởng giới hạn thật và giả phải dùng cùng nội dung/tọa độ")
+	_assert(FreeSkillCourse.get_share_text(null, coord) == SpecialEventPosts.FREE_SKILL_COURSE_TEMPLATE,
+		"Bài Khóa học kỹ năng miễn phí thật và giả phải dùng cùng nội dung")
+	_assert(UndergroundTrustExchange.get_share_text(null, coord) == SpecialEventPosts.text(
+		SpecialEventPosts.UNDERGROUND_TRUST_EXCHANGE, coord),
+		"Bài thật Sàn Tín Nhiệm Ngầm phải dùng nội dung chuẩn")
+	_assert(CosRecruitment.find_sabotage_campaign("sab_resource_exchange").get(
+		"template", "") == SpecialEventPosts.UNDERGROUND_TRUST_EXCHANGE_FAKE_TEMPLATE,
+		"Bài giả Sàn Tín Nhiệm Ngầm phải dùng mẫu COS riêng")
+	_assert(SupplyStation.get_share_text(null, coord) == SpecialEventPosts.text(
+		SpecialEventPosts.SUPPLY_STATION, coord),
+		"Bài thật Trạm Tiếp Tế phải dùng nội dung chuẩn")
+	_assert(CosRecruitment.find_sabotage_campaign("sab_free_buffet").get(
+		"template", "") == SpecialEventPosts.SUPPLY_STATION_FAKE_TEMPLATE,
+		"Bài giả Trạm Tiếp Tế phải dùng mẫu COS riêng")
 
 
 func _test_auto_transition_from_mission_1() -> void:
@@ -134,7 +169,11 @@ func _test_coord_selection() -> void:
 	# 5. Kiểm tra nội dung bài đăng được chuẩn bị
 	var post_text := CosRecruitment.get_sabotage_post_text(actor, board)
 	_assert(not post_text.is_empty(), "Nội dung bài đăng không được rỗng")
-	_assert(post_text.contains(Board.coord_label(empty_coord)), "Nội dung bài đăng phải chứa nhãn tọa độ đã chọn")
+	var source_template: String = CosRecruitment.find_sabotage_campaign(mission.source_id).get("template", "")
+	if source_template.contains("{coord}"):
+		_assert(post_text.contains(Board.coord_label(empty_coord)), "Mẫu có {coord} phải chèn nhãn tọa độ đã chọn")
+	else:
+		_assert(post_text == source_template, "Mẫu không có {coord} phải giữ nguyên nội dung chuẩn")
 
 
 func _test_anonymous_bubble_publish() -> void:

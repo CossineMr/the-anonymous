@@ -1,9 +1,12 @@
 class_name LimitedReward
 extends RefCounted
 
+const SpecialEventPostsModule = preload("res://scripts/modules/special_event_posts.gd")
+
 ## Quản lý sự kiện và cơ chế "Chương trình phần thưởng giới hạn":
 ## - Là một Ô sự kiện đặc biệt trên bàn cờ.
-## - Khi dừng chân tại ô, người chơi có 2 nút: "Vào tìm hiểu" và "Không quan tâm".
+## - Khi dừng chân tại ô, Quản lý thông tin hiện đúng 3 nút: "Vào tìm hiểu",
+##   "Chia sẻ lên BUBBLE" và "Kết thúc lượt".
 ## - Nhấn "Vào tìm hiểu" mở cửa sổ thể lệ chương trình.
 ## - Tối đa 2 người chơi nhanh chân và may mắn nhất được tham gia.
 ## - Người chơi tham gia nhận nhiệm vụ "Thu thập huy hiệu" (không giới hạn thời gian).
@@ -119,10 +122,7 @@ static func get_share_text(board: Board = null, fallback_coord: Vector2i = Vecto
 	var coord := fallback_coord
 	if coord.x < 0 and board != null:
 		coord = get_stall_coord(board)
-	var coord_text := "[tọa độ]"
-	if coord.x >= 0:
-		coord_text = Board.coord_label(coord)
-	return "Tại đây hiện đang có Chương trình phần thưởng giới hạn chỉ dành cho hai người chơi may mắn đến nhận đầu tiên. Số lượng phần thưởng không phải là vô hạn, vì vậy những người đến sớm sẽ có cơ hội nhận phần thưởng trước khi chương trình kết thúc hoặc phần thưởng được trao hết. Nếu bạn đang tìm kiếm một cơ hội đổi đời, hãy thử ghé qua ô %s để kiểm tra. Đừng chần chừ nữa." % coord_text
+	return SpecialEventPostsModule.text(SpecialEventPostsModule.LIMITED_REWARD, coord)
 
 
 ## Kiểm tra người chơi đã tham gia chương trình chưa

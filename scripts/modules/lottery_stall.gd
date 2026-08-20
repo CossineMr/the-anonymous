@@ -1,8 +1,12 @@
 class_name LotteryStall
 extends RefCounted
 
+const SpecialEventPostsModule = preload("res://scripts/modules/special_event_posts.gd")
+
 ## Quản lý sự kiện và cơ chế "Quầy sổ số":
 ## - Không ép người chơi dừng lại khi đi ngang qua.
+## - Khi dừng chân tại ô, Quản lý thông tin hiện đúng 3 nút: "Vào tìm hiểu",
+##   "Chia sẻ lên BUBBLE" và "Kết thúc lượt".
 ## - Khi dừng lại hoặc vào ô sẽ xuất hiện cửa sổ với 50 mã số ngẫu nhiên (5 hàng x 10 cột).
 ## - Mỗi người chơi CHỈ ĐƯỢC THAM GIA DUY NHẤT 1 LẦN trong suốt ván chơi.
 ## - 3 lượt đầu tiên miễn phí cho mỗi người chơi; mỗi vé mua thêm giá 150 $.
@@ -43,9 +47,11 @@ static func is_lottery_tile(tile: Tile) -> bool:
 static func find_tile(board: Board) -> Tile:
 	if board == null:
 		return null
-	for t: Tile in board.tiles:
-		if is_lottery_tile(t):
-			return t
+	for y in board.size:
+		for x in board.size:
+			var tile := board.tile_at(Vector2i(x, y))
+			if is_lottery_tile(tile):
+				return tile
 	return null
 
 
@@ -64,10 +70,7 @@ static func get_share_text(board: Board = null, fallback_coord: Vector2i = Vecto
 	var coord := fallback_coord
 	if coord.x < 0 and board != null:
 		coord = get_stall_coord(board)
-	var coord_text := "[tọa độ]"
-	if coord.x >= 0:
-		coord_text = Board.coord_label(coord)
-	return "Tại ô %s đang có sự kiện Quầy sổ số với 3 lượt quay miễn phí. Giải thưởng có giá trị từ 12$ đến 999$, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến ô %s để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này." % [coord_text, coord_text]
+	return SpecialEventPostsModule.text(SpecialEventPostsModule.LOTTERY_STALL, coord)
 
 
 ## Kiểm tra người chơi đã từng tham gia Quầy sổ số chưa (chỉ được tham gia 1 lần)
@@ -238,14 +241,13 @@ static func confirm_selection(actor: Player, selected_codes: Array[String], sess
 	actor.flags.append("lottery_order::" + JSON.stringify(order_data))
 
 	# Ghi vào Lịch sử hoạt động (để có thể chia sẻ/đăng lên BUBBLE)
-	var coord_text := Board.coord_label(actor.coord)
 	actor.remember({
 		"id": "lottery_log_%s_%d" % [actor.id, round_number],
 		"date": world_date,
 		"time": "quay_so",
 		"coord": actor.coord,
 		"kind": "event",
-		"text": "Tại ô %s đang có sự kiện Quầy sổ số với 3 lượt quay miễn phí. Giải thưởng có giá trị từ 12$ đến 999$, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến ô %s để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này." % [coord_text, coord_text],
+		"text": get_share_text(null, actor.coord),
 	})
 
 	return {

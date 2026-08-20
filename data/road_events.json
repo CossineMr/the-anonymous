@@ -866,44 +866,72 @@
       ]
     }
   ],
-  "tile_event_pool": [
+  "mandatory_event_pool": [
+    {
+      "event_id": "traffic_accident",
+      "case_ids": ["involved"],
+      "probability": 0.75,
+      "stop_travel": true
+    },
+    {
+      "event_id": "flood",
+      "case_ids": ["flooded_road"],
+      "probability": 1.0,
+      "stop_travel": true,
+      "tile_state": "FLOODED"
+    },
+    {
+      "event_id": "traffic_jam",
+      "case_ids": ["jam_car", "jam_walk"],
+      "probability": 1.0,
+      "stop_travel": true,
+      "tile_state": "TRAFFIC_JAM"
+    }
+  ],
+  "passable_event_pool": [
     {
       "event_id": "robbery",
-      "probability": 0.75
+      "case_ids": ["mugged", "witness"],
+      "probability": 0.75,
+      "stop_travel": false
     },
     {
       "event_id": "traffic_accident",
-      "probability": 0.75
+      "case_ids": ["witness"],
+      "probability": 0.75,
+      "stop_travel": false
     },
     {
       "event_id": "stranger_help",
-      "probability": 0.75
+      "case_ids": ["lost_elder"],
+      "probability": 0.75,
+      "stop_travel": false
     },
     {
       "event_id": "missing_person",
-      "probability": 0.75
+      "case_ids": ["sighting"],
+      "probability": 0.75,
+      "stop_travel": false
     },
     {
       "event_id": "ghost_encounter",
-      "probability": 0.5
-    }
-  ],
-  "state_events": {
-    "FLOODED": {
-      "event_id": "flood",
-      "probability": 1.0
+      "case_ids": ["ghost"],
+      "probability": 0.5,
+      "stop_travel": false
     },
-    "FIRE": {
+    {
       "event_id": "building_fire",
-      "probability": 1.0
+      "case_ids": ["fire"],
+      "probability": 1.0,
+      "stop_travel": false,
+      "tile_state": "FIRE"
     },
-    "TRAFFIC_JAM": {
-      "event_id": "traffic_jam",
-      "probability": 1.0
-    },
-    "POWER_OUTAGE": {
+    {
       "event_id": "power_outage",
-      "probability": 1.0
+      "case_ids": ["blackout"],
+      "probability": 1.0,
+      "stop_travel": false,
+      "tile_state": "POWER_OUTAGE"
     }
-  }
+  ]
 }

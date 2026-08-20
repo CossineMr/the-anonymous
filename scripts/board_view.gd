@@ -8,6 +8,7 @@ extends Control
 ## ô với người xem; vị trí những người khác là thông tin không được để lộ.
 
 const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
+const UndergroundTrustExchange = preload("res://scripts/modules/underground_trust_exchange.gd")
 
 ## Bấm chuột phải lên một ô đã đi qua: muốn kể về nơi đó trên mạng.
 signal tile_reported(coord: Vector2i)
@@ -700,7 +701,9 @@ func _draw() -> void:
 			else:
 				var scenery := catalog.scenery_color(tile.scenery_id)
 				draw_rect(rect, scenery * Color(dim, dim, dim, TILE_ALPHA))
-				if tile.is_empty_place() or LimitedReward.is_limited_reward_tile(tile) or FreeSkillCourse.is_course_tile(tile):
+				if tile.is_empty_place() or LimitedReward.is_limited_reward_tile(tile) \
+						or FreeSkillCourse.is_course_tile(tile) \
+						or UndergroundTrustExchange.is_exchange_tile(tile):
 					# Ô trống, ô sự kiện giới hạn hoặc ô khóa học kỹ năng ẩn không có
 					# biểu tượng riêng, chỉ có mấy đốm sáng lấp lánh như ô trống.
 					_draw_sparkles(rect, coord, dim)
@@ -727,9 +730,6 @@ func _draw() -> void:
 
 	# Huy hiệu của Chương trình phần thưởng giới hạn vẽ nổi trên ô đối với người tham gia
 	_draw_limited_reward_badges()
-
-	# Hiệu ứng viền phát sáng của ô Khóa học kỹ năng miễn phí
-	_draw_free_skill_course_glow()
 
 	_draw_tokens(font, here)
 
@@ -1055,11 +1055,6 @@ func _draw_event_marks() -> void:
 ## Huy hiệu được vẽ nổi trên ô bất kể ô đó đã được khám phá hay chưa.
 func _draw_limited_reward_badges() -> void:
 	BoardDrawHelper.draw_limited_reward_badges(self, viewer, board, _cell, _rect_of)
-
-
-## Vẽ hiệu ứng viền phát sáng nhấp nháy cho ô Khóa học kỹ năng miễn phí
-func _draw_free_skill_course_glow() -> void:
-	BoardDrawHelper.draw_free_skill_course_glow(self, board, _rect_of)
 
 
 func _draw_limited_reward_glow() -> void:

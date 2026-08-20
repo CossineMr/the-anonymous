@@ -1,6 +1,12 @@
 class_name CosRecruitment
 extends RefCounted
 
+const SpecialEventPostsModule = preload("res://scripts/modules/special_event_posts.gd")
+const UndergroundTrustExchangeModule = preload(
+	"res://scripts/modules/underground_trust_exchange.gd"
+)
+const SupplyStationModule = preload("res://scripts/modules/supply_station.gd")
+
 ## Quản lý Quy trình tuyển dụng của COS cho người chơi Trắng,
 ## gồm:
 ##   1. Nhóm nhiệm vụ Tuyên truyền (Propaganda)
@@ -269,7 +275,14 @@ static func execute_spread(actor: Player, tile: Tile, round_number: int,
 # ==============================================================================
 
 static func sabotage_campaigns() -> Array:
-	return data().get("sabotage_campaigns", [])
+	var result: Array = []
+	for raw: Dictionary in data().get("sabotage_campaigns", []):
+		var campaign := raw.duplicate(true)
+		var canonical := SpecialEventPostsModule.sabotage_template(campaign.get("id", ""))
+		if not canonical.is_empty():
+			campaign["template"] = canonical
+		result.append(campaign)
+	return result
 
 
 static func find_sabotage_campaign(campaign_id: String) -> Dictionary:
@@ -425,7 +438,10 @@ static func validate_sabotage_tile(actor: Player, board: Board, coord: Vector2i)
 
 	# Điều kiện 2: Ô trước đó KHÔNG CHỨA SỰ KIỆN VÀ CÔNG TRÌNH
 	if tile.is_building() or not tile.events.is_empty() or not tile.road_event_configs.is_empty() or not tile.states.is_empty() \
-			or LotteryStall.is_lottery_tile(tile) or LimitedReward.is_limited_reward_tile(tile) or FreeSkillCourse.is_course_tile(tile):
+			or LotteryStall.is_lottery_tile(tile) or LimitedReward.is_limited_reward_tile(tile) \
+			or FreeSkillCourse.is_course_tile(tile) \
+			or UndergroundTrustExchangeModule.is_exchange_tile(tile) \
+			or SupplyStationModule.is_station_tile(tile):
 		return {
 			"ok": false,
 			"reason": "Tọa độ %s không hợp lệ. Hãy chọn lại một tọa độ khác trên bàn ô!" % coord_label

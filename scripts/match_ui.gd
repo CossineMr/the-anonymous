@@ -10,6 +10,12 @@ extends Control
 const MENU_SCENE := "res://scenes/menu.tscn"
 const FreeSkillCourse = preload("res://scripts/modules/free_skill_course.gd")
 const FreeSkillCourseWindow = preload("res://scripts/free_skill_course_window.gd")
+const UndergroundTrustExchange = preload("res://scripts/modules/underground_trust_exchange.gd")
+const UndergroundTrustExchangeWindowScript = preload(
+	"res://scripts/underground_trust_exchange_window.gd")
+const SpecialEventPostsModule = preload("res://scripts/modules/special_event_posts.gd")
+const SupplyStation = preload("res://scripts/modules/supply_station.gd")
+const SupplyStationWindowScript = preload("res://scripts/supply_station_window.gd")
 
 ## Ô trống không có tên để in đậm, lời dẫn của nó viết nghiêng và nhạt hơn hẳn
 ## khung cảnh có thật, nhìn là biết ngay chỗ đó chẳng có gì.
@@ -124,6 +130,12 @@ var _limited_reward_window: LimitedRewardWindow
 
 ## Cửa sổ Khóa học kỹ năng miễn phí
 var _free_skill_course_window: FreeSkillCourseWindow
+
+## Cửa sổ Sàn Tín Nhiệm Ngầm
+var _underground_trust_exchange_window
+
+## Cửa sổ Trạm Tiếp Tế
+var _supply_station_window
 
 ## Tấm bảng nhiệm vụ trong cột vật dụng ở góc dưới bên trái. Nút do PocketBar
 ## dựng và xếp chỗ, còn chấm báo với màu cảnh báo trên nó thì bàn đấu vẽ, vì chỉ
@@ -325,6 +337,28 @@ func _ready() -> void:
 	)
 	_free_skill_course_window.closed.connect(_refresh)
 	add_child(_free_skill_course_window)
+
+	_underground_trust_exchange_window = UndergroundTrustExchangeWindowScript.new()
+	_underground_trust_exchange_window.traded.connect(func(_result: Dictionary) -> void:
+		_refresh()
+		_refresh_side()
+		if _phone != null:
+			_phone.refresh()
+	)
+	_underground_trust_exchange_window.closed.connect(_refresh)
+	add_child(_underground_trust_exchange_window)
+
+	_supply_station_window = SupplyStationWindowScript.new()
+	_supply_station_window.claimed.connect(func(_result: Dictionary) -> void:
+		_refresh()
+		_refresh_side()
+		if _pocket != null:
+			_pocket.refresh()
+		if _phone != null:
+			_phone.refresh()
+	)
+	_supply_station_window.closed.connect(_refresh)
+	add_child(_supply_station_window)
 
 	_work.shift_reported.connect(_on_shift_reported)
 	_work.changed.connect(_refresh_side)
@@ -1424,6 +1458,11 @@ func _on_event_choice(pick: String) -> void:
 		if pick == PICK_ROAD_LATER:
 			_close_event()
 			_refresh()
+			return
+		# Sơ cứu nhanh là quyết định cuối cùng của thẻ: bấm một lần sẽ chốt luôn
+		# hành động và kết thúc lượt, không đi qua luồng chọn/Xác nhận riêng.
+		if Game.road_events.is_quick_first_aid_action(pick):
+			_submit_event(TurnIntent.interact(Game.road_events.encode_action(pick)))
 			return
 		if Game.road_events.action_creates_task(_viewer, pick):
 			_road_action_pending = pick
@@ -2832,7 +2871,7 @@ func _rebuild_actions() -> void:
 				var is_lot_shared: bool = MatchDraftQueries.is_special_event_shared(_orders, _viewer, "lottery_stall", Game.feed if Game != null else [])
 				var lot_share_btn := ActionButton.make(
 					"broadcast",
-					"Đã chia sẻ lên BUBBLE" if is_lot_shared else "Chia sẻ lên BUBBLE",
+					"Chia sẻ lên BUBBLE",
 					"Thông tin Quầy sổ số đã được chia sẻ lên BUBBLE." if is_lot_shared else "Đăng thông tin về Quầy sổ số lên BUBBLE.",
 					Color("#8a8d98") if is_lot_shared else Color("#78a9ff")
 				)
@@ -2868,7 +2907,7 @@ func _rebuild_actions() -> void:
 				var is_lim_shared: bool = MatchDraftQueries.is_special_event_shared(_orders, _viewer, "limited_reward", Game.feed if Game != null else [])
 				var btn_share := ActionButton.make(
 					"broadcast",
-					"Đã chia sẻ lên BUBBLE" if is_lim_shared else "Chia sẻ lên BUBBLE",
+					"Chia sẻ lên BUBBLE",
 					"Thông tin Chương trình phần thưởng giới hạn đã được chia sẻ lên BUBBLE." if is_lim_shared else "Đăng thông tin về Chương trình phần thưởng giới hạn lên BUBBLE.",
 					Color("#8a8d98") if is_lim_shared else Color("#78a9ff")
 				)
@@ -2900,7 +2939,7 @@ func _rebuild_actions() -> void:
 					course_tooltip = "Chương trình đã hết kỹ năng."
 				var course_btn := ActionButton.make(
 					"action",
-					"Tìm hiểu sự kiện",
+					"Vào tìm hiểu",
 					course_tooltip,
 					Color("#e0a34f")
 				)
@@ -2908,6 +2947,113 @@ func _rebuild_actions() -> void:
 					_free_skill_course_window.open(_viewer, Game.players, Game.round_number)
 				)
 				column.add_child(course_btn)
+
+				var is_course_shared: bool = MatchDraftQueries.is_special_event_shared(_orders, _viewer, "free_skill_course", Game.feed if Game != null else [])
+				var course_share_btn := ActionButton.make(
+					"broadcast",
+					"Chia sẻ lên BUBBLE",
+					"Thông tin Khóa học kỹ năng miễn phí đã được chia sẻ lên BUBBLE." if is_course_shared else "Đăng thông tin về Khóa học kỹ năng miễn phí lên BUBBLE.",
+					Color("#8a8d98") if is_course_shared else Color("#78a9ff")
+				)
+				course_share_btn.disabled = is_course_shared
+				if not is_course_shared:
+					course_share_btn.pressed.connect(func() -> void:
+						var entry := {
+							"id": "free_skill_course_event_%s_%d" % [_viewer.id, Game.round_number],
+							"date": Game.world.date_text() if Game.world != null else "",
+							"time": Game.personal_stamp(_viewer.id, "free_skill_course:event"),
+							"coord": _viewer.coord,
+							"kind": "event",
+							"text": FreeSkillCourse.get_share_text(Game.board, _viewer.coord),
+						}
+						_on_post_log(entry)
+					)
+				column.add_child(course_share_btn)
+
+			elif UndergroundTrustExchange.is_exchange_tile(cur_tile):
+				var exchange_learn_btn := ActionButton.make(
+					"action",
+					"Vào tìm hiểu",
+					"Mở Sàn Tín Nhiệm Ngầm để quy đổi giữa Tiền và Uy tín công dân.",
+					Color("#9d7bff")
+				)
+				exchange_learn_btn.pressed.connect(func() -> void:
+					_underground_trust_exchange_window.open(_viewer)
+				)
+				column.add_child(exchange_learn_btn)
+
+				var exchange_event_type: String = \
+					SpecialEventPostsModule.UNDERGROUND_TRUST_EXCHANGE
+				var is_exchange_shared := MatchDraftQueries.is_special_event_shared(
+					_orders, _viewer, exchange_event_type,
+					Game.feed if Game != null else [])
+				var exchange_share_btn := ActionButton.make(
+					"broadcast",
+					"Chia sẻ lên BUBBLE",
+					"Thông tin Sàn Tín Nhiệm Ngầm đã được chia sẻ lên BUBBLE." \
+						if is_exchange_shared else \
+						"Đăng thông tin về Sàn Tín Nhiệm Ngầm lên BUBBLE.",
+					Color("#8a8d98") if is_exchange_shared else Color("#78a9ff")
+				)
+				exchange_share_btn.disabled = is_exchange_shared
+				if not is_exchange_shared:
+					exchange_share_btn.pressed.connect(func() -> void:
+						var entry := {
+							"id": "underground_trust_exchange_%s_%d" % [
+								_viewer.id, Game.round_number],
+							"date": Game.world.date_text() if Game.world != null else "",
+							"time": Game.personal_stamp(_viewer.id,
+								"underground_trust_exchange:event"),
+							"coord": _viewer.coord,
+							"kind": "event",
+							"text": UndergroundTrustExchange.get_share_text(
+								Game.board, _viewer.coord),
+						}
+						_on_post_log(entry)
+					)
+				column.add_child(exchange_share_btn)
+
+			elif SupplyStation.is_station_tile(cur_tile):
+				var station_learn_btn := ActionButton.make(
+					"action",
+					"Vào tìm hiểu",
+					"Mở Trạm Tiếp Tế để xem hai quyền lợi loại trừ lẫn nhau.",
+					Color("#5bb982")
+				)
+				station_learn_btn.pressed.connect(func() -> void:
+					_supply_station_window.open(_viewer)
+				)
+				column.add_child(station_learn_btn)
+
+				var station_event_type: String = SpecialEventPostsModule.SUPPLY_STATION
+				var is_station_shared := MatchDraftQueries.is_special_event_shared(
+					_orders, _viewer, station_event_type,
+					Game.feed if Game != null else [])
+				var station_share_btn := ActionButton.make(
+					"broadcast",
+					"Chia sẻ lên BUBBLE",
+					"Thông tin Trạm Tiếp Tế đã được chia sẻ lên BUBBLE." \
+						if is_station_shared else \
+						"Đăng thông tin về Trạm Tiếp Tế lên BUBBLE.",
+					Color("#8a8d98") if is_station_shared else Color("#78a9ff")
+				)
+				station_share_btn.disabled = is_station_shared
+				if not is_station_shared:
+					station_share_btn.pressed.connect(func() -> void:
+						var entry := {
+							"id": "supply_station_%s_%d" % [
+								_viewer.id, Game.round_number],
+							"date": Game.world.date_text() if Game.world != null else "",
+							"time": Game.personal_stamp(_viewer.id,
+								"supply_station:event"),
+							"coord": _viewer.coord,
+							"kind": "event",
+							"text": SupplyStation.get_share_text(
+								Game.board, _viewer.coord),
+						}
+						_on_post_log(entry)
+					)
+				column.add_child(station_share_btn)
 
 			# Nút Thu thập huy hiệu nếu đang đứng tại ô chứa huy hiệu chưa nhặt
 			if LimitedReward.is_badge_available_for(_viewer, Game.board, _viewer.coord):

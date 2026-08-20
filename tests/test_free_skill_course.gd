@@ -8,7 +8,8 @@ extends Node
 ## 5. Khi hết 3 kỹ năng: ô sự kiện tự động biến mất và chuyển thành ô trống.
 ## 6. Kỹ năng Võ thuật: đăng ký passive, kiểm tra hỗ trợ chống cướp (+20 Uy tín).
 ## 7. Kỹ năng Tinh mắt: quan sát tạm thời 3×3 quanh người chơi, không tính khám phá, di chuyển cùng nhân vật, rời phạm vi thì tối trở lại.
-## 8. Kỹ năng Sơ cứu nhanh: tự chữa trạng thái bất lợi cấp 1–3 (Nhẹ, Trung bình, Nặng), không chữa được cấp 4 (Rất nặng).
+## 8. Kỹ năng Sơ cứu nhanh: được lưu vào nhân vật nhưng chỉ chữa cấp 1–3 khi
+##    người chơi chọn phương án Sơ cứu nhanh trên thẻ biến cố.
 ## 9. Giao diện cửa sổ FreeSkillCourseWindow.
 
 var _failed := false
@@ -28,7 +29,7 @@ func _ready() -> void:
 	_test_keen_eye_vision_mechanics()
 	_test_first_aid_healing_mechanics()
 	_test_window_ui_lifecycle()
-	_test_free_skill_course_glow()
+	_test_special_event_glow_assignment()
 
 	if _failed:
 		push_error("❌ Một số bài test Khóa học kỹ năng miễn phí đã thất bại!")
@@ -190,7 +191,7 @@ func _test_martial_arts_mechanics() -> void:
 	}
 	var res := engine.resolve_action(p, "road_event::chase", board, [], 1, 33333)
 	_assert(res.get("ok", false), "Hành động chase phải thành công")
-	_assert(not p.has_temporary_effect("stun"), "Người có Võ thuật không bao giờ bị choáng khi đuổi cướp")
+	_assert(not engine.has_effect(p, "stun", 1), "Người có Võ thuật không bao giờ bị choáng khi đuổi cướp")
 	_assert(p.reputation >= 70, "Phải được cộng thêm ít nhất +20 Uy tín công dân (thực tế: %d)" % p.reputation)
 
 
@@ -300,39 +301,35 @@ func _test_first_aid_healing_mechanics() -> void:
 	_assert(FreeSkillCourse.can_first_aid_cure("gay_tay"), "Sơ cứu nhanh phải chữa được Gãy tay (cấp 3 - Nặng)")
 	_assert(not FreeSkillCourse.can_first_aid_cure("gay_chan"), "Sơ cứu nhanh KHÔNG ĐƯỢC chữa Gãy chân (cấp 4 - Rất nặng)")
 	_assert(not FreeSkillCourse.can_first_aid_cure("viem_phoi"), "Sơ cứu nhanh KHÔNG ĐƯỢC chữa Viêm phổi (cấp 4 - Rất nặng)")
+	_assert(not FreeSkillCourse.can_first_aid_cure("cap_do_tuong_lai"), "Cấp độ lạ không được tự động coi là có thể sơ cứu")
 
-	# Gán nhiều trạng thái bất lợi cho nhân vật
-	p.statuses = ["tray_xuoc", "sot", "gay_tay", "gay_chan"]
-	p.status_clock = {"tray_xuoc": 4, "sot": 3, "gay_tay": 2, "gay_chan": 1}
+	# Có kỹ năng không đồng nghĩa miễn nhiễm: trạng thái vẫn phải được nhận trước,
+	# để thẻ biến cố có thể đưa Sơ cứu nhanh ra làm một lựa chọn chính thức.
+	for status_id: String in ["tray_xuoc", "sot", "gay_tay", "gay_chan"]:
+		p.add_status(status_id)
+	_assert(p.has_status("sot"), "Người có Sơ cứu nhanh vẫn phải nhận trạng thái cấp 2")
+	_assert(p.has_status("gay_tay"), "Người có Sơ cứu nhanh vẫn phải nhận trạng thái cấp 3")
 
-	# Kích hoạt sơ cứu nhanh
-	var cured := FreeSkillCourse.apply_first_aid(p)
+	# Chỉ chữa các trạng thái được thẻ biến cố hiện tại truyền vào. gay_tay là
+	# trạng thái cũ nên không được chữa ké; gay_chan cấp 4 cũng không được chữa.
+	var cured := FreeSkillCourse.apply_first_aid(p, ["tray_xuoc", "sot", "gay_chan"])
 	_assert(cured.has("tray_xuoc"), "Phải chữa được tray_xuoc")
 	_assert(cured.has("sot"), "Phải chữa được sot")
-	_assert(cured.has("gay_tay"), "Phải chữa được gay_tay")
+	_assert(not cured.has("gay_tay"), "Không được chữa trạng thái cũ ngoài thẻ biến cố")
 	_assert(not cured.has("gay_chan"), "KHÔNG ĐƯỢC chữa gay_chan")
 
-	_assert(p.statuses.size() == 1 and p.statuses[0] == "gay_chan", "Trong statuses chỉ còn lại gay_chan")
+	_assert(p.has_status("gay_tay") and p.has_status("gay_chan"), "Trạng thái cũ và cấp 4 phải còn nguyên")
 	_assert(not p.status_clock.has("tray_xuoc"), "status_clock đã xoá tray_xuoc")
 	_assert(p.status_clock.has("gay_chan"), "status_clock vẫn giữ gay_chan")
 
-	# Kiểm tra Player.add_status tự động chặn/chữa trạng thái cấp 1–3
-	p.add_status("sot")
-	_assert(not p.has_status("sot"), "add_status('sot') phải bị Sơ cứu nhanh tự động chữa ngay")
-	p.add_status("gay_tay")
-	_assert(not p.has_status("gay_tay"), "add_status('gay_tay') phải bị Sơ cứu nhanh tự động chữa ngay")
-
-	# Trạng thái cấp 4 (gay_chan / viem_phoi) vẫn phải bị dính
-	p.add_status("viem_phoi")
-	_assert(p.has_status("viem_phoi"), "add_status('viem_phoi') cấp 4 KHÔNG ĐƯỢC chặn")
-
-	# Kiểm tra choose_skill tự động chữa các trạng thái cấp 1–3 sẵn có
+	# Học kỹ năng chỉ lưu passive, không tự chữa trạng thái có từ trước khi học.
 	var p_injured := Player.create("injured", "Bệnh Nhân", Player.NO_JOB, Vector2i(0, 0))
-	p_injured.statuses = ["tray_xuoc", "gay_chan"]
-	p_injured.status_clock = {"tray_xuoc": 4, "gay_chan": 1}
-	var choose_res := FreeSkillCourse.choose_skill(p_injured, {"injured": p_injured}, "first_aid", 1, "01/01", "12:00", board)
+	p_injured.add_status("tray_xuoc")
+	p_injured.add_status("gay_chan")
+	var choose_res := FreeSkillCourse.choose_skill(p_injured, {"injured": p_injured}, "first_aid", 1, "01/01", "12:00")
 	_assert(choose_res.get("ok", false), "choose_skill first_aid phải thành công")
-	_assert(not p_injured.has_status("tray_xuoc"), "Trạng thái tray_xuoc phải được chữa ngay khi vừa học first_aid")
+	_assert(p_injured.has_passive(Player.FIRST_AID), "Kỹ năng Sơ cứu nhanh phải được lưu vào nhân vật")
+	_assert(p_injured.has_status("tray_xuoc"), "Học Sơ cứu nhanh không được tự chữa trạng thái cũ")
 	_assert(p_injured.has_status("gay_chan"), "Trạng thái cấp 4 gay_chan vẫn còn")
 
 
@@ -346,7 +343,7 @@ func _test_window_ui_lifecycle() -> void:
 	win.queue_free()
 
 
-func _test_free_skill_course_glow() -> void:
+func _test_special_event_glow_assignment() -> void:
 	var catalog := Catalog.new()
 	var board := Board.new()
 	board.generate(15, 33333, catalog)
@@ -354,7 +351,12 @@ func _test_free_skill_course_glow() -> void:
 	var dummy_rect_of := func(coord: Vector2i) -> Rect2:
 		return Rect2(float(coord.x) * 32.0, float(coord.y) * 32.0, 32.0, 32.0)
 
-	# Kiểm tra gọi helper phát sáng ô Khóa học kỹ năng miễn phí không quăng lỗi
+	# Tất cả hiệu ứng viền đặc biệt hiện đều là no-op.
 	BoardDrawHelper.draw_free_skill_course_glow(null, board, dummy_rect_of)
+	BoardDrawHelper.draw_underground_exchange_glow(null, board, dummy_rect_of)
+	BoardDrawHelper.draw_supply_station_glow(null, board, dummy_rect_of)
 	BoardDrawHelper.draw_limited_reward_glow(null, board, dummy_rect_of)
-	_assert(true, "BoardDrawHelper.draw_free_skill_course_glow hoạt động ổn định")
+	_assert(BoardDrawHelper.underground_exchange_glow_coords(board).is_empty(),
+		"Sàn Tín Nhiệm Ngầm không còn được dùng viền phát sáng")
+	_assert(BoardDrawHelper.supply_station_glow_coords(board).is_empty(),
+		"Trạm Tiếp Tế không còn được dùng viền phát sáng")

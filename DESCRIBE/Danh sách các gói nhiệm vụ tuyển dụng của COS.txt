@@ -199,15 +199,15 @@ Cơ chế này tạo ra sự sai lệch giữa **nội dung thông tin và vị 
 Toàn bộ quá trình phải được thiết kế để những người chơi khác **không được hệ thống thông báo rằng bài đăng này được tạo ra từ một nhiệm vụ COS**.
 
 #####Danh sách các nhiệm vụ mà hệ thống sẽ bốc ngẫu nhiên để tổ chức gửi cho người chơi
-1.Tại đây đang có sự kiện **quay sổ số** với **3 lượt quay miễn phí**. Giải thưởng có giá trị từ **100$ đến 1.000$**, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến đây để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này.
+1.Tại đây đang có sự kiện **Quầy sổ số** với **3 lượt quay miễn phí**. Giải thưởng có giá trị từ **12$ đến 999$**, tùy theo kết quả. Nếu bạn muốn thử vận may, hãy đến đây để tham gia. Ba lượt đầu tiên hoàn toàn miễn phí, vì vậy đừng bỏ lỡ cơ hội nhận được phần thưởng hấp dẫn này.
 
-2.Tại đây hiện đang có **phần thưởng giới hạn** chỉ dành cho hai người chơi may mắn đến nhận đầu tiên. Số lượng phần thưởng không phải là vô hạn, vì vậy những người đến sớm sẽ có cơ hội nhận phần thưởng trước khi chương trình kết thúc hoặc phần thưởng được trao hết. Nếu bạn đang tìm kiếm một cơ hội đổi đời, hãy thử ghé qua ô [tọa độ] để kiểm tra. Đừng chần chừ nữa.
+2.Tại đây hiện đang có **Chương trình phần thưởng giới hạn** chỉ dành cho hai người chơi may mắn đến nhận đầu tiên. Số lượng phần thưởng không phải là vô hạn, vì vậy những người đến sớm sẽ có cơ hội nhận phần thưởng trước khi chương trình kết thúc hoặc phần thưởng được trao hết. Nếu bạn đang tìm kiếm một cơ hội đổi đời, hãy thử ghé qua ô [tọa độ] để kiểm tra. Đừng chần chừ nữa.
 
-3.Tại đây đang có **khóa học miễn phí** dành cho người chơi muốn học thêm một kỹ năng mới. Bạn không cần trả phí để tham gia. Nếu đang muốn nâng cao kỹ năng hoặc tìm một hoạt động hữu ích, hãy đến đây để tìm hiểu và đăng ký khóa học. Đây là cơ hội học tập miễn phí mà bạn không nên bỏ qua.
+3.Tại đây đang có **Khóa học kỹ năng miễn phí** dành cho người chơi muốn học thêm một kỹ năng mới. Bạn không cần trả phí để tham gia. Nếu đang muốn nâng cao kỹ năng hoặc tìm một hoạt động hữu ích, hãy đến đây để tìm hiểu và đăng ký khóa học. Đây là cơ hội học tập miễn phí mà bạn không nên bỏ qua.
 
-4.Tại đây đang có **chương trình trao đổi tài nguyên**, cho phép người chơi quy đổi **tiền sang Uy tín công dân hoặc Uy tín công dân sang tiền**. Nếu bạn đang cần thêm tiền hoặc muốn tăng Uy tín công dân, hãy đến ô [tọa độ] để xem thông tin và thực hiện trao đổi theo nhu cầu của mình.
+4.Tại đây đang có **Sàn Tín Nhiệm Ngầm**, cho phép người chơi quy đổi **tiền sang Uy tín công dân hoặc Uy tín công dân sang tiền**. Nếu bạn đang cần thêm tiền hoặc muốn tăng Uy tín công dân, hãy đến ô [tọa độ] để xem thông tin và thực hiện trao đổi theo nhu cầu của mình.
 
-5.Tại đây đang có **chương trình cung cấp dịch vụ ăn uống miễn phí thỏa thích trong thời gian giới hạn**. Người chơi có thể đến và sử dụng các dịch vụ ăn uống hoàn toàn miễn phí trong suốt thời gian chương trình diễn ra. Nếu muốn trải nghiệm ẩm thực mà không tốn chi phí, hãy ghé ô [tọa độ] trước khi chương trình kết thúc.
+5.**Trạm Tiếp Tế** tại ô [tọa độ] đang hoạt động và tồn tại suốt ván. Mỗi người chơi chỉ được nhận quyền lợi một lần: hồi phục **1 trái tim**; hoặc đưa cả **Đói và Khát về 0** rồi nhận miễn phí tối đa **10 món đồ ăn và/hoặc thức uống**. Hai quyền lợi không thể nhận đồng thời.
 
 
 ---------------------Nhóm nhiệm vụ Thiết lập bẫy-------------------------

@@ -103,8 +103,8 @@ func _test_special_events_unified() -> void:
 	_assert(LotteryStall.get_stall_coord(board) == stall_coord, "Toạ độ Quầy sổ số phải chính xác")
 
 	var share_text := LotteryStall.get_share_text(board, stall_coord)
-	var coord_label := Board.coord_label(stall_coord)
-	_assert(share_text.contains(coord_label), "Nội dung chia sẻ Quầy sổ số phải chứa toạ độ %s" % coord_label)
+	_assert(share_text == SpecialEventPosts.LOTTERY_TEMPLATE,
+		"Nội dung chia sẻ Quầy sổ số phải dùng mẫu chuẩn; tọa độ được gắn bằng metadata BUBBLE")
 	_assert(share_text.contains("Quầy sổ số"), "Nội dung chia sẻ Quầy sổ số phải chứa tên sự kiện")
 
 	# Kiểm tra trạng thái đã chia sẻ (MatchDraftQueries.is_special_event_shared)
@@ -117,5 +117,4 @@ func _test_special_events_unified() -> void:
 	]
 	_assert(MatchDraftQueries.is_special_event_shared(draft_orders, actor, "lottery_stall"), "Khi đã xếp đăng bài trong lượt thì phải trả về true")
 	_assert(not MatchDraftQueries.is_special_event_shared(draft_orders, actor, "limited_reward"), "Chưa chia sẻ limited_reward thì phải là false")
-
 

@@ -95,6 +95,13 @@ static func is_special_event_shared(orders: Array, actor: Player, event_type: St
 				return true
 			elif event_type == "limited_reward" and ptext.contains("Chương trình phần thưởng giới hạn"):
 				return true
+			elif event_type == "free_skill_course" and ptext.contains("Khóa học kỹ năng miễn phí"):
+				return true
+			elif event_type == "underground_trust_exchange" \
+					and ptext.contains("Sàn Tín Nhiệm Ngầm"):
+				return true
+			elif event_type == "supply_station" and ptext.contains("Trạm Tiếp Tế"):
+				return true
 	return false
 
 

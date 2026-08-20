@@ -373,8 +373,6 @@ func start_game(player_defs: Array, board_seed: int = 0, board_size: int = 0) ->
 	for id: String in players:
 		if FreeSkillCourse.has_keen_eye(players[id]):
 			FreeSkillCourse.refresh_keen_eye_glimpses(players[id], board)
-		if FreeSkillCourse.has_first_aid(players[id]):
-			FreeSkillCourse.apply_first_aid(players[id])
 
 	game_started.emit(board)
 	round_started.emit(round_number)
@@ -1364,8 +1362,6 @@ func execute_round(all_intents: Dictionary) -> Array:
 	for id: String in active:
 		if FreeSkillCourse.has_keen_eye(players[id]):
 			FreeSkillCourse.refresh_keen_eye_glimpses(players[id], board)
-		if FreeSkillCourse.has_first_aid(players[id]):
-			FreeSkillCourse.apply_first_aid(players[id])
 
 	# Bảng nhiệm vụ cũng chỉ biết lượt đã khép lại thế nào, nên tiến độ tính sau
 	# cùng, từ chính những kết quả vừa ghi ra.

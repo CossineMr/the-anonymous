@@ -14,10 +14,10 @@ func _ready() -> void:
 	engine.configure_board(board, 4242)
 	var flooded: Tile = null
 	var total_events := 0
-	var total_state_events := 0
-	var total_pool_events := 0
+	var mandatory_events := 0
+	var passable_events := 0
 	var state_counts := {}
-	var pool_counts := {}
+	var distribution_counts := {}
 
 	for y in board.size:
 		for x in board.size:
@@ -25,14 +25,17 @@ func _ready() -> void:
 			_assert(tile.road_event_configs.size() <= 1, "mỗi ô chỉ có tối đa một biến cố")
 			if not tile.road_event_configs.is_empty():
 				total_events += 1
-				var event_id: String = tile.road_event_configs[0].get("event_id", "")
-				if not tile.states.is_empty():
-					total_state_events += 1
-					var s: String = tile.states[0]
-					state_counts[s] = state_counts.get(s, 0) + 1
+				var config: Dictionary = tile.road_event_configs[0]
+				var event_id: String = config.get("event_id", "")
+				if config.get("stop_travel", false):
+					mandatory_events += 1
 				else:
-					total_pool_events += 1
-					pool_counts[event_id] = pool_counts.get(event_id, 0) + 1
+					passable_events += 1
+				var distribution_key := _distribution_key(config)
+				distribution_counts[distribution_key] = distribution_counts.get(
+					distribution_key, 0) + 1
+				for state: String in tile.states:
+					state_counts[state] = state_counts.get(state, 0) + 1
 
 			for config: Dictionary in tile.road_event_configs:
 				if config.get("event_id", "") == "robbery":
@@ -41,15 +44,20 @@ func _ready() -> void:
 			if tile.states.has("FLOODED"):
 				flooded = tile
 
-	_assert(total_events == 20, "bản đồ phải có đúng 20 biến cố")
-	_assert(total_state_events == 8, "phải có đúng 8 biến cố ô trạng thái")
-	_assert(total_pool_events == 12, "phải có đúng 12 biến cố pool")
+	var expected := engine.event_slot_counts(board.size)
+	_assert(total_events == expected["total"],
+		"bản đồ phải có đúng 30% ô sự kiện sau khi làm tròn")
+	_assert(mandatory_events == expected["mandatory"],
+		"10% tổng số ô phải là sự kiện bắt buộc dừng")
+	_assert(passable_events == expected["passable"],
+		"phần 20% còn lại phải là sự kiện cho phép đi qua")
 	_assert(state_counts.size() == 4, "cả 4 loại trạng thái đều phải xuất hiện ít nhất một lần")
 	for s: String in ["FLOODED", "FIRE", "TRAFFIC_JAM", "POWER_OUTAGE"]:
 		_assert(state_counts.get(s, 0) >= 1, "trạng thái %s phải xuất hiện ít nhất một lần" % s)
-	for p: Dictionary in engine.pool:
-		var eid: String = p.get("event_id", "")
-		_assert(pool_counts.get(eid, 0) >= 1, "biến cố pool %s phải xuất hiện ít nhất một lần" % eid)
+	for p: Dictionary in engine.mandatory_pool + engine.passable_pool:
+		var key := _distribution_key(p)
+		_assert(distribution_counts.get(key, 0) >= 1,
+			"mọi nội dung trong hai pool phải xuất hiện trước khi lặp: %s" % key)
 
 	if flooded != null:
 		_assert(flooded.blocked_outgoing_neighbors.size() == 2,
@@ -118,10 +126,13 @@ func _ready() -> void:
 	_assert(actor.completed_road_events.has("robbery"), "lịch sử hoàn thành phải được lưu")
 
 	_test_bubble_actions_are_removed(engine)
+	_test_distribution_contract(engine)
+	_test_configured_stop_groups(engine, board)
 	_test_travel_specific_events(engine, board)
 	_test_event_tasks_and_penalties(engine, board)
 	_test_updated_definitions(engine)
 	_test_accident_self_treatment(engine, board)
+	_test_quick_first_aid_choice(engine, board)
 	_test_robbery_money_percentage(engine, board)
 	I18n.set_locale(original_locale)
 
@@ -137,6 +148,129 @@ func _assert(condition: bool, message: String) -> void:
 		return
 	_failed = true
 	push_error("ROAD EVENT TEST FAILED: %s" % message)
+
+
+func _distribution_key(config: Dictionary) -> String:
+	var case_ids: Array[String] = []
+	for value: Variant in config.get("case_ids", []):
+		case_ids.append(String(value))
+	return "%s:%s" % [config.get("event_id", ""), ",".join(case_ids)]
+
+
+func _test_distribution_contract(engine: RoadEventEngine) -> void:
+	var expected_by_size := {
+		11: {"total": 36, "mandatory": 12, "passable": 24},
+		15: {"total": 68, "mandatory": 23, "passable": 45},
+		25: {"total": 188, "mandatory": 63, "passable": 125},
+	}
+	for board_size: int in expected_by_size:
+		_assert(engine.event_slot_counts(board_size) == expected_by_size[board_size],
+			"tỷ lệ 10%%/20%%/30%% phải được làm tròn nhất quán cho bàn %dx%d" % [
+				board_size, board_size])
+
+	var covered_cases := {}
+	for pool_info: Dictionary in [
+		{"entries": engine.mandatory_pool, "stop": true, "name": "mandatory"},
+		{"entries": engine.passable_pool, "stop": false, "name": "passable"},
+	]:
+		var expected_stop: bool = pool_info["stop"]
+		var entries: Array = pool_info["entries"]
+		_assert(not entries.is_empty(), "mỗi nhóm phải có pool nội dung riêng")
+		for config: Dictionary in entries:
+			_assert(bool(config.get("stop_travel", not expected_stop)) == expected_stop,
+				"cấu hình trong pool %s phải mang đúng loại stop_travel" % pool_info["name"])
+			var definition := engine.event_definition(config.get("event_id", ""))
+			_assert(not definition.is_empty(), "mọi nội dung pool phải trỏ tới Event Definition hợp lệ")
+			for case_id: Variant in config.get("case_ids", []):
+				var event_case := engine._case_by_id(definition, String(case_id))
+				_assert(not event_case.is_empty()
+					and bool(event_case.get("stop_travel", false)) == expected_stop,
+					"tình huống %s/%s phải nằm đúng pool" % [
+						config.get("event_id", ""), case_id])
+				covered_cases["%s/%s" % [config.get("event_id", ""), case_id]] = true
+	for definition: Dictionary in engine.definitions.values():
+		for event_case: Dictionary in definition.get("cases", []):
+			var key := "%s/%s" % [definition.get("id", ""), event_case.get("id", "")]
+			_assert(covered_cases.has(key),
+				"danh sách phân phối phải bao phủ mọi nội dung/tình huống: %s" % key)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8181
+	for source: Array in [engine.mandatory_pool, engine.passable_pool]:
+		var source_size := source.size()
+		var drawn := engine._draw_pool_entries(source, source_size * 3 + 2, rng)
+		_assert(drawn.size() == source_size * 3 + 2,
+			"pool phải tự reset để cấp đủ số ô lớn hơn danh sách")
+		for offset in range(0, drawn.size(), source_size):
+			var seen := {}
+			for i in range(offset, mini(offset + source_size, drawn.size())):
+				var key := _distribution_key(drawn[i])
+				_assert(not seen.has(key),
+					"không được lặp nội dung khi vòng pool hiện tại chưa cạn")
+				seen[key] = true
+
+	var board_a := Board.custom(15, 9191, Catalog.shared())
+	var board_b := Board.custom(15, 9191, Catalog.shared())
+	engine.configure_board(board_a, 9191)
+	engine.configure_board(board_b, 9191)
+	_assert(_distribution_signature(board_a) == _distribution_signature(board_b),
+		"cùng seed phải tạo cùng vị trí và nội dung sự kiện")
+	var actual := _board_distribution_counts(board_a)
+	_assert(actual == expected_by_size[15],
+		"bàn 15x15 phải thực sự có 23 ô dừng và 45 ô đi qua")
+
+
+func _distribution_signature(board: Board) -> Array[String]:
+	var result: Array[String] = []
+	for y in board.size:
+		for x in board.size:
+			var tile := board.tile_at(Vector2i(x, y))
+			if not tile.road_event_configs.is_empty():
+				result.append("%d,%d:%s:%s" % [x, y,
+					JSON.stringify(tile.road_event_configs[0]), JSON.stringify(tile.states)])
+	return result
+
+
+func _board_distribution_counts(board: Board) -> Dictionary:
+	var result := {"total": 0, "mandatory": 0, "passable": 0}
+	for y in board.size:
+		for x in board.size:
+			var configs: Array = board.tile_at(Vector2i(x, y)).road_event_configs
+			if configs.is_empty():
+				continue
+			result["total"] += 1
+			if configs[0].get("stop_travel", false):
+				result["mandatory"] += 1
+			else:
+				result["passable"] += 1
+	return result
+
+
+func _test_configured_stop_groups(engine: RoadEventEngine, board: Board) -> void:
+	var start := Vector2i(3, 3)
+	var first := board.step_from(start, "dong")
+	var second := board.step_from(first, "dong")
+	board.tile_at(first).states = []
+	board.tile_at(first).road_event_configs = [{
+		"event_id": "traffic_accident", "case_ids": ["witness"],
+		"probability": 1.0, "stop_travel": false,
+	}]
+	board.tile_at(second).road_event_configs = []
+	var passer := Player.create("configured-pass", "Configured Pass", Player.NO_JOB, start)
+	var pass_result := engine.try_trigger(passer, [first, second], board, [], 4, 2121)
+	_assert(pass_result.is_empty() and passer.marked_road_events.has(first)
+		and passer.marked_road_events[first].get("case_id", "") == "witness",
+		"ô đi qua phải chỉ bốc tình huống witness và không cắt hành trình")
+
+	board.tile_at(first).road_event_configs = [{
+		"event_id": "traffic_accident", "case_ids": ["involved"],
+		"probability": 1.0, "stop_travel": true,
+	}]
+	var stopper := Player.create("configured-stop", "Configured Stop", Player.NO_JOB, start)
+	var stop_result := engine.try_trigger(stopper, [first, second], board, [], 4, 2121)
+	_assert(stop_result.get("case_id", "") == "involved"
+		and stop_result.get("stop_travel", false),
+		"ô bắt buộc dừng phải chỉ bốc involved và cắt hành trình")
 
 
 func _test_bubble_actions_are_removed(engine: RoadEventEngine) -> void:
@@ -251,19 +385,19 @@ func _test_updated_definitions(engine: RoadEventEngine) -> void:
 						definition.get("id", ""), event_case.get("id", ""),
 						action.get("id", "")])
 	var ghost_probability := 0.0
-	for config: Dictionary in engine.pool:
+	for config: Dictionary in engine.passable_pool:
 		if config.get("event_id", "") == "ghost_encounter":
 			ghost_probability = float(config.get("probability", 0.0))
-	_assert(is_equal_approx(ghost_probability, 0.05), "xác suất gặp ma phải là 5%")
+	_assert(is_equal_approx(ghost_probability, 0.5), "xác suất gặp ma phải là 50%")
 
 	var robbery_probability := 0.0
-	for config: Dictionary in engine.pool:
+	for config: Dictionary in engine.passable_pool:
 		if config.get("event_id", "") == "robbery":
 			robbery_probability = float(config.get("probability", 0.0))
 			_assert(not config.has("probabilities"),
 				"robbery must not be split into probability tiers")
-	_assert(is_equal_approx(robbery_probability, 0.12),
-		"robbery probability must always be 12%")
+	_assert(is_equal_approx(robbery_probability, 0.75),
+		"robbery probability must always be 75%")
 
 	var blackout: Dictionary = engine._case_by_id(
 		engine.event_definition("power_outage"), "blackout")
@@ -369,6 +503,86 @@ func _test_accident_self_treatment(engine: RoadEventEngine, board: Board) -> voi
 		4, 4242)
 	_assert(result.get("ok", false) and actor.status_left(status) == before + 1,
 		"Tự xử lí phải cộng đúng 1 lượt vào đồng hồ của trạng thái do tai nạn gây ra")
+
+
+func _test_quick_first_aid_choice(engine: RoadEventEngine, board: Board) -> void:
+	var actor := Player.create("quick-aid-test", "Quick Aid Test", Player.NO_JOB,
+		Vector2i.ZERO)
+	actor.add_passive(Player.FIRST_AID)
+	# sot là bệnh cũ; tray_xuoc mới là trạng thái thẻ tai nạn vừa gây ra.
+	actor.add_status("sot")
+	actor.add_status("tray_xuoc")
+	actor.temporary_effects.append({
+		"type": "stun", "duration": 1, "created_turn": 8, "expires_turn": 9,
+		"active": true, "source_event_id": "traffic_accident",
+	})
+	actor.pending_road_event = {
+		"event_id": "traffic_accident", "case_id": "involved", "tile": actor.coord,
+		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
+		"triggered_turn": 8, "applied_statuses": ["tray_xuoc"],
+	}
+
+	var choices: Array = engine.pending_page(actor).get("choices", [])
+	var quick_choice: Dictionary = {}
+	for choice: Dictionary in choices:
+		if choice.get("id", "") == RoadEventEngine.QUICK_FIRST_AID_ACTION:
+			quick_choice = choice
+	_assert(not quick_choice.is_empty() and quick_choice.get("label", "") == "Sơ cứu nhanh",
+		"thẻ phải hiện lựa chọn Sơ cứu nhanh khi trạng thái mới thuộc cấp 1–3")
+	_assert(String(quick_choice.get("desc", "")).contains("Trầy xước")
+		and String(quick_choice.get("desc", "")).contains("kết thúc lượt"),
+		"lựa chọn phải nói rõ trạng thái được chữa và việc kết thúc lượt")
+
+	var encoded := engine.encode_action(RoadEventEngine.QUICK_FIRST_AID_ACTION)
+	_assert(engine.check_action(actor, encoded).get("ok", false),
+		"máy chủ phải chấp nhận Sơ cứu nhanh khi đủ điều kiện")
+	var result := engine.resolve_action(actor, encoded, board, [], 8, 4242)
+	_assert(result.get("ok", false) and result.get("resolved", false),
+		"Sơ cứu nhanh phải giải quyết dứt điểm thẻ biến cố")
+	_assert(not actor.has_status("tray_xuoc") and not actor.status_clock.has("tray_xuoc"),
+		"trạng thái mới và đồng hồ tiếp diễn của nó phải bị xóa")
+	_assert(actor.has_status("sot"), "Sơ cứu nhanh không được chữa ké trạng thái cũ")
+	_assert(actor.temporary_effects.is_empty(),
+		"choáng do đúng lần tai nạn đang xử lý phải bị hủy để lượt sau đi bình thường")
+	_assert(actor.pending_road_event.is_empty()
+		and actor.completed_road_events.has("traffic_accident"),
+		"thẻ phải được đánh dấu hoàn thành và rời pending state")
+	_assert(not actor.event_history.is_empty()
+		and actor.event_history[-1].get("action_id", "") == RoadEventEngine.QUICK_FIRST_AID_ACTION,
+		"lịch sử sự kiện phải ghi Sơ cứu nhanh là lựa chọn cuối cùng")
+	_assert(not engine.resolve_action(actor, engine.encode_action("handle"), board, [],
+		8, 4242).get("ok", true),
+		"sau Sơ cứu nhanh không được chọn thêm phương án khác trên cùng thẻ")
+
+	var critical := Player.create("quick-aid-critical", "Critical", Player.NO_JOB,
+		Vector2i.ZERO)
+	critical.add_passive(Player.FIRST_AID)
+	critical.add_status("gay_chan")
+	critical.pending_road_event = {
+		"event_id": "traffic_accident", "case_id": "involved", "tile": critical.coord,
+		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
+		"triggered_turn": 8, "applied_statuses": ["gay_chan"],
+	}
+	var critical_ids: Array[String] = []
+	for choice: Dictionary in engine.pending_page(critical).get("choices", []):
+		critical_ids.append(choice.get("id", ""))
+	_assert(not critical_ids.has(RoadEventEngine.QUICK_FIRST_AID_ACTION)
+		and not engine.check_action(critical, encoded).get("ok", true),
+		"trạng thái cấp 4 không được hiện hoặc chấp nhận lựa chọn Sơ cứu nhanh")
+
+	var untrained := Player.create("quick-aid-untrained", "Untrained", Player.NO_JOB,
+		Vector2i.ZERO)
+	untrained.add_status("tray_xuoc")
+	untrained.pending_road_event = {
+		"event_id": "traffic_accident", "case_id": "involved", "tile": untrained.coord,
+		"status": RoadEventEngine.STATUS_WAITING, "selected_actions": [],
+		"triggered_turn": 8, "applied_statuses": ["tray_xuoc"],
+	}
+	var untrained_ids: Array[String] = []
+	for choice: Dictionary in engine.pending_page(untrained).get("choices", []):
+		untrained_ids.append(choice.get("id", ""))
+	_assert(not untrained_ids.has(RoadEventEngine.QUICK_FIRST_AID_ACTION),
+		"người chưa học kỹ năng không được thấy lựa chọn Sơ cứu nhanh")
 
 
 func _test_robbery_money_percentage(engine: RoadEventEngine, board: Board) -> void:
