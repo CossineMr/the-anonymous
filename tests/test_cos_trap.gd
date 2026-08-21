@@ -221,13 +221,11 @@ func _test_trap_effects_and_one_shot() -> void:
 				"Bẫy Trái tim phải trừ đúng một trái tim")
 			"status": _assert(not visitor.statuses.is_empty() or _has_cos_stun(visitor),
 				"Bẫy trạng thái phải gắn một trạng thái cho phép hoặc Choáng")
-		var page := engine.pending_page(visitor)
-		_assert(not page.is_empty() and (page.get("choices", []) as Array).size() == 1,
-			"Thẻ bẫy phải có một nút xác nhận hậu quả")
-		var resolved := engine.resolve_action(visitor,
-			engine.encode_action(RoadEventEngine.COS_TRAP_ACK_ACTION), board, [], 4, 9900)
-		_assert(resolved.get("ok", false) and visitor.pending_road_event.is_empty(),
-			"Xác nhận thẻ bẫy phải khép biến cố")
+		_assert(visitor.pending_road_event.is_empty(),
+			"Bẫy phải áp hậu quả và khép ngay, không giữ nạn nhân sang lượt sau")
+		_assert(not String(result.get("popup_title", "")).is_empty() \
+			and not String(result.get("popup_body", "")).is_empty(),
+			"Kết quả bẫy phải mang nội dung cho cửa sổ thông báo tức thì")
 
 	# Metadata người đặt chỉ được đưa vào hàng thông báo riêng, không nằm lại trong
 	# kết quả công khai mà người bị bẫy và các máy khác dùng để dựng hoạt ảnh.
@@ -244,6 +242,36 @@ func _test_trap_effects_and_one_shot() -> void:
 	Game._flush_cos_trap_notices()
 	_assert(Game.round_notices.has("secret_planter") and Game.round_notices.size() == 1,
 		"Thông báo kích hoạt chỉ được gửi cho người đặt")
+
+	# Nạn nhân có lịch sử riêng nhưng cả nút UI lẫn validator đều cấm đăng lại.
+	Game.start_game([
+		{"id": "victim", "name": "Nạn nhân"},
+		{"id": "other", "name": "Người khác"},
+	], 22082026, 11)
+	var victim: Player = Game.players["victim"]
+	Game._record_cos_trap_history(victim.id, {
+		"event_id": "cos_trap",
+		"tile": victim.coord,
+		"popup_title": "Bạn đã dính bẫy",
+		"effect_text": "Bạn mất 20 điểm Uy tín công dân.",
+	})
+	_assert(victim.history.size() == 1 \
+		and not victim.history[0].get("bubble_shareable", true),
+		"Dính bẫy phải được ghi vào lịch sử với cờ cấm chia sẻ")
+	var pocket := PocketWindow.new()
+	var history_row := pocket._history_row(victim.history[0])
+	_assert(_button_count(history_row) == 0,
+		"Dòng lịch sử dính bẫy không được dựng nút Đăng lên BUBBLE")
+	history_row.free()
+	pocket.free()
+	var blocked := Game._check_post(victim, {
+		"kind": Game.ORDER_POST,
+		"post": Game.POST_LOG,
+		"history_id": victim.history[0].get("id", ""),
+		"text": victim.history[0].get("text", ""),
+	})
+	_assert(not blocked.get("ok", false),
+		"Validator phải chặn tuyệt đối việc đăng lịch sử dính bẫy lên BUBBLE")
 
 
 func _test_two_turn_deadline() -> void:
@@ -288,3 +316,10 @@ func _has_cos_stun(actor: Player) -> bool:
 		if effect.get("type", "") == "stun" and effect.get("source_event_id", "") == "cos_trap":
 			return true
 	return false
+
+
+func _button_count(node: Node) -> int:
+	var total := 1 if node is Button else 0
+	for child: Node in node.get_children():
+		total += _button_count(child)
+	return total

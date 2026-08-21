@@ -29,7 +29,10 @@ static func check_orders(actor: Player, intent: TurnIntent, board: Board, round_
 						"Một lượt bạn chỉ đăng được %d bài lên BUBBLE." % BubbleRules.POST_LIMIT}
 				var source_key := ""
 				var duplicate_reason := "Thông tin đơn này đã được xếp đăng trong lượt."
-				if not String(entry.get("mission_id", "")).is_empty():
+				if entry.get("cos_action", "") == TurnOrderKinds.COS_SABOTAGE_POST:
+					source_key = "cos_sabotage_post"
+					duplicate_reason = "Bài phá hoại thông tin COS đã được xếp đăng trong lượt."
+				elif not String(entry.get("mission_id", "")).is_empty():
 					source_key = "mission_share:%s" % entry.get("mission_id", "")
 					duplicate_reason = "Nhiệm vụ này đã được xếp chia sẻ trong lượt."
 				elif not String(entry.get("receipt_id", "")).is_empty():
@@ -115,6 +118,21 @@ static func check_orders(actor: Player, intent: TurnIntent, board: Board, round_
 
 ## Soát một bài sắp đăng lên BUBBLE
 static func check_post(actor: Player, entry: Dictionary, board: Board, round_number: int, game_ref: Node) -> Dictionary:
+	if entry.get("cos_action", "") == TurnOrderKinds.COS_SABOTAGE_POST:
+		var mission := CosRecruitment.active_sabotage_mission(actor)
+		if mission == null:
+			return {"ok": false, "reason": "Bạn không có nhiệm vụ phá hoại thông tin nào đang thực hiện."}
+		var coord := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
+		return CosRecruitment.validate_sabotage_tile(actor, board, coord)
+
+	var history_id: String = entry.get("history_id", "")
+	if not history_id.is_empty():
+		var history_entry := _history_entry(actor, history_id)
+		if history_entry.is_empty():
+			return {"ok": false, "reason": "Hoạt động này không còn trong nhật ký."}
+		if not history_entry.get("bubble_shareable", true):
+			return {"ok": false, "reason": "Hoạt động này không thể đăng lên BUBBLE."}
+
 	var mission_id: String = entry.get("mission_id", "")
 	var checked_entry := entry
 	if not mission_id.is_empty():
@@ -144,6 +162,15 @@ static func check_post(actor: Player, entry: Dictionary, board: Board, round_num
 			return {"ok": false, "reason":
 				"Chỉ thẻ đơn có thông tin bị sai và chưa chia sẻ mới có thể đăng lên BUBBLE."}
 	return BubbleRules.check_post(actor, checked_entry, board)
+
+
+static func _history_entry(actor: Player, history_id: String) -> Dictionary:
+	if actor == null:
+		return {}
+	for entry: Dictionary in actor.history:
+		if entry.get("id", "") == history_id:
+			return entry
+	return {}
 
 
 ## Kiểm tra biên nhận có đủ điều kiện chia sẻ không
@@ -183,6 +210,11 @@ static func check_mission_act(actor: Player, mission_id: String, act: String) ->
 				return {"ok": false, "reason": "Phần thưởng của nhiệm vụ này bạn đã nhận rồi."}
 			if mission.status != Mission.Status.COMPLETED:
 				return {"ok": false, "reason": "Nhiệm vụ chưa xong nên chưa có gì để nhận."}
+		TurnOrderKinds.MISSION_LOYALTY:
+			if mission.source != "cos_loyalty" \
+					or mission.status != Mission.Status.ACTIVE \
+					or not actor.has_flag(CosRecruitment.FLAG_LOYALTY_ACTIVE):
+				return {"ok": false, "reason": "Nhiệm vụ kiểm tra lòng trung thành không còn hoạt động."}
 		_:
 			return {"ok": false, "reason": "Cách trả lời nhiệm vụ không hợp lệ."}
 	return {"ok": true, "reason": ""}

@@ -366,20 +366,16 @@ func _trigger_cos_trap(actor: Player, tile: Tile, trap: Dictionary,
 	if not effect_text.is_empty():
 		body += "\n\n[color=#e0a85c]%s[/color]" % effect_text
 
-	actor.pending_road_event = {
-		"event_id": "cos_trap",
-		"case_id": trap.get("trap_id", ""),
-		"tile": tile.coord,
-		"title": title,
-		"body": body,
-		"effect_text": effect_text,
-		"triggered_turn": round_number,
-	}
+	# Bẫy không có lựa chọn để trì hoãn sang lượt sau: hậu quả đã áp ngay ở trên
+	# và kết quả mang đủ nội dung để UI hiện một hộp thông báo tại điểm dừng.
 	return {
 		"ok": true,
 		"event_id": "cos_trap",
 		"tile": tile.coord,
 		"text": title,
+		"popup_title": title,
+		"popup_body": body,
+		"effect_text": effect_text,
 		"stop_travel": true,
 		"planter_id": trap.get("planter_id", ""),
 		"place_name": trap.get("place_name", tile.display_name),
@@ -470,10 +466,13 @@ func try_trigger(actor: Player, entered: Array, board: Board, feed: Array,
 				return _trigger_cos_trap(actor, tile, trap, round_number, match_seed)
 		for ev: Dictionary in tile.events:
 			if ev.get("kind", "") == "cos_rumor" and ev.get("planter_id", "") != actor.id:
-				if at == entered[-1] or bool(ev.get("stop_travel", false)):
-					var rng := RandomNumberGenerator.new()
-					rng.seed = hash("%d:cos-rumor:%d:%s:%d:%d" % [match_seed, round_number, actor.id, at.x, at.y])
-					return _trigger_cos_rumor(actor, tile, ev, rng, round_number)
+				# Sự kiện do nhiệm vụ 1 đặt phải thắng mọi lượt bốc biến cố thường và
+				# kích hoạt ngay cả khi ô chỉ nằm giữa lộ trình.
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash("%d:cos-rumor:%d:%s:%d:%d" % [match_seed, round_number, actor.id, at.x, at.y])
+				var rumor_result := _trigger_cos_rumor(actor, tile, ev, rng, round_number)
+				rumor_result["stop_travel"] = true
+				return rumor_result
 		if at == entered[-1] and actor.marked_road_events.has(at):
 			first_non_stopping = _marked_candidate(actor.marked_road_events[at], at)
 			if first_non_stopping.is_empty():

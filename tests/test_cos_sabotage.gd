@@ -9,8 +9,10 @@ func _ready() -> void:
 	_test_auto_transition_from_mission_1()
 	_test_coord_selection()
 	_test_anonymous_bubble_publish()
+	_test_synchronized_bubble_order()
 	_test_recruitment_restrictions_continue()
 	_test_cannot_share_secret_cos_mission_on_bubble()
+	await _test_share_buttons_use_one_pending_state()
 	if _failed:
 		get_tree().quit(1)
 	else:
@@ -261,6 +263,57 @@ func _test_anonymous_bubble_publish() -> void:
 				"Không được nhận 150$ trước lượt giao nhiệm vụ 3")
 
 
+func _test_synchronized_bubble_order() -> void:
+	Game.start_game([
+		{"id": "saboteur", "name": "Đục"},
+		{"id": "observer", "name": "Người quan sát"},
+	], 21082026, 11)
+	var actor: Player = Game.players["saboteur"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260821
+	CosRecruitment.start_sabotage_mission(actor, Game.round_number, rng,
+		Game.world.date_text(), "08:00")
+	var target := Vector2i(-1, -1)
+	for y in Game.board.size:
+		for x in Game.board.size:
+			var at := Vector2i(x, y)
+			var tile := Game.board.tile_at(at)
+			if tile != null and tile.is_empty_place() and tile.events.is_empty():
+				target = at
+				break
+		if target != Vector2i(-1, -1):
+			break
+	_assert(target != Vector2i(-1, -1), "Phải tìm được ô cho bài đồng bộ")
+	actor.discover(target)
+	var intent := TurnIntent.wait_turn()
+	intent.orders.append({
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"anon": true,
+		"cos_action": TurnOrderKinds.COS_SABOTAGE_POST,
+		"x": target.x,
+		"y": target.y,
+	})
+	var check := Game.check_orders(actor, intent)
+	_assert(check.get("ok", false), "Chủ phòng phải duyệt được lệnh đăng COS")
+	var results := Game.execute_round({
+		"saboteur": intent.to_dict(),
+		"observer": TurnIntent.wait_turn().to_dict(),
+	})
+	_assert(Game.feed.size() == 1 and Game.feed[0].get("fake", false),
+		"Lệnh lượt phải thêm bài COS vào feed chung đúng một lần")
+	_assert(CosRecruitment.active_sabotage_mission(actor) == null \
+		and actor.has_flag(CosRecruitment.FLAG_SABOTAGE_DONE),
+		"Cùng lệnh đăng phải đồng bộ cả tiến độ nhiệm vụ 2")
+	var publish_results := results.filter(func(result: Dictionary) -> bool:
+		return result.get("player", "") == actor.id \
+			and result.get("kind", "") == "phone" \
+			and result.get("order", "") == Game.ORDER_POST)
+	_assert(publish_results.size() == 1 and publish_results[0].get("ok", false),
+		"Giai đoạn thực thi phải trả đúng một kết quả đăng BUBBLE")
+
+
 func _test_recruitment_restrictions_continue() -> void:
 	var board := Board.for_players(4, 12345)
 	var actor := Player.create("player_during_sab", "Ứng Viên", Player.NO_JOB, Vector2i(0, 0))
@@ -295,3 +348,110 @@ func _test_cannot_share_secret_cos_mission_on_bubble() -> void:
 	for btn: Button in buttons:
 		_assert(btn.text != "Chia sẻ lên BUBBLE", "Nhiệm vụ phá hoại thông tin của COS không được có nút Chia sẻ lên BUBBLE")
 	mission_board.free()
+
+
+func _test_share_buttons_use_one_pending_state() -> void:
+	Game.start_game([{"id": "1", "name": "Đục"}], 23082026, 11)
+	Lobby.in_match = true
+	Lobby.planning_left = Lobby.PLANNING_SECONDS
+	var actor: Player = Game.players["1"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23082026
+	var started := CosRecruitment.start_sabotage_mission(actor, Game.round_number, rng,
+		Game.world.date_text(), "08:00")
+	var mission: Mission = started.get("mission", null)
+	var target := _empty_sabotage_target(actor, Game.board)
+	_assert(mission != null and target != Vector2i(-1, -1),
+		"Phải chuẩn bị được nhiệm vụ và tọa độ để kiểm tra hai nút đăng")
+	actor.discover(target)
+	_assert(CosRecruitment.select_sabotage_coord(actor, Game.board, target).get("ok", false),
+		"Phải gán được tọa độ trước khi dựng hai nút đăng")
+
+	var match_ui: Control = load("res://scenes/match.tscn").instantiate()
+	add_child(match_ui)
+	await get_tree().process_frame
+	match_ui.call("_pin", target)
+	match_ui.call("_refresh")
+	var board: MissionBoard = match_ui.get("_missions")
+	board.show_board()
+	board.open_id = mission.id
+	board.refresh()
+
+	# Bấm từ Bảng nhiệm vụ: không đăng ngay, chỉ sinh đúng một lệnh dùng chung.
+	var board_publish := _find_text_button(board, "Đăng lên BUBBLE (Ẩn danh)")
+	_assert(board_publish != null and not board_publish.disabled,
+		"Bảng nhiệm vụ phải có nút đăng COS đang hoạt động")
+	var feed_before := Game.feed.size()
+	board_publish.pressed.emit()
+	await get_tree().process_frame
+	var queued_orders: Array = match_ui.get("_orders")
+	_assert(Game.feed.size() == feed_before and queued_orders.size() == 1 \
+		and MatchDraftQueries.cos_sabotage_post_queued(queued_orders),
+		"Nút Bảng nhiệm vụ chỉ được xếp một lệnh chung, không đăng trực tiếp")
+	_assert(_has_disabled_text_button(board, "Đã xếp đăng lên BUBBLE"),
+		"Sau cú bấm, nút Bảng nhiệm vụ phải đổi trạng thái và bị khóa")
+	_assert(_has_disabled_action(match_ui.get_node("%Actions"),
+		"Đã xếp đăng bài COS trong lượt"),
+		"Bấm ở Bảng nhiệm vụ phải khóa ngay nút Quản lý thông tin")
+
+	# Xóa bản nháp để kiểm tra chiều ngược lại trên cùng nhiệm vụ.
+	queued_orders.clear()
+	Game.clear_draft(actor.id)
+	match_ui.call("_refresh")
+	board.open_id = mission.id
+	board.refresh()
+	var management_publish := _find_action(match_ui.get_node("%Actions"),
+		"Đăng bài COS lên BUBBLE")
+	_assert(management_publish != null and not management_publish.disabled,
+		"Khi chưa xếp bài, nút Quản lý thông tin phải hoạt động")
+	management_publish.pressed.emit()
+	await get_tree().process_frame
+	queued_orders = match_ui.get("_orders")
+	_assert(queued_orders.size() == 1 \
+		and MatchDraftQueries.cos_sabotage_post_queued(queued_orders),
+		"Nút Quản lý thông tin phải sinh đúng cùng một loại lệnh")
+	_assert(_has_disabled_text_button(board, "Đã xếp đăng lên BUBBLE"),
+		"Bấm ở Quản lý thông tin phải khóa ngay nút trong Bảng nhiệm vụ")
+
+	match_ui.queue_free()
+	await get_tree().process_frame
+
+
+func _empty_sabotage_target(actor: Player, board: Board) -> Vector2i:
+	for y in board.size:
+		for x in board.size:
+			var coord := Vector2i(x, y)
+			actor.discover(coord)
+			if CosRecruitment.validate_sabotage_tile(actor, board, coord).get("ok", false):
+				return coord
+	return Vector2i(-1, -1)
+
+
+func _find_text_button(node: Node, label: String) -> Button:
+	if node is Button and (node as Button).text == label:
+		return node as Button
+	for child: Node in node.get_children():
+		var found := _find_text_button(child, label)
+		if found != null:
+			return found
+	return null
+
+
+func _has_disabled_text_button(node: Node, label: String) -> bool:
+	var button := _find_text_button(node, label)
+	return button != null and button.disabled
+
+
+func _find_action(node: Node, label: String) -> ActionButton:
+	if node is ActionButton and (node as ActionButton).label == label:
+		return node as ActionButton
+	for child: Node in node.get_children():
+		var found := _find_action(child, label)
+		if found != null:
+			return found
+	return null
+
+
+func _has_disabled_action(node: Node, label: String) -> bool:
+	var button := _find_action(node, label)
+	return button != null and button.disabled

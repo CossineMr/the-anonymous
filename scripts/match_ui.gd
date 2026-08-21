@@ -162,6 +162,7 @@ var _carried_notice: String = ""
 ## thật sự khựng lại. Nói sớm hơn là nói trước cả bước chân: người chơi sẽ biết
 ## đoạn đường phía trước có chuyện trong khi quân cờ còn chưa tới nơi.
 var _walk_notice: String = ""
+var _walk_popup: Dictionary = {}
 
 ## Trang sự kiện đang mở, chuỗi rỗng nếu cửa sổ đang đóng.
 var _event_page: String = ""
@@ -285,9 +286,11 @@ func _ready() -> void:
 	_phone.ordered.connect(_on_ordered)
 	_phone.emergency_called.connect(_on_emergency)
 	_phone.mail_answered.connect(_on_mail_answered)
+	_phone.mission_answered.connect(_on_mission_answered)
 	_phone.disliked.connect(_on_disliked)
 	_phone.liked.connect(_on_liked)
 	_phone.show_place.connect(_on_show_place)
+	_phone.cos_sabotage_publish_requested.connect(_on_cos_sabotage_publish_requested)
 	_phone.shared_wrong_order.connect(_on_shared_wrong_order)
 	_phone.player_report_requested.connect(_on_player_report_requested)
 	_phone.self_scan_requested.connect(_on_self_scan_requested)
@@ -300,6 +303,7 @@ func _ready() -> void:
 	_missions.setup(_viewer)
 	_missions.answered.connect(_on_mission_answered)
 	_missions.shared.connect(_on_mission_shared)
+	_missions.cos_sabotage_publish_requested.connect(_on_cos_sabotage_publish_requested)
 	_missions.closed.connect(_refresh)
 	_missions.seen_changed.connect(_refresh_board_button)
 	add_child(_missions)
@@ -832,6 +836,8 @@ func _on_mission_answered(mission_id: String, act: String) -> void:
 			_notice = "Cuối lượt bạn sẽ nhận nhiệm vụ: %s." % mission.title
 		Game.MISSION_ABANDON:
 			_notice = "Cuối lượt bạn sẽ bỏ qua nhiệm vụ: %s." % mission.title
+		Game.MISSION_LOYALTY:
+			_notice = "Cuối lượt bạn sẽ trao %d điểm Uy tín công dân để hoàn thành kiểm tra lòng trung thành." % CosRecruitment.loyalty_reputation_due(_viewer)
 		_:
 			_notice = "Cuối lượt bạn sẽ nhận thưởng của: %s." % mission.title
 	_refresh()
@@ -864,6 +870,27 @@ func _on_show_place(at: Vector2i) -> void:
 	_board_view.flash(at)
 	_refresh_info()
 	_rebuild_actions()
+
+
+func _on_cos_sabotage_publish_requested(at: Vector2i) -> void:
+	_queue_cos_sabotage_publish(at)
+
+
+func _queue_cos_sabotage_publish(at: Vector2i) -> bool:
+	var order := {
+		"kind": Game.ORDER_POST,
+		"id": "",
+		"post": Game.POST_LOG,
+		"anon": true,
+		"cos_action": TurnOrderKinds.COS_SABOTAGE_POST,
+		"x": at.x,
+		"y": at.y,
+	}
+	if not _queue_order_entry(order):
+		return false
+	_notice = "Cuối lượt bài phá hoại thông tin sẽ được đăng ẩn danh lên BUBBLE."
+	_refresh()
+	return true
 
 
 ## Xếp thêm một việc vào lượt, nhưng chỉ khi nó vẫn hợp lệ khi đứng cùng những
@@ -2376,7 +2403,13 @@ func _on_round_executed(results: Array) -> void:
 			# Với hiểm họa cắt ngang hành trình, kết quả move ngay trước đó đang giữ
 			# lời báo cho tới khi quân cờ thật sự dừng. Hiện tên biến cố tại đây sẽ
 			# làm người chơi biết trước khi hoạt ảnh kịp bước tới ô nguy hiểm.
-			if not result.get("defer_notice_until_stopped", false):
+			if result.get("event_id", "") == "cos_trap":
+				_walk_notice = ""
+				_walk_popup = {
+					"title": result.get("popup_title", "Bạn đã dính bẫy"),
+					"body": result.get("popup_body", result.get("text", "")),
+				}
+			elif not result.get("defer_notice_until_stopped", false):
 				_add_notice(result.get("text", ""))
 		elif result.get("kind", "") == "road_event_action":
 			# Kết quả biến cố chỉ được ghi ở bảng thông tin. Không mở modal
@@ -2521,13 +2554,19 @@ func _refresh() -> void:
 	_phone.pending_mail = _pending_mail()
 	_phone.placed_lines = _placed_lines()
 	_phone.pending_receipt_shares = MatchDraftQueries.pending_receipt_shares(_orders)
+	_phone.cos_sabotage_post_pending = MatchDraftQueries.cos_sabotage_post_queued(_orders)
 	_phone.refresh()
 	_pocket.set_posted(_pending_history_posts())
 	_pocket.refresh()
 	# Bảng nhiệm vụ phải kể đúng trạng thái ván ngay khi có gì đó đổi: tiến độ
 	# nhích một nấc là con số trên bảng đổi theo, không chờ mở lại mới thấy.
 	_missions.pending = _pending_missions()
-	_missions.pending_shared = MatchDraftQueries.pending_mission_shares(_orders)
+	var pending_mission_shares := MatchDraftQueries.pending_mission_shares(_orders)
+	if MatchDraftQueries.cos_sabotage_post_queued(_orders):
+		var sabotage_mission := CosRecruitment.active_sabotage_mission(_viewer)
+		if sabotage_mission != null:
+			pending_mission_shares[sabotage_mission.id] = true
+	_missions.pending_shared = pending_mission_shares
 	_missions.locked = _is_locked()
 	_missions.refresh()
 	_work.pending_shared = MatchDraftQueries.pending_staff_order_shares(_orders, Readout.SCOPE_RESTAURANT)
@@ -2588,6 +2627,13 @@ func _on_walk_stepped(coord: Vector2i) -> void:
 		_board_view.watch_area = wa
 	_pin(coord)
 	_show_scenery(coord, SCENERY_FADE_SECONDS)
+	if not _walk_popup.is_empty() and not _board_view.is_walking():
+		var popup := _walk_popup
+		_walk_popup = {}
+		_open_result(popup.get("title", "Bạn đã dính bẫy"),
+			popup.get("body", "Bẫy đã tác động lên nhân vật của bạn."), false, "Đã hiểu")
+		_refresh()
+		return
 	# Quân cờ vừa đứng lại ở ô cuối cùng đi được. Giờ mới tới lượt lời giải thích:
 	# người chơi thấy mình khựng lại trước, rồi mới biết vì cái gì. Lời này cũng
 	# phải theo sang lượt sau như mọi lời báo của Giai đoạn Thực thi, nếu không nó
@@ -3086,6 +3132,7 @@ func _rebuild_actions() -> void:
 	# Nút chọn tọa độ / đăng bài cho nhiệm vụ Phá hoại thông tin COS
 	var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
 	if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE and Game != null and Game.board != null and Game.board.in_bounds(_pinned):
+		var sabotage_queued := MatchDraftQueries.cos_sabotage_post_queued(_orders)
 		var sel_coord_var: Variant = CosRecruitment.selected_sabotage_coord(_viewer)
 		var is_this_coord: bool = (sel_coord_var is Vector2i and sel_coord_var == _pinned)
 		var coord_label := Board.coord_label(_pinned)
@@ -3112,18 +3159,16 @@ func _rebuild_actions() -> void:
 			)
 			column.add_child(sab_btn)
 		else:
-			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s; thưởng 150$ được mở ở lượt sau." % Board.coord_label(_pinned), Color("#d59a55"))
-			pub_btn.pressed.connect(func() -> void:
-				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order), Game.round_number)
-				if pub_res.get("ok", false):
-					Game._feed_serial += 1
-					_notice = pub_res.get("text", "")
-					_refresh()
-					if _phone != null:
-						_phone.refresh()
-					if _missions != null and _missions.is_open():
-						_missions.refresh()
-			)
+			var pub_btn := ActionButton.make("action",
+				"Đã xếp đăng bài COS trong lượt" if sabotage_queued else "Đăng bài COS lên BUBBLE",
+				"Bài phá hoại thông tin đã được xếp đăng cuối lượt." if sabotage_queued else \
+					"Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s; thưởng 150$ được mở ở lượt sau." % Board.coord_label(_pinned),
+				Color("#8a8d98") if sabotage_queued else Color("#d59a55"))
+			pub_btn.disabled = sabotage_queued
+			if not sabotage_queued:
+				pub_btn.pressed.connect(func() -> void:
+					_queue_cos_sabotage_publish(_pinned)
+				)
 			column.add_child(pub_btn)
 
 	var end_button := ActionButton.make("hourglass", "Kết thúc lượt",
@@ -3152,6 +3197,7 @@ func _add_tile_flag_picker() -> void:
 	# Nút chọn tọa độ / đăng bài cho nhiệm vụ Phá hoại thông tin COS nếu đang active
 	var sab_mission := CosRecruitment.active_sabotage_mission(_viewer)
 	if sab_mission != null and sab_mission.status == Mission.Status.ACTIVE and Game != null and Game.board != null and Game.board.in_bounds(_flag_picker_at):
+		var sabotage_queued := MatchDraftQueries.cos_sabotage_post_queued(_orders)
 		var sel_coord_var: Variant = CosRecruitment.selected_sabotage_coord(_viewer)
 		var is_this_coord: bool = (sel_coord_var is Vector2i and sel_coord_var == _flag_picker_at)
 
@@ -3175,19 +3221,17 @@ func _add_tile_flag_picker() -> void:
 			)
 			column.add_child(sab_btn)
 		else:
-			var pub_btn := ActionButton.make("action", "Đăng bài COS lên BUBBLE", "Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s; thưởng 150$ được mở ở lượt sau." % Board.coord_label(_flag_picker_at), Color("#d59a55"))
-			pub_btn.pressed.connect(func() -> void:
-				var pub_res := CosRecruitment.execute_sabotage_publish(_viewer, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % _viewer.id, Game.player_order), Game.round_number)
-				if pub_res.get("ok", false):
-					Game._feed_serial += 1
-					_notice = pub_res.get("text", "")
-					_flag_picker_at = Vector2i(-1, -1)
-					_refresh()
-					if _phone != null:
-						_phone.refresh()
-					if _missions != null and _missions.is_open():
-						_missions.refresh()
-			)
+			var pub_btn := ActionButton.make("action",
+				"Đã xếp đăng bài COS trong lượt" if sabotage_queued else "Đăng bài COS lên BUBBLE",
+				"Bài phá hoại thông tin đã được xếp đăng cuối lượt." if sabotage_queued else \
+					"Đăng bài phá hoại thông tin ẩn danh lên BUBBLE với tọa độ %s; thưởng 150$ được mở ở lượt sau." % Board.coord_label(_flag_picker_at),
+				Color("#8a8d98") if sabotage_queued else Color("#d59a55"))
+			pub_btn.disabled = sabotage_queued
+			if not sabotage_queued:
+				pub_btn.pressed.connect(func() -> void:
+					if _queue_cos_sabotage_publish(_flag_picker_at):
+						_flag_picker_at = Vector2i(-1, -1)
+				)
 			column.add_child(pub_btn)
 
 	var head := Label.new()

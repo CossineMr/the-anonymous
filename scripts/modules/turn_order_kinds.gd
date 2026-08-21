@@ -15,6 +15,14 @@ const LINK := "link"
 const COS_INFECT := "cos_infect"
 const COS_CLEANSE := "cos_cleanse"
 
+## Bài phá hoại ở nhiệm vụ tuyển dụng COS vẫn là một bài BUBBLE, nhưng cần mã
+## riêng trong payload POST để mọi máy cùng dựng bài và cùng chuyển tiến độ nhiệm
+## vụ. Không dùng một `kind` mới để nó vẫn bị tính vào giới hạn bài đăng mỗi lượt.
+const COS_SABOTAGE_POST := "cos_sabotage_post"
+
 const MISSION_ACCEPT := "accept"
 const MISSION_CLAIM := "claim"
 const MISSION_ABANDON := "abandon"
+## Hành động riêng của nhiệm vụ cuối quy trình tuyển dụng COS. Dùng chung cho
+## FLOW và Bảng nhiệm vụ để hai nút cùng khóa trên một đơn lệnh của lượt.
+const MISSION_LOYALTY := "cos_loyalty"

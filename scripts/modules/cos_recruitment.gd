@@ -12,6 +12,7 @@ const SupplyStationModule = preload("res://scripts/modules/supply_station.gd")
 ##   1. Nhóm nhiệm vụ Tuyên truyền (Propaganda)
 ##   2. Nhóm nhiệm vụ Phá hoại thông tin (Information Sabotage)
 ##   3. Nhóm nhiệm vụ Thiết lập bẫy (Trap Setup)
+##   4. Kiểm tra lòng trung thành (Loyalty Check)
 
 const DATA_PATH := "res://data/cos_documents.json"
 const PROPAGANDA_REWARD := 100
@@ -22,6 +23,11 @@ const SABOTAGE_DURATION := 3
 
 const TRAP_REWARD := 170
 const TRAP_DURATION := 2
+
+const LOYALTY_REPUTATION_COST := 30
+const LOYALTY_REWARD := 200
+const LOYALTY_MISSION_ID := "cos_mission_loyalty"
+const LOYALTY_LETTER_ID := "cos_loyalty_check"
 
 const FLAG_RECRUITING := "FLAG_COS_RECRUITING"
 const FLAG_PROPAGANDA_ACTIVE := "FLAG_COS_PROPAGANDA_ACTIVE"
@@ -41,6 +47,9 @@ const FLAG_TRAP_PLACED := "FLAG_COS_TRAP_PLACED"
 const FLAG_TRAP_REWARD_PENDING := "FLAG_COS_TRAP_REWARD_PENDING"
 const FLAG_TRAP_DONE := "FLAG_COS_TRAP_DONE"
 const FLAG_LOYALTY_PENDING := "FLAG_COS_LOYALTY_PENDING"
+const FLAG_LOYALTY_ACTIVE := "FLAG_COS_LOYALTY_ACTIVE"
+const FLAG_LOYALTY_DONE := "FLAG_COS_LOYALTY_DONE"
+const FLAG_BLACK_CONVERSION_PENDING := "FLAG_COS_BLACK_CONVERSION_PENDING"
 
 const TRAP_DELIVERY_ROUND_PREFIX := "cos_trap_delivery_round_"
 const TRAP_REWARD_ROUND_PREFIX := "cos_trap_reward_round_"
@@ -208,7 +217,9 @@ static func is_in_recruitment(actor: Player) -> bool:
 		return false
 	if actor.has_flag(FLAG_RECRUITING) or actor.has_flag(FLAG_PROPAGANDA_ACTIVE) \
 			or actor.has_flag(FLAG_SABOTAGE_ACTIVE) or actor.has_flag(FLAG_TRAP_ACTIVE) \
-			or actor.has_flag(FLAG_TRAP_REWARD_PENDING):
+			or actor.has_flag(FLAG_TRAP_REWARD_PENDING) \
+			or actor.has_flag(FLAG_LOYALTY_PENDING) \
+			or actor.has_flag(FLAG_LOYALTY_ACTIVE):
 		return true
 	for m: Mission in actor.missions:
 		if m.source.begins_with("cos_") and m.status == Mission.Status.ACTIVE:
@@ -650,6 +661,19 @@ static func execute_sabotage_publish(actor: Player, board: Board, world: WorldSt
 	}
 
 
+## Bản đồng bộ của cú đăng nhiệm vụ 2. Tọa độ nằm ngay trong lệnh đã được chủ
+## phòng duyệt, nên các máy không phụ thuộc vào việc người chơi đã bấm chọn ô chỉ
+## trên UI cục bộ hay chưa.
+static func execute_sabotage_publish_at(actor: Player, board: Board, world: WorldState,
+		feed: Array, coord: Vector2i, post_serial: int, posted_time: String,
+		completion_round: int = -1) -> Dictionary:
+	var selected := select_sabotage_coord(actor, board, coord)
+	if not selected.get("ok", false):
+		return selected
+	return execute_sabotage_publish(actor, board, world, feed, post_serial, posted_time,
+		completion_round)
+
+
 ## Mở khóa thưởng nhiệm vụ 2 đúng đầu lượt mà nhiệm vụ 3 đến. Hàm chỉ bỏ khóa;
 ## người chơi vẫn phải tự nhấn nhận 150$ trong FLOW hoặc Bảng nhiệm vụ.
 static func unlock_sabotage_reward(actor: Player, round_number: int) -> Dictionary:
@@ -909,6 +933,144 @@ static func unlock_trap_reward(actor: Player, round_number: int) -> Dictionary:
 		"reward": TRAP_REWARD,
 		"text": "Tổ chức đã xác nhận nhiệm vụ Thiết lập bẫy. Khoản %d $ đã sẵn sàng; hãy tự nhấn Nhận thưởng trong FLOW hoặc Bảng nhiệm vụ." % TRAP_REWARD,
 	}
+
+
+# ==============================================================================
+# 4. KIỂM TRA LÒNG TRUNG THÀNH (LOYALTY CHECK)
+# ==============================================================================
+
+## Nhiệm vụ cuối chỉ tới sau khi người chơi đã tự nhận khoản 170$ của nhiệm vụ
+## bẫy. Hàm có chốt bằng cờ và id cố định để một cú nhận thưởng từ FLOW hay từ
+## Bảng nhiệm vụ cũng chỉ có thể giao đúng một thư.
+static func start_loyalty_mission(actor: Player, round_number: int,
+		date_text: String, time_text: String) -> Dictionary:
+	if actor == null or not actor.has_flag(FLAG_LOYALTY_PENDING):
+		return {}
+	var trap_claimed := false
+	for candidate: Mission in actor.missions:
+		if candidate.source == "cos_trap" and candidate.status == Mission.Status.CLAIMED:
+			trap_claimed = true
+			break
+	if not trap_claimed:
+		return {}
+	var existing := Missions.find(actor, LOYALTY_MISSION_ID)
+	if existing != null:
+		actor.remove_flag(FLAG_LOYALTY_PENDING)
+		return {"mission": existing, "letter": Inbox.find(actor, LOYALTY_LETTER_ID)}
+
+	var letter_body := "Bạn đã hoàn thành những yêu cầu trước và tiến đến bước cuối cùng của quy trình tuyển dụng.\n\n" \
+		+ "────────────────────\n" \
+		+ "NHIỆM VỤ 4: KIỂM TRA LÒNG TRUNG THÀNH\n\n" \
+		+ "Để chứng minh lòng trung thành và chính thức gia nhập tổ chức, bạn phải trao cho tổ chức 30 điểm Uy tín công dân.\n\n" \
+		+ "Nếu bạn có dưới 30 điểm, toàn bộ số Uy tín công dân hiện có sẽ được trao. Sau khi hoàn thành, bạn nhận 200$ và quy trình tuyển dụng kết thúc. Sang lượt tiếp theo, bạn sẽ chính thức trở thành Đen."
+	var mission_spec := {
+		"id": LOYALTY_MISSION_ID,
+		"title": "Kiểm tra lòng trung thành",
+		"description": "Trao 30 điểm Uy tín công dân cho tổ chức; nếu đang có dưới 30 điểm, bạn phải trao toàn bộ số điểm hiện có. Phần thưởng: 200$. Sau khi hoàn thành, bạn sẽ chuyển thành Đen ở lượt tiếp theo.",
+		"source": "cos_loyalty",
+		"source_id": LOYALTY_LETTER_ID,
+		"kind": Mission.KIND_ACTION,
+		"event": "cos_loyalty_transfer",
+		"target": 1,
+		"duration": 0,
+		"reward": {"money": LOYALTY_REWARD},
+		"penalty": {},
+		"mandatory": true,
+		"accepted": true,
+	}
+	var mission := Missions.create(actor, mission_spec, round_number)
+	if mission == null:
+		return {}
+	var letter := {
+		"id": LOYALTY_LETTER_ID,
+		"kind": Inbox.KIND_STORY,
+		"from": "Tổ chức ẩn danh",
+		"subject": "Nhiệm vụ 4: Kiểm tra lòng trung thành",
+		"body": letter_body,
+		"state": Inbox.STATE_ACCEPTED,
+		"round": round_number,
+		"date": date_text,
+		"time": time_text,
+		"read": false,
+		"mission": mission.id,
+		"reward": {},
+		"flag": FLAG_LOYALTY_ACTIVE,
+		"accept_label": "",
+		"decline_label": "",
+		"accept_text": "",
+		"decline_text": "",
+		"reply": "",
+		"link": "",
+		"link_opened": false,
+		"link_checked": false,
+		"link_hostile": false,
+	}
+	actor.receive_letter(letter)
+	actor.remove_flag(FLAG_LOYALTY_PENDING)
+	actor.add_flag(FLAG_RECRUITING)
+	actor.add_flag(FLAG_LOYALTY_ACTIVE)
+	return {"mission": mission, "letter": letter}
+
+
+static func active_loyalty_mission(actor: Player) -> Mission:
+	if actor == null:
+		return null
+	var mission := Missions.find(actor, LOYALTY_MISSION_ID)
+	if mission != null and mission.source == "cos_loyalty" \
+			and mission.status == Mission.Status.ACTIVE:
+		return mission
+	return null
+
+
+static func loyalty_reputation_due(actor: Player) -> int:
+	if actor == null:
+		return 0
+	return mini(maxi(actor.reputation, 0), LOYALTY_REPUTATION_COST)
+
+
+## Trao Uy tín, hoàn thành nhiệm vụ và trả 200$ trong cùng một thao tác đồng bộ.
+## Việc chuyển Đen được đánh dấu riêng để Game thực hiện khi lượt kế tiếp mở ra,
+## đúng luật tổng quát của quy trình tuyển dụng trong COS.txt.
+static func execute_loyalty_check(actor: Player) -> Dictionary:
+	var mission := active_loyalty_mission(actor)
+	if mission == null or not actor.has_flag(FLAG_LOYALTY_ACTIVE):
+		return {"ok": false, "reason": "Nhiệm vụ kiểm tra lòng trung thành không còn hoạt động."}
+	var transferred := loyalty_reputation_due(actor)
+	actor.change_reputation(-transferred)
+	Missions.record(actor, "cos_loyalty_transfer", 1)
+	var paid := Missions.claim(actor, mission.id)
+	if not paid.get("ok", false):
+		# Nhánh này chỉ là hàng rào dữ liệu; trả lại Uy tín nếu nhiệm vụ không thể
+		# chốt để một trạng thái lỗi không làm người chơi mất tài nguyên.
+		actor.change_reputation(transferred)
+		return {"ok": false, "reason": paid.get("reason", "Không thể hoàn thành nhiệm vụ.")}
+
+	mission.description = "Bạn đã trao %d điểm Uy tín công dân và nhận 200$. Quy trình tuyển dụng đã hoàn tất; sang lượt tiếp theo bạn sẽ chính thức trở thành Đen." % transferred
+	mission.seen = false
+	actor.remove_flag(FLAG_LOYALTY_ACTIVE)
+	actor.remove_flag(FLAG_RECRUITING)
+	actor.add_flag(FLAG_LOYALTY_DONE)
+	actor.add_flag(FLAG_BLACK_CONVERSION_PENDING)
+	Inbox.sync(actor)
+	return {
+		"ok": true,
+		"transferred": transferred,
+		"reward": LOYALTY_REWARD,
+		"text": "Bạn đã trao %d điểm Uy tín công dân, nhận %d$ và hoàn tất quy trình tuyển dụng. Sang lượt tiếp theo, bạn sẽ chính thức trở thành Đen." % [transferred, LOYALTY_REWARD],
+	}
+
+
+static func promotion_due(actor: Player) -> bool:
+	return actor != null and actor.has_flag(FLAG_BLACK_CONVERSION_PENDING) \
+		and actor.has_flag(FLAG_LOYALTY_DONE)
+
+
+static func finish_promotion(actor: Player) -> void:
+	if actor == null:
+		return
+	actor.remove_flag(FLAG_BLACK_CONVERSION_PENDING)
+	actor.remove_flag(FLAG_RECRUITING)
+	actor.remove_flag(FLAG_LOYALTY_ACTIVE)
 
 
 static func _clear_flags_with_prefix(actor: Player, prefix: String) -> void:

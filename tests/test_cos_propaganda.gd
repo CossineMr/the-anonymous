@@ -169,8 +169,21 @@ func _test_rumor_trigger_and_shuffle() -> void:
 	# Người khác bước vào ô -> Kích hoạt sự kiện tin đồn
 	var visitor_res := engine.try_trigger(visitor, [Vector2i(2, 2)], board, [], 1, 12345)
 	_assert(not visitor_res.is_empty(), "Người khác bước vào ô phải kích hoạt sự kiện")
+	_assert(visitor_res.get("stop_travel", false),
+		"Tin tuyên truyền phải chặn ngay khi người khác bước vào ô")
 	_assert(visitor.pending_road_event.get("event_id", "") == "cos_rumor", "pending_road_event phải là cos_rumor")
-	
+
+	# Ô tuyên truyền nằm giữa lộ trình vẫn phải thắng biến cố thường ở ô sau.
+	visitor.pending_road_event = {}
+	var next_coord := Vector2i(2, 3)
+	var next_tile := board.tile_at(next_coord)
+	if next_tile != null:
+		next_tile.road_event_configs.append({"event_id": "robbery", "probability": 1.0})
+	var midway_res := engine.try_trigger(visitor, [Vector2i(2, 2), next_coord],
+		board, [], 2, 12345)
+	_assert(midway_res.get("event_id", "") == "cos_rumor" \
+		and midway_res.get("tile", Vector2i(-1, -1)) == Vector2i(2, 2),
+		"Đi ngang ô tuyên truyền phải gặp ngay tin tuyên truyền, không bốc biến cố thường")
 	var page := engine.pending_page(visitor)
 	_assert(page.get("title", "") == "TIN ĐỒN VỀ LỄ HỘI ÁNH SÁNG", "Tiêu đề trang phải đúng với event card")
 	var choices: Array = page.get("choices", [])

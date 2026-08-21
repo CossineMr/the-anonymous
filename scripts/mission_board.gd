@@ -20,6 +20,7 @@ signal answered(mission_id: String, act: String)
 
 ## Người chơi bấm chia sẻ một việc lên BUBBLE.
 signal shared(mission_id: String)
+signal cos_sabotage_publish_requested(at: Vector2i)
 
 ## Người chơi vừa mở xem chi tiết một nhiệm vụ (đã đọc).
 signal seen_changed()
@@ -516,15 +517,24 @@ func _buttons(mission: Mission) -> Array[Button]:
 	if mission.status == Mission.Status.ACTIVE and mission.source == "cos_sabotage":
 		var sel_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
 		if sel_coord != null:
-			var pub_btn := _paper_button(tr("Đăng lên BUBBLE (Ẩn danh)"), func() -> void:
-				if Game != null:
-					var pub_res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order), Game.round_number)
-					if pub_res.get("ok", false):
-						Game._feed_serial += 1
-						seen_changed.emit()
-						refresh()
-			, true)
+			var queued := pending_shared.has(mission.id)
+			var pub_btn := _paper_button(
+				tr("Đã xếp đăng lên BUBBLE") if queued else tr("Đăng lên BUBBLE (Ẩn danh)"),
+				func() -> void:
+					cos_sabotage_publish_requested.emit(sel_coord as Vector2i),
+				true)
+			pub_btn.disabled = locked or queued
 			buttons.append(pub_btn)
+
+	if mission.status == Mission.Status.ACTIVE and mission.source == "cos_loyalty":
+		var due := CosRecruitment.loyalty_reputation_due(player)
+		var loyalty_btn := _paper_button(
+			tr("Trao %d Uy tín · Nhận 200$") % due,
+			func() -> void:
+				answered.emit.call_deferred(mission.id, Game.MISSION_LOYALTY),
+			true)
+		loyalty_btn.disabled = locked
+		buttons.append(loyalty_btn)
 
 	if not _cannot_share_on_bubble(mission):
 		buttons.append(_share_button(mission))
@@ -566,6 +576,8 @@ func _pending_text(act: String) -> String:
 			return tr("Đã nhận, chờ hết lượt")
 		Game.MISSION_ABANDON:
 			return tr("Đã bỏ qua, chờ hết lượt")
+		Game.MISSION_LOYALTY:
+			return tr("Đã xác nhận trao Uy tín, chờ cuối lượt")
 	return tr("Đang chờ nhận thưởng cuối lượt")
 
 

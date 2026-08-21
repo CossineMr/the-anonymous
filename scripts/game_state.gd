@@ -104,6 +104,7 @@ const ORDER_COS_CLEANSE := TurnOrderKinds.COS_CLEANSE
 const MISSION_ACCEPT := TurnOrderKinds.MISSION_ACCEPT    ## nhận việc
 const MISSION_CLAIM := TurnOrderKinds.MISSION_CLAIM      ## tới lấy thưởng
 const MISSION_ABANDON := TurnOrderKinds.MISSION_ABANDON  ## bỏ một việc chưa nhận
+const MISSION_LOYALTY := TurnOrderKinds.MISSION_LOYALTY  ## trao Uy tín ở nhiệm vụ COS cuối
 
 ## Một lượt tán thành hay phản đối đổi bấy nhiêu uy tín của người đăng. Nhà
 ## truyền thông phản đối thì nặng hơn hẳn: cả bàn biết họ là ai và biết họ có
@@ -1315,6 +1316,7 @@ func execute_round(all_intents: Dictionary) -> Array:
 			round_number, match_seed, by_car[id])
 		if road_result.is_empty():
 			continue
+		_record_cos_trap_history(id, road_result)
 		_queue_cos_trap_notice(road_result)
 		road_triggers[id] = road_result
 		if road_result.get("stop_travel", false):
@@ -1599,7 +1601,10 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 					% [goods["name"], count],
 			})
 		elif entry.get("kind", "") == ORDER_POST:
-			done.append(_publish(player_id, entry, i))
+			if entry.get("cos_action", "") == TurnOrderKinds.COS_SABOTAGE_POST:
+				done.append(_publish_cos_sabotage(player_id, entry, i))
+			else:
+				done.append(_publish(player_id, entry, i))
 		elif entry.get("kind", "") == ORDER_MAIL:
 			done.append(_reply_mail(player_id, entry))
 		elif entry.get("kind", "") == ORDER_MISSION:
@@ -1619,6 +1624,23 @@ func _apply_orders(player_id: String, intent: TurnIntent) -> Array:
 			Cos.cleanse(actor)
 			done.append({"player": player_id, "kind": "cos_admin", "ok": true, "text": ""})
 	return done
+
+
+func _publish_cos_sabotage(player_id: String, entry: Dictionary, index: int) -> Dictionary:
+	var actor: Player = players[player_id]
+	var coord := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
+	_feed_serial += 1
+	var result := CosRecruitment.execute_sabotage_publish_at(
+		actor, board, world, feed, coord, _feed_serial,
+		shared_stamp("bai:cos:%d:%s" % [index, player_id], player_order), round_number)
+	return {
+		"player": player_id,
+		"kind": "phone",
+		"ok": result.get("ok", false),
+		"order": ORDER_POST,
+		"anon": true,
+		"text": result.get("text", result.get("reason", "Không thể đăng bài COS.")),
+	}
 
 
 ## Người chơi bấm mở một đường dẫn kèm trong thư.
@@ -1754,7 +1776,14 @@ func _reply_mail(player_id: String, entry: Dictionary) -> Dictionary:
 			"text": text,
 		}
 
+	var linked_letter := Inbox.find(actor, letter_id)
+	var linked_mission := Inbox.mission_of(actor, linked_letter)
 	var text := Inbox.answer(actor, letter_id, act, round_number)
+	if act == Inbox.ACT_CLAIM and linked_mission != null \
+			and linked_mission.source == "cos_trap" \
+			and linked_mission.status == Mission.Status.CLAIMED:
+		if _start_cos_loyalty_after_trap_claim(actor):
+			text += " Tổ chức đã gửi Nhiệm vụ 4: Kiểm tra lòng trung thành vào FLOW."
 	return {
 		"player": player_id,
 		"kind": "mail",
@@ -1780,6 +1809,29 @@ func _answer_mission(player_id: String, entry: Dictionary) -> Dictionary:
 	var mission := Missions.find(actor, mission_id)
 	var title := mission.title
 	var text := ""
+	if act == MISSION_LOYALTY:
+		var loyalty := CosRecruitment.execute_loyalty_check(actor)
+		if not loyalty.get("ok", false):
+			return {"player": player_id, "kind": "mission", "ok": false,
+				"text": loyalty.get("reason", "Không thể hoàn thành kiểm tra lòng trung thành.")}
+		actor.remember({
+			"date": world.date_text(),
+			"time": personal_stamp(player_id, "viec:cos_loyalty"),
+			"coord": actor.coord,
+			"kind": LOG_MISSION,
+			"text": "Hoàn thành nhiệm vụ COS: Kiểm tra lòng trung thành; đã trao %d điểm Uy tín công dân." % loyalty.get("transferred", 0),
+			"bubble_shareable": false,
+		})
+		return {
+			"player": player_id,
+			"kind": "mission",
+			"ok": true,
+			"order": ORDER_MISSION,
+			"mission": mission_id,
+			"loyalty_completed": true,
+			"reputation_transferred": loyalty.get("transferred", 0),
+			"text": loyalty.get("text", ""),
+		}
 	# Nếu thẻ do INBOX giao, xử lý qua chính lá thư để trạng thái/reply của cả hai
 	# giao diện đổi cùng lúc. Nhiệm vụ giao trực tiếp vẫn đi lối Missions bên dưới.
 	var source_letter := Inbox.find(actor, mission.source_id)
@@ -1808,6 +1860,10 @@ func _answer_mission(player_id: String, entry: Dictionary) -> Dictionary:
 					"" if String(paid["text"]).is_empty() else " %s" % paid["text"]]
 	# Việc này có thể là việc một bức thư đã nhờ, nên hộp thư phải nghe ngóng theo.
 	Inbox.sync(actor)
+	if act == MISSION_CLAIM and mission.source == "cos_trap" \
+			and mission.status == Mission.Status.CLAIMED:
+		if _start_cos_loyalty_after_trap_claim(actor):
+			text += " Tổ chức đã gửi Nhiệm vụ 4: Kiểm tra lòng trung thành vào FLOW."
 	return {
 		"player": player_id,
 		"kind": "mission",
@@ -2027,6 +2083,45 @@ func _unlock_cos_trap_rewards() -> void:
 		CosRecruitment.unlock_trap_reward(actor, round_number)
 
 
+## Cả nút nhận 170$ trong FLOW và nút ở Bảng nhiệm vụ đều hội tụ tại đây. Chỉ
+## khi Missions đã đánh dấu khoản thưởng là CLAIMED thì nhiệm vụ cuối mới tới.
+func _start_cos_loyalty_after_trap_claim(actor: Player) -> bool:
+	if actor == null:
+		return false
+	var delivered := CosRecruitment.start_loyalty_mission(
+		actor,
+		round_number,
+		world.date_text(),
+		personal_stamp(actor.id, "viec:cos_loyalty_delivery")
+	)
+	if delivered.is_empty():
+		return false
+	mail_arrivals[actor.id] = int(mail_arrivals.get(actor.id, 0)) + 1
+	mission_arrivals[actor.id] = int(mission_arrivals.get(actor.id, 0)) + 1
+	Inbox.trim(actor)
+	return true
+
+
+## Bản lưu cũ có thể đã nhận 170$ trước khi nhiệm vụ 4 tồn tại. Quét đầu lượt
+## giúp trường hợp ấy được nối lại mà vẫn không giao sớm cho người chưa nhận tiền.
+func _deliver_cos_loyalty_missions() -> void:
+	for id: String in living():
+		_start_cos_loyalty_after_trap_claim(players[id])
+
+
+## Hoàn thành nhiệm vụ cuối ở Giai đoạn Thực thi; lúc `begin_next_round()` chạy
+## mới đổi Trắng → Đen và từ lượt vừa mở này bắt đầu hưởng 120$/lượt.
+func _promote_completed_cos_recruits() -> void:
+	for id: String in living():
+		var actor: Player = players[id]
+		if not CosRecruitment.promotion_due(actor):
+			continue
+		Cos.mark_collaborator(actor)
+		CosRecruitment.finish_promotion(actor)
+		_append_cos_round_notice(id, "Chính thức gia nhập tổ chức",
+			"Bạn đã vượt qua kiểm tra lòng trung thành. Kể từ lượt này, bạn là thành viên phe Đen và nhận 120$/lượt.")
+
+
 ## Bẫy nổ trong Giai đoạn Thực thi nhưng thông báo riêng chỉ hiện cho người đặt
 ## khi lượt mới mở. Gỡ metadata khỏi kết quả công khai sau khi đã cất vào hàng đợi.
 func _queue_cos_trap_notice(road_result: Dictionary) -> void:
@@ -2045,6 +2140,26 @@ func _queue_cos_trap_notice(road_result: Dictionary) -> void:
 	road_result.erase("planter_id")
 	road_result.erase("trap_title")
 	road_result.erase("place_name")
+
+
+## Nạn nhân thấy hậu quả ngay ở lượt bước vào bẫy. Dòng này cố ý không cho đăng
+## lên BUBBLE; cả UI lẫn validator đều đọc `bubble_shareable` để khóa đường đó.
+func _record_cos_trap_history(player_id: String, road_result: Dictionary) -> void:
+	if road_result.get("event_id", "") != "cos_trap":
+		return
+	var actor: Player = players.get(player_id, null)
+	if actor == null:
+		return
+	var title: String = road_result.get("popup_title", "Dính bẫy")
+	var effects: String = road_result.get("effect_text", "")
+	actor.remember({
+		"date": world.date_text(),
+		"time": personal_stamp(player_id, "biencco:cos_trap"),
+		"coord": road_result.get("tile", actor.coord),
+		"kind": LOG_EVENT,
+		"text": "%s%s" % [title, "" if effects.is_empty() else ": %s" % effects],
+		"bubble_shareable": false,
+	})
 
 
 func _flush_cos_trap_notices() -> void:
@@ -2145,6 +2260,7 @@ func begin_next_round() -> void:
 		road_events.tick_temporary_effects(players[id], round_number)
 	round_notices.clear()
 	life_notices.clear()
+	_promote_completed_cos_recruits()
 	# Cái giá của một lượt trôi qua mà không lo cho thân mình: đồng hồ của mọi
 	# trạng thái bất lợi nhích một nấc, và ai để cả hai thanh cạn thì mất tim.
 	_settle_life()
@@ -2186,6 +2302,7 @@ func begin_next_round() -> void:
 	_deliver_mail()
 	_deliver_cos_sabotage_missions()
 	_deliver_cos_trap_missions()
+	_deliver_cos_loyalty_missions()
 	_process_cos_invitation()
 	# Hàng đặt hai lượt trước giờ mới tới tay, rồi máy đặt món của quán nạp hàng
 	# đơn cho lượt mới.

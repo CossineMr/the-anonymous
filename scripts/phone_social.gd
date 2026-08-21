@@ -20,6 +20,10 @@ extends VBoxContainer
 ## nhận lấy và ghi nó vào quyết định của lượt.
 signal mail_answered(letter_id: String, act: String)
 
+## Một hành động của nhiệm vụ được bấm ngay trong FLOW. Dùng cùng tín hiệu dữ
+## liệu với Bảng nhiệm vụ để hai cửa sổ không thể xếp hành động hai lần.
+signal mission_answered(mission_id: String, act: String)
+
 ## Người chơi phản đối một bài trên BUBBLE.
 signal disliked(post_id: String)
 
@@ -28,6 +32,10 @@ signal liked(post_id: String)
 
 ## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
 signal show_place(at: Vector2i)
+
+## Bài nhiệm vụ COS phải đi qua quyết định lượt để toàn bộ máy cùng thêm đúng
+## một bài vào feed; PhoneSocial chỉ phát yêu cầu, không tự sửa Game cục bộ.
+signal cos_sabotage_publish_requested(at: Vector2i)
 
 ## Bảng tin BUBBLE vừa được mở và đọc. PhoneUI nghe để xoá chấm báo.
 signal feed_read()
@@ -76,6 +84,9 @@ var bubble_filters: Array[String] = [BUBBLE_ALL]
 ## letter_id -> cách trả lời. Câu trả lời chỉ thành sự thật ở cuối lượt, nên
 ## trong lúc chờ thì thư không nhận thêm câu trả lời nào nữa.
 var pending: Dictionary = {}
+
+## Cùng trạng thái nháp với nút ở Bảng nhiệm vụ và Quản lý thông tin.
+var cos_sabotage_post_pending: bool = false
 
 
 func setup(player_: Player) -> void:
@@ -584,6 +595,22 @@ func _letter_buttons(letter: Dictionary) -> Array[Button]:
 			claimed_btn.add_theme_color_override("font_disabled_color", MUTED)
 			buttons.append(claimed_btn)
 
+	# Nhiệm vụ trung thành đang hoạt động có hành động riêng, không phải nút nhận
+	# thưởng: Uy tín bị trao và 200$ được trả cùng lúc khi lệnh chạy cuối lượt.
+	var active_mission := Inbox.mission_of(player, letter)
+	if letter.get("state", "") == Inbox.STATE_ACCEPTED and active_mission != null \
+			and active_mission.source == "cos_loyalty" \
+			and active_mission.status == Mission.Status.ACTIVE:
+		var due := CosRecruitment.loyalty_reputation_due(player)
+		var loyalty_btn := Button.new()
+		loyalty_btn.text = tr("Trao %d Uy tín · Nhận 200$") % due
+		loyalty_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		loyalty_btn.pressed.connect(func() -> void:
+			mission_answered.emit.call_deferred(active_mission.id, Game.MISSION_LOYALTY)
+			mail_read.emit.call_deferred()
+		)
+		buttons.append(loyalty_btn)
+
 	if String(letter.get("id", "")).begins_with("cos_sabotage_"):
 		var sab_coord: Variant = CosRecruitment.selected_sabotage_coord(player)
 		if sab_coord != null:
@@ -627,6 +654,8 @@ func _pending_text(act: String) -> String:
 			return tr("Đã nhận, gửi đi cuối lượt")
 		Inbox.ACT_DECLINE:
 			return tr("Đã từ chối, gửi đi cuối lượt")
+		Game.MISSION_LOYALTY:
+			return tr("Đã xác nhận trao Uy tín, chờ cuối lượt")
 	return tr("Đang chờ nhận thưởng cuối lượt")
 
 
@@ -935,7 +964,9 @@ func _build_cos_sabotage_card() -> Control:
 		col.add_child(preview)
 
 		var pub_btn := Button.new()
-		pub_btn.text = tr("Đăng bài ẩn danh lên BUBBLE (+150 $)")
+		pub_btn.text = tr("Đã xếp đăng bài trong lượt") if cos_sabotage_post_pending \
+			else tr("Đăng bài ẩn danh lên BUBBLE (+150 $)")
+		pub_btn.disabled = cos_sabotage_post_pending
 		pub_btn.add_theme_font_size_override("font_size", 12)
 		var btn_style := StyleBoxFlat.new()
 		btn_style.bg_color = Color("#8a4f22")
@@ -946,13 +977,10 @@ func _build_cos_sabotage_card() -> Control:
 		btn_style.content_margin_right = 8.0
 		pub_btn.add_theme_stylebox_override("normal", btn_style)
 		pub_btn.add_theme_color_override("font_color", Color("#ffffff"))
-		pub_btn.pressed.connect(func() -> void:
-			if Game != null:
-				var res := CosRecruitment.execute_sabotage_publish(player, Game.board, Game.world, Game.feed, Game._feed_serial + 1, Game.shared_stamp("bai:cos:%s" % player.id, Game.player_order), Game.round_number)
-				if res.get("ok", false):
-					Game._feed_serial += 1
-					call_deferred("_build")
-		)
+		if not cos_sabotage_post_pending:
+			pub_btn.pressed.connect(func() -> void:
+				cos_sabotage_publish_requested.emit(coord)
+			)
 		col.add_child(pub_btn)
 
 	card.add_child(col)

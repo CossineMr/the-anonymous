@@ -409,7 +409,8 @@ func _history_row(entry: Dictionary) -> PanelContainer:
 	# Chuyện mình đã trải qua thì kể lại lên mạng được. Riêng bài đã đăng rồi
 	# thì thôi, đăng lại chính bài của mình là chuyện vô nghĩa.
 	var entry_id: String = entry.get("id", "")
-	if entry.get("kind", "") != Game.LOG_POST and not posted.has(entry_id):
+	if entry.get("kind", "") != Game.LOG_POST \
+			and entry.get("bubble_shareable", true) and not posted.has(entry_id):
 		var share := Button.new()
 		share.text = tr("Đăng")
 		var copy := entry.duplicate()

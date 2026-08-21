@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_cos_loyalty.gd" id="1_loyalty"]
+
+[node name="CosLoyaltyTest" type="Node"]
+script = ExtResource("1_loyalty")

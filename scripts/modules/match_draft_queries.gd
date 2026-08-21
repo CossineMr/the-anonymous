@@ -42,6 +42,17 @@ static func pending_mission_shares(orders: Array) -> Dictionary:
 	return out
 
 
+## Nhiệm vụ COS số 2 có hai nút đăng ở hai cửa sổ khác nhau nhưng cùng sinh một
+## lệnh. Mọi UI phải đọc phép hỏi chung này để một nút được bấm thì nút còn lại
+## tắt ngay trong cùng lượt.
+static func cos_sabotage_post_queued(orders: Array) -> bool:
+	for entry: Dictionary in orders:
+		if entry.get("kind", "") == TurnOrderKinds.POST \
+				and entry.get("cos_action", "") == TurnOrderKinds.COS_SABOTAGE_POST:
+			return true
+	return false
+
+
 ## Những thẻ đơn ca làm việc (quán ăn, fast food, quán nước, cà phê) đã xếp chia sẻ lên BUBBLE.
 static func pending_staff_order_shares(orders: Array, scope: String = "") -> Dictionary:
 	var out := {}
@@ -150,6 +161,8 @@ static func pending_mail(orders: Array, viewer: Player = null) -> Dictionary:
 					waiting[letter.get("id", "")] = Inbox.ACT_DECLINE
 				TurnOrderKinds.MISSION_CLAIM:
 					waiting[letter.get("id", "")] = Inbox.ACT_CLAIM
+				TurnOrderKinds.MISSION_LOYALTY:
+					waiting[letter.get("id", "")] = TurnOrderKinds.MISSION_LOYALTY
 		elif entry.get("kind", "") == TurnOrderKinds.DISLIKE \
 				or entry.get("kind", "") == TurnOrderKinds.LIKE:
 			waiting[entry.get("id", "")] = entry.get("kind", "")

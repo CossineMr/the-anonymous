@@ -26,6 +26,7 @@ signal emergency_called()
 ## Người chơi vừa trả lời một bức thư trong hộp thư INBOX: nhận việc, từ chối
 ## hoặc lấy thưởng.
 signal mail_answered(letter_id: String, act: String)
+signal mission_answered(mission_id: String, act: String)
 
 ## Người chơi vừa phản đối một bài trên BUBBLE.
 signal disliked(post_id: String)
@@ -35,6 +36,7 @@ signal liked(post_id: String)
 
 ## Người chơi bấm vào toạ độ trong một bài: gập máy lại và soi ô ấy trên bản đồ.
 signal show_place(at: Vector2i)
+signal cos_sabotage_publish_requested(at: Vector2i)
 
 ## Người chơi xác nhận cuối cùng một báo cáo gửi tới Bộ Công an.
 signal player_report_requested(target_id: String)
@@ -61,6 +63,7 @@ var pending_mail: Dictionary = {}
 
 ## Những biên nhận giao hàng sai đã xếp đăng lên BUBBLE trong lượt hiện tại.
 var pending_receipt_shares: Dictionary = {}
+var cos_sabotage_post_pending: bool = false
 
 ## Kích thước máy. Chiều cao vừa đủ để cả cột vật dụng ở góc dưới bên trái vẫn
 ## còn chỗ đứng phía dưới máy — cột đó cao bao nhiêu thì PocketBar báo sang
@@ -215,6 +218,7 @@ func refresh() -> void:
 		(page as PhoneFood).pending_receipt_shares = pending_receipt_shares
 	if page is PhoneSocial:
 		(page as PhoneSocial).pending = pending_mail
+		(page as PhoneSocial).cos_sabotage_post_pending = cos_sabotage_post_pending
 	if page.has_method("refresh"):
 		page.call("refresh")
 
@@ -702,6 +706,7 @@ func _show_page(page_id: String) -> void:
 		(page as PhoneFood).pending_receipt_shares = pending_receipt_shares
 	if page is PhoneSocial:
 		(page as PhoneSocial).pending = pending_mail
+		(page as PhoneSocial).cos_sabotage_post_pending = cos_sabotage_post_pending
 	if page.has_method("refresh"):
 		page.call("refresh")
 
@@ -732,6 +737,8 @@ func _page_node(page_id: String) -> Control:
 			social.mail_read.connect(func() -> void: _refresh_badge())
 			social.mail_answered.connect(func(letter_id: String, act: String) -> void:
 				mail_answered.emit(letter_id, act))
+			social.mission_answered.connect(func(mission_id: String, act: String) -> void:
+				mission_answered.emit(mission_id, act))
 			social.disliked.connect(func(post_id: String) -> void: disliked.emit(post_id))
 			social.liked.connect(func(post_id: String) -> void: liked.emit(post_id))
 			social.show_place.connect(func(at: Vector2i) -> void:
@@ -739,6 +746,8 @@ func _page_node(page_id: String) -> Control:
 				close()
 				show_place.emit(at)
 			)
+			social.cos_sabotage_publish_requested.connect(func(at: Vector2i) -> void:
+				cos_sabotage_publish_requested.emit(at))
 			page = social
 		"food":
 			var food := PhoneFood.new()
